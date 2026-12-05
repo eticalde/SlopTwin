@@ -16,6 +16,19 @@ Escribe en `apps/front/public/data/`:
 - `scenarios.json`: los escenarios, con sus intervenciones, sus accesos, sus indicadores por período y el área de influencia.
 - `scenarios/<id>/network.json`: solo los tramos que cambian respecto de `network.json`, con `speed`, `flow`, `lanes` y `added` (autos del mall por hora) cada 15 minutos.
 
+## Simular un proyecto dibujado
+
+```bash
+python3 apps/model/servidor.py
+```
+
+Levanta `http://127.0.0.1:8765`; el front lo usa a través del proxy `/api` de Vite.
+
+- `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs.
+- `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}}`: simula el proyecto en menos de un segundo. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
+
+Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
+
 ## Cómo simula
 
 1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.

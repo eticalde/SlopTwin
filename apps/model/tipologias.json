@@ -1,0 +1,313 @@
+{
+  "nota": "Tasas y perfiles son supuestos de trabajo, por calibrar con las tablas de tasas del MTT. Los permisos marcados por_verificar los confirma el agente con Ley Chile.",
+  "criterios": {
+    "costo_social_max_pct": 5,
+    "saturacion_max": 0.85,
+    "tolerancia_sobre_tope": 0.01
+  },
+  "periodos": {
+    "PM-L": [
+      7,
+      9
+    ],
+    "PMd-L": [
+      13,
+      14
+    ],
+    "PT-L": [
+      18,
+      19
+    ]
+  },
+  "kpis": {
+    "costo_social": {
+      "nombre": "Costo social de la red",
+      "umbral": "máx. 5 % sobre la situación base",
+      "norma": "DS 30/2017 MTT, art. 3.6.11",
+      "simulable": true
+    },
+    "saturacion": {
+      "nombre": "Tramos sobre 85 % de saturación",
+      "umbral": "ninguno nuevo; los ya saturados suben máx. 1 punto",
+      "norma": "DS 30/2017 MTT, art. 3.6.11",
+      "simulable": true
+    },
+    "pct_local": {
+      "nombre": "Autos del proyecto por calles locales",
+      "umbral": "lo menor posible",
+      "norma": "Pregunta del track",
+      "simulable": true
+    },
+    "vel_buses": {
+      "nombre": "Velocidad en Independencia y Vespucio",
+      "umbral": "no bajar",
+      "norma": "DS 30/2017 MTT, art. 3.6.3",
+      "simulable": true
+    },
+    "emisiones": {
+      "nombre": "Emisiones de MP y NOx por el tránsito nuevo",
+      "umbral": "compensar en zona saturada",
+      "norma": "Plan de Prevención y Descontaminación de Santiago",
+      "simulable": false
+    },
+    "ruido": {
+      "nombre": "Ruido en las casas vecinas",
+      "umbral": "norma de emisión de ruido",
+      "norma": "DS 38/2011 MMA",
+      "simulable": false
+    },
+    "peatones": {
+      "nombre": "Seguridad de peatones en el acceso",
+      "umbral": "cruces y veredas según el IMIV",
+      "norma": "DS 30/2017 MTT",
+      "simulable": false
+    },
+    "ambulancias": {
+      "nombre": "Tiempo de llegada de ambulancias",
+      "umbral": "lo menor posible",
+      "norma": "Criterio del proyecto",
+      "simulable": false
+    }
+  },
+  "permisos_comunes": [
+    {
+      "nombre": "IMIV",
+      "organismo": "SEREMITT",
+      "norma": "Ley 20.958 y DS 30/2017 MTT",
+      "cuando": "Si el proyecto genera 20 o más autos por hora en su hora punta. La categoría sale de los viajes simulados.",
+      "estado": "verificado"
+    },
+    {
+      "nombre": "Permiso de edificación",
+      "organismo": "Dirección de Obras Municipales",
+      "norma": "DFL 458/1975, Ley General de Urbanismo y Construcciones, art. 116",
+      "cuando": "Toda construcción nueva en el área urbana.",
+      "estado": "por_verificar"
+    }
+  ],
+  "tipos": [
+    {
+      "id": "mall",
+      "nombre": "Mall o centro comercial",
+      "constructibilidad": 1.2,
+      "estacionamientos_por_100m2": 4,
+      "tasa_veh_h_100m2": 2.5,
+      "perfil": {
+        "10": 0.35,
+        "11": 0.5,
+        "12": 0.65,
+        "13": 0.75,
+        "14": 0.65,
+        "15": 0.6,
+        "16": 0.65,
+        "17": 0.8,
+        "18": 0.95,
+        "19": 1.0,
+        "20": 0.8,
+        "21": 0.5,
+        "22": 0.15
+      },
+      "periodos": [
+        "PMd-L",
+        "PT-L"
+      ],
+      "permisos": [
+        {
+          "nombre": "DIA o EIA en el SEIA",
+          "organismo": "Servicio de Evaluación Ambiental",
+          "norma": "Ley 19.300, art. 10 letra h, y DS 40/2012 MMA, art. 3 letra h (modificado por DS 17/2026)",
+          "cuando": "Santiago es zona saturada: entra si pasa los umbrales de superficie o estacionamientos del art. 3. Es EIA si genera algún efecto del art. 11 de la Ley 19.300; si no, DIA.",
+          "estado": "por_verificar"
+        }
+      ],
+      "kpis": [
+        "costo_social",
+        "saturacion",
+        "pct_local",
+        "vel_buses",
+        "emisiones",
+        "ruido",
+        "peatones"
+      ]
+    },
+    {
+      "id": "clinica",
+      "nombre": "Clínica u hospital",
+      "constructibilidad": 1.5,
+      "estacionamientos_por_100m2": 2,
+      "tasa_veh_h_100m2": 1.2,
+      "perfil": {
+        "7": 0.8,
+        "8": 1.0,
+        "9": 0.8,
+        "10": 0.7,
+        "11": 0.7,
+        "12": 0.6,
+        "13": 0.6,
+        "14": 0.7,
+        "15": 0.8,
+        "16": 0.7,
+        "17": 0.6,
+        "18": 0.6,
+        "19": 0.5,
+        "20": 0.4,
+        "21": 0.3
+      },
+      "periodos": [
+        "PM-L",
+        "PT-L"
+      ],
+      "permisos": [
+        {
+          "nombre": "Autorización sanitaria de funcionamiento",
+          "organismo": "SEREMI de Salud",
+          "norma": "Código Sanitario y reglamento de prestadores institucionales de salud",
+          "cuando": "Antes de abrir.",
+          "estado": "por_verificar"
+        },
+        {
+          "nombre": "DIA o EIA en el SEIA",
+          "organismo": "Servicio de Evaluación Ambiental",
+          "norma": "Ley 19.300, art. 10 letra h, y DS 40/2012 MMA, art. 3 letra h",
+          "cuando": "Si pasa los umbrales de equipamiento en zona saturada.",
+          "estado": "por_verificar"
+        }
+      ],
+      "kpis": [
+        "costo_social",
+        "saturacion",
+        "pct_local",
+        "vel_buses",
+        "ambulancias",
+        "ruido",
+        "peatones"
+      ]
+    },
+    {
+      "id": "jardin",
+      "nombre": "Jardín infantil",
+      "constructibilidad": 0.6,
+      "estacionamientos_por_100m2": 1,
+      "tasa_veh_h_100m2": 6,
+      "perfil": {
+        "8": 1.0,
+        "9": 0.3,
+        "12": 0.3,
+        "13": 0.3,
+        "17": 0.6,
+        "18": 0.8,
+        "19": 0.2
+      },
+      "cuota_entrada": 0.5,
+      "periodos": [
+        "PM-L",
+        "PT-L"
+      ],
+      "permisos": [
+        {
+          "nombre": "Autorización de funcionamiento",
+          "organismo": "Subsecretaría de Educación Parvularia",
+          "norma": "Ley 20.832",
+          "cuando": "Antes de recibir niños.",
+          "estado": "por_verificar"
+        }
+      ],
+      "kpis": [
+        "costo_social",
+        "saturacion",
+        "pct_local",
+        "peatones",
+        "ruido"
+      ]
+    },
+    {
+      "id": "colegio",
+      "nombre": "Colegio",
+      "constructibilidad": 0.8,
+      "estacionamientos_por_100m2": 1,
+      "tasa_veh_h_100m2": 3,
+      "perfil": {
+        "7": 1.0,
+        "8": 0.4,
+        "13": 0.3,
+        "14": 0.3,
+        "16": 0.6,
+        "17": 0.5
+      },
+      "cuota_entrada": 0.5,
+      "periodos": [
+        "PM-L",
+        "PT-L"
+      ],
+      "permisos": [
+        {
+          "nombre": "Reconocimiento oficial",
+          "organismo": "Ministerio de Educación",
+          "norma": "DFL 2/2009 Educación, Ley General de Educación",
+          "cuando": "Antes de empezar las clases.",
+          "estado": "por_verificar"
+        }
+      ],
+      "kpis": [
+        "costo_social",
+        "saturacion",
+        "pct_local",
+        "peatones",
+        "ruido"
+      ]
+    },
+    {
+      "id": "residencial",
+      "nombre": "Edificio de departamentos",
+      "constructibilidad": 3,
+      "estacionamientos_por_100m2": 1,
+      "tasa_veh_h_100m2": 0.6,
+      "perfil": {
+        "6": 0.4,
+        "7": 1.0,
+        "8": 0.8,
+        "9": 0.4,
+        "12": 0.3,
+        "13": 0.3,
+        "17": 0.5,
+        "18": 0.7,
+        "19": 0.9,
+        "20": 0.6,
+        "21": 0.3
+      },
+      "cuota_entrada": {
+        "6": 0.15,
+        "7": 0.15,
+        "8": 0.2,
+        "9": 0.3,
+        "12": 0.5,
+        "13": 0.5,
+        "17": 0.65,
+        "18": 0.7,
+        "19": 0.75,
+        "20": 0.75,
+        "21": 0.75
+      },
+      "periodos": [
+        "PM-L",
+        "PT-L"
+      ],
+      "permisos": [
+        {
+          "nombre": "DIA o EIA en el SEIA",
+          "organismo": "Servicio de Evaluación Ambiental",
+          "norma": "Ley 19.300, art. 10 letra h, y DS 40/2012 MMA, art. 3 letra h",
+          "cuando": "Si pasa el umbral de viviendas o de superficie para proyectos inmobiliarios en zona saturada.",
+          "estado": "por_verificar"
+        }
+      ],
+      "kpis": [
+        "costo_social",
+        "saturacion",
+        "pct_local",
+        "vel_buses",
+        "ruido"
+      ]
+    }
+  ]
+}

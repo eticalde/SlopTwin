@@ -4,8 +4,25 @@
     {
       "name": "front",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "apps/front", "--", "--port", "5180", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "apps/front",
+        "--",
+        "--port",
+        "5180",
+        "--strictPort"
+      ],
       "port": 5180
+    },
+    {
+      "name": "modelo",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "apps/model/servidor.py"
+      ],
+      "port": 8765
     }
   ]
 }

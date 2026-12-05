@@ -8,7 +8,12 @@ PERFIL_MALL = {10: 0.35, 11: 0.5, 12: 0.65, 13: 0.75, 14: 0.65, 15: 0.6, 16: 0.6
 DISTRIBUCION = {"externa": 0.7, "sur": 0.35, "oriente": 0.2, "poniente": 0.15, "norte": 0.3}
 
 
-def cuota_entrada(hora):
+def cuota_entrada(hora, cuota=None):
+    """Parte de los viajes de la hora que llegan al proyecto; el resto sale. `cuota` puede fijarla o darla por hora."""
+    if isinstance(cuota, (int, float)):
+        return cuota
+    if isinstance(cuota, dict):
+        return cuota.get(str(hora), 0.5)
     if hora < 15:
         return 0.6
     if hora < 20:
@@ -216,7 +221,7 @@ class Escenario:
             if total <= 0:
                 continue
             self.viajes_hora[hora] = round(total)
-            entrada = cuota_entrada(hora)
+            entrada = cuota_entrada(hora, generador.get("cuota_entrada"))
             extra = [0.0] * len(self.red.tramos)
             for _ in range(INCREMENTOS):
                 tiempos = self._tiempos(hora, extra)
