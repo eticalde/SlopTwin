@@ -27,6 +27,8 @@ Levanta `http://127.0.0.1:8765`; el front lo usa a través del proxy `/api` de V
 - `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs.
 - `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}}`: simula el proyecto en menos de un segundo. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
 
+- `POST /api/barrido` con el mismo cuerpo: simula seis tamaños (de 25 % a 150 % de la superficie) con las tres calles de acceso más cercanas, en paralelo, en menos de un segundo. Devuelve por combinación los autos en la punta, el peor costo social, los tramos sobre el tope y la parte por calles locales. Mantiene la proporción de estacionamientos.
+
 Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
 
 ## Cómo simula

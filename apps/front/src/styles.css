@@ -1063,3 +1063,161 @@ button {
     right: calc(340px + 2 * var(--gap));
   }
 }
+
+.results button.secondary {
+  margin-top: 6px;
+  padding: 6px 10px 5px;
+  border: 1px solid var(--tinta);
+  border-radius: 6px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.results button.secondary:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.sweep {
+  margin: 0;
+}
+
+.sweep figcaption {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.sweep .key {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 3px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.sweep-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-xs);
+}
+
+.sweep-plot {
+  position: relative;
+}
+
+.sweep svg {
+  display: block;
+  overflow: visible;
+}
+
+.sweep .grid {
+  stroke: var(--linea);
+  stroke-width: 1;
+}
+
+.sweep .tick,
+.sweep .limit-label {
+  font-size: 10px;
+  fill: var(--grafito);
+  font-variant-numeric: tabular-nums;
+}
+
+.sweep .limit {
+  stroke: var(--grafito);
+  stroke-width: 1;
+}
+
+.sweep .limit-label {
+  font-weight: 700;
+}
+
+.sweep .current {
+  stroke: var(--tinta);
+  stroke-width: 1;
+  opacity: 0.35;
+}
+
+.sweep .hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.sweep .hit:focus-visible {
+  outline: none;
+  stroke: var(--foco);
+  stroke-width: 2;
+}
+
+.sweep-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 200px;
+  padding: 7px 9px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: var(--papel);
+  box-shadow: 0 2px 8px rgba(28, 36, 48, 0.12);
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.sweep-tooltip strong {
+  font-size: var(--t-sm);
+}
+
+.sweep-tooltip small {
+  margin-top: 2px;
+  color: var(--grafito);
+}
+
+.sweep-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.sweep-table th,
+.sweep-table td {
+  padding: 4px 0;
+  border-top: 1px solid var(--linea);
+  text-align: right;
+}
+
+.sweep-table thead th {
+  border-top: 0;
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.sweep-table th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+
+.sweep-table thead th:first-child {
+  font-weight: 600;
+}
+
+.sweep-note {
+  margin: 6px 0 0;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+  line-height: 1.4;
+}

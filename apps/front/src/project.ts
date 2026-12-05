@@ -66,6 +66,27 @@ export interface ProjectResult {
   segundos: number;
 }
 
+export interface SweepPoint {
+  acceso: string;
+  superficie_m2: number;
+  viajes_auto_punta: number;
+  costo_social_max: number;
+  tramos_sobre_tope: number;
+  tramos_nuevos: number;
+  pct_local_max: number;
+  cumple: boolean;
+}
+
+export interface Sweep {
+  accesos: string[];
+  superficies: number[];
+  superficie_actual: number;
+  acceso_actual: string;
+  criterios: ScenarioIndex["criterios"];
+  puntos: SweepPoint[];
+  segundos: number;
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/${path}`, init);
   const body = await res.json().catch(() => null);
@@ -83,6 +104,15 @@ export async function loadCatalog(): Promise<Catalog | null> {
 
 export function simulateProject(request: ProjectRequest, signal?: AbortSignal): Promise<ProjectResult> {
   return api<ProjectResult>("proyecto", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+}
+
+export function sweepProject(request: ProjectRequest, signal?: AbortSignal): Promise<Sweep> {
+  return api<Sweep>("barrido", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),

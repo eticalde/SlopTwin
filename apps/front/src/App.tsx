@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { loadTwin, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
-import { loadCatalog, polygonArea, SHORT_LABEL, simulateProject, type Catalog, type Features, type ProjectResult } from "./project";
+import {
+  loadCatalog,
+  polygonArea,
+  SHORT_LABEL,
+  simulateProject,
+  sweepProject,
+  type Catalog,
+  type Features,
+  type ProjectResult,
+  type Sweep,
+} from "./project";
 import { applyOverlay, applyScenario, loadScenarioIndex, marksFor, NO_MARKS, type MapMarks, type ScenarioIndex } from "./scenarios";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
@@ -11,6 +21,7 @@ import { LayersPanel } from "./ui/LayersPanel";
 import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
 import { Measures, ScenarioPanel } from "./ui/ScenarioPanel";
+import { SweepChart } from "./ui/SweepChart";
 import { Legend } from "./ui/Legend";
 import { Timeline } from "./ui/Timeline";
 
@@ -42,6 +53,8 @@ export function App() {
   const [result, setResult] = useState<ProjectResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
+  const [sweep, setSweep] = useState<Sweep | null>(null);
+  const [sweeping, setSweeping] = useState(false);
 
   const scenario = index?.escenarios.find((s) => s.id === scenarioId) ?? null;
   const marks = useMemo<MapMarks>(() => {
@@ -109,6 +122,21 @@ export function App() {
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
   }, [requested, closed, polygon, tipo, features]);
+
+  useEffect(() => {
+    setSweep(null);
+  }, [polygon, tipo, features.estacionamientos]);
+
+  const runSweep = () => {
+    setSweeping(true);
+    setSimError(null);
+    sweepProject({ tipo, poligono: polygon, caracteristicas: features })
+      .then(setSweep)
+      .catch((err: Error) => setSimError(err.message))
+      .finally(() => setSweeping(false));
+  };
+  const pickCombination = (superficie: number, acceso: string) =>
+    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso }));
 
   const startDraw = () => {
     setSelection(null);
@@ -291,6 +319,21 @@ export function App() {
             supuestos={result.supuestos}
             loading={loading}
           >
+            <details className="results-section" open>
+              <summary>Cuánto proyecto cabe</summary>
+              {sweep ? (
+                <SweepChart sweep={sweep} current={result.caracteristicas.superficie_m2} onPick={pickCombination} />
+              ) : (
+                <>
+                  <p className="scenario-hint">
+                    Prueba seis tamaños con las tres calles de acceso más cercanas y mira con cuál cabe más proyecto.
+                  </p>
+                  <button type="button" className="secondary" disabled={sweeping} onClick={runSweep}>
+                    {sweeping ? "Probando combinaciones…" : "Probar tamaños y accesos"}
+                  </button>
+                </>
+              )}
+            </details>
             <Requirements result={result} />
           </ResultsPanel>
         )}
