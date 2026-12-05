@@ -1,13 +1,13 @@
 {
   "stops": [
-    { "stop_id": "PC1016", "name": "Parada 3 / (M) Tobalaba", "corridor": "Apoquindo hacia el poniente" },
-    { "stop_id": "PC74", "name": "Parada 6 / (M) Escuela Militar", "corridor": "Apoquindo y Vespucio" },
-    { "stop_id": "PC1090", "name": "Parada 11 / (M) Escuela Militar", "corridor": "Apoquindo y Vespucio" },
-    { "stop_id": "PC378", "name": "Parada 2 / (M) Manquehue", "corridor": "Apoquindo oriente" },
-    { "stop_id": "PC206", "name": "Parada 7 / (M) Los Leones", "corridor": "Providencia" },
-    { "stop_id": "PC203", "name": "Parada 3 / (M) Pedro de Valdivia", "corridor": "Providencia poniente" },
-    { "stop_id": "PC59", "name": "Av. Américo Vespucio / esq. Los Talaveras", "corridor": "Vespucio norte" },
-    { "stop_id": "PC75", "name": "Av. Américo Vespucio / esq. Av. Pdte. Errázuriz", "corridor": "Vespucio sur" },
-    { "stop_id": "PC1216", "name": "Tajamar / esq. Avenida Vitacura", "corridor": "Vitacura" }
+    { "stop_id": "PB1604", "name": "Parada 5 / (M) Conchalí", "corridor": "Independencia" },
+    { "stop_id": "PB279", "name": "Parada 8 / (M) Conchalí", "corridor": "Independencia" },
+    { "stop_id": "PB186", "name": "Av. Independencia / esq. H. de Iquique", "corridor": "Independencia sur" },
+    { "stop_id": "PB242", "name": "Parada 6 / (M) Los Libertadores", "corridor": "Independencia norte" },
+    { "stop_id": "PB511", "name": "Av. Américo Vespucio / esq. Av. El Guanaco", "corridor": "Américo Vespucio" },
+    { "stop_id": "PB506", "name": "Parada / Mall Plaza Norte", "corridor": "Américo Vespucio" },
+    { "stop_id": "PB843", "name": "Barón de Juras Reales / esq. Nueva 1", "corridor": "Barón de Juras Reales" },
+    { "stop_id": "PB937", "name": "Parada 2 / (M) Cardenal Caro", "corridor": "Cardenal José María Caro" },
+    { "stop_id": "PB2161", "name": "Av. Fermín Vivaceta / esq. Monterrey", "corridor": "Fermín Vivaceta" }
   ]
 }

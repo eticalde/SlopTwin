@@ -54,6 +54,6 @@ La velocidad es la diferencia de `distance_m` entre dos lecturas dividida por el
 
 ## Paraderos
 
-`stops.json` tiene los paraderos con más recorridos de cada corredor del área: Apoquindo, Providencia, Américo Vespucio y Vitacura. Cada lectura trae hasta dos buses por recorrido, que pueden estar hasta 12 km antes del paradero, así que un paradero cubre varios kilómetros de calle.
+`stops.json` tiene paraderos de **Conchalí**, los de más recorridos en cada corredor de la comuna: Independencia (en ambos sentidos frente a Metro Conchalí, más la esquina H. de Iquique hacia el sur y Metro Los Libertadores hacia el norte), Américo Vespucio, Barón de Juras Reales, Cardenal José María Caro y Fermín Vivaceta. Se eligieron con el GTFS, contando los recorridos de servicio laboral que paran en cada paradero dentro del límite de la comuna (`data/conchali_limite.geojson`, de OSM). Cada lectura trae hasta dos buses por recorrido, que pueden estar hasta 12 km antes del paradero, así que un paradero cubre varios kilómetros de calle.
 
-Ojo: el hackathon es sábado y domingo, así que lo que se mida estos días es tránsito de fin de semana. Algunos expresos (por ejemplo, C10e) no corren.
+Ojo: el hackathon es sábado y domingo, así que lo que se mida estos días es tránsito de fin de semana. Algunos servicios no corren el fin de semana; conviene repetir una ronda un día laboral.
