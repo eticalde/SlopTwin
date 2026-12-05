@@ -1,0 +1,33 @@
+TVeh,TipoVehiculo,TRec,TipoRecurso,PrecioSocial
+1,Veh.Liv.,1,Lubricante,7936
+1,Veh.Liv.,2,Repuestos,11316792
+1,Veh.Liv.,3,Mano de Obra,6036
+1,Veh.Liv.,4,Neumaticos,66048
+2,Taxi-Txc,1,Lubricante,7936
+2,Taxi-Txc,2,Repuestos,11316792
+2,Taxi-Txc,3,Mano de Obra,6036
+2,Taxi-Txc,4,Neumaticos,66048
+3,CamSim,1,Lubricante,4700
+3,CamSim,2,Repuestos,53373204
+3,CamSim,3,Mano de Obra,6036
+3,CamSim,4,Neumaticos,202604
+4,CamArt,1,Lubricante,4700
+4,CamArt,2,Repuestos,83507864
+4,CamArt,3,Mano de Obra,6036
+4,CamArt,4,Neumaticos,302910
+5,Taxibus,1,Lubricante,4700
+5,Taxibus,2,Repuestos,105273535
+5,Taxibus,3,Mano de Obra,6036
+5,Taxibus,4,Neumaticos,202604
+6,Buses,1,Lubricante,4700
+6,Buses,2,Repuestos,212111045
+6,Buses,3,Mano de Obra,6036
+6,Buses,4,Neumaticos,302910
+7,BusArt,1,Lubricante,4700
+7,BusArt,2,Repuestos,201827989
+7,BusArt,3,Mano de Obra,6036
+7,BusArt,4,Neumaticos,302910
+8,BusInt,1,Lubricante,4700
+8,BusInt,2,Repuestos,212111045
+8,BusInt,3,Mano de Obra,6036
+8,BusInt,4,Neumaticos,302910

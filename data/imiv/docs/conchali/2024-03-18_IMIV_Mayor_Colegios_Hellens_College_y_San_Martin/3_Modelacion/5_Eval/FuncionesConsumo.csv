@@ -1,0 +1,71 @@
+TVeh,TipoVehiculo,TRec,TipoRecurso,NumeroCoeficiente,Coeficiente
+1,Veh.Liv.,1,Lubricante,1,0.26
+1,Veh.Liv.,1,Lubricante,2,0.000211
+1,Veh.Liv.,2,Repuestos,1,0.0010302
+1,Veh.Liv.,2,Repuestos,2,0.0137
+1,Veh.Liv.,2,Repuestos,3,-0.0034
+1,Veh.Liv.,2,Repuestos,4,0.00007305
+1,Veh.Liv.,3,Mano de Obra,1,67.718
+1,Veh.Liv.,3,Mano de Obra,2,0.547
+1,Veh.Liv.,4,Neumaticos,1,0.204
+1,Veh.Liv.,4,Neumaticos,2,0.000548
+1,Veh.Liv.,4,Neumaticos,3,-0.2698
+2,Taxi-Txc,1,Lubricante,1,0.062
+2,Taxi-Txc,1,Lubricante,2,0.000211
+2,Taxi-Txc,2,Repuestos,1,0.000346
+2,Taxi-Txc,2,Repuestos,2,0.0137
+2,Taxi-Txc,2,Repuestos,3,-0.00116
+2,Taxi-Txc,2,Repuestos,4,0.00002454
+2,Taxi-Txc,3,Mano de Obra,1,107.884
+2,Taxi-Txc,3,Mano de Obra,2,0.547
+2,Taxi-Txc,4,Neumaticos,1,0.064
+2,Taxi-Txc,4,Neumaticos,2,0.000548
+2,Taxi-Txc,4,Neumaticos,3,0.1298
+3,CamSim,1,Lubricante,1,5.26
+3,CamSim,1,Lubricante,2,0.000211
+3,CamSim,2,Repuestos,1,0.00003888
+3,CamSim,2,Repuestos,2,0.00000976
+3,CamSim,3,Mano de Obra,1,250.865
+3,CamSim,3,Mano de Obra,2,0.519
+3,CamSim,4,Neumaticos,1,0.161
+3,CamSim,4,Neumaticos,2,0.000175
+4,CamArt,1,Lubricante,1,5.26
+4,CamArt,1,Lubricante,2,0.000211
+4,CamArt,2,Repuestos,1,0.00003888
+4,CamArt,2,Repuestos,2,0.00000976
+4,CamArt,3,Mano de Obra,1,250.865
+4,CamArt,3,Mano de Obra,2,0.519
+4,CamArt,4,Neumaticos,1,0.161
+4,CamArt,4,Neumaticos,2,0.000175
+5,Taxibus,1,Lubricante,1,3.66
+5,Taxibus,1,Lubricante,2,0.000211
+5,Taxibus,2,Repuestos,1,0.0000459
+5,Taxibus,2,Repuestos,2,0.0000115
+5,Taxibus,3,Mano de Obra,1,204.49
+5,Taxibus,3,Mano de Obra,2,0.519
+5,Taxibus,4,Neumaticos,1,0.195
+5,Taxibus,4,Neumaticos,2,0.000157
+6,Buses,1,Lubricante,1,5.26
+6,Buses,1,Lubricante,2,0.000211
+6,Buses,2,Repuestos,1,0.00003888
+6,Buses,2,Repuestos,2,0.00000976
+6,Buses,3,Mano de Obra,1,250.865
+6,Buses,3,Mano de Obra,2,0.519
+6,Buses,4,Neumaticos,1,0.161
+6,Buses,4,Neumaticos,2,0.000175
+7,BusArt,1,Lubricante,1,5.26
+7,BusArt,1,Lubricante,2,0.000211
+7,BusArt,2,Repuestos,1,0.00003888
+7,BusArt,2,Repuestos,2,0.00000976
+7,BusArt,3,Mano de Obra,1,250.865
+7,BusArt,3,Mano de Obra,2,0.519
+7,BusArt,4,Neumaticos,1,0.161
+7,BusArt,4,Neumaticos,2,0.000175
+8,BusInt,1,Lubricante,1,5.26
+8,BusInt,1,Lubricante,2,0.000211
+8,BusInt,2,Repuestos,1,0.00003888
+8,BusInt,2,Repuestos,2,0.00000976
+8,BusInt,3,Mano de Obra,1,250.865
+8,BusInt,3,Mano de Obra,2,0.519
+8,BusInt,4,Neumaticos,1,0.161
+8,BusInt,4,Neumaticos,2,0.000175
