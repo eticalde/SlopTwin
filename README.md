@@ -11,12 +11,15 @@ apps/
   front/     mapa en d3.js: velocidad por calle, autos y buses en el día
   croma/     recolector de buses en vivo (Croma) y cálculo de su velocidad
   model/     (por venir) simulación del tránsito y escenarios
+  agent/     (por venir) agentes que redactan el borrador del IMIV
 data/
   croma/     lecturas en vivo de buses desde Croma
   raw/       descargas pesadas (GTFS, OSM); no se versiona
 docs/
-  FUENTES.md     datos disponibles, en detalle
-  BRAINSTORM.md  ideas a partir de los datos
+  PROBLEMA_Y_MVP.md  problema de Patagónica en El Cortijo, solución, MVP y demo
+  IMIV.md            qué exige el IMIV y cómo lo arman los agentes
+  FUENTES.md         datos disponibles, en detalle
+  BRAINSTORM.md      ideas a partir de los datos
 ```
 
 Para agregar un servicio, crea `apps/<nombre>/` con un README que diga cómo correrlo y qué produce o consume. El contrato que espera el mapa está en [apps/front/README.md](apps/front/README.md#contrato-para-el-modelo).
