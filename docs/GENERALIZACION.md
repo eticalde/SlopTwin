@@ -38,7 +38,7 @@ Lo que es propio de cada tipo de proyecto vive en un catálogo (`apps/model/tipo
 
 | Paso | Estado |
 |---|---|
-| Dibujar el terreno | Funciona en la pestaña «Proyecto nuevo» del mapa |
+| Dibujar el terreno | Funciona en el mapa; es la única entrada de la herramienta |
 | Elegir el tipo y sus características | Funciona con cinco tipos; superficie y estacionamientos parten del terreno |
 | Ver qué le exigen | La lista sale del catálogo; todo dice «por verificar» salvo el IMIV, hasta que el agente lea la normativa |
 | Simular | En vivo, en menos de un segundo, con `apps/model/servidor.py` |

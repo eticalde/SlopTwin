@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Scenario, ScenarioIndex } from "../scenarios";
+import type { Criteria, Metrics } from "../scenarios";
 import { clock, formatClock } from "../sim/clock";
 
 export const PERIOD_LABEL: Record<string, string> = {
@@ -14,15 +14,13 @@ export const signed = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1,
 export const decimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 export const integer = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
 
-type Metricas = Scenario["metricas"];
-type Criterios = ScenarioIndex["criterios"];
 type Periodos = Record<string, [number, number]>;
 
 function goTo(h0: number) {
   clock.setTime((h0 + 0.5) * 3600);
 }
 
-export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: Periodos; criterios: Criterios; metricas: Metricas }) {
+export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: Periodos; criterios: Criteria; metricas: Metrics }) {
   const periods = Object.entries(periodos);
   const tope = Math.round(criterios.saturacion_max * 100);
   return (
@@ -94,7 +92,7 @@ function worst(periodos: Periodos, score: (name: string) => number) {
   return { name, label: (PERIOD_LABEL[name] ?? name).toLowerCase(), h0: periodos[name][0] };
 }
 
-function Criteria({ periodos, criterios, metricas: m }: { periodos: Periodos; criterios: Criterios; metricas: Metricas }) {
+function Criteria({ periodos, criterios, metricas: m }: { periodos: Periodos; criterios: Criteria; metricas: Metrics }) {
   const cost = worst(periodos, (n) => m.periodos[n].costo_social_delta_pct);
   const costValue = m.periodos[cost.name].costo_social_delta_pct;
   const costOk = costValue <= criterios.costo_social_max_pct;
@@ -151,8 +149,8 @@ function Criteria({ periodos, criterios, metricas: m }: { periodos: Periodos; cr
 interface Props {
   heading: string;
   periodos: Periodos;
-  criterios: Criterios;
-  metricas: Metricas;
+  criterios: Criteria;
+  metricas: Metrics;
   supuestos: string[];
   loading?: boolean;
   children?: ReactNode;

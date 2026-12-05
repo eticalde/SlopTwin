@@ -36,7 +36,7 @@ npm install
 npm run dev
 ```
 
-Para la pestaña «Proyecto nuevo», que dibuja un terreno y lo simula en vivo, levanta también el modelo en otra terminal:
+El mapa parte con el proyecto nuevo: dibujas un terreno y se simula en vivo. Para eso levanta también el modelo en otra terminal:
 
 ```bash
 python3 apps/model/servidor.py

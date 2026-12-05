@@ -1,4 +1,4 @@
-import type { Overlay, Scenario, ScenarioIndex } from "./scenarios";
+import type { Criteria, Metrics, Overlay } from "./scenarios";
 
 export const SHORT_LABEL: Record<string, string> = {
   mall: "Mall",
@@ -56,8 +56,8 @@ export interface ProjectResult {
   caracteristicas: Required<Features> & { estacionamientos_referencia: number };
   calles_cercanas: string[];
   periodos: Record<string, [number, number]>;
-  criterios: ScenarioIndex["criterios"];
-  metricas: Scenario["metricas"];
+  criterios: Criteria;
+  metricas: Metrics;
   accesos: { lon: number; lat: number }[];
   permisos: Permiso[];
   kpis: Kpi[];
@@ -82,7 +82,7 @@ export interface Sweep {
   superficies: number[];
   superficie_actual: number;
   acceso_actual: string;
-  criterios: ScenarioIndex["criterios"];
+  criterios: Criteria;
   puntos: SweepPoint[];
   segundos: number;
 }

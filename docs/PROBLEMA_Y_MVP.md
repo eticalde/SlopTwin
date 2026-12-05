@@ -99,7 +99,7 @@ Al lado del mapa quedan los indicadores, que son los del reglamento más la preg
 - La lista de lo que le van a exigir al proyecto, con la norma de cada exigencia, y los KPIs que el gemelo no simula marcados como «exigido, no simulado». *Hecho.*
 - La revisión del 5 % y del 85 % hecha por código. *Hecho.*
 - El modo de diferencias en el mapa y el panel de indicadores. *Hecho.*
-- Los escenarios de El Cortijo calculados de antemano: sin mall, acceso por calle local, acceso por la caletera y caletera con mitigación automática. *Hecho.*
+- Los escenarios de El Cortijo calculados de antemano: sin mall, acceso por calle local, acceso por la caletera y caletera con mitigación automática. *Hecho, pero ya no se muestran en el mapa:* la UI deja solo el proyecto nuevo, y El Cortijo se muestra dibujándolo. Quedan como base para la mitigación automática.
 - El agente que verifica los permisos leyendo la normativa de `data/normativa/` y cita el artículo. *Por hacer.*
 - El barrido: probar cientos de combinaciones de características y mostrar cuáles cumplen y qué cuesta cada una. *Por hacer.*
 - Los seis agentes del IMIV en `apps/agent`, con su panel en el front, y el borrador del IMIV en Markdown y PDF. *Por hacer.*
@@ -154,7 +154,7 @@ El detalle de los campos está en [IMIV.md](IMIV.md#cómo-se-conecta-con-el-rest
 
 ## 5. Plan hasta el domingo 13:00
 
-**Hecho al sábado 5, 21:00:** modelo rápido con indicadores del IMIV, escenarios de El Cortijo, selector de escenarios con modo de diferencias, dibujo del terreno con simulación en vivo, catálogo de tipos, normativa descargada y catálogo de IMIV aprobados.
+**Hecho al sábado 5, 21:00:** modelo rápido con indicadores del IMIV, escenarios de El Cortijo, modo de diferencias, dibujo del terreno con simulación en vivo, catálogo de tipos, normativa descargada y catálogo de IMIV aprobados.
 
 | Orden | Qué | Para qué |
 |---|---|---|

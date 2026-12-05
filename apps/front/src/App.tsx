@@ -12,7 +12,7 @@ import {
   type ProjectResult,
   type Sweep,
 } from "./project";
-import { applyOverlay, applyScenario, loadScenarioIndex, marksFor, NO_MARKS, type MapMarks, type ScenarioIndex } from "./scenarios";
+import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
@@ -21,7 +21,6 @@ import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
-import { Measures, ScenarioPanel } from "./ui/ScenarioPanel";
 import { SweepChart } from "./ui/SweepChart";
 import { Legend } from "./ui/Legend";
 import { Timeline } from "./ui/Timeline";
@@ -43,11 +42,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState(DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
-  const [index, setIndex] = useState<ScenarioIndex | null>(null);
-  const [scenarioId, setScenarioId] = useState("base");
   const [diff, setDiff] = useState(false);
   const [version, setVersion] = useState(0);
-  const [mode, setMode] = useState<"cortijo" | "nuevo">("cortijo");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [polygon, setPolygon] = useState<[number, number][]>([]);
   const [drawing, setDrawing] = useState(false);
@@ -62,10 +58,8 @@ export function App() {
   const [sweeping, setSweeping] = useState(false);
 
   const isHome = areaId === HOME_AREA;
-  const scenario = index?.escenarios.find((s) => s.id === scenarioId) ?? null;
   const marks = useMemo<MapMarks>(() => {
     if (!isHome) return NO_MARKS;
-    if (mode === "cortijo") return marksFor(index, scenario);
     const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
     return {
       ...NO_MARKS,
@@ -75,33 +69,15 @@ export function App() {
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
       accesos: result ? result.accesos.map(at) : [],
     };
-  }, [isHome, mode, index, scenario, polygon, drawing, result]);
-  const focus = useMemo(
-    () =>
-      isHome && mode === "cortijo" && index && scenario?.archivo
-        ? { lon: index.sitio.lon, lat: index.sitio.lat, zoom: 15.6, key: "sitio" }
-        : null,
-    [isHome, mode, index, scenario],
-  );
+  }, [isHome, polygon, drawing, result]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
-  const hasResults = isHome && (mode === "cortijo" ? Boolean(index && scenario?.archivo) : Boolean(result));
+  const hasResults = isHome && Boolean(result);
 
   useEffect(() => {
     if (!data || !isHome) return;
-    let cancelled = false;
-    const run =
-      mode === "nuevo"
-        ? Promise.resolve(applyOverlay(data, result?.overlay ?? null))
-        : applyScenario(data, scenario?.archivo ? scenario : null);
-    run
-      .then(() => {
-        if (!cancelled) setVersion((v) => v + 1);
-      })
-      .catch((err: Error) => setError(err.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [data, isHome, mode, scenario, result]);
+    applyOverlay(data, result?.overlay ?? null);
+    setVersion((v) => v + 1);
+  }, [data, isHome, result]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -180,22 +156,6 @@ export function App() {
     setRequested(true);
     setDiff(true);
   };
-  const switchMode = (next: "cortijo" | "nuevo") => {
-    setMode(next);
-    setSelection(null);
-    if (next === "nuevo") setDiff(Boolean(result));
-    else {
-      setDrawing(false);
-      setDiff(Boolean(scenario?.archivo) && diff);
-    }
-  };
-
-  const selectScenario = (id: string) => {
-    setScenarioId(id);
-    const next = index?.escenarios.find((s) => s.id === id);
-    if (!next?.archivo) setDiff(false);
-  };
-
   const switchArea = (id: string) => {
     const area = areas.find((a) => a.id === id);
     if (!area) return;
@@ -211,9 +171,8 @@ export function App() {
   useEffect(() => {
     loadCatalog().then(setCatalog);
     loadAreas().then(setAreas);
-    Promise.all([loadTwin(), loadScenarioIndex()])
-      .then(([twin, scenarios]) => {
-        setIndex(scenarios);
+    loadTwin()
+      .then((twin) => {
         setData(twin);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) clock.play();
       })
@@ -274,7 +233,6 @@ export function App() {
         mode={diff ? "diff" : "speed"}
         marks={marks}
         version={version}
-        focus={focus}
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
@@ -290,19 +248,6 @@ export function App() {
           {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </header>
         {isHome && (
-        <div className="mode-tabs panel" role="tablist" aria-label="Qué analizar">
-          <button type="button" role="tab" aria-selected={mode === "cortijo"} onClick={() => switchMode("cortijo")}>
-            El Cortijo
-          </button>
-          <button type="button" role="tab" aria-selected={mode === "nuevo"} onClick={() => switchMode("nuevo")}>
-            Proyecto nuevo
-          </button>
-        </div>
-        )}
-        {isHome && mode === "cortijo" && index && (
-          <ScenarioPanel index={index} selectedId={scenarioId} onSelect={selectScenario} diff={diff} onDiff={setDiff} />
-        )}
-        {isHome && mode === "nuevo" && (
           <ProjectPanel
             catalog={catalog}
             points={polygon.length}
@@ -327,18 +272,7 @@ export function App() {
         <LayersPanel layers={layers} onChange={setLayers} zoomHint transitSource={data.meta.sources.transit} />
       </div>
       <div className="overlay overlay-right">
-        {isHome && mode === "cortijo" && index && scenario?.archivo && (
-          <ResultsPanel
-            heading={scenario.nombre}
-            periodos={index.periodos}
-            criterios={index.criterios}
-            metricas={scenario.metricas}
-            supuestos={index.supuestos}
-          >
-            <Measures scenario={scenario} />
-          </ResultsPanel>
-        )}
-        {isHome && mode === "nuevo" && result && (
+        {isHome && result && (
           <ResultsPanel
             heading={`${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²`}
             periodos={result.periodos}
@@ -370,11 +304,11 @@ export function App() {
           selection={selection}
           onClose={() => setSelection(null)}
           compact={hasResults}
-          compareLabel={mode === "cortijo" ? "Sin mall" : "Sin proyecto"}
+          compareLabel="Sin proyecto"
         />
       </div>
       <div className="overlay overlay-bottom">
-        <Legend diff={diff} diffLabel={mode === "cortijo" ? "el mall" : "el proyecto"} />
+        <Legend diff={diff} diffLabel="el proyecto" />
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
       </div>
     </main>
