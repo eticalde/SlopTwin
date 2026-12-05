@@ -10,11 +10,13 @@ interface Props {
   data: TwinData;
   selection: Selection;
   onClose: () => void;
+  compact?: boolean;
+  compareLabel?: string;
 }
 
 const NEAR_STOP_M = 25;
 
-export function Inspector({ data, selection, onClose }: Props) {
+export function Inspector({ data, selection, onClose, compact = false, compareLabel = "Sin proyecto" }: Props) {
   const { t } = useClock();
   const binS = data.meta.bin_s;
   const bin = Math.floor(t / binS);
@@ -41,6 +43,7 @@ export function Inspector({ data, selection, onClose }: Props) {
   }, [stop, data]);
 
   if (!segment && !stop) {
+    if (compact) return null;
     return (
       <aside className="inspector panel inspector-empty" aria-live="polite">
         <p>Haz clic en una calle para ver cómo cambia su velocidad durante el día, o en un paradero para ver qué buses pasan.</p>
@@ -52,6 +55,9 @@ export function Inspector({ data, selection, onClose }: Props) {
     const ratios = segment.speed.map((s) => s / segment.vf);
     const worst = segment.speed.reduce((best, s, i) => (s < segment.speed[best] ? i : best), 0);
     const speedNow = segment.speed[bin];
+    const changed = segment.speed !== segment.baseSpeed;
+    const baseNow = segment.baseSpeed[bin];
+    const added = segment.added?.[bin] ?? 0;
     return (
       <aside className="inspector panel" aria-live="polite">
         <header>
@@ -70,6 +76,11 @@ export function Inspector({ data, selection, onClose }: Props) {
             <dd>
               {speedNow.toFixed(0)} <small>km/h</small>
             </dd>
+            {changed && Math.round(baseNow) !== Math.round(speedNow) && (
+              <dd className="stats-compare">
+                {compareLabel}: {baseNow.toFixed(0)} km/h
+              </dd>
+            )}
           </div>
           <div>
             <dt>Flujo</dt>
@@ -77,6 +88,14 @@ export function Inspector({ data, selection, onClose }: Props) {
               {number.format(segment.flow[bin])} <small>veh/h</small>
             </dd>
           </div>
+          {changed && added > 0 && (
+            <div>
+              <dt>Autos del proyecto</dt>
+              <dd>
+                {number.format(added)} <small>veh/h</small>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Flujo libre</dt>
             <dd>

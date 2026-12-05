@@ -1,5 +1,5 @@
 import type { Catalog, Features, ProjectResult } from "../project";
-import { integer, MetricsTable } from "./ScenarioPanel";
+import { integer } from "./ResultsPanel";
 
 interface Props {
   catalog: Catalog | null;
@@ -90,11 +90,12 @@ function Terrain({ points, areaM2, drawing, closed, onStartDraw, onCloseDraw, on
   );
 }
 
-function Requirements({ result }: { result: ProjectResult }) {
+export function Requirements({ result }: { result: ProjectResult }) {
   const notSimulated = result.kpis.filter((k) => !k.simulable);
   return (
     <>
-      <h3>Qué te van a exigir</h3>
+      <details className="results-section" open>
+        <summary>Qué te van a exigir</summary>
       <ul className="requirements">
         {result.permisos.map((p) => (
           <li key={p.nombre}>
@@ -109,9 +110,10 @@ function Requirements({ result }: { result: ProjectResult }) {
           </li>
         ))}
       </ul>
+      </details>
       {notSimulated.length > 0 && (
-        <>
-          <h3>Exigidos, no simulados</h3>
+        <details className="results-section">
+          <summary>Exigidos que el gemelo no simula ({notSimulated.length})</summary>
           <ul className="requirements">
             {notSimulated.map((k) => (
               <li key={k.id}>
@@ -121,7 +123,7 @@ function Requirements({ result }: { result: ProjectResult }) {
               </li>
             ))}
           </ul>
-        </>
+        </details>
       )}
     </>
   );
@@ -203,27 +205,10 @@ export function ProjectPanel(props: Props) {
         </p>
       )}
       {result && (
-        <div className="scenario-metrics" aria-busy={loading}>
-          <label className="diff-toggle">
-            <input type="checkbox" checked={diff} onChange={(e) => onDiff(e.target.checked)} />
-            Ver la diferencia con la situación sin proyecto
-          </label>
-          <p className="scenario-headline">
-            {integer.format(result.metricas.viajes_auto_punta)} autos por hora en la punta:{" "}
-            {result.metricas.viajes_auto_punta >= 20 ? `IMIV ${result.metricas.categoria_imiv}` : "no requiere IMIV"}
-            {loading && <span className="updating"> (actualizando…)</span>}
-          </p>
-          <MetricsTable periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
-          <Requirements result={result} />
-          <details className="scenario-assumptions">
-            <summary>Supuestos</summary>
-            <ul>
-              {result.supuestos.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-          </details>
-        </div>
+        <label className="diff-toggle">
+          <input type="checkbox" checked={diff} onChange={(e) => onDiff(e.target.checked)} />
+          Ver la diferencia con la situación sin proyecto
+        </label>
       )}
     </section>
   );

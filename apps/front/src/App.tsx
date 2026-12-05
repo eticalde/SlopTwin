@@ -8,8 +8,9 @@ import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
-import { ProjectPanel } from "./ui/ProjectPanel";
-import { ScenarioPanel } from "./ui/ScenarioPanel";
+import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
+import { integer, ResultsPanel } from "./ui/ResultsPanel";
+import { Measures, ScenarioPanel } from "./ui/ScenarioPanel";
 import { Legend } from "./ui/Legend";
 import { Timeline } from "./ui/Timeline";
 
@@ -63,6 +64,7 @@ export function App() {
     [mode, index, scenario],
   );
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
+  const hasResults = mode === "cortijo" ? Boolean(index && scenario?.archivo) : Boolean(result);
 
   useEffect(() => {
     if (!data) return;
@@ -214,7 +216,7 @@ export function App() {
   }
 
   return (
-    <main className="app">
+    <main className={hasResults ? "app has-results" : "app"}>
       <MapCanvas
         data={data}
         layers={layers}
@@ -269,7 +271,36 @@ export function App() {
         <LayersPanel layers={layers} onChange={setLayers} zoomHint />
       </div>
       <div className="overlay overlay-right">
-        <Inspector data={data} selection={selection} onClose={() => setSelection(null)} />
+        {mode === "cortijo" && index && scenario?.archivo && (
+          <ResultsPanel
+            heading={scenario.nombre}
+            periodos={index.periodos}
+            criterios={index.criterios}
+            metricas={scenario.metricas}
+            supuestos={index.supuestos}
+          >
+            <Measures scenario={scenario} />
+          </ResultsPanel>
+        )}
+        {mode === "nuevo" && result && (
+          <ResultsPanel
+            heading={`${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²`}
+            periodos={result.periodos}
+            criterios={result.criterios}
+            metricas={result.metricas}
+            supuestos={result.supuestos}
+            loading={loading}
+          >
+            <Requirements result={result} />
+          </ResultsPanel>
+        )}
+        <Inspector
+          data={data}
+          selection={selection}
+          onClose={() => setSelection(null)}
+          compact={hasResults}
+          compareLabel={mode === "cortijo" ? "Sin mall" : "Sin proyecto"}
+        />
       </div>
       <div className="overlay overlay-bottom">
         <Legend diff={diff} diffLabel={mode === "cortijo" ? "el mall" : "el proyecto"} />
