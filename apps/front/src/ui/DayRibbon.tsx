@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState } from "react";
+import { scaleLinear } from "d3";
+import { formatClock } from "../sim/clock";
+import { DAY_S } from "../sim/stream";
+import { ratioColor } from "../scale";
+
+interface Props {
+  values: number[];
+  t: number;
+  height: number;
+  axis?: boolean;
+  onScrub?: (t: number) => void;
+  label: string;
+}
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+
+export function DayRibbon({ values, t, height, axis = false, onScrub, label }: Props) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const x = scaleLinear().domain([0, DAY_S]).range([0, width]);
+  const binW = width / values.length;
+  const axisH = axis ? 16 : 0;
+
+  const scrubAt = (clientX: number, target: Element) => {
+    if (!onScrub) return;
+    const rect = target.getBoundingClientRect();
+    onScrub(Math.round(x.invert(Math.min(Math.max(clientX - rect.left, 0), width - 0.5)) / 60) * 60);
+  };
+
+  return (
+    <div className="ribbon" ref={ref}>
+      {width > 0 && (
+        <svg
+          width={width}
+          height={height + axisH}
+          role={onScrub ? "slider" : "img"}
+          aria-label={label}
+          aria-valuemin={onScrub ? 0 : undefined}
+          aria-valuemax={onScrub ? DAY_S : undefined}
+          aria-valuenow={onScrub ? Math.round(t) : undefined}
+          aria-valuetext={onScrub ? formatClock(t) : undefined}
+          tabIndex={onScrub ? 0 : undefined}
+          onKeyDown={(event) => {
+            if (!onScrub) return;
+            if (event.key === "ArrowRight") onScrub(t + 900);
+            else if (event.key === "ArrowLeft") onScrub(t - 900);
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onPointerDown={(event) => {
+            if (!onScrub) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            scrubAt(event.clientX, event.currentTarget);
+          }}
+          onPointerMove={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) scrubAt(event.clientX, event.currentTarget);
+          }}
+          style={{ cursor: onScrub ? "ew-resize" : undefined, touchAction: "none" }}
+        >
+          {values.map((v, i) => (
+            <rect key={i} x={i * binW} y={0} width={binW + 0.5} height={height} fill={ratioColor(v)} />
+          ))}
+          {axis &&
+            HOURS.map((h) => (
+              <g key={h} transform={`translate(${Math.min(Math.max(x(h * 3600), 0.5), width - 0.5)},0)`}>
+                <line y1={height} y2={height + 4} className="ribbon-tick" />
+                <text
+                  y={height + 14}
+                  textAnchor={h === 0 ? "start" : h === 24 ? "end" : "middle"}
+                  className="ribbon-hour"
+                >
+                  {h === 24 ? "24 h" : `${h}`}
+                </text>
+              </g>
+            ))}
+          <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
+            <line y1={-2} y2={height + 2} />
+            {onScrub && <rect x={-5} y={height / 2 - 7} width={10} height={14} rx={3} />}
+          </g>
+        </svg>
+      )}
+    </div>
+  );
+}

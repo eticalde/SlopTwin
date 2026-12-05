@@ -1,0 +1,29 @@
+# SlopTwin
+
+Gemelo digital del tránsito de Santiago para el Hack Infra Futuro 2026, track «Digital Twins para la movilidad urbana»: ¿cómo reducir la congestión sin mover el taco a otra calle?
+
+## Estructura
+
+Cada servicio vive en su propia carpeta dentro de `apps/`, con su propio README y sus dependencias. Se comunican por archivos o APIs con formato documentado, no por código compartido.
+
+```
+apps/
+  front/     mapa en d3.js: velocidad por calle, autos y buses en el día
+  model/     (por venir) simulación del tránsito y escenarios
+data/
+  croma/     lecturas en vivo de buses desde Croma
+  raw/       descargas pesadas (GTFS, OSM); no se versiona
+docs/
+  FUENTES.md     datos disponibles, en detalle
+  BRAINSTORM.md  ideas a partir de los datos
+```
+
+Para agregar un servicio, crea `apps/<nombre>/` con un README que diga cómo correrlo y qué produce o consume. El contrato que espera el mapa está en [apps/front/README.md](apps/front/README.md#contrato-para-el-modelo).
+
+## Partir rápido
+
+```bash
+cd apps/front
+npm install
+npm run dev
+```

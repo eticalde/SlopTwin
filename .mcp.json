@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "croma": {
+      "type": "http",
+      "url": "https://api.croma.run/mcp"
+    }
+  }
+}

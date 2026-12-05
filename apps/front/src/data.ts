@@ -1,0 +1,172 @@
+import { type Line, lineFromLonLat, lonToU, latToV, metersPerUnit, offsetLine } from "./geo";
+import { makeStream, type Stream } from "./sim/stream";
+
+export const LANE_M = 3.3;
+
+export interface Meta {
+  bbox: [number, number, number, number];
+  center: [number, number];
+  bins: number;
+  bin_s: number;
+  generated_at: string;
+  synthetic_traffic: boolean;
+  sources: Record<string, string>;
+  profile: { ratio: number[]; speed: number[] };
+}
+
+interface RawSegment {
+  id: string;
+  osm_id: number;
+  name: string;
+  cls: string;
+  dir: "fwd" | "bwd";
+  oneway: boolean;
+  lanes: number;
+  vf: number;
+  coords: number[];
+  speed: number[];
+  flow: number[];
+}
+
+interface RawBusRoute {
+  id: string;
+  route: string;
+  headsign: string;
+  color: string;
+  coords: number[];
+  bph: number[];
+}
+
+export interface Stop {
+  id: string;
+  code: string;
+  name: string;
+  kind: "bus" | "metro";
+  lon: number;
+  lat: number;
+  u: number;
+  v: number;
+}
+
+interface RawBase {
+  buildings: number[][];
+  levels: number[];
+  green: number[][];
+  water: number[][];
+  waterways: number[][];
+  paths: { kind: string; coords: number[] }[];
+}
+
+export interface Segment extends Omit<RawSegment, "coords"> {
+  center: Line;
+  band: Line;
+  bandWidth: number;
+  laneLines: Line[];
+  stream: Stream;
+  phase: number;
+}
+
+export interface BusRoute extends Omit<RawBusRoute, "coords"> {
+  line: Line;
+  stream: Stream;
+  phase: number;
+}
+
+export interface Base {
+  buildings: Line[];
+  levels: number[];
+  green: Line[];
+  water: Line[];
+  waterways: Line[];
+  paths: { kind: string; line: Line }[];
+}
+
+export interface TwinData {
+  meta: Meta;
+  mpu: number;
+  segments: Segment[];
+  buses: BusRoute[];
+  stops: Stop[];
+  base: Base;
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`);
+  if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status})`);
+  return res.json() as Promise<T>;
+}
+
+function hashPhase(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+function busSpeedKmh(ratio: number): number {
+  return 26 * (0.3 + 0.7 * ratio);
+}
+
+export async function loadTwin(): Promise<TwinData> {
+  const [meta, network, buses, stops, base] = await Promise.all([
+    getJson<Meta>("meta.json"),
+    getJson<{ bin_s: number; segments: RawSegment[] }>("network.json"),
+    getJson<{ bin_s: number; routes: RawBusRoute[] }>("buses.json"),
+    getJson<{ stops: Omit<Stop, "u" | "v">[] }>("stops.json"),
+    getJson<RawBase>("base.json"),
+  ]);
+  const mpu = metersPerUnit(meta.center[1]);
+
+  const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
+    const center = lineFromLonLat(coords, mpu);
+    const bandWidth = raw.lanes * LANE_M;
+    const bandOffset = raw.oneway ? 0 : bandWidth / 2 + 0.3;
+    const band = offsetLine(center, bandOffset, mpu);
+    const laneLines = Array.from({ length: raw.lanes }, (_, i) => {
+      const offset = raw.oneway
+        ? (i - (raw.lanes - 1) / 2) * LANE_M
+        : 0.3 + (i + 0.5) * LANE_M;
+      return offsetLine(center, offset, mpu);
+    });
+    return {
+      ...raw,
+      center,
+      band,
+      bandWidth,
+      laneLines,
+      stream: makeStream(raw.speed, raw.flow, network.bin_s),
+      phase: hashPhase(raw.id),
+    };
+  });
+
+  const busSpeeds = meta.profile.ratio.map(busSpeedKmh);
+  const busRoutes: BusRoute[] = buses.routes.map(({ coords, ...raw }) => {
+    const line = offsetLine(lineFromLonLat(coords, mpu), 4.5, mpu);
+    return {
+      ...raw,
+      line,
+      stream: makeStream(busSpeeds, raw.bph, buses.bin_s),
+      phase: hashPhase(raw.id),
+    };
+  });
+
+  const toLines = (list: number[][]) => list.map((c) => lineFromLonLat(c, mpu));
+
+  return {
+    meta,
+    mpu,
+    segments,
+    buses: busRoutes,
+    stops: stops.stops.map((s) => ({ ...s, u: lonToU(s.lon), v: latToV(s.lat) })),
+    base: {
+      buildings: toLines(base.buildings),
+      levels: base.levels,
+      green: toLines(base.green),
+      water: toLines(base.water),
+      waterways: toLines(base.waterways),
+      paths: base.paths.map((p) => ({ kind: p.kind, line: lineFromLonLat(p.coords, mpu) })),
+    },
+  };
+}
