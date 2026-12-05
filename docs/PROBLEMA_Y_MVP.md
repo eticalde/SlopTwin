@@ -1,6 +1,6 @@
 # El Cortijo: planificar la apertura del mall sin trasladarle el taco a Conchalí
 
-Definición del problema, solución, MVP y guion de la demo, enfocados en quien financia el track: **Grupo Patagónica**. El contexto del grupo está en [Grupo_Patagonica_digital_twins_movilidad.md](Grupo_Patagonica_digital_twins_movilidad.md). El reglamento del IMIV y el diseño de los agentes están en [IMIV.md](IMIV.md).
+Definición del problema, solución, MVP y guion de la demo, enfocados en quien financia el track: **Grupo Patagónica**. El contexto del grupo está en [Grupo_Patagonica_digital_twins_movilidad.md](Grupo_Patagonica_digital_twins_movilidad.md). El reglamento del IMIV y el diseño de los agentes están en [IMIV.md](IMIV.md). Cómo esto se vuelve una herramienta para otros problemas está en [GENERALIZACION.md](GENERALIZACION.md).
 
 ## 1. El problema
 
