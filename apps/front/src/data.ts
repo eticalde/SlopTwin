@@ -60,6 +60,10 @@ interface RawBase {
 }
 
 export interface Segment extends Omit<RawSegment, "coords"> {
+  baseSpeed: number[];
+  baseFlow: number[];
+  baseStream: Stream;
+  added: number[] | null;
   center: Line;
   band: Line;
   bandWidth: number;
@@ -93,7 +97,7 @@ export interface TwinData {
   base: Base;
 }
 
-async function getJson<T>(path: string): Promise<T> {
+export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/${path}`);
   if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status})`);
   return res.json() as Promise<T>;
@@ -133,13 +137,18 @@ export async function loadTwin(): Promise<TwinData> {
         : 0.3 + (i + 0.5) * LANE_M;
       return offsetLine(center, offset, mpu);
     });
+    const stream = makeStream(raw.speed, raw.flow, network.bin_s);
     return {
       ...raw,
+      baseSpeed: raw.speed,
+      baseFlow: raw.flow,
+      baseStream: stream,
+      added: null,
       center,
       band,
       bandWidth,
       laneLines,
-      stream: makeStream(raw.speed, raw.flow, network.bin_s),
+      stream,
       phase: hashPhase(raw.id),
     };
   });

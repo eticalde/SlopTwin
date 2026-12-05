@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { select, zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3";
 import type { TwinData } from "../data";
+import type { MapMarks } from "../scenarios";
 import { distanceToLine, latToV, lonToU, scaleFromZoom, zoomFromScale } from "../geo";
 import { clock } from "../sim/clock";
 import { CLASS_RANK } from "../scale";
@@ -10,6 +11,7 @@ import {
   drawStreets,
   drawVehicles,
   type LayerVisibility,
+  type StreetMode,
   type View,
   zoomOf,
 } from "./render";
@@ -21,6 +23,10 @@ interface Props {
   layers: LayerVisibility;
   selection: Selection;
   onSelect: (selection: Selection) => void;
+  mode?: StreetMode;
+  marks?: MapMarks;
+  version?: number;
+  focus?: { lon: number; lat: number; zoom: number; key: string } | null;
 }
 
 const INITIAL_ZOOM = 16.4;
@@ -63,7 +69,7 @@ function pick(data: TwinData, view: View, x: number, y: number): Selection {
   return best ? { kind: "segment", id: best } : null;
 }
 
-export function MapCanvas({ data, layers, selection, onSelect }: Props) {
+export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", marks, version = 0, focus = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
     base: null,
@@ -76,8 +82,8 @@ export function MapCanvas({ data, layers, selection, onSelect }: Props) {
   const frame = useRef(0);
   const binRef = useRef(-1);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
-  const propsRef = useRef({ layers, selection });
-  propsRef.current = { layers, selection };
+  const propsRef = useRef({ layers, selection, mode, marks });
+  propsRef.current = { layers, selection, mode, marks };
   const [zoomLevel, setZoomLevel] = useState(INITIAL_ZOOM);
 
   const scheduleRef = useRef<(names: CanvasName[]) => void>(() => {});
@@ -100,18 +106,18 @@ export function MapCanvas({ data, layers, selection, onSelect }: Props) {
       frame.current = 0;
       const view = viewRef.current;
       const ctx = contexts();
-      const { layers: lv, selection: sel } = propsRef.current;
+      const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks } = propsRef.current;
       const dpr = window.devicePixelRatio || 1;
       for (const name of dirty.current) ctx[name].setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = clock.get().t;
       const bin = Math.floor(t / binS);
       if (dirty.current.has("base")) drawBase(ctx.base, view, data, lv);
       if (dirty.current.has("streets")) {
-        if (lv.speed) drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null);
+        if (lv.speed) drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null, streetMode);
         else ctx.streets.clearRect(0, 0, view.w, view.h);
       }
       if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
-      if (dirty.current.has("labels")) drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null);
+      if (dirty.current.has("labels")) drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks);
       dirty.current.clear();
     };
 
@@ -192,7 +198,23 @@ export function MapCanvas({ data, layers, selection, onSelect }: Props) {
 
   useEffect(() => {
     scheduleRef.current(CANVASES);
-  }, [layers, selection]);
+  }, [layers, selection, mode, marks, version]);
+
+  const focusKey = focus?.key;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !zoomRef.current || !focus) return;
+    const k = scaleFromZoom(focus.zoom);
+    const view = viewRef.current;
+    select(container)
+      .transition()
+      .duration(700)
+      .call(
+        zoomRef.current.transform,
+        zoomIdentity.translate(view.w / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k),
+      );
+    // Solo se mueve cuando cambia el destino, no en cada render.
+  }, [focusKey]);
 
   const zoomBy = (factor: number) => {
     const container = containerRef.current;

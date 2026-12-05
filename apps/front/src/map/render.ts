@@ -2,7 +2,8 @@ import { interpolateLab, scaleLinear } from "d3";
 import { type Line, latToV, lonToU, pointAt, type PointOnLine } from "../geo";
 import type { Segment, TwinData } from "../data";
 import { forEachVehicle } from "../sim/stream";
-import { CLASS_RANK, COLORS, ratioColor } from "../scale";
+import type { MapMarks } from "../scenarios";
+import { CLASS_RANK, COLORS, diffColor, ratioColor } from "../scale";
 
 export interface View {
   tx: number;
@@ -151,12 +152,20 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
 
 const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
 
+export type StreetMode = "speed" | "diff";
+
+function streetColor(seg: TwinData["segments"][number], bin: number, mode: StreetMode): string {
+  if (mode === "diff") return diffColor(seg.speed[bin] - seg.baseSpeed[bin]);
+  return ratioColor(seg.speed[bin] / seg.vf);
+}
+
 export function drawStreets(
   ctx: CanvasRenderingContext2D,
   view: View,
   data: TwinData,
   bin: number,
   selectedId: string | null,
+  mode: StreetMode = "speed",
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
@@ -176,8 +185,9 @@ export function drawStreets(
     const rank = CLASS_RANK[seg.cls] ?? 1;
     const line = high ? seg.band : seg.center;
     const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
-    ctx.globalAlpha = high ? 0.5 : 0.9;
-    ctx.strokeStyle = ratioColor(seg.speed[bin] / seg.vf);
+    const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
+    ctx.globalAlpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.5 : 0.9;
+    ctx.strokeStyle = streetColor(seg, bin, mode);
     ctx.lineWidth = width;
     ctx.beginPath();
     tracePath(ctx, view, line);
@@ -193,7 +203,7 @@ export function drawStreets(
     ctx.beginPath();
     tracePath(ctx, view, line);
     ctx.stroke();
-    ctx.strokeStyle = ratioColor(selected.speed[bin] / selected.vf);
+    ctx.strokeStyle = streetColor(selected, bin, mode);
     ctx.lineWidth = width + 1;
     ctx.beginPath();
     tracePath(ctx, view, line);
@@ -293,18 +303,51 @@ function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   ctx.setLineDash([]);
 }
 
+function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+  for (const a of marks.accesos) {
+    const x = view.tx + view.k * a.u;
+    const y = view.ty + view.k * a.v;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.strokeStyle = COLORS.tinta;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (!marks.sitio) return;
+  const x = view.tx + view.k * marks.sitio.u;
+  const y = view.ty + view.k * marks.sitio.v;
+  ctx.font = `800 12px ${FONT}`;
+  const label = "Mall";
+  const w = ctx.measureText(label).width + 16;
+  ctx.fillStyle = COLORS.tinta;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - 34, w, 22, 4);
+  ctx.moveTo(x - 6, y - 12);
+  ctx.lineTo(x, y - 4);
+  ctx.lineTo(x + 6, y - 12);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x, y - 22);
+}
+
 export function drawLabels(
   ctx: CanvasRenderingContext2D,
   view: View,
   data: TwinData,
   layers: LayerVisibility,
   selectedStopId: string | null,
+  marks?: MapMarks,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
   const boxes: Box[] = [];
 
   drawBoundary(ctx, view, data);
+  if (marks) drawMarks(ctx, view, marks);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

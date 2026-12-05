@@ -22,6 +22,14 @@ export const ratioColor = scaleLinear<string>()
   .interpolate(interpolateLab)
   .clamp(true);
 
+export const DIFF_KMH = 8;
+
+export const diffColor = scaleLinear<string>()
+  .domain([-DIFF_KMH, 0, DIFF_KMH])
+  .range([COLORS.lento, "#C3CAD3", COLORS.fluido])
+  .interpolate(interpolateLab)
+  .clamp(true);
+
 export const CLASS_LABEL: Record<string, string> = {
   motorway: "Autopista",
   trunk: "Vía expresa",
