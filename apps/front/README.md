@@ -1,6 +1,6 @@
 # apps/front
 
-Mapa del gemelo digital: muestra la velocidad de cada calle y los autos y buses moviéndose durante un día, en Las Condes y Providencia. Está hecho con d3.js sobre canvas, sin teselas externas, así que funciona sin internet y se ve nítido hasta zoom 21.
+Mapa del gemelo digital: muestra la velocidad de cada calle y los autos y buses moviéndose durante un día, en Conchalí. Está hecho con d3.js sobre canvas, sin teselas externas, así que funciona sin internet y se ve nítido hasta zoom 21.
 
 ## Cómo correrlo
 
@@ -30,7 +30,7 @@ npm run data:fetch   # baja el GTFS y la red OSM a data/raw/ (no se versiona)
 npm run data         # arma public/data/ a partir de data/raw/
 ```
 
-El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el poniente y punta tarde hacia el oriente, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales (OSM y GTFS DTPM de noviembre 2026).
+El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el centro de Santiago y punta tarde hacia la periferia, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales (OSM y GTFS DTPM de noviembre 2026).
 
 ### Contrato para el modelo
 
@@ -44,7 +44,7 @@ Para conectar un modelo (por ejemplo `apps/model` con SUMO o UXsim), basta con q
       "id": "238960724-fwd",        // único; recomendado: id OSM + sentido
       "osm_id": 238960724,
       "name": "Avenida Apoquindo",
-      "cls": "primary",             // trunk, primary, secondary, tertiary, residential, unclassified, link
+      "cls": "primary",             // motorway, trunk, primary, secondary, tertiary, residential, unclassified, link
       "dir": "fwd",                 // fwd o bwd respecto del dibujo OSM
       "oneway": false,              // false: el mapa lo dibuja desplazado a la derecha del sentido
       "lanes": 3,                   // pistas en este sentido

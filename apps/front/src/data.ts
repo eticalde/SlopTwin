@@ -4,6 +4,8 @@ import { makeStream, type Stream } from "./sim/stream";
 export const LANE_M = 3.3;
 
 export interface Meta {
+  area: string;
+  boundary: number[][];
   bbox: [number, number, number, number];
   center: [number, number];
   bins: number;
@@ -73,6 +75,7 @@ export interface BusRoute extends Omit<RawBusRoute, "coords"> {
 }
 
 export interface Base {
+  boundary: Line[];
   buildings: Line[];
   levels: number[];
   green: Line[];
@@ -161,6 +164,7 @@ export async function loadTwin(): Promise<TwinData> {
     buses: busRoutes,
     stops: stops.stops.map((s) => ({ ...s, u: lonToU(s.lon), v: latToV(s.lat) })),
     base: {
+      boundary: toLines(meta.boundary ?? []),
       buildings: toLines(base.buildings),
       levels: base.levels,
       green: toLines(base.green),

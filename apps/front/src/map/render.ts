@@ -55,7 +55,7 @@ const buildingShade = scaleLinear<string>()
   .interpolate(interpolateLab)
   .clamp(true);
 
-const ROAD_MIN_PX: Record<number, number> = { 5: 5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
+const ROAD_MIN_PX: Record<number, number> = { 6: 6, 5: 5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
 
 function roadWidthPx(seg: Segment, view: View): number {
   const rank = CLASS_RANK[seg.cls] ?? 1;
@@ -147,15 +147,9 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
       if (z >= 16) ctx.stroke();
     }
   }
-
-  ctx.strokeStyle = "#B8C1CC";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([6, 4]);
-  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-  ctx.setLineDash([]);
 }
 
-const SPEED_LOW_ZOOM_PX: Record<number, number> = { 5: 4.5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
+const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
 
 export function drawStreets(
   ctx: CanvasRenderingContext2D,
@@ -285,6 +279,20 @@ function collides(boxes: Box[], b: Box): boolean {
   return boxes.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < o.r + b.r);
 }
 
+function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  ctx.beginPath();
+  for (const line of data.base.boundary) tracePath(ctx, view, line);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = COLORS.tinta;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 export function drawLabels(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -295,6 +303,8 @@ export function drawLabels(
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
   const boxes: Box[] = [];
+
+  drawBoundary(ctx, view, data);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

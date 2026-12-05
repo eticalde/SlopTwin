@@ -8,12 +8,15 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-BBOX = (-70.615, -33.428, -70.562, -33.402)
-CENTER = (-70.5985, -33.4165)
+AREA_NAME = "Conchalí"
+BBOX = (-70.7033, -33.4060, -70.6538, -33.3629)
+CENTER = (-70.6720, -33.3960)
+DOWNTOWN = (-70.6506, -33.4378)
 BINS = 96
 BIN_S = 900
 
 CLASSES = {
+    "motorway": {"vf": 100, "cap": 2000, "dem": 1.15, "lanes": 3},
     "trunk": {"vf": 70, "cap": 1900, "dem": 1.12, "lanes": 3},
     "primary": {"vf": 50, "cap": 1700, "dem": 1.08, "lanes": 3},
     "secondary": {"vf": 45, "cap": 1500, "dem": 1.0, "lanes": 2},
@@ -22,7 +25,7 @@ CLASSES = {
     "unclassified": {"vf": 30, "cap": 600, "dem": 0.5, "lanes": 1},
     "link": {"vf": 40, "cap": 1500, "dem": 0.95, "lanes": 1},
 }
-ARTERIALS = {"trunk", "primary", "secondary"}
+ARTERIALS = {"motorway", "trunk", "primary", "secondary"}
 
 
 def road_class(highway):
@@ -40,9 +43,9 @@ def smoothstep(a, b, t):
     return x * x * (3 - 2 * x)
 
 
-def demand_shape(hour, eastward):
-    am_factor = 1 - 0.2 * eastward
-    pm_factor = 1 + 0.2 * eastward
+def demand_shape(hour, inbound):
+    am_factor = 1 + 0.2 * inbound
+    pm_factor = 1 - 0.2 * inbound
     daytime = 0.1 + 0.25 * smoothstep(6, 9, hour) * (1 - smoothstep(21, 24, hour))
     am = gauss(hour, 8.1, 1.0) * am_factor
     midday = 0.55 * gauss(hour, 13.6, 1.6)
@@ -67,12 +70,13 @@ def parse_int(value):
         return None
 
 
-def eastward_component(coords):
+def inbound_component(coords):
     (x0, y0), (x1, y1) = coords[0], coords[-1]
-    dx = (x1 - x0) * math.cos(math.radians(y0))
-    dy = y1 - y0
-    norm = math.hypot(dx, dy)
-    return dx / norm if norm else 0.0
+    scale = math.cos(math.radians(y0))
+    dx, dy = (x1 - x0) * scale, y1 - y0
+    cx, cy = (DOWNTOWN[0] - x0) * scale, DOWNTOWN[1] - y0
+    norm = math.hypot(dx, dy) * math.hypot(cx, cy)
+    return (dx * cx + dy * cy) / norm if norm else 0.0
 
 
 def smooth(values, passes=2):
@@ -100,7 +104,7 @@ def build_segments(roads_path, rng):
         coords = [(p["lon"], p["lat"]) for p in element["geometry"]]
         if len(coords) < 2:
             continue
-        vf = min(parse_int(tags.get("maxspeed")) or params["vf"], 80)
+        vf = min(parse_int(tags.get("maxspeed")) or params["vf"], 120)
         oneway = tags.get("oneway")
         total_lanes = parse_int(tags.get("lanes"))
         if oneway == "-1":
@@ -118,13 +122,13 @@ def build_segments(roads_path, rng):
             ]
         segment_noise = math.exp(rng.gauss(0, 0.12))
         for direction, line, lanes in directions:
-            eastward = eastward_component(line)
+            inbound = inbound_component(line)
             jitter = smooth([rng.gauss(0, 0.05) for _ in range(BINS)])
             speeds = []
             flows = []
             for b in range(BINS):
                 hour = (b + 0.5) * BIN_S / 3600
-                x = params["dem"] * segment_noise * demand_shape(hour, eastward) * (1 + jitter[b])
+                x = params["dem"] * segment_noise * demand_shape(hour, inbound) * (1 + jitter[b])
                 speeds.append(round(max(bpr_speed(vf, x), 4.0), 1))
                 flows.append(round(lane_flow(params["cap"], x) * lanes))
             segments.append(
@@ -312,6 +316,17 @@ def build_base(base_path):
     }
 
 
+def build_boundary(path):
+    if not path.exists():
+        return []
+    boundary = [
+        [v for point in line for v in point]
+        for feature in json.loads(path.read_text())["features"]
+        for line in feature["geometry"]["coordinates"]
+    ]
+    return boundary
+
+
 def write_json(path, payload):
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
@@ -322,6 +337,7 @@ def main():
     parser.add_argument("--raw", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--boundary", type=Path, help="Límite de la comuna, GeoJSON con MultiLineString")
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
@@ -339,8 +355,10 @@ def main():
     write_json(
         args.out / "meta.json",
         {
+            "area": AREA_NAME,
             "bbox": BBOX,
             "center": CENTER,
+            "boundary": build_boundary(args.boundary or args.raw.parent / "conchali_limite.geojson"),
             "bins": BINS,
             "bin_s": BIN_S,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -348,7 +366,7 @@ def main():
             "sources": {
                 "roads": "OpenStreetMap (Overpass)",
                 "transit": "GTFS DTPM 2026-11-14, servicio laboral",
-                "traffic": "Sintético: demanda por hora con punta mañana y tarde, velocidad BPR",
+                "traffic": "Sintético: demanda por hora, punta mañana hacia el centro y punta tarde hacia la periferia, velocidad BPR",
             },
             "profile": {"ratio": ratio, "speed": speed},
         },

@@ -65,7 +65,7 @@ export function App() {
   if (!data) {
     return (
       <main className="status" aria-busy="true">
-        <p>Cargando la red de Las Condes y Providencia…</p>
+        <p>Cargando la red vial…</p>
       </main>
     );
   }
@@ -76,7 +76,7 @@ export function App() {
       <div className="overlay overlay-left">
         <header className="brand panel">
           <h1>Gemelo digital del tránsito</h1>
-          <p>Las Condes y Providencia</p>
+          <p>{data.meta.area}</p>
         </header>
         <LayersPanel layers={layers} onChange={setLayers} zoomHint />
       </div>

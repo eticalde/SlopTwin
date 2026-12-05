@@ -23,6 +23,7 @@ export const ratioColor = scaleLinear<string>()
   .clamp(true);
 
 export const CLASS_LABEL: Record<string, string> = {
+  motorway: "Autopista",
   trunk: "Vía expresa",
   primary: "Vía troncal",
   secondary: "Vía colectora",
@@ -33,6 +34,7 @@ export const CLASS_LABEL: Record<string, string> = {
 };
 
 export const CLASS_RANK: Record<string, number> = {
+  motorway: 6,
   trunk: 5,
   primary: 4,
   secondary: 3,
