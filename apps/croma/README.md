@@ -1,0 +1,59 @@
+# apps/croma
+
+Recolecta los buses Red que vienen llegando a paraderos clave, en vivo, desde la API de Croma, y calcula su velocidad real. Es la velocidad medida con la que se calibra el gemelo.
+
+## Por qué solo llegadas en vivo
+
+Lo demás de Red Movilidad en Croma (paraderos, recorridos, horarios) es el mismo GTFS de la DTPM que ya está en `data/raw/`. Lo único propio de Croma es `stop-arrivals`: patente y metros que le faltan a cada bus para llegar.
+
+## Límites (importante)
+
+- Cada consulta en vivo cuesta **10 créditos**.
+- Cada endpoint acepta **100 consultas cada 24 horas** por organización. El cupo se comparte con las consultas hechas por MCP desde Claude.
+- `collect.py` lleva la cuenta en `data/croma/live/usage.json`, se niega a pasar de 100 consultas en 24 horas y para si los créditos bajan de la reserva (`--reserve`, 100 por defecto).
+
+Con los 9 paraderos de `stops.json` y 2 lecturas cada uno, una ronda son 18 consultas (180 créditos). Alcanza para unas cinco rondas al día.
+
+## Cómo usarlo
+
+1. Crea una API key de la organización en https://platform.usecroma.com (la que tiene los créditos del hackathon) y guárdala en un archivo `.env` en la raíz del repo. No se versiona:
+
+   ```
+   CROMA_API_KEY=croma_live_...
+   ```
+
+2. Revisa el plan sin gastar nada:
+
+   ```bash
+   python3 apps/croma/collect.py --dry-run
+   ```
+
+3. Corre una ronda: lee cada paradero, espera 90 segundos y lo vuelve a leer.
+
+   ```bash
+   python3 apps/croma/collect.py
+   ```
+
+   Para gastar menos: `--only PC1016 PC74` o `--reads 2 --gap 120`.
+
+4. Calcula las velocidades (necesita el GTFS en `data/raw/`; se baja con `npm run data:fetch` en `apps/front`):
+
+   ```bash
+   python3 apps/croma/process.py
+   ```
+
+## Qué produce
+
+| Archivo | Qué trae |
+|---|---|
+| `data/croma/live/AAAA-MM-DD/HHMMSS_<paradero>.json` | Respuesta cruda de cada lectura, con la hora exacta de la consulta y los créditos que quedaban |
+| `data/croma/bus_speeds.csv` | Una fila por bus visto en dos lecturas seguidas: recorrido, patente, distancias, velocidad en km/h |
+| `data/croma/bus_speeds.geojson` | Lo mismo como líneas sobre el mapa: el tramo que recorrió el bus entre las dos lecturas |
+
+La velocidad es la diferencia de `distance_m` entre dos lecturas dividida por el tiempo entre ellas. El tramo se ubica sobre el trazado GTFS del recorrido, contando hacia atrás desde el paradero. Los buses que no se movieron (casi siempre esperando en el terminal) quedan con `stopped = true`.
+
+## Paraderos
+
+`stops.json` tiene los paraderos con más recorridos de cada corredor del área: Apoquindo, Providencia, Américo Vespucio y Vitacura. Cada lectura trae hasta dos buses por recorrido, que pueden estar hasta 12 km antes del paradero, así que un paradero cubre varios kilómetros de calle.
+
+Ojo: el hackathon es sábado y domingo, así que lo que se mida estos días es tránsito de fin de semana. Algunos expresos (por ejemplo, C10e) no corren.

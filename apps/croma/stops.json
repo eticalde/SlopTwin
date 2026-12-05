@@ -1,0 +1,13 @@
+{
+  "stops": [
+    { "stop_id": "PC1016", "name": "Parada 3 / (M) Tobalaba", "corridor": "Apoquindo hacia el poniente" },
+    { "stop_id": "PC74", "name": "Parada 6 / (M) Escuela Militar", "corridor": "Apoquindo y Vespucio" },
+    { "stop_id": "PC1090", "name": "Parada 11 / (M) Escuela Militar", "corridor": "Apoquindo y Vespucio" },
+    { "stop_id": "PC378", "name": "Parada 2 / (M) Manquehue", "corridor": "Apoquindo oriente" },
+    { "stop_id": "PC206", "name": "Parada 7 / (M) Los Leones", "corridor": "Providencia" },
+    { "stop_id": "PC203", "name": "Parada 3 / (M) Pedro de Valdivia", "corridor": "Providencia poniente" },
+    { "stop_id": "PC59", "name": "Av. Américo Vespucio / esq. Los Talaveras", "corridor": "Vespucio norte" },
+    { "stop_id": "PC75", "name": "Av. Américo Vespucio / esq. Av. Pdte. Errázuriz", "corridor": "Vespucio sur" },
+    { "stop_id": "PC1216", "name": "Tajamar / esq. Avenida Vitacura", "corridor": "Vitacura" }
+  ]
+}

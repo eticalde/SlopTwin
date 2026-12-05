@@ -9,6 +9,7 @@ Cada servicio vive en su propia carpeta dentro de `apps/`, con su propio README 
 ```
 apps/
   front/     mapa en d3.js: velocidad por calle, autos y buses en el día
+  croma/     recolector de buses en vivo (Croma) y cálculo de su velocidad
   model/     (por venir) simulación del tránsito y escenarios
 data/
   croma/     lecturas en vivo de buses desde Croma
