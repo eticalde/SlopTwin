@@ -917,9 +917,11 @@ button {
   color: #8a5a10;
 }
 
-.overlay-right {
-  width: 340px;
-  bottom: 132px;
+@media (min-width: 901px) {
+  .overlay-right {
+    width: 340px;
+    bottom: 132px;
+  }
 }
 
 .overlay-right > .inspector {
@@ -1053,8 +1055,12 @@ button {
 
 @media (max-width: 900px) {
   .overlay-right {
-    bottom: 132px;
-    max-height: 45%;
+    right: var(--gap);
+    max-height: 40%;
+  }
+
+  .overlay-left {
+    max-height: calc(60% - 3 * var(--gap));
   }
 }
 
@@ -1220,4 +1226,11 @@ button {
   font-size: var(--t-xs);
   color: var(--grafito);
   line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .has-results .map-controls {
+    top: var(--gap);
+    bottom: auto;
+  }
 }
