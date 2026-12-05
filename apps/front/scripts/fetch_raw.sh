@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 RAW="$ROOT/data/raw"
 BBOX="-33.428,-70.615,-33.402,-70.562"
 OVERPASS="https://overpass-api.de/api/interpreter"
-UA="SlopTwin-hackathon/0.1 (overpass client)"
+UA="gemelo-transito-hackathon/0.1 (overpass client)"
 
 mkdir -p "$RAW"
 

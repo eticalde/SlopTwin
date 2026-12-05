@@ -1,6 +1,6 @@
-# SlopTwin
+# Gemelo digital del tránsito de Santiago
 
-Gemelo digital del tránsito de Santiago para el Hack Infra Futuro 2026, track «Digital Twins para la movilidad urbana»: ¿cómo reducir la congestión sin mover el taco a otra calle?
+Proyecto para el Hack Infra Futuro 2026, track «Digital Twins para la movilidad urbana»: ¿cómo reducir la congestión sin mover el taco a otra calle?
 
 ## Estructura
 

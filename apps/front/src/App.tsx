@@ -75,8 +75,8 @@ export function App() {
       <MapCanvas data={data} layers={layers} selection={selection} onSelect={setSelection} />
       <div className="overlay overlay-left">
         <header className="brand panel">
-          <h1>SlopTwin</h1>
-          <p>Gemelo digital del tránsito en Las Condes y Providencia</p>
+          <h1>Gemelo digital del tránsito</h1>
+          <p>Las Condes y Providencia</p>
         </header>
         <LayersPanel layers={layers} onChange={setLayers} zoomHint />
       </div>
