@@ -71,9 +71,10 @@ export function useClockPlaying(): boolean {
   return useSyncExternalStore(clock.subscribe, () => clock.get().playing);
 }
 
-export function formatClock(t: number): string {
-  const total = Math.floor(t / 60);
-  const h = Math.floor(total / 60) % 24;
-  const m = total % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+export function formatClock(t: number, seconds = false): string {
+  const total = Math.floor(t);
+  const h = Math.floor(total / 3600) % 24;
+  const m = Math.floor(total / 60) % 60;
+  const hm = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  return seconds ? `${hm}:${String(total % 60).padStart(2, "0")}` : hm;
 }

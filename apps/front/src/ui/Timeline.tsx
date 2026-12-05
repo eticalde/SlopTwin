@@ -2,6 +2,7 @@ import { clock, formatClock, useClock } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 
 const RATES = [
+  { value: 1, label: "×1" },
   { value: 30, label: "×30" },
   { value: 60, label: "×60" },
   { value: 300, label: "×300" },
@@ -38,7 +39,7 @@ export function Timeline({ profile, meanSpeed, binS }: Props) {
         )}
       </button>
       <div className="clock">
-        <span className="clock-time">{formatClock(t)}</span>
+        <span className="clock-time">{formatClock(t, rate === 1)}</span>
         <span className="clock-sub">{meanSpeed[bin].toFixed(0)} km/h en vías principales</span>
       </div>
       <div className="timeline-ribbon">
