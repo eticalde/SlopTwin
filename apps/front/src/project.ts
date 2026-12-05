@@ -1,0 +1,104 @@
+import type { Overlay, Scenario, ScenarioIndex } from "./scenarios";
+
+export const SHORT_LABEL: Record<string, string> = {
+  mall: "Mall",
+  clinica: "Clínica",
+  jardin: "Jardín",
+  colegio: "Colegio",
+  residencial: "Edificio",
+};
+
+export interface Permiso {
+  nombre: string;
+  organismo: string;
+  norma: string;
+  cuando: string;
+  estado: "verificado" | "por_verificar";
+  resultado?: string;
+}
+
+export interface Kpi {
+  id: string;
+  nombre: string;
+  umbral: string;
+  norma: string;
+  simulable: boolean;
+}
+
+export interface ProjectType {
+  id: string;
+  nombre: string;
+  constructibilidad: number;
+  estacionamientos_por_100m2: number;
+}
+
+export interface Catalog {
+  tipos: ProjectType[];
+}
+
+export interface Features {
+  superficie_m2?: number;
+  estacionamientos?: number;
+  acceso?: string;
+}
+
+export interface ProjectRequest {
+  tipo: string;
+  poligono: [number, number][];
+  caracteristicas: Features;
+}
+
+export interface ProjectResult {
+  tipo: string;
+  nombre: string;
+  sitio: { lon: number; lat: number };
+  terreno_m2: number;
+  caracteristicas: Required<Features> & { estacionamientos_referencia: number };
+  calles_cercanas: string[];
+  periodos: Record<string, [number, number]>;
+  criterios: ScenarioIndex["criterios"];
+  metricas: Scenario["metricas"];
+  accesos: { lon: number; lat: number }[];
+  permisos: Permiso[];
+  kpis: Kpi[];
+  supuestos: string[];
+  overlay: Overlay;
+  segundos: number;
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/${path}`, init);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `El modelo respondió ${res.status}`);
+  return body as T;
+}
+
+export async function loadCatalog(): Promise<Catalog | null> {
+  try {
+    return await api<Catalog>("tipologias");
+  } catch {
+    return null;
+  }
+}
+
+export function simulateProject(request: ProjectRequest, signal?: AbortSignal): Promise<ProjectResult> {
+  return api<ProjectResult>("proyecto", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+}
+
+export function polygonArea(points: [number, number][]): number {
+  if (points.length < 3) return 0;
+  const [lon0, lat0] = points[0];
+  const kx = 111_320 * Math.cos((lat0 * Math.PI) / 180);
+  const xy = points.map(([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * 110_540]);
+  let area = 0;
+  xy.forEach(([x0, y0], i) => {
+    const [x1, y1] = xy[(i + 1) % xy.length];
+    area += x0 * y1 - x1 * y0;
+  });
+  return Math.abs(area) / 2;
+}

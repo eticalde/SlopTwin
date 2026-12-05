@@ -10,6 +10,14 @@ export function latToV(lat: number): number {
   return (1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2;
 }
 
+export function uToLon(u: number): number {
+  return u * 360 - 180;
+}
+
+export function vToLat(v: number): number {
+  return (Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) * 180) / Math.PI;
+}
+
 export function metersPerUnit(lat: number): number {
   return EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180);
 }

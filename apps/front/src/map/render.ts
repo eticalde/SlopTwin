@@ -303,7 +303,39 @@ function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   ctx.setLineDash([]);
 }
 
+function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+  const pts = marks.terreno.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
+  if (!pts.length) return;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  if (!marks.terrenoAbierto) {
+    ctx.closePath();
+    ctx.fillStyle = "rgba(28, 36, 48, 0.12)";
+    ctx.fill();
+  }
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = COLORS.tinta;
+  ctx.lineWidth = 2.5;
+  if (marks.terrenoAbierto) ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (!marks.terrenoAbierto) return;
+  pts.forEach(([x, y], i) => {
+    ctx.beginPath();
+    ctx.arc(x, y, i === 0 ? 6 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? COLORS.tinta : "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = COLORS.tinta;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
 function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+  drawTerrain(ctx, view, marks);
   for (const a of marks.accesos) {
     const x = view.tx + view.k * a.u;
     const y = view.ty + view.k * a.v;
@@ -315,11 +347,11 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
     ctx.fill();
     ctx.stroke();
   }
-  if (!marks.sitio) return;
+  if (!marks.sitio || !marks.etiqueta) return;
   const x = view.tx + view.k * marks.sitio.u;
   const y = view.ty + view.k * marks.sitio.v;
   ctx.font = `800 12px ${FONT}`;
-  const label = "Mall";
+  const label = marks.etiqueta;
   const w = ctx.measureText(label).width + 16;
   ctx.fillStyle = COLORS.tinta;
   ctx.beginPath();

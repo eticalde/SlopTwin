@@ -747,3 +747,172 @@ button {
   margin: 4px 0 0;
   padding-left: 16px;
 }
+
+.mode-tabs {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+}
+
+.mode-tabs button {
+  flex: 1;
+  padding: 6px 8px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.mode-tabs button[aria-selected="true"] {
+  background: var(--tinta);
+  color: #fff;
+}
+
+.scenarios h3 {
+  margin: 12px 0 4px;
+  font-size: var(--t-sm);
+  font-weight: 800;
+}
+
+.scenarios button.primary,
+.terrain-actions button {
+  padding: 6px 10px 5px;
+  border: 1px solid var(--tinta);
+  border-radius: 6px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.scenarios button.primary {
+  background: var(--tinta);
+  color: #fff;
+}
+
+.scenarios button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.scenarios button.wide {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.terrain {
+  margin-bottom: 8px;
+}
+
+.terrain .scenario-hint {
+  margin: 0 0 6px;
+}
+
+.terrain-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-sm);
+}
+
+.terrain-actions > span {
+  flex: 1;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--t-sm);
+}
+
+.field select,
+.field input {
+  min-width: 0;
+  padding: 4px 6px 3px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 5px;
+  background: var(--papel);
+  font: inherit;
+  color: var(--tinta);
+}
+
+.field select {
+  max-width: 170px;
+}
+
+.field-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.field-input input {
+  width: 86px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-input small {
+  width: 34px;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.scenario-error {
+  margin: 8px 0 0;
+  font-size: var(--t-sm);
+  color: var(--lento);
+}
+
+.updating {
+  font-weight: 400;
+  color: var(--grafito);
+}
+
+.requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-xs);
+}
+
+.requirements li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 6px;
+  border-top: 1px solid var(--linea);
+}
+
+.requirements strong {
+  font-size: var(--t-sm);
+}
+
+.requirements small {
+  color: var(--grafito);
+}
+
+.requirement-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.verdict.pending {
+  background: #fbefd9;
+  color: #8a5a10;
+}

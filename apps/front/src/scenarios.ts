@@ -53,17 +53,25 @@ export interface ScenarioIndex {
   escenarios: Scenario[];
 }
 
-interface Overlay {
+export interface Overlay {
   bin_s: number;
   segments: { id: string; lanes: number; speed: number[]; flow: number[]; added: number[] }[];
 }
 
-export interface MapMarks {
-  sitio: { u: number; v: number } | null;
-  accesos: { u: number; v: number }[];
+export interface MapPoint {
+  u: number;
+  v: number;
 }
 
-export const NO_MARKS: MapMarks = { sitio: null, accesos: [] };
+export interface MapMarks {
+  sitio: MapPoint | null;
+  etiqueta: string;
+  accesos: MapPoint[];
+  terreno: MapPoint[];
+  terrenoAbierto: boolean;
+}
+
+export const NO_MARKS: MapMarks = { sitio: null, etiqueta: "", accesos: [], terreno: [], terrenoAbierto: false };
 
 export async function loadScenarioIndex(): Promise<ScenarioIndex | null> {
   try {
@@ -80,6 +88,10 @@ export async function applyScenario(data: TwinData, scenario: Scenario | null): 
     ? await (overlays.get(scenario.archivo) ??
         overlays.set(scenario.archivo, getJson<Overlay>(scenario.archivo)).get(scenario.archivo)!)
     : null;
+  applyOverlay(data, overlay);
+}
+
+export function applyOverlay(data: TwinData, overlay: Overlay | null): void {
   const byId = new Map(overlay?.segments.map((s) => [s.id, s]));
   for (const seg of data.segments) {
     const change = byId.get(seg.id);
@@ -100,7 +112,9 @@ export async function applyScenario(data: TwinData, scenario: Scenario | null): 
 export function marksFor(index: ScenarioIndex | null, scenario: Scenario | null): MapMarks {
   if (!index) return NO_MARKS;
   const marks: MapMarks = {
+    ...NO_MARKS,
     sitio: { u: lonToU(index.sitio.lon), v: latToV(index.sitio.lat) },
+    etiqueta: "Mall",
     accesos: (scenario?.accesos ?? []).map((a) => ({ u: lonToU(a.lon), v: latToV(a.lat) })),
   };
   return marks;

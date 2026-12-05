@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { loadTwin, type TwinData } from "./data";
-import { applyScenario, loadScenarioIndex, marksFor, type ScenarioIndex } from "./scenarios";
+import { latToV, lonToU } from "./geo";
+import { loadCatalog, polygonArea, SHORT_LABEL, simulateProject, type Catalog, type Features, type ProjectResult } from "./project";
+import { applyOverlay, applyScenario, loadScenarioIndex, marksFor, NO_MARKS, type MapMarks, type ScenarioIndex } from "./scenarios";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
+import { ProjectPanel } from "./ui/ProjectPanel";
 import { ScenarioPanel } from "./ui/ScenarioPanel";
 import { Legend } from "./ui/Legend";
 import { Timeline } from "./ui/Timeline";
@@ -27,18 +30,48 @@ export function App() {
   const [scenarioId, setScenarioId] = useState("base");
   const [diff, setDiff] = useState(false);
   const [version, setVersion] = useState(0);
+  const [mode, setMode] = useState<"cortijo" | "nuevo">("cortijo");
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [polygon, setPolygon] = useState<[number, number][]>([]);
+  const [drawing, setDrawing] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [tipo, setTipo] = useState("mall");
+  const [features, setFeatures] = useState<Features>({});
+  const [requested, setRequested] = useState(false);
+  const [result, setResult] = useState<ProjectResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [simError, setSimError] = useState<string | null>(null);
 
   const scenario = index?.escenarios.find((s) => s.id === scenarioId) ?? null;
-  const marks = useMemo(() => marksFor(index, scenario), [index, scenario]);
+  const marks = useMemo<MapMarks>(() => {
+    if (mode === "cortijo") return marksFor(index, scenario);
+    const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
+    return {
+      ...NO_MARKS,
+      terreno: polygon.map(([lon, lat]) => at({ lon, lat })),
+      terrenoAbierto: drawing,
+      sitio: result ? at(result.sitio) : null,
+      etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
+      accesos: result ? result.accesos.map(at) : [],
+    };
+  }, [mode, index, scenario, polygon, drawing, result]);
   const focus = useMemo(
-    () => (index && scenario?.archivo ? { lon: index.sitio.lon, lat: index.sitio.lat, zoom: 15.6, key: "sitio" } : null),
-    [index, scenario],
+    () =>
+      mode === "cortijo" && index && scenario?.archivo
+        ? { lon: index.sitio.lon, lat: index.sitio.lat, zoom: 15.6, key: "sitio" }
+        : null,
+    [mode, index, scenario],
   );
+  const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
 
   useEffect(() => {
     if (!data) return;
     let cancelled = false;
-    applyScenario(data, scenario?.archivo ? scenario : null)
+    const run =
+      mode === "nuevo"
+        ? Promise.resolve(applyOverlay(data, result?.overlay ?? null))
+        : applyScenario(data, scenario?.archivo ? scenario : null);
+    run
       .then(() => {
         if (!cancelled) setVersion((v) => v + 1);
       })
@@ -46,7 +79,79 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [data, scenario]);
+  }, [data, mode, scenario, result]);
+
+  useEffect(() => {
+    if (!requested || !closed || polygon.length < 3) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      () => {
+        setLoading(true);
+        setSimError(null);
+        simulateProject({ tipo, poligono: polygon, caracteristicas: features }, controller.signal)
+          .then((r) => {
+            setResult(r);
+            setLoading(false);
+          })
+          .catch((err: Error) => {
+            if (err.name === "AbortError") return;
+            setSimError(err.message);
+            setLoading(false);
+          });
+      },
+      result ? 400 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+    // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
+  }, [requested, closed, polygon, tipo, features]);
+
+  const startDraw = () => {
+    setSelection(null);
+    setPolygon([]);
+    setFeatures({});
+    setResult(null);
+    setRequested(false);
+    setSimError(null);
+    setClosed(false);
+    setDrawing(true);
+    setDiff(false);
+  };
+  const addPoint = (lon: number, lat: number) =>
+    setPolygon((pts) => {
+      const last = pts.at(-1);
+      if (last && Math.abs(last[0] - lon) < 2e-5 && Math.abs(last[1] - lat) < 2e-5) return pts;
+      return [...pts, [lon, lat]];
+    });
+  const closeDraw = () => {
+    if (polygon.length < 3) return;
+    setDrawing(false);
+    setClosed(true);
+  };
+  const cancelDraw = () => {
+    setDrawing(false);
+    setPolygon([]);
+    setClosed(false);
+  };
+  const chooseTipo = (next: string) => {
+    setTipo(next);
+    setFeatures((f) => ({ acceso: f.acceso }));
+  };
+  const simulate = () => {
+    setRequested(true);
+    setDiff(true);
+  };
+  const switchMode = (next: "cortijo" | "nuevo") => {
+    setMode(next);
+    setSelection(null);
+    if (next === "nuevo") setDiff(Boolean(result));
+    else {
+      setDrawing(false);
+      setDiff(Boolean(scenario?.archivo) && diff);
+    }
+  };
 
   const selectScenario = (id: string) => {
     setScenarioId(id);
@@ -55,6 +160,7 @@ export function App() {
   };
 
   useEffect(() => {
+    loadCatalog().then(setCatalog);
     Promise.all([loadTwin(), loadScenarioIndex()])
       .then(([twin, scenarios]) => {
         setIndex(scenarios);
@@ -76,12 +182,16 @@ export function App() {
       } else if (event.key === "ArrowLeft") {
         clock.setTime(clock.get().t - 900);
       } else if (event.key === "Escape") {
+        if (drawing) {
+          setDrawing(false);
+          setPolygon([]);
+        }
         setSelection(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [drawing]);
 
   if (error) {
     return (
@@ -114,14 +224,47 @@ export function App() {
         marks={marks}
         version={version}
         focus={focus}
+        drawing={drawing}
+        onDrawPoint={addPoint}
+        onDrawClose={closeDraw}
       />
       <div className="overlay overlay-left">
         <header className="brand panel">
           <h1>Gemelo digital del tránsito</h1>
           <p>{data.meta.area}</p>
         </header>
-        {index && (
+        <div className="mode-tabs panel" role="tablist" aria-label="Qué analizar">
+          <button type="button" role="tab" aria-selected={mode === "cortijo"} onClick={() => switchMode("cortijo")}>
+            El Cortijo
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "nuevo"} onClick={() => switchMode("nuevo")}>
+            Proyecto nuevo
+          </button>
+        </div>
+        {mode === "cortijo" && index && (
           <ScenarioPanel index={index} selectedId={scenarioId} onSelect={selectScenario} diff={diff} onDiff={setDiff} />
+        )}
+        {mode === "nuevo" && (
+          <ProjectPanel
+            catalog={catalog}
+            points={polygon.length}
+            areaM2={areaM2}
+            drawing={drawing}
+            closed={closed}
+            onStartDraw={startDraw}
+            onCloseDraw={closeDraw}
+            onCancelDraw={cancelDraw}
+            tipo={tipo}
+            onTipo={chooseTipo}
+            features={features}
+            onFeatures={setFeatures}
+            onSimulate={simulate}
+            result={result}
+            loading={loading}
+            error={simError}
+            diff={diff}
+            onDiff={setDiff}
+          />
         )}
         <LayersPanel layers={layers} onChange={setLayers} zoomHint />
       </div>
@@ -129,7 +272,7 @@ export function App() {
         <Inspector data={data} selection={selection} onClose={() => setSelection(null)} />
       </div>
       <div className="overlay overlay-bottom">
-        <Legend diff={diff} />
+        <Legend diff={diff} diffLabel={mode === "cortijo" ? "el mall" : "el proyecto"} />
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
       </div>
     </main>

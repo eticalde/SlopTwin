@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { select, zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3";
 import type { TwinData } from "../data";
 import type { MapMarks } from "../scenarios";
-import { distanceToLine, latToV, lonToU, scaleFromZoom, zoomFromScale } from "../geo";
+import { distanceToLine, latToV, lonToU, scaleFromZoom, uToLon, vToLat, zoomFromScale } from "../geo";
 import { clock } from "../sim/clock";
 import { CLASS_RANK } from "../scale";
 import {
@@ -27,7 +27,12 @@ interface Props {
   marks?: MapMarks;
   version?: number;
   focus?: { lon: number; lat: number; zoom: number; key: string } | null;
+  drawing?: boolean;
+  onDrawPoint?: (lon: number, lat: number) => void;
+  onDrawClose?: () => void;
 }
+
+const CLOSE_PX = 12;
 
 const INITIAL_ZOOM = 16.4;
 const MIN_ZOOM = 13;
@@ -69,7 +74,19 @@ function pick(data: TwinData, view: View, x: number, y: number): Selection {
   return best ? { kind: "segment", id: best } : null;
 }
 
-export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", marks, version = 0, focus = null }: Props) {
+export function MapCanvas({
+  data,
+  layers,
+  selection,
+  onSelect,
+  mode = "speed",
+  marks,
+  version = 0,
+  focus = null,
+  drawing = false,
+  onDrawPoint,
+  onDrawClose,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
     base: null,
@@ -82,8 +99,9 @@ export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", m
   const frame = useRef(0);
   const binRef = useRef(-1);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
-  const propsRef = useRef({ layers, selection, mode, marks });
-  propsRef.current = { layers, selection, mode, marks };
+  const propsRef = useRef({ layers, selection, mode, marks, drawing });
+  propsRef.current = { layers, selection, mode, marks, drawing };
+  const hoverRef = useRef<readonly [number, number] | null>(null);
   const [zoomLevel, setZoomLevel] = useState(INITIAL_ZOOM);
 
   const scheduleRef = useRef<(names: CanvasName[]) => void>(() => {});
@@ -106,7 +124,7 @@ export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", m
       frame.current = 0;
       const view = viewRef.current;
       const ctx = contexts();
-      const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks } = propsRef.current;
+      const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks, drawing: isDrawing } = propsRef.current;
       const dpr = window.devicePixelRatio || 1;
       for (const name of dirty.current) ctx[name].setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = clock.get().t;
@@ -117,7 +135,21 @@ export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", m
         else ctx.streets.clearRect(0, 0, view.w, view.h);
       }
       if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
-      if (dirty.current.has("labels")) drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks);
+      if (dirty.current.has("labels")) {
+        drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks);
+        const last = mapMarks?.terreno.at(-1);
+        const hover = hoverRef.current;
+        if (isDrawing && last && hover) {
+          ctx.labels.beginPath();
+          ctx.labels.moveTo(view.tx + view.k * last.u, view.ty + view.k * last.v);
+          ctx.labels.lineTo(hover[0], hover[1]);
+          ctx.labels.strokeStyle = "rgba(28, 36, 48, 0.6)";
+          ctx.labels.lineWidth = 2;
+          ctx.labels.setLineDash([4, 4]);
+          ctx.labels.stroke();
+          ctx.labels.setLineDash([]);
+        }
+      }
       dirty.current.clear();
     };
 
@@ -198,7 +230,7 @@ export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", m
 
   useEffect(() => {
     scheduleRef.current(CANVASES);
-  }, [layers, selection, mode, marks, version]);
+  }, [layers, selection, mode, marks, version, drawing]);
 
   const focusKey = focus?.key;
   useEffect(() => {
@@ -251,10 +283,26 @@ export function MapCanvas({ data, layers, selection, onSelect, mode = "speed", m
         aria-label="Mapa del tránsito. Arrastra para moverte, usa la rueda para acercar y haz clic en una calle para ver su detalle."
         onClick={(event) => {
           const [x, y] = pointer(event);
-          onSelect(pick(data, viewRef.current, x, y));
+          const view = viewRef.current;
+          if (drawing) {
+            const first = marks?.terreno[0];
+            const nearFirst =
+              first && marks.terreno.length >= 3 && Math.hypot(view.tx + view.k * first.u - x, view.ty + view.k * first.v - y) <= CLOSE_PX;
+            if (nearFirst) onDrawClose?.();
+            else onDrawPoint?.(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
+            return;
+          }
+          onSelect(pick(data, view, x, y));
         }}
         onMouseMove={(event) => {
           const [x, y] = pointer(event);
+          if (drawing) {
+            hoverRef.current = [x, y];
+            event.currentTarget.style.cursor = "crosshair";
+            scheduleRef.current(["labels"]);
+            return;
+          }
+          hoverRef.current = null;
           event.currentTarget.style.cursor = pick(data, viewRef.current, x, y) ? "pointer" : "grab";
         }}
       >
