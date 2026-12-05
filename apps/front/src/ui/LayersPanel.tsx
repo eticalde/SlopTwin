@@ -6,6 +6,7 @@ interface Props {
   layers: LayerVisibility;
   onChange: (layers: LayerVisibility) => void;
   zoomHint: boolean;
+  transitSource?: string;
 }
 
 const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode; note?: string }[] = [
@@ -29,13 +30,13 @@ const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode
   },
   {
     key: "buses",
-    label: "Buses Red",
+    label: "Buses",
     swatch: <span className="swatch swatch-bus" />,
     note: "Desde z15",
   },
   {
     key: "stops",
-    label: "Paraderos y Metro",
+    label: "Paraderos y estaciones",
     swatch: <span className="swatch swatch-stop" />,
   },
   {
@@ -45,7 +46,7 @@ const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode
   },
 ];
 
-export function LayersPanel({ layers, onChange, zoomHint }: Props) {
+export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS DTPM de noviembre 2026" }: Props) {
   const [initiallyOpen] = useState(() => window.matchMedia("(min-width: 601px)").matches);
   return (
     <details className="layers panel" open={initiallyOpen}>
@@ -68,7 +69,7 @@ export function LayersPanel({ layers, onChange, zoomHint }: Props) {
       </ul>
       <p className="data-note">
         El tránsito de autos es sintético mientras no esté el modelo. Calles y edificios: OpenStreetMap. Buses,
-        frecuencias y paraderos: GTFS DTPM de noviembre 2026.
+        frecuencias y paraderos: {transitSource}.
       </p>
     </details>
   );

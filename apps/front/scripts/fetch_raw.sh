@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
+# Uso: bash scripts/fetch_raw.sh [zona ...]   (por defecto, todas las de areas.json)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
 RAW="$ROOT/data/raw"
-BBOX="-33.4060,-70.7033,-33.3629,-70.6538"
-OVERPASS="https://overpass-api.de/api/interpreter"
+OVERPASS="${OVERPASS:-https://overpass-api.de/api/interpreter}"
 UA="gemelo-transito-hackathon/0.1 (overpass client)"
 
 mkdir -p "$RAW"
@@ -22,12 +23,24 @@ overpass() {
   return 1
 }
 
-curl -s -o "$RAW/GTFS_20261114_v2.zip" https://www.dtpm.cl/descargas/gtfs/GTFS_20261114_v2.zip
+[ -f "$RAW/GTFS_20261114_v2.zip" ] || curl -s -o "$RAW/GTFS_20261114_v2.zip" https://www.dtpm.cl/descargas/gtfs/GTFS_20261114_v2.zip
+[ -f "$RAW/GTFS_TM_20261027.zip" ] || curl -s -o "$RAW/GTFS_TM_20261027.zip" https://storage.googleapis.com/gtfs-estaticos/GTFS_20261027.zip
 
-overpass "[out:json][timeout:90];way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified)$\"]($BBOX);out geom tags;" \
-  "$RAW/osm_roads.json"
+areas=("$@")
+if [ ${#areas[@]} -eq 0 ]; then
+  read -r -a areas <<< "$(python3 -I -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))))' "$HERE/areas.json")"
+fi
 
-overpass "[out:json][timeout:150];(way[\"building\"]($BBOX);way[\"leisure\"~\"^(park|garden|pitch|playground)$\"]($BBOX);way[\"landuse\"~\"^(grass|recreation_ground)$\"]($BBOX);way[\"natural\"=\"water\"]($BBOX);way[\"waterway\"~\"^(river|canal)$\"]($BBOX);way[\"highway\"~\"^(service|living_street|pedestrian|footway|cycleway)$\"]($BBOX););out geom tags;" \
-  "$RAW/osm_base.json"
+for area in "${areas[@]}"; do
+  bbox="$(python3 -I -c 'import json,sys; w,s,e,n=json.load(open(sys.argv[1]))[sys.argv[2]]["bbox"]; print(f"{s},{w},{n},{e}")' "$HERE/areas.json" "$area")"
+  mkdir -p "$RAW/$area"
+  echo "$area: $bbox"
+
+  overpass "[out:json][timeout:90];way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified)$\"]($bbox);out geom tags;" \
+    "$RAW/$area/osm_roads.json"
+
+  overpass "[out:json][timeout:150];(way[\"building\"]($bbox);way[\"leisure\"~\"^(park|garden|pitch|playground)$\"]($bbox);way[\"landuse\"~\"^(grass|recreation_ground)$\"]($bbox);way[\"natural\"=\"water\"]($bbox);way[\"waterway\"~\"^(river|canal)$\"]($bbox);way[\"highway\"~\"^(service|living_street|pedestrian|footway|cycleway)$\"]($bbox););out geom tags;" \
+    "$RAW/$area/osm_base.json"
+done
 
 ls -la "$RAW"

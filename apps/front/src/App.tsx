@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { loadTwin, type TwinData } from "./data";
+import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
   loadCatalog,
@@ -16,6 +16,7 @@ import { applyOverlay, applyScenario, loadScenarioIndex, marksFor, NO_MARKS, typ
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
+import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
@@ -33,8 +34,12 @@ const DEFAULT_LAYERS: LayerVisibility = {
   buildings: true,
 };
 
+const HOME_AREA = "conchali";
+
 export function App() {
   const [data, setData] = useState<TwinData | null>(null);
+  const [areas, setAreas] = useState<AreaInfo[]>([]);
+  const [areaId, setAreaId] = useState(HOME_AREA);
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState(DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
@@ -56,8 +61,10 @@ export function App() {
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
 
+  const isHome = areaId === HOME_AREA;
   const scenario = index?.escenarios.find((s) => s.id === scenarioId) ?? null;
   const marks = useMemo<MapMarks>(() => {
+    if (!isHome) return NO_MARKS;
     if (mode === "cortijo") return marksFor(index, scenario);
     const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
     return {
@@ -68,19 +75,19 @@ export function App() {
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
       accesos: result ? result.accesos.map(at) : [],
     };
-  }, [mode, index, scenario, polygon, drawing, result]);
+  }, [isHome, mode, index, scenario, polygon, drawing, result]);
   const focus = useMemo(
     () =>
-      mode === "cortijo" && index && scenario?.archivo
+      isHome && mode === "cortijo" && index && scenario?.archivo
         ? { lon: index.sitio.lon, lat: index.sitio.lat, zoom: 15.6, key: "sitio" }
         : null,
-    [mode, index, scenario],
+    [isHome, mode, index, scenario],
   );
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
-  const hasResults = mode === "cortijo" ? Boolean(index && scenario?.archivo) : Boolean(result);
+  const hasResults = isHome && (mode === "cortijo" ? Boolean(index && scenario?.archivo) : Boolean(result));
 
   useEffect(() => {
-    if (!data) return;
+    if (!data || !isHome) return;
     let cancelled = false;
     const run =
       mode === "nuevo"
@@ -94,7 +101,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [data, mode, scenario, result]);
+  }, [data, isHome, mode, scenario, result]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -189,8 +196,21 @@ export function App() {
     if (!next?.archivo) setDiff(false);
   };
 
+  const switchArea = (id: string) => {
+    const area = areas.find((a) => a.id === id);
+    if (!area) return;
+    setSelection(null);
+    setDrawing(false);
+    setDiff(false);
+    setAreaId(id);
+    loadTwin(area.path)
+      .then(setData)
+      .catch((err: Error) => setError(err.message));
+  };
+
   useEffect(() => {
     loadCatalog().then(setCatalog);
+    loadAreas().then(setAreas);
     Promise.all([loadTwin(), loadScenarioIndex()])
       .then(([twin, scenarios]) => {
         setIndex(scenarios);
@@ -246,6 +266,7 @@ export function App() {
   return (
     <main className={hasResults ? "app has-results" : "app"}>
       <MapCanvas
+        key={areaId}
         data={data}
         layers={layers}
         selection={selection}
@@ -261,8 +282,14 @@ export function App() {
       <div className="overlay overlay-left">
         <header className="brand panel">
           <h1>Gemelo digital del tránsito</h1>
-          <p>{data.meta.area}</p>
+          {areas.length > 1 ? (
+            <AreaPicker areas={areas} selected={areaId} onSelect={switchArea} />
+          ) : (
+            <p>{data.meta.area}</p>
+          )}
+          {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </header>
+        {isHome && (
         <div className="mode-tabs panel" role="tablist" aria-label="Qué analizar">
           <button type="button" role="tab" aria-selected={mode === "cortijo"} onClick={() => switchMode("cortijo")}>
             El Cortijo
@@ -271,10 +298,11 @@ export function App() {
             Proyecto nuevo
           </button>
         </div>
-        {mode === "cortijo" && index && (
+        )}
+        {isHome && mode === "cortijo" && index && (
           <ScenarioPanel index={index} selectedId={scenarioId} onSelect={selectScenario} diff={diff} onDiff={setDiff} />
         )}
-        {mode === "nuevo" && (
+        {isHome && mode === "nuevo" && (
           <ProjectPanel
             catalog={catalog}
             points={polygon.length}
@@ -296,10 +324,10 @@ export function App() {
             onDiff={setDiff}
           />
         )}
-        <LayersPanel layers={layers} onChange={setLayers} zoomHint />
+        <LayersPanel layers={layers} onChange={setLayers} zoomHint transitSource={data.meta.sources.transit} />
       </div>
       <div className="overlay overlay-right">
-        {mode === "cortijo" && index && scenario?.archivo && (
+        {isHome && mode === "cortijo" && index && scenario?.archivo && (
           <ResultsPanel
             heading={scenario.nombre}
             periodos={index.periodos}
@@ -310,7 +338,7 @@ export function App() {
             <Measures scenario={scenario} />
           </ResultsPanel>
         )}
-        {mode === "nuevo" && result && (
+        {isHome && mode === "nuevo" && result && (
           <ResultsPanel
             heading={`${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²`}
             periodos={result.periodos}

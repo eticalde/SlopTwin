@@ -125,7 +125,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
           ×
         </button>
       </header>
-      <p className="inspector-sub">{stop!.kind === "metro" ? "Estación de Metro" : `Paradero ${stop!.code}`}</p>
+      <p className="inspector-sub">{stop!.kind === "metro" ? "Estación de Metro" : stop!.kind === "brt" ? "Estación de TransMilenio" : `Paradero ${stop!.code}`}</p>
       {stopRoutes.length > 0 ? (
         <>
           <dl className="stats">

@@ -1,0 +1,7 @@
+{
+  "points": [
+    { "id": "caracas-calle-34", "name": "Av. Caracas con Calle 34", "lat": 4.6225, "lon": -74.0700, "radius_m": 1500 },
+    { "id": "caracas-calle-51", "name": "Av. Caracas con Calle 51", "lat": 4.6380, "lon": -74.0672, "radius_m": 1500 },
+    { "id": "caracas-calle-67", "name": "Av. Caracas con Calle 67", "lat": 4.6530, "lon": -74.0648, "radius_m": 1500 }
+  ]
+}

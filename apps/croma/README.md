@@ -58,6 +58,15 @@ Con los 16 paraderos de `stops.json` y 2 lecturas cada uno, una ronda son 32 con
 
 La velocidad es la diferencia de `distance_m` entre dos lecturas dividida por el tiempo entre ellas. El tramo se ubica sobre el trazado GTFS del recorrido, contando hacia atrás desde el paradero. Los buses que no se movieron (casi siempre esperando en el terminal) quedan con `stopped = true`.
 
+## Bogotá: buses de TransMilenio en la Av. Caracas
+
+`collect_vehicles.py` lee la posición GPS de todos los buses (troncales y zonales) en tres círculos de 1,5 km sobre la Caracas, entre la Calle 26 y la Calle 72 (`bogota_points.json`). Es otro endpoint de Croma, con su propio cupo de 100 consultas al día; la cuenta va en `data/croma/bogota/usage.json`. Con 3 lecturas separadas por 40 segundos se puede sacar la velocidad de cada bus por patente. `run_rounds.sh` lo corre en cada ronda junto con Santiago.
+
+```bash
+python3 apps/croma/collect_vehicles.py --dry-run
+python3 apps/croma/collect_vehicles.py --reads 3
+```
+
 ## Paraderos
 
 `stops.json` tiene paraderos de dos zonas, marcadas en el campo `area`.

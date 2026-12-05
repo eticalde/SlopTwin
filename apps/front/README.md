@@ -1,6 +1,6 @@
 # apps/front
 
-Mapa del gemelo digital: muestra la velocidad de cada calle y los autos y buses moviéndose durante un día, en Conchalí. Está hecho con d3.js sobre canvas, sin teselas externas, así que funciona sin internet y se ve nítido hasta zoom 21.
+Mapa del gemelo digital: muestra la velocidad de cada calle y los autos y buses moviéndose durante un día, en tres zonas: Conchalí y Santa Lucía (Santiago) y la Av. Caracas (Bogotá), que se eligen arriba a la izquierda. Está hecho con d3.js sobre canvas, sin teselas externas, así que funciona sin internet y se ve nítido hasta zoom 21.
 
 ## Cómo correrlo
 
@@ -23,14 +23,15 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 
 ## Datos
 
-Los archivos que lee el mapa están en `public/data/` y vienen en el repo. Para regenerarlos:
+Los archivos que lee el mapa vienen en el repo: Conchalí en `public/data/` (es la red que usa `apps/model`) y las otras zonas en `public/data/areas/<zona>/`, con el mismo formato. `public/data/areas.json` es el índice que llena el selector. Las zonas se definen en `scripts/areas.json` (recuadro, centro, polo de empleo, GTFS, horas punta). Para regenerarlas:
 
 ```bash
-npm run data:fetch   # baja el GTFS y la red OSM a data/raw/ (no se versiona)
-npm run data         # arma public/data/ a partir de data/raw/
+npm run data:fetch                    # GTFS de Santiago y Bogotá, y red OSM de cada zona, a data/raw/ (no se versiona)
+bash scripts/fetch_raw.sh santa-lucia # solo una zona
+npm run data                          # arma public/data/ para todas las zonas con datos en data/raw/
 ```
 
-El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el centro de Santiago y punta tarde hacia la periferia, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales (OSM y GTFS DTPM de noviembre 2026).
+El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el polo de empleo de cada zona y punta tarde de vuelta, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
 
 ### Contrato para el modelo
 

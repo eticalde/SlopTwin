@@ -4,14 +4,13 @@ import io
 import json
 import math
 import random
+import re
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-AREA_NAME = "Conchalí"
-BBOX = (-70.7033, -33.4060, -70.6538, -33.3629)
-CENTER = (-70.6720, -33.3960)
-DOWNTOWN = (-70.6506, -33.4378)
+AREAS = json.loads(Path(__file__).with_name("areas.json").read_text())
+AREA = {}
 BINS = 96
 BIN_S = 900
 
@@ -47,9 +46,9 @@ def demand_shape(hour, inbound):
     am_factor = 1 + 0.2 * inbound
     pm_factor = 1 - 0.2 * inbound
     daytime = 0.1 + 0.25 * smoothstep(6, 9, hour) * (1 - smoothstep(21, 24, hour))
-    am = gauss(hour, 8.1, 1.0) * am_factor
+    am = gauss(hour, AREA.get("am_peak", 8.1), 1.0) * am_factor
     midday = 0.55 * gauss(hour, 13.6, 1.6)
-    pm = gauss(hour, 18.8, 1.3) * pm_factor
+    pm = gauss(hour, AREA.get("pm_peak", 18.8), 1.3) * pm_factor
     return 0.85 * (daytime + am + midday + pm)
 
 
@@ -74,7 +73,8 @@ def inbound_component(coords):
     (x0, y0), (x1, y1) = coords[0], coords[-1]
     scale = math.cos(math.radians(y0))
     dx, dy = (x1 - x0) * scale, y1 - y0
-    cx, cy = (DOWNTOWN[0] - x0) * scale, DOWNTOWN[1] - y0
+    downtown = AREA["downtown"]
+    cx, cy = (downtown[0] - x0) * scale, downtown[1] - y0
     norm = math.hypot(dx, dy) * math.hypot(cx, cy)
     return (dx * cx + dy * cy) / norm if norm else 0.0
 
@@ -177,7 +177,8 @@ def network_profile(segments):
 
 
 def inside(lon, lat, pad=0.0):
-    return BBOX[0] - pad <= lon <= BBOX[2] + pad and BBOX[1] - pad <= lat <= BBOX[3] + pad
+    west, south, east, north = AREA["bbox"]
+    return west - pad <= lon <= east + pad and south - pad <= lat <= north + pad
 
 
 def read_gtfs(zf, name):
@@ -204,6 +205,49 @@ def longest_run_inside(points, pad):
     return best
 
 
+def bph_from_frequencies(zf, trips):
+    shape_bph = {}
+    shape_meta = {}
+    for row in read_gtfs(zf, "frequencies.txt"):
+        trip = trips.get(row["trip_id"])
+        if not trip:
+            continue
+        start, end = seconds(row["start_time"]), seconds(row["end_time"])
+        per_hour = 3600 / int(row["headway_secs"])
+        bph = shape_bph.setdefault(trip["shape_id"], [0.0] * BINS)
+        for b in range(BINS):
+            t = (b + 0.5) * BIN_S
+            for offset in (0, 86400):
+                if start <= t + offset < end:
+                    bph[b] += per_hour
+        shape_meta[trip["shape_id"]] = trip
+    return shape_bph, shape_meta
+
+
+def bph_from_stop_times(zf, trips, local_stops):
+    first_seen = {}
+    with zf.open("stop_times.txt") as fh:
+        for row in csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig")):
+            if row["stop_id"] not in local_stops or row["trip_id"] not in trips:
+                continue
+            t = seconds(row["arrival_time"] or row["departure_time"])
+            trip_id = row["trip_id"]
+            if trip_id not in first_seen or t < first_seen[trip_id]:
+                first_seen[trip_id] = t
+    shape_bph = {}
+    shape_meta = {}
+    for trip_id, t in first_seen.items():
+        trip = trips[trip_id]
+        bph = shape_bph.setdefault(trip["shape_id"], [0.0] * BINS)
+        for b in range(BINS):
+            center = (b + 0.5) * BIN_S
+            delta = (t - center + 43200) % 86400 - 43200
+            if -1800 <= delta < 1800:
+                bph[b] += 1
+        shape_meta[trip["shape_id"]] = trip
+    return shape_bph, shape_meta
+
+
 def build_transit(gtfs_path):
     zf = zipfile.ZipFile(gtfs_path)
     stops = []
@@ -220,25 +264,30 @@ def build_transit(gtfs_path):
         if not is_station and row.get("parent_station"):
             continue
         name = row["stop_name"]
-        code = row["stop_id"]
-        if not is_station and "-" in name:
-            code, name = name.split("-", 1)
+        code = row.get("stop_code") or row["stop_id"]
+        prefixed = re.match(r"^(P[A-Z]\d+)-(.+)$", name)
+        if prefixed:
+            code, name = prefixed.groups()
         stops.append(
             {
                 "id": row["stop_id"],
                 "code": code,
-                "name": name.strip(),
-                "kind": "metro" if is_station else "bus",
+                "name": re.sub(r"\s+", " ", name).strip(),
+                "kind": AREA.get("station_kind", "metro") if is_station else "bus",
                 "lon": round(lon, 6),
                 "lat": round(lat, 6),
             }
         )
 
     routes = {r["route_id"]: r for r in read_gtfs(zf, "routes.txt")}
+    services = AREA["services"]
+    if services == "weekday":
+        services = [c["service_id"] for c in read_gtfs(zf, "calendar.txt") if c["wednesday"] == "1"]
+    services = set(services)
     trips = {
         t["trip_id"]: t
         for t in read_gtfs(zf, "trips.txt")
-        if t["service_id"] == "L" and routes.get(t["route_id"], {}).get("route_type") == "3"
+        if t["service_id"] in services and routes.get(t["route_id"], {}).get("route_type") == "3"
     }
 
     shape_points = {}
@@ -248,21 +297,15 @@ def build_transit(gtfs_path):
                 (int(row["shape_pt_sequence"]), float(row["shape_pt_lon"]), float(row["shape_pt_lat"]))
             )
 
-    shape_bph = {}
-    shape_meta = {}
-    for row in read_gtfs(zf, "frequencies.txt"):
-        trip = trips.get(row["trip_id"])
-        if not trip:
-            continue
-        start, end = seconds(row["start_time"]), seconds(row["end_time"])
-        per_hour = 3600 / int(row["headway_secs"])
-        bph = shape_bph.setdefault(trip["shape_id"], [0.0] * BINS)
-        for b in range(BINS):
-            t = (b + 0.5) * BIN_S
-            for offset in (0, 86400):
-                if start <= t + offset < end:
-                    bph[b] += per_hour
-        shape_meta[trip["shape_id"]] = trip
+    if AREA["bph_from"] == "frequencies":
+        shape_bph, shape_meta = bph_from_frequencies(zf, trips)
+    else:
+        local_stops = {
+            row["stop_id"]
+            for row in read_gtfs(zf, "stops.txt")
+            if row["stop_lon"] and row["stop_lat"] and inside(float(row["stop_lon"]), float(row["stop_lat"]))
+        }
+        shape_bph, shape_meta = bph_from_stop_times(zf, trips, local_stops)
 
     buses = []
     for shape_id, bph in shape_bph.items():
@@ -276,7 +319,7 @@ def build_transit(gtfs_path):
             {
                 "id": shape_id,
                 "route": route["route_short_name"],
-                "headsign": trip["trip_headsign"],
+                "headsign": trip.get("trip_headsign") or route.get("route_long_name", ""),
                 "color": "#" + (route["route_color"] or "00929E"),
                 "coords": flat(run),
                 "bph": [round(v, 1) for v in bph],
@@ -332,46 +375,66 @@ def write_json(path, payload):
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--boundary", type=Path, help="Límite de la comuna, GeoJSON con MultiLineString")
-    args = parser.parse_args()
+def build_area(area_id, raw, out, seed):
+    AREA.clear()
+    AREA.update(AREAS[area_id])
+    rng = random.Random(seed)
+    out = out / AREA.get("path", f"areas/{area_id}")
+    out.mkdir(parents=True, exist_ok=True)
 
-    rng = random.Random(args.seed)
-    args.out.mkdir(parents=True, exist_ok=True)
-
-    segments = build_segments(args.raw / "osm_roads.json", rng)
+    segments = build_segments(raw / area_id / "osm_roads.json", rng)
     ratio, speed = network_profile(segments)
-    stops, buses = build_transit(args.raw / "GTFS_20261114_v2.zip")
-    base = build_base(args.raw / "osm_base.json")
+    stops, buses = build_transit(raw / AREA["gtfs"])
+    base = build_base(raw / area_id / "osm_base.json")
+    boundary = build_boundary(raw.parent / AREA["boundary"]) if AREA.get("boundary") else []
 
-    write_json(args.out / "network.json", {"bin_s": BIN_S, "segments": segments})
-    write_json(args.out / "buses.json", {"bin_s": BIN_S, "routes": buses})
-    write_json(args.out / "stops.json", {"stops": stops})
-    write_json(args.out / "base.json", base)
+    write_json(out / "network.json", {"bin_s": BIN_S, "segments": segments})
+    write_json(out / "buses.json", {"bin_s": BIN_S, "routes": buses})
+    write_json(out / "stops.json", {"stops": stops})
+    write_json(out / "base.json", base)
     write_json(
-        args.out / "meta.json",
+        out / "meta.json",
         {
-            "area": AREA_NAME,
-            "bbox": BBOX,
-            "center": CENTER,
-            "boundary": build_boundary(args.boundary or args.raw.parent / "conchali_limite.geojson"),
+            "id": area_id,
+            "area": AREA["name"],
+            "place": AREA["place"],
+            "bbox": AREA["bbox"],
+            "center": AREA["center"],
+            "boundary": boundary,
+            "boundary_label": AREA.get("boundary_label", "Límite comunal" if boundary else ""),
             "bins": BINS,
             "bin_s": BIN_S,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "synthetic_traffic": True,
             "sources": {
                 "roads": "OpenStreetMap (Overpass)",
-                "transit": "GTFS DTPM 2026-11-14, servicio laboral",
-                "traffic": "Sintético: demanda por hora, punta mañana hacia el centro y punta tarde hacia la periferia, velocidad BPR",
+                "transit": AREA["gtfs_label"],
+                "traffic": "Sintético: demanda por hora, punta mañana hacia el centro de empleo y punta tarde de vuelta, velocidad BPR",
             },
             "profile": {"ratio": ratio, "speed": speed},
         },
     )
-    print(f"{len(segments)} tramos, {len(buses)} trazados de buses, {len(stops)} paraderos")
+    print(f"{area_id}: {len(segments)} tramos, {len(buses)} trazados de buses, {len(stops)} paraderos")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--raw", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--area", nargs="*", choices=list(AREAS), help="Zonas a armar; por defecto, las que tienen datos en --raw")
+    parser.add_argument("--seed", type=int, default=7)
+    args = parser.parse_args()
+
+    areas = args.area or [a for a in AREAS if (args.raw / a / "osm_roads.json").exists()]
+    for area_id in areas:
+        build_area(area_id, args.raw, args.out, args.seed)
+
+    index = [
+        {"id": a, "name": AREAS[a]["name"], "place": AREAS[a]["place"], "path": AREAS[a].get("path", f"areas/{a}")}
+        for a in AREAS
+        if (args.out / AREAS[a].get("path", f"areas/{a}") / "meta.json").exists()
+    ]
+    write_json(args.out / "areas.json", {"areas": index})
 
 
 if __name__ == "__main__":

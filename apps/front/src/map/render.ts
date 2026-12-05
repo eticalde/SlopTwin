@@ -387,7 +387,7 @@ export function drawLabels(
       const y = view.ty + view.k * stop.v;
       if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
       const isSelected = stop.id === selectedStopId;
-      if (stop.kind === "metro") {
+      if (stop.kind !== "bus") {
         ctx.fillStyle = "#FFFFFF";
         ctx.strokeStyle = COLORS.tinta;
         ctx.lineWidth = isSelected ? 3 : 2;
@@ -399,7 +399,7 @@ export function drawLabels(
         ctx.font = `800 11px ${FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("M", x, y + 1);
+        ctx.fillText(stop.kind === "brt" ? "T" : "M", x, y + 1);
         boxes.push({ x, y, r: 12 });
         if (z >= 15.5) {
           ctx.font = `700 12px ${FONT}`;

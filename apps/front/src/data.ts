@@ -4,8 +4,11 @@ import { makeStream, type Stream } from "./sim/stream";
 export const LANE_M = 3.3;
 
 export interface Meta {
+  id?: string;
   area: string;
+  place?: string;
   boundary: number[][];
+  boundary_label?: string;
   bbox: [number, number, number, number];
   center: [number, number];
   bins: number;
@@ -43,7 +46,7 @@ export interface Stop {
   id: string;
   code: string;
   name: string;
-  kind: "bus" | "metro";
+  kind: "bus" | "metro" | "brt";
   lon: number;
   lat: number;
   u: number;
@@ -116,13 +119,30 @@ function busSpeedKmh(ratio: number): number {
   return 26 * (0.3 + 0.7 * ratio);
 }
 
-export async function loadTwin(): Promise<TwinData> {
+export interface AreaInfo {
+  id: string;
+  name: string;
+  place: string;
+  path: string;
+}
+
+export async function loadAreas(): Promise<AreaInfo[]> {
+  try {
+    const index = await getJson<{ areas: AreaInfo[] }>("areas.json");
+    return index.areas;
+  } catch {
+    return [];
+  }
+}
+
+export async function loadTwin(areaPath = ""): Promise<TwinData> {
+  const dir = areaPath ? `${areaPath}/` : "";
   const [meta, network, buses, stops, base] = await Promise.all([
-    getJson<Meta>("meta.json"),
-    getJson<{ bin_s: number; segments: RawSegment[] }>("network.json"),
-    getJson<{ bin_s: number; routes: RawBusRoute[] }>("buses.json"),
-    getJson<{ stops: Omit<Stop, "u" | "v">[] }>("stops.json"),
-    getJson<RawBase>("base.json"),
+    getJson<Meta>(`${dir}meta.json`),
+    getJson<{ bin_s: number; segments: RawSegment[] }>(`${dir}network.json`),
+    getJson<{ bin_s: number; routes: RawBusRoute[] }>(`${dir}buses.json`),
+    getJson<{ stops: Omit<Stop, "u" | "v">[] }>(`${dir}stops.json`),
+    getJson<RawBase>(`${dir}base.json`),
   ]);
   const mpu = metersPerUnit(meta.center[1]);
 
