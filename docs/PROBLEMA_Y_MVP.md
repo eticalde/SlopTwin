@@ -93,35 +93,47 @@ Al lado del mapa quedan los indicadores, que son los del reglamento más la preg
 
 **Entra:**
 
-- El mapa que ya existe (d3), recentrado en El Cortijo y Conchalí.
-- El formulario del proyecto y el botón «Generar IMIV».
-- Los seis agentes en `apps/agent`, con un panel en el front que muestra el avance de cada uno.
-- Un catálogo de escenarios calculado de antemano: sin mall, con mall y combinaciones de medidas de mitigación. Los agentes eligen entre esos escenarios.
-- La revisión del 5 % y del 85 % hecha por código.
-- El modo de diferencias en el mapa y el panel de indicadores.
-- La velocidad real de los buses desde Croma.
-- El borrador del IMIV en Markdown y PDF, con el anexo digital.
+- El mapa que ya existe (d3), centrado en El Cortijo y Conchalí. *Hecho.*
+- Dibujar el terreno en el mapa, elegir el tipo de proyecto y simularlo en vivo, en menos de un segundo. *Hecho.*
+- Un catálogo de cinco tipos de proyecto (mall, clínica, jardín infantil, colegio y edificio de departamentos), cada uno con sus características, tasas, permisos y KPIs. *Hecho, con los permisos por verificar.*
+- La lista de lo que le van a exigir al proyecto, con la norma de cada exigencia, y los KPIs que el gemelo no simula marcados como «exigido, no simulado». *Hecho.*
+- La revisión del 5 % y del 85 % hecha por código. *Hecho.*
+- El modo de diferencias en el mapa y el panel de indicadores. *Hecho.*
+- Los escenarios de El Cortijo calculados de antemano: sin mall, acceso por calle local, acceso por la caletera y caletera con mitigación automática. *Hecho.*
+- El agente que verifica los permisos leyendo la normativa de `data/normativa/` y cita el artículo. *Por hacer.*
+- El barrido: probar cientos de combinaciones de características y mostrar cuáles cumplen y qué cuesta cada una. *Por hacer.*
+- Los seis agentes del IMIV en `apps/agent`, con su panel en el front, y el borrador del IMIV en Markdown y PDF. *Por hacer.*
+- La velocidad real de los buses desde Croma, para calibrar. *Las lecturas existen; falta usarlas en el modelo.*
 
 **No entra:**
 
-- La simulación corriendo en vivo cuando el agente pide una medida nueva: el agente elige del catálogo.
+- La mitigación automática sobre un proyecto dibujado: por ahora corre solo en los escenarios de El Cortijo.
 - Los semáforos reales: se suponen ciclos razonables.
-- Las mediciones de terreno y los conteos de la UOCT, que no son públicos.
+- Las mediciones de terreno propias. Sí podemos usar los conteos que vienen en los IMIV aprobados de la zona (ver `apps/imiv`).
 - El plano 1:1.000 de las medidas.
+- Los KPIs ambientales, de ruido y de sombra: se listan como exigencias, pero no se calculan.
 
 **Supuestos que vamos a decir en voz alta:**
 
-- La demanda de autos de hoy es sintética y está calibrada con la velocidad de los buses.
+- La demanda de autos de hoy es sintética. Falta calibrarla con la velocidad de los buses y con los conteos de los IMIV aprobados.
 - El costo social se aproxima con los vehículos-hora.
-- La superficie del mall es un supuesto hasta que Patagónica la confirme, y la tasa de viajes se muestra con rango.
+- Las tasas de viajes de cada tipo de proyecto son supuestos de trabajo, por contrastar con las tablas del reglamento y con los IMIV aprobados de Conchalí.
+- Si el proyecto tiene menos estacionamientos que la referencia, los viajes en auto bajan con elasticidad 0,5.
+- La superficie del mall es un supuesto hasta que Patagónica la confirme.
+
+**Lo que hoy da el modelo, sin maquillar:** ningún escenario cumple, ni siquiera el mitigado, porque la base sintética sale muy saturada en la punta de la tarde: cerca de 6 de cada 10 tramos del área pasan la capacidad. Con la base así, casi cualquier proyecto empeora tramos que ya estaban saturados. La calibración es lo que destraba la historia «no cumple → mitigación → cumple».
 
 ### Cómo se conecta con lo que ya hay
 
-El front ya lee `network.json` (velocidad y flujo por tramo cada 15 minutos). Cada escenario es otro `network.json` con los mismos `id`:
+El front ya lee `network.json` (velocidad y flujo por tramo cada 15 minutos). Cada escenario es otro `network.json` con los mismos `id`, pero solo trae los tramos que cambian:
 
-- `public/data/scenarios.json`: la lista de escenarios con su nombre, sus supuestos, sus medidas y sus indicadores, incluidos los del reglamento.
+- `public/data/scenarios.json`: los escenarios de El Cortijo con su nombre, sus supuestos, sus medidas y sus indicadores. Lo escribe `apps/model/correr.py`.
 - `public/data/scenarios/<id>/network.json`: un archivo por escenario.
-- `data/imiv/<proyecto>/run.json`, `imiv.md` e `imiv.json`: lo que escriben los agentes.
+- `apps/model/servidor.py`: simula en vivo un proyecto dibujado. El front le habla por `/api/proyecto` y recibe los indicadores, las exigencias y la capa del mapa en el mismo formato.
+- `apps/model/tipologias.json`: el catálogo de tipos de proyecto.
+- `data/normativa/`: el texto de las leyes, decretos y dictámenes que aplican, para el agente de permisos.
+- `data/imiv/catalogo.csv`: los 3.523 IMIV, EISTU e IVB aprobados en Chile; 13 son de Conchalí. Sus carpetas traen conteos de flujo reales.
+- `data/imiv/<proyecto>/run.json`, `imiv.md` e `imiv.json`: lo que van a escribir los agentes.
 
 El detalle de los campos está en [IMIV.md](IMIV.md#cómo-se-conecta-con-el-resto-del-repo).
 
@@ -129,7 +141,7 @@ El detalle de los campos está en [IMIV.md](IMIV.md#cómo-se-conecta-con-el-rest
 
 1. **El problema (20 s).** «Patagónica va a abrir un mall de US$ 25 MM en El Cortijo. Para el permiso necesita un IMIV Mayor: demostrar que su taco no colapsa Conchalí. Hoy eso toma meses de idas y vueltas.»
 2. **El gemelo de hoy (25 s).** Mapa de El Cortijo un sábado a mediodía, con la cinta del día corriendo. Los buses de Independencia se mueven a la velocidad que medimos en vivo con Croma. «Esto es Conchalí hoy, calibrado con datos reales.»
-3. **Se ingresa el mall (20 s).** Superficie, estacionamientos y un acceso por una calle local, marcado en el mapa. «Generar IMIV.»
+3. **Se dibuja el mall (30 s).** Se dibuja el terreno junto a DKo y se elige «Mall o centro comercial». Al lado aparece lo que le van a exigir: IMIV Mayor, DIA o EIA en el SEIA y permiso de edificación, cada uno con su norma. Se simula y el mapa muestra hacia qué calles se van los autos. Se bajan los estacionamientos y se cambia la calle del acceso: los indicadores se mueven en vivo. «Generar IMIV.»
 4. **Los agentes trabajan (50 s).** El panel muestra a cada agente:
    - La categoría: IMIV Mayor.
    - Las rutas de entrada y salida dibujándose en el mapa.
@@ -138,24 +150,29 @@ El detalle de los campos está en [IMIV.md](IMIV.md#cómo-se-conecta-con-el-rest
 
    Estas cifras son de ejemplo; las reales salen del gemelo.
 5. **El borrador (30 s).** Se abre el IMIV: índice del reglamento, mapas de diferencias, tabla de escenarios y la lista del revisor con lo que falta para ingresarlo (mediciones de terreno, certificado de informaciones previas, plano 1:1.000). «Esto es lo que el consultor recibe el lunes, con un diseño que ya cumple.»
-6. **Se replica (35 s).** «El mismo gemelo y los mismos agentes sirven para el próximo DKo en Concepción o Viña del Mar, y para cualquier proyecto que entre al SEIM.» Ruta: escenarios calculados, luego simulación en vivo para cada medida, luego mediciones automáticas.
+6. **Se replica (25 s).** Se cambia el tipo a «Colegio» en el mismo terreno: cambian las exigencias, los períodos críticos y los KPIs. «El mismo gemelo sirve para cualquier proyecto que entre al SEIM, y para el próximo DKo en Concepción o Viña del Mar.»
 
 ## 5. Plan hasta el domingo 13:00
 
-| Cuándo | Front | Modelo | Agentes | Datos |
-|---|---|---|---|---|
-| Sábado noche | Recentrar en El Cortijo; selector de escenarios y modo de diferencias | Red de Conchalí en UXsim; demanda base calibrada | Esqueleto de `apps/agent`: los seis agentes con herramientas falsas y `run.json` | Primera ronda de Croma; transcribir la tasa de comercio y los umbrales del reglamento |
-| Madrugada | Formulario del proyecto y panel de agentes | Viajes del mall; catálogo de escenarios con medidas; indicadores del reglamento | Herramientas reales sobre los escenarios; revisión del 5 % y del 85 % | Indexar el decreto por artículo; ubicar el terreno exacto |
-| Domingo mañana | Pulir la demo y ensayar el guion | Revisar que los números sean coherentes | Redactor y exportación a PDF; grabar una corrida de respaldo | Ronda de Croma de día laboral, si alcanza |
-| Antes de las 13:00 | Pitch y video de respaldo | — | — | — |
+**Hecho al sábado 5, 21:00:** modelo rápido con indicadores del IMIV, escenarios de El Cortijo, selector de escenarios con modo de diferencias, dibujo del terreno con simulación en vivo, catálogo de tipos, normativa descargada y catálogo de IMIV aprobados.
+
+| Orden | Qué | Para qué |
+|---|---|---|
+| 1 | Calibrar la demanda base con la velocidad de los buses de Croma y con los conteos de los IMIV aprobados de Conchalí | Sin esto nada cumple y la demo no tiene final feliz |
+| 2 | Agente de permisos: lee `data/normativa/` y confirma o corrige cada exigencia del catálogo, con el artículo | Quitar los «por verificar» y mostrar el agente trabajando |
+| 3 | Barrido de características: superficie, estacionamientos y acceso | Mostrar qué combinaciones cumplen y qué cuesta cada una |
+| 4 | Mitigación automática sobre el proyecto dibujado | Cerrar el ciclo «no cumple → medidas → cumple» en vivo |
+| 5 | Agentes del IMIV y redactor del borrador, con su panel | El entregable para el consultor |
+| 6 | Pulir la demo, ensayar el guion y grabar una corrida de respaldo | Que funcione en el escenario |
 
 ## 6. Riesgos
 
 | Riesgo | Cómo lo manejamos |
 |---|---|
 | No sabemos el tamaño exacto del mall ni sus accesos | Lo dejamos como parámetro y se lo preguntamos a los mentores de Patagónica |
-| La demanda de autos es sintética | La calibramos con la velocidad de los buses y lo decimos en el pitch |
-| La tasa de viajes del mall es incierta | Usamos la tasa oficial del reglamento y mostramos un rango |
+| La demanda de autos es sintética y sale tan saturada que ningún escenario cumple | La calibramos con la velocidad de los buses y con los conteos de los IMIV aprobados de la zona, y lo decimos en el pitch |
+| Una exigencia del catálogo está mal citada | Queda «por verificar» hasta que el agente la confirme en el texto de `data/normativa/` |
+| Las tasas de viajes son inciertas | Las contrastamos con las tablas del reglamento y con los IMIV aprobados, y mostramos los supuestos al lado de los resultados |
 | Un agente escribe una cifra que no salió del gemelo | Las cifras se insertan desde `imiv.json` y el revisor rechaza cualquier número sin fuente |
 | La corrida de los agentes falla o se demora en vivo | Grabamos una corrida completa y la reproducimos desde `run.json` |
 | El jurado pregunta si esto reemplaza al consultor | No: el IMIV Mayor lo firma un consultor inscrito y la modelación oficial usa herramientas validadas por la UOCT y SECTRA. Esto es planificación y prefactibilidad |

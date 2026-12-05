@@ -10,11 +10,14 @@ Cada servicio vive en su propia carpeta dentro de `apps/`, con su propio README 
 apps/
   front/     mapa en d3.js: velocidad por calle, autos y buses en el día
   croma/     recolector de buses en vivo (Croma) y cálculo de su velocidad
-  model/     modelo rápido: simula escenarios y calcula los indicadores del IMIV
-  agent/     (por venir) agentes que redactan el borrador del IMIV
+  model/     modelo rápido: simula escenarios y proyectos dibujados, y calcula los indicadores del IMIV
+  imiv/      catálogo de IMIV aprobados en Chile y descarga de sus documentos
+  agent/     (por venir) agentes que verifican permisos y redactan el borrador del IMIV
 data/
   croma/     lecturas en vivo de buses desde Croma
-  raw/       descargas pesadas (GTFS, OSM); no se versiona
+  imiv/      catálogo de IMIV aprobados
+  normativa/ leyes, decretos y dictámenes del IMIV y del SEIA
+  raw/       descargas pesadas (GTFS, OSM, documentos de IMIV); no se versiona
 docs/
   PROBLEMA_Y_MVP.md  problema de Patagónica en El Cortijo, solución, MVP y demo
   IMIV.md            qué exige el IMIV y cómo lo arman los agentes
@@ -32,3 +35,11 @@ cd apps/front
 npm install
 npm run dev
 ```
+
+Para la pestaña «Proyecto nuevo», que dibuja un terreno y lo simula en vivo, levanta también el modelo en otra terminal:
+
+```bash
+python3 apps/model/servidor.py
+```
+
+**El flujo de la herramienta:** dibujas el terreno, dices qué es (mall, clínica, jardín, colegio o edificio), ves qué te van a exigir y con qué KPIs, simulas y juegas con las características. Está explicado en [docs/GENERALIZACION.md](docs/GENERALIZACION.md#2-el-flujo-del-terreno-a-los-kpis), y el estado y el plan en [docs/PROBLEMA_Y_MVP.md](docs/PROBLEMA_Y_MVP.md#5-plan-hasta-el-domingo-1300).

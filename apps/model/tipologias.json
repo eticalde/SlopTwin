@@ -115,7 +115,7 @@
         {
           "nombre": "DIA o EIA en el SEIA",
           "organismo": "Servicio de Evaluación Ambiental",
-          "norma": "Ley 19.300, art. 10 letra h, y DS 40/2012 MMA, art. 3 letra h (modificado por DS 17/2026)",
+          "norma": "Ley 19.300, art. 10 letra h, y DS 40/2012 MMA, art. 3 letra h (modificado por DS 17/2025 MMA)",
           "cuando": "Santiago es zona saturada: entra si pasa los umbrales de superficie o estacionamientos del art. 3. Es EIA si genera algún efecto del art. 11 de la Ley 19.300; si no, DIA.",
           "estado": "por_verificar"
         }

@@ -27,6 +27,23 @@ La persona que lo usa parte de un terreno y de una idea de proyecto, no de un tr
 
 Lo que es propio de cada tipo de proyecto vive en un catálogo (`apps/model/tipologias.json`): características, tasas de viajes, perfil horario, permisos y KPIs. El IMIV de El Cortijo es un mall de ese catálogo.
 
+**Dónde está la parte difícil:** saber qué te exigen. Hoy un consultor lo averigua a mano, leyendo varias normas que se cruzan. Dos ejemplos de cómo razona el agente:
+
+- **IMIV:** lo pide todo proyecto que genere 20 o más autos por hora en su hora punta, y la categoría sale de esos viajes (Ley 20.958 y DS 30/2017 MTT). El gemelo la calcula.
+- **DIA o EIA:** un proyecto entra al SEIA si cumple alguna tipología del art. 3 del DS 40/2012 MMA, modificado por el DS 17/2025, publicado en enero de 2026. Santiago es zona saturada, así que pesan los umbrales para proyectos inmobiliarios y de equipamiento. Presenta un EIA si genera algún efecto del art. 11 de la Ley 19.300; si no, una DIA. Un mall en Santiago normalmente entra con DIA.
+
+**Fuentes para el agente:** Croma no trae el texto del DS 40 ni de la Ley General de Urbanismo y Construcciones, así que la normativa que aplica quedó descargada en `data/normativa/`, con dictámenes de Contraloría. Además, `data/imiv/catalogo.csv` trae los 3.523 informes viales aprobados en Chile. Sirven para ver qué categoría recibieron proyectos parecidos y para sacar conteos reales.
+
+### Qué funciona hoy
+
+| Paso | Estado |
+|---|---|
+| Dibujar el terreno | Funciona en la pestaña «Proyecto nuevo» del mapa |
+| Elegir el tipo y sus características | Funciona con cinco tipos; superficie y estacionamientos parten del terreno |
+| Ver qué le exigen | La lista sale del catálogo; todo dice «por verificar» salvo el IMIV, hasta que el agente lea la normativa |
+| Simular | En vivo, en menos de un segundo, con `apps/model/servidor.py` |
+| Jugar con el proyecto | Cada cambio vuelve a simular. El barrido automático está por hacer |
+
 ## 3. La especificación de un problema
 
 Cada problema se escribe como un archivo declarativo. La herramienta no necesita saber nada más:
@@ -131,12 +148,12 @@ Cada plantilla es una carpeta `plantillas/<nombre>/` con:
 
 ## 9. Qué hacemos con el tiempo que queda
 
-1. **Terreno y tipo de proyecto:** dibujar el polígono, elegir el tipo y simular en vivo con el servidor del modelo. Catálogo con cinco tipos.
-2. **Exigencias:** el agente que lee Ley Chile en Croma y confirma o corrige los permisos del catálogo, con el artículo.
-3. **Barrido:** probar combinaciones de características y mostrar cuáles cumplen.
-4. **Demo principal:** El Cortijo de punta a punta, ahora entrando por el terreno: se dibuja, se elige «mall», aparecen el IMIV y la DIA, se simula y se ajusta hasta cumplir.
-5. **Si alcanza:** el segundo problema escrito en palabras, el cierre de Independencia por obras con `desvio_obra`.
+1. **Terreno y tipo de proyecto:** dibujar el polígono, elegir el tipo y simular en vivo con el servidor del modelo. Catálogo con cinco tipos. *Hecho.*
+2. **Calibración:** demanda base con la velocidad de los buses y los conteos de los IMIV aprobados. Sin esto, casi ningún proyecto cumple.
+3. **Exigencias:** el agente que lee `data/normativa/` y Ley Chile en Croma, y confirma o corrige los permisos del catálogo con el artículo.
+4. **Barrido:** probar combinaciones de características y mostrar cuáles cumplen.
+5. **Demo principal:** El Cortijo de punta a punta, ahora entrando por el terreno: se dibuja, se elige «mall», aparecen el IMIV y la DIA, se simula y se ajusta hasta cumplir.
+6. **Si alcanza:** el segundo problema escrito en palabras, el cierre de Independencia por obras con `desvio_obra`.
 
 **Riesgo:** querer hacerlo todo y que nada quede pulido. Cada paso se sube funcionando antes de empezar el siguiente.
 
-**Límite conocido:** el tránsito de hoy es sintético y sale muy saturado, así que hoy casi ningún proyecto cumple. Para que el barrido encuentre combinaciones que cumplen hay que calibrar con la velocidad real de los buses.

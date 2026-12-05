@@ -120,8 +120,9 @@ Para correr escenarios, llama al modelo (`apps/model`). Cada escenario es un `ne
 
 1. Transcribir de las imágenes del art. 1.2.3 la tasa de comercio, y de las del art. 1.2.6 los umbrales de categoría.
 2. Saber la superficie y los accesos del mall: los mentores de Patagónica.
-3. Indexar el decreto por artículo para `buscar_reglamento`, desde el texto de Ley Chile.
+3. Indexar el decreto por artículo para `buscar_reglamento`. El texto ya está en `data/normativa/leyes/DS-30-2017-MTT_reglamento-IMIV.pdf`.
 4. Leer los arts. 3.6.4 a 3.6.9 en detalle, para los criterios de peatones y buses.
+5. Revisar los IMIV aprobados de Conchalí (`data/imiv/catalogo.csv`): hay 13, entre ellos dos IMIV Mayor de colegios y varios de edificios. Sirven para contrastar las tasas del catálogo de tipos y para calibrar con sus conteos.
 
 ## Fuentes
 
