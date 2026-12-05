@@ -1,0 +1,267 @@
+import math
+
+from red import ARTERIALES, BINS, LOCALES, bpr, distancia_m, flujo_pista
+
+INCREMENTOS = 4
+# Visitas por hora del día laboral relativas a la hora punta; el mall abre de 10:00 a 22:00.
+PERFIL_MALL = {10: 0.35, 11: 0.5, 12: 0.65, 13: 0.75, 14: 0.65, 15: 0.6, 16: 0.65, 17: 0.8, 18: 0.95, 19: 1.0, 20: 0.8, 21: 0.5, 22: 0.15}
+DISTRIBUCION = {"externa": 0.7, "sur": 0.35, "oriente": 0.2, "poniente": 0.15, "norte": 0.3}
+
+
+def cuota_entrada(hora):
+    if hora < 15:
+        return 0.6
+    if hora < 20:
+        return 0.5
+    return 0.35
+
+
+def punto(spec_punto):
+    return (spec_punto["lon"], spec_punto["lat"])
+
+
+def rumbo(sitio, p):
+    dx = (p[0] - sitio[0]) * math.cos(math.radians(sitio[1]))
+    dy = p[1] - sitio[1]
+    angulo = math.degrees(math.atan2(dx, dy)) % 360
+    if angulo < 45 or angulo >= 315:
+        return "norte"
+    if angulo < 135:
+        return "oriente"
+    if angulo < 225:
+        return "sur"
+    return "poniente"
+
+
+def zonas(red, sitio, distribucion):
+    """Orígenes y destinos de los viajes del mall: entradas a la red por punto cardinal y nodos internos."""
+    lons = [p[0] for p in red.nodos]
+    lats = [p[1] for p in red.nodos]
+    borde = (min(lons), min(lats), max(lons), max(lats))
+    capacidad_nodo = {}
+    internos = []
+    for u, v, ti, _ in red.arcos:
+        tramo = red.tramos[ti]
+        for n in (u, v):
+            lon, lat = red.nodos[n]
+            al_borde = min(
+                distancia_m((lon, lat), (borde[0], lat)),
+                distancia_m((lon, lat), (borde[2], lat)),
+                distancia_m((lon, lat), (lon, borde[1])),
+                distancia_m((lon, lat), (lon, borde[3])),
+            )
+            if tramo.cls in ARTERIALES and al_borde < 200:
+                capacidad_nodo[n] = max(capacidad_nodo.get(n, 0), tramo.capacidad())
+            elif tramo.cls in LOCALES | {"tertiary"} and al_borde > 400:
+                internos.append(n)
+    grupos = {}
+    for n, cap in capacidad_nodo.items():
+        grupos.setdefault(rumbo(sitio, red.nodos[n]), []).append((n, cap))
+    pesos = {}
+    for direccion, nodos in grupos.items():
+        total = sum(cap for _, cap in nodos)
+        for n, cap in nodos:
+            pesos[n] = pesos.get(n, 0) + distribucion["externa"] * distribucion[direccion] * cap / total
+    internos = sorted(set(internos))[::7]
+    for n in internos:
+        pesos[n] = pesos.get(n, 0) + (1 - distribucion["externa"]) / len(internos)
+    return pesos
+
+
+class Escenario:
+    """Aplica las intervenciones de una especificación sobre la red y calcula velocidad y flujo por tramo."""
+
+    def __init__(self, red, spec, escenario):
+        self.red = red
+        self.sitio = punto(spec["sitio"])
+        self.distribucion = {**DISTRIBUCION, **spec.get("distribucion", {})}
+        n = len(red.tramos)
+        self.pistas = [t.pistas for t in red.tramos]
+        self.cap_pct = [0.0] * n
+        self.agregado = [[0.0] * BINS for _ in range(n)]
+        self.factor_auto = 1.0
+        self.restringir_locales = None
+        self.generadores = []
+        self.accesos = []
+        for op in escenario.get("intervenciones", []):
+            getattr(self, "_" + op["tipo"])(op)
+        self.tocados = {i for i in range(n) if self.pistas[i] != red.tramos[i].pistas or self.cap_pct[i]}
+        for generador in self.generadores:
+            self._asignar(generador)
+        self._resultado()
+
+    def _seleccion(self, op):
+        if "tramos" in op:
+            seleccion = [self.red.por_id[t] for t in op["tramos"]]
+            return seleccion
+        radio = op.get("radio_m", math.inf)
+        seleccion = [
+            i
+            for i, t in enumerate(self.red.tramos)
+            if op["calle"].lower() in t.nombre.lower()
+            and t.cls not in op.get("excluir_cls", [])
+            and distancia_m(t.medio, self.sitio) <= radio
+        ]
+        return seleccion
+
+    def _generador(self, op):
+        accesos = []
+        for acceso in op["accesos"]:
+            excluir = set(acceso.get("excluir_cls", []))
+            calle = acceso["calle"].lower()
+            nodo = self.red.nodo_cercano(
+                self.sitio,
+                lambda t, calle=calle, excluir=excluir: calle in t.nombre.lower() and t.cls not in excluir,
+                radio_m=acceso.get("radio_m", 500),
+            )
+            if nodo is None:
+                raise ValueError(f"No hay un tramo de «{acceso['calle']}» cerca del sitio")
+            accesos.append(nodo)
+        self.accesos.extend(accesos)
+        self.generadores.append({**op, "nodos": accesos})
+
+    def _editar_tramo(self, op):
+        for i in self._seleccion(op):
+            self.pistas[i] += op.get("pistas", 0)
+            self.cap_pct[i] += op.get("capacidad_pct", 0)
+
+    def _editar_semaforo(self, op):
+        """El modelo rápido no tiene intersecciones: un semáforo se representa con la capacidad de los tramos que llegan a él.
+
+        Con "en": "accesos", es un semáforo nuevo en el acceso y suben todos los tramos que llegan.
+        Con "tramos": [ids], se le da más verde a esos tramos y los que cruzan pierden la mitad de esa capacidad.
+        """
+        pct = op["capacidad_pct"]
+        if op.get("en") == "accesos":
+            for c in self.accesos:
+                centro = self.red.nodos[c]
+                for i, t in enumerate(self.red.tramos):
+                    if distancia_m(t.puntos[-1], centro) <= op.get("radio_m", 80):
+                        self.cap_pct[i] += pct
+            return
+        for tramo_id in op.get("tramos", []):
+            i = self.red.por_id[tramo_id]
+            self.cap_pct[i] += pct
+            for j in self.cruces(i):
+                self.cap_pct[j] -= pct / 2
+
+    def cruces(self, i):
+        """Tramos de otras calles que llegan a la misma intersección donde termina el tramo i."""
+        tramo = self.red.tramos[i]
+        fin = tramo.puntos[-1]
+        osm = tramo.id.rsplit("-", 1)[0]
+        cruces = [
+            j
+            for j, t in enumerate(self.red.tramos)
+            if t.id.rsplit("-", 1)[0] != osm
+            and not (tramo.nombre and t.nombre == tramo.nombre)
+            and distancia_m(t.puntos[-1], fin) <= 30
+        ]
+        return cruces
+
+    def _reparto_modal(self, op):
+        self.factor_auto *= op["factor_auto"]
+
+    def _restringir_paso(self, op):
+        self.restringir_locales = op
+
+    def capacidad(self, i):
+        tramo = self.red.tramos[i]
+        return tramo.cap_pista * self.pistas[i] * (1 + self.cap_pct[i] / 100)
+
+    def _x(self, i, b, extra=0.0):
+        tramo = self.red.tramos[i]
+        demanda = tramo.x_base[b] * tramo.capacidad()
+        return (demanda + self.agregado[i][b] + extra) / self.capacidad(i)
+
+    def _tiempos(self, hora, extra):
+        bins = range(hora * 4, hora * 4 + 4)
+        velocidad = []
+        for i, tramo in enumerate(self.red.tramos):
+            if i in self.tocados or extra[i] or any(self.agregado[i][b] for b in bins):
+                x = sum(self._x(i, b, extra[i]) for b in bins) / 4
+                velocidad.append(bpr(tramo.vf, x))
+            else:
+                velocidad.append(sum(tramo.vel_base[b] for b in bins) / 4)
+        penalidad = self._penalidades()
+        tiempos = [
+            largo / (velocidad[ti] / 3.6) * penalidad[ai]
+            for ai, (_, _, ti, largo) in enumerate(self.red.arcos)
+        ]
+        return tiempos
+
+    def _penalidades(self):
+        """Restringir el paso: los viajes del mall evitan las calles locales salvo cerca de los accesos."""
+        if hasattr(self, "_penalidad"):
+            return self._penalidad
+        restriccion = self.restringir_locales
+        accesos = [self.red.nodos[a] for a in self.accesos]
+        self._penalidad = []
+        for _, v, ti, _ in self.red.arcos:
+            factor = 1.0
+            if restriccion and self.red.tramos[ti].cls in LOCALES:
+                cerca = min(distancia_m(self.red.nodos[v], a) for a in accesos) <= restriccion.get("excepto_radio_m", 150)
+                if not cerca:
+                    factor = restriccion.get("penalidad", 5)
+            self._penalidad.append(factor)
+        return self._penalidad
+
+    def _asignar(self, generador):
+        pesos = zonas(self.red, self.sitio, self.distribucion)
+        perfil = {int(h): f for h, f in generador.get("perfil", PERFIL_MALL).items()}
+        punta = generador["superficie_m2"] / 100 * generador["tasa_veh_h_100m2"] * self.factor_auto
+        self.viajes_hora = {}
+        for hora in range(24):
+            total = punta * perfil.get(hora, 0)
+            if total <= 0:
+                continue
+            self.viajes_hora[hora] = round(total)
+            entrada = cuota_entrada(hora)
+            extra = [0.0] * len(self.red.tramos)
+            for _ in range(INCREMENTOS):
+                tiempos = self._tiempos(hora, extra)
+                hacia = [self.red.dijkstra(a, tiempos, inverso=True) for a in generador["nodos"]]
+                desde = [self.red.dijkstra(a, tiempos) for a in generador["nodos"]]
+                for arboles, cuota, inverso in ((hacia, entrada, True), (desde, 1 - entrada, False)):
+                    alcanzables = {n: w for n, w in pesos.items() if min(d[n] for d, _ in arboles) < math.inf}
+                    suma = sum(alcanzables.values())
+                    for n, w in alcanzables.items():
+                        k = min(range(len(arboles)), key=lambda j: arboles[j][0][n])
+                        flujo = total * cuota * w / suma / INCREMENTOS
+                        for ti in set(self.red.camino(n, arboles[k][1], inverso=inverso)):
+                            extra[ti] += flujo
+            for i, f in enumerate(extra):
+                if f:
+                    for b in range(hora * 4, hora * 4 + 4):
+                        self.agregado[i][b] += f
+
+    def _resultado(self):
+        self.velocidad = []
+        self.flujo = []
+        self.x = []
+        self.cambiados = set(self.tocados)
+        for i, tramo in enumerate(self.red.tramos):
+            if i not in self.tocados and not any(self.agregado[i]):
+                self.velocidad.append(tramo.vel_base)
+                self.flujo.append(tramo.flujo_base)
+                self.x.append(tramo.x_base)
+                continue
+            self.cambiados.add(i)
+            xs = [self._x(i, b) for b in range(BINS)]
+            cap_pista = tramo.cap_pista * (1 + self.cap_pct[i] / 100)
+            self.x.append(xs)
+            self.velocidad.append([round(bpr(tramo.vf, x), 1) for x in xs])
+            self.flujo.append([round(flujo_pista(cap_pista, x) * self.pistas[i]) for x in xs])
+
+    def overlay(self):
+        segmentos = [
+            {
+                "id": self.red.tramos[i].id,
+                "lanes": self.pistas[i],
+                "speed": self.velocidad[i],
+                "flow": self.flujo[i],
+                "added": [round(v) for v in self.agregado[i]],
+            }
+            for i in sorted(self.cambiados)
+        ]
+        return {"bin_s": self.red.bin_s, "segments": segmentos}

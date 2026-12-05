@@ -1,0 +1,56 @@
+# Modelo rápido de escenarios
+
+Simula una especificación de problema (ver [docs/GENERALIZACION.md](../../docs/GENERALIZACION.md)) sobre la red del front y calcula los indicadores del IMIV. Cumple el contrato `simular(especificación) → network.json + métricas`, así que un modelo más fino, por ejemplo con UXsim, puede reemplazarlo sin cambiar el front ni los agentes.
+
+Solo usa la biblioteca estándar de Python.
+
+## Correr
+
+```bash
+cd apps/model
+python3 correr.py escenarios/el_cortijo.json
+```
+
+Escribe en `apps/front/public/data/`:
+
+- `scenarios.json`: los escenarios, con sus intervenciones, sus accesos, sus indicadores por período y el área de influencia.
+- `scenarios/<id>/network.json`: solo los tramos que cambian respecto de `network.json`, con `speed`, `flow`, `lanes` y `added` (autos del mall por hora) cada 15 minutos.
+
+## Cómo simula
+
+1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.
+2. **Demanda de hoy:** sale de la velocidad de cada tramo, invirtiendo la misma curva BPR del tránsito sintético. Demanda = grado de saturación × capacidad.
+3. **Viajes del proyecto:** superficie × tasa × perfil horario. Se reparten entre entradas a la red por punto cardinal (70 %) y calles de la comuna (30 %).
+4. **Asignación:** se asignan por el camino más rápido en cuatro incrementos por hora, recalculando las velocidades entre incrementos.
+5. **Indicadores:** se calculan en el área de influencia, que son los tramos por donde pasan al menos 30 autos del proyecto por hora en algún período, dentro de 1,5 km.
+
+| Indicador | Cómo se calcula |
+|---|---|
+| `costo_social_delta_pct` | Tiempo de los flujos de la situación base con las velocidades con proyecto, contra el de la base (art. 3.6.10). Sin combustible |
+| `arcos_sobre_85` | Tramos que el proyecto lleva sobre 85 % de saturación (`nuevo`), o que ya estaban sobre 85 % y suben más de 1 punto (`ya_saturado`), según el art. 3.6.11 |
+| `pct_local` | Parte de los autos-km del proyecto que pasa por calles locales |
+| `vel_corredores` | Velocidad media en Independencia y Américo Vespucio, sin la autopista |
+| `categoria_imiv` | Según los autos por hora del proyecto en su hora punta |
+
+## Intervenciones
+
+| `tipo` | Qué hace en el modelo |
+|---|---|
+| `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`) |
+| `editar_tramo` | Suma pistas o capacidad a tramos por `calle` y `radio_m`, o por lista de `tramos` |
+| `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad |
+| `reparto_modal` | Multiplica los viajes en auto del proyecto por `factor_auto` |
+| `restringir_paso` | Los autos del proyecto evitan las calles locales salvo cerca del acceso |
+
+Si el escenario trae `"mitigar": true`, `mitigar.py` agrega rondas de medidas sobre los tramos que no cumplen:
+
+- Más verde, si las calles que cruzan tienen holgura.
+- Una pista más, en los enlaces.
+
+Lo que no tiene medida posible queda anotado para justificarlo con medidas de gestión (art. 3.6.11). Esta rutina es la base del agente de mitigación.
+
+## Límites conocidos
+
+- **El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde:** cerca de 6 de cada 10 tramos del área pasan la capacidad. Por eso casi cualquier proyecto empeora tramos que ya están saturados, y la mitigación automática no alcanza a cumplir. Hay que calibrar la demanda base con la velocidad real de los buses (Croma y etapas bip!).
+- Solo hay perfil de día laboral; los períodos de fin de semana quedan pendientes.
+- No hay intersecciones ni semáforos reales: un semáforo se representa con la capacidad de los tramos que llegan a él.

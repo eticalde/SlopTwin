@@ -1,0 +1,133 @@
+{
+  "proyecto": "Mall abierto El Cortijo",
+  "lugar": {
+    "comuna": "Conchalí"
+  },
+  "sitio": {
+    "lon": -70.6952,
+    "lat": -33.367,
+    "nombre": "Junto a DKo Home, Av. Américo Vespucio 2288 (terreno supuesto)"
+  },
+  "periodos": {
+    "PMd-L": [
+      13,
+      14
+    ],
+    "PT-L": [
+      18,
+      19
+    ]
+  },
+  "area_influencia_m": 1500,
+  "criterios": {
+    "costo_social_max_pct": 5,
+    "saturacion_max": 0.85,
+    "tolerancia_sobre_tope": 0.01
+  },
+  "supuestos": [
+    "Superficie de 20.000 m² y tasa de 2,5 autos por hora cada 100 m² en la punta, entrando y saliendo; la tasa oficial del art. 1.2.3 falta transcribirla",
+    "El 70 % de los viajes viene de fuera del área (35 % del sur, 30 % del norte, 20 % del oriente, 15 % del poniente) y el 30 % de las calles de Conchalí",
+    "Solo hay perfil de día laboral; los períodos de fin de semana quedan pendientes",
+    "El tránsito de hoy es sintético y el costo social se aproxima con tiempos de viaje"
+  ],
+  "escenarios": [
+    {
+      "id": "base",
+      "nombre": "Sin mall",
+      "descripcion": "La red de hoy, sin el proyecto",
+      "intervenciones": []
+    },
+    {
+      "id": "mall-calle-local",
+      "nombre": "Mall con acceso por calle local",
+      "descripcion": "Un solo acceso por Julio Parra Santos, hacia la villa",
+      "intervenciones": [
+        {
+          "tipo": "generador",
+          "uso": "comercio",
+          "superficie_m2": 20000,
+          "tasa_veh_h_100m2": 2.5,
+          "accesos": [
+            {
+              "calle": "Julio Parra Santos"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mall-caletera",
+      "nombre": "Mall con acceso por la caletera",
+      "descripcion": "Un solo acceso por la caletera de Américo Vespucio",
+      "intervenciones": [
+        {
+          "tipo": "generador",
+          "uso": "comercio",
+          "superficie_m2": 20000,
+          "tasa_veh_h_100m2": 2.5,
+          "accesos": [
+            {
+              "calle": "Américo Vespucio",
+              "excluir_cls": [
+                "motorway",
+                "link"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mall-caletera-mitigado",
+      "nombre": "Acceso por la caletera, con mitigación",
+      "descripcion": "Caletera con una pista más frente al mall, semáforo nuevo en el acceso, paso restringido por la villa y estacionamiento tarificado con conexión peatonal al Metro; después, rondas automáticas de medidas sobre los tramos que no cumplen",
+      "intervenciones": [
+        {
+          "tipo": "reparto_modal",
+          "factor_auto": 0.85,
+          "motivo": "Estacionamiento tarificado y paso peatonal al Metro Los Libertadores"
+        },
+        {
+          "tipo": "generador",
+          "uso": "comercio",
+          "superficie_m2": 20000,
+          "tasa_veh_h_100m2": 2.5,
+          "accesos": [
+            {
+              "calle": "Américo Vespucio",
+              "excluir_cls": [
+                "motorway",
+                "link"
+              ]
+            }
+          ]
+        },
+        {
+          "tipo": "editar_tramo",
+          "calle": "Américo Vespucio",
+          "excluir_cls": [
+            "motorway",
+            "link"
+          ],
+          "radio_m": 400,
+          "pistas": 1
+        },
+        {
+          "tipo": "editar_semaforo",
+          "en": "accesos",
+          "capacidad_pct": 15
+        },
+        {
+          "tipo": "restringir_paso",
+          "cls": [
+            "residential",
+            "unclassified"
+          ],
+          "excepto_radio_m": 150,
+          "penalidad": 5
+        }
+      ],
+      "mitigar": true
+    }
+  ]
+}
