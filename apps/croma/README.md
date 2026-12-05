@@ -12,7 +12,7 @@ Lo demás de Red Movilidad en Croma (paraderos, recorridos, horarios) es el mism
 - Cada endpoint acepta **100 consultas cada 24 horas** por organización. El cupo se comparte con las consultas hechas por MCP desde Claude.
 - `collect.py` lleva la cuenta en `data/croma/live/usage.json`, se niega a pasar de 100 consultas en 24 horas y para si los créditos bajan de la reserva (`--reserve`, 100 por defecto).
 
-Con los 9 paraderos de `stops.json` y 2 lecturas cada uno, una ronda son 18 consultas (180 créditos). Alcanza para unas cinco rondas al día.
+Con los 16 paraderos de `stops.json` y 2 lecturas cada uno, una ronda son 32 consultas (320 créditos). Alcanza para tres rondas al día.
 
 ## Cómo usarlo
 
@@ -34,7 +34,13 @@ Con los 9 paraderos de `stops.json` y 2 lecturas cada uno, una ronda son 18 cons
    python3 apps/croma/collect.py
    ```
 
-   Para gastar menos: `--only PC1016 PC74` o `--reads 2 --gap 120`.
+   Para gastar menos: `--only PB1604 PA168` o `--reads 2 --gap 120`.
+
+   Para dejarlo corriendo solo, una ronda cada 8 horas que se sube a `main` al terminar (espera a que exista la key):
+
+   ```bash
+   bash apps/croma/run_rounds.sh 8
+   ```
 
 4. Calcula las velocidades (necesita el GTFS en `data/raw/`; se baja con `npm run data:fetch` en `apps/front`):
 
@@ -54,6 +60,10 @@ La velocidad es la diferencia de `distance_m` entre dos lecturas dividida por el
 
 ## Paraderos
 
-`stops.json` tiene paraderos de **Conchalí**, los de más recorridos en cada corredor de la comuna: Independencia (en ambos sentidos frente a Metro Conchalí, más la esquina H. de Iquique hacia el sur y Metro Los Libertadores hacia el norte), Américo Vespucio, Barón de Juras Reales, Cardenal José María Caro y Fermín Vivaceta. Se eligieron con el GTFS, contando los recorridos de servicio laboral que paran en cada paradero dentro del límite de la comuna (`data/conchali_limite.geojson`, de OSM). Cada lectura trae hasta dos buses por recorrido, que pueden estar hasta 12 km antes del paradero, así que un paradero cubre varios kilómetros de calle.
+`stops.json` tiene paraderos de dos zonas, marcadas en el campo `area`.
+
+**Conchalí**: los de más recorridos en cada corredor de la comuna: Independencia (en ambos sentidos frente a Metro Conchalí, más la esquina H. de Iquique hacia el sur y Metro Los Libertadores hacia el norte), Américo Vespucio, Barón de Juras Reales, Cardenal José María Caro y Fermín Vivaceta. Se eligieron con el GTFS, contando los recorridos de servicio laboral que paran en cada paradero dentro del límite de la comuna (`data/conchali_limite.geojson`, de OSM). Cada lectura trae hasta dos buses por recorrido, que pueden estar hasta 12 km antes del paradero, así que un paradero cubre varios kilómetros de calle.
+
+**Santa Lucía**: los de más recorridos a menos de 700 m del cerro, en la Alameda (Metro Santa Lucía y Universidad Católica, en ambos sentidos) y en las calles del centro que cruzan hacia el norte (San Antonio, Agustinas, Mac-Iver).
 
 Ojo: el hackathon es sábado y domingo, así que lo que se mida estos días es tránsito de fin de semana. Algunos servicios no corren el fin de semana; conviene repetir una ronda un día laboral.

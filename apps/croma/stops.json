@@ -1,13 +1,20 @@
 {
   "stops": [
-    { "stop_id": "PB1604", "name": "Parada 5 / (M) Conchalí", "corridor": "Independencia" },
-    { "stop_id": "PB279", "name": "Parada 8 / (M) Conchalí", "corridor": "Independencia" },
-    { "stop_id": "PB186", "name": "Av. Independencia / esq. H. de Iquique", "corridor": "Independencia sur" },
-    { "stop_id": "PB242", "name": "Parada 6 / (M) Los Libertadores", "corridor": "Independencia norte" },
-    { "stop_id": "PB511", "name": "Av. Américo Vespucio / esq. Av. El Guanaco", "corridor": "Américo Vespucio" },
-    { "stop_id": "PB506", "name": "Parada / Mall Plaza Norte", "corridor": "Américo Vespucio" },
-    { "stop_id": "PB843", "name": "Barón de Juras Reales / esq. Nueva 1", "corridor": "Barón de Juras Reales" },
-    { "stop_id": "PB937", "name": "Parada 2 / (M) Cardenal Caro", "corridor": "Cardenal José María Caro" },
-    { "stop_id": "PB2161", "name": "Av. Fermín Vivaceta / esq. Monterrey", "corridor": "Fermín Vivaceta" }
+    { "stop_id": "PB1604", "name": "Parada 5 / (M) Conchalí", "corridor": "Independencia", "area": "Conchalí" },
+    { "stop_id": "PB279", "name": "Parada 8 / (M) Conchalí", "corridor": "Independencia", "area": "Conchalí" },
+    { "stop_id": "PB186", "name": "Av. Independencia / esq. H. de Iquique", "corridor": "Independencia sur", "area": "Conchalí" },
+    { "stop_id": "PB242", "name": "Parada 6 / (M) Los Libertadores", "corridor": "Independencia norte", "area": "Conchalí" },
+    { "stop_id": "PB511", "name": "Av. Américo Vespucio / esq. Av. El Guanaco", "corridor": "Américo Vespucio", "area": "Conchalí" },
+    { "stop_id": "PB506", "name": "Parada / Mall Plaza Norte", "corridor": "Américo Vespucio", "area": "Conchalí" },
+    { "stop_id": "PB843", "name": "Barón de Juras Reales / esq. Nueva 1", "corridor": "Barón de Juras Reales", "area": "Conchalí" },
+    { "stop_id": "PB937", "name": "Parada 2 / (M) Cardenal Caro", "corridor": "Cardenal José María Caro", "area": "Conchalí" },
+    { "stop_id": "PB2161", "name": "Av. Fermín Vivaceta / esq. Monterrey", "corridor": "Fermín Vivaceta", "area": "Conchalí" },
+    { "stop_id": "PA168", "name": "Parada 4 / (M) Santa Lucía", "corridor": "Alameda", "area": "Santa Lucía" },
+    { "stop_id": "PA344", "name": "Parada 12 / (M) Santa Lucía", "corridor": "Alameda", "area": "Santa Lucía" },
+    { "stop_id": "PA169", "name": "Parada 1 / (M) Universidad Católica", "corridor": "Alameda", "area": "Santa Lucía" },
+    { "stop_id": "PA341", "name": "Parada 3 / (M) Universidad Católica", "corridor": "Alameda", "area": "Santa Lucía" },
+    { "stop_id": "PA91", "name": "Parada 11 / (M) Santa Lucía", "corridor": "San Antonio", "area": "Santa Lucía" },
+    { "stop_id": "PA763", "name": "Parada 2 / Teatro Municipal", "corridor": "Agustinas", "area": "Santa Lucía" },
+    { "stop_id": "PA114", "name": "Parada 2 / Huérfanos - Mac-Iver", "corridor": "Mac-Iver", "area": "Santa Lucía" }
   ]
 }
