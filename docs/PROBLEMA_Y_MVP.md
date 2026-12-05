@@ -57,12 +57,14 @@ Referencia: DKo Home, Av. Américo Vespucio 2288, Conchalí (el terreno exacto d
 
 La persona que lo usa es el gerente del proyecto inmobiliario o el consultor que prepara el IMIV.
 
-**Primero ingresa el proyecto en un formulario corto:**
+**Primero dibuja el terreno en el mapa y dice qué es** («mall»). El formulario se llena con valores que salen del terreno y del tipo, y los ajusta:
 
 - Superficie construida y usos.
 - Estacionamientos.
-- Accesos vehiculares y peatonales, marcados sobre el mapa.
+- La calle del acceso vehicular.
 - Año de apertura.
+
+Al lado ve qué le van a exigir a un mall (IMIV, DIA o EIA, permiso de edificación) y con qué KPIs. El flujo general, para cualquier tipo de proyecto, está en [GENERALIZACION.md](GENERALIZACION.md#2-el-flujo-del-terreno-a-los-kpis).
 
 **Después aprieta «Generar IMIV» y ve trabajar a los agentes, cada uno con su capítulo:**
 

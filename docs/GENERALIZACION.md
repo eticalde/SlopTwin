@@ -2,7 +2,7 @@
 
 Cómo pasar del MVP del IMIV de El Cortijo a una herramienta que resuelva otros problemas de movilidad con las mismas piezas. El caso de El Cortijo está en [PROBLEMA_Y_MVP.md](PROBLEMA_Y_MVP.md), y el reglamento y los agentes del IMIV en [IMIV.md](IMIV.md).
 
-**La idea: el IMIV es la primera plantilla de la herramienta, no la herramienta entera.** En la demo sigue siendo el caso principal.
+**La idea: el IMIV es la primera plantilla de la herramienta, no la herramienta entera.** La herramienta parte del terreno y del tipo de proyecto, y de ahí saca qué trámites y KPIs aplican. En la demo El Cortijo sigue siendo el caso principal.
 
 ## 1. Todo problema son cuatro elementos
 
@@ -15,7 +15,19 @@ El caso de El Cortijo queda descrito con cuatro respuestas. Si las cuatro son pa
 | **Criterios:** qué se considera bueno | Los del IMIV: costo social hasta 5 % y saturación hasta 85 % | Cuánto taco se traslada a calles locales (la pregunta del track), la velocidad de los buses, la seguridad peatonal, las emisiones |
 | **Entregable:** para quién | Borrador del IMIV para la SEREMITT | Plan de desvío para la municipalidad, nota para vecinos, área de influencia para decidir dónde abrir un DKo |
 
-## 2. La especificación de un problema
+## 2. El flujo: del terreno a los KPIs
+
+La persona que lo usa parte de un terreno y de una idea de proyecto, no de un trámite:
+
+1. **Dibuja el terreno** como un polígono sobre el mapa.
+2. **Dice qué es:** mall, clínica, jardín infantil, colegio o edificio de departamentos. Cada tipo trae sus características, como la superficie construida, los estacionamientos y el acceso, con valores iniciales que salen del terreno.
+3. **Ve qué le van a exigir:** permisos y estudios (IMIV, DIA o EIA en el SEIA, autorizaciones sectoriales y permiso de edificación), cada uno con su norma, y los KPIs con que lo van a medir. Un agente arma esta lista con Croma (Ley Chile) y la cita artículo por artículo; mientras la norma no esté leída, el requisito queda «por verificar».
+4. **Simula:** el gemelo calcula los KPIs que dependen del tránsito. Los que el gemelo no simula, como el ruido o las emisiones, aparecen como «exigido, no simulado».
+5. **Juega con el proyecto:** cambia las características y ve cómo se mueven los KPIs. Después, el computador barre cientos de combinaciones y muestra cuáles cumplen y qué cuesta cada una.
+
+Lo que es propio de cada tipo de proyecto vive en un catálogo (`apps/model/tipologias.json`): características, tasas de viajes, perfil horario, permisos y KPIs. El IMIV de El Cortijo es un mall de ese catálogo.
+
+## 3. La especificación de un problema
 
 Cada problema se escribe como un archivo declarativo. La herramienta no necesita saber nada más:
 
@@ -45,7 +57,7 @@ Los valores del ejemplo son ilustrativos. `criterios` y `entregable` pueden nomb
 "criterios": [{ "metrica": "pct_local", "max": 20 }]
 ```
 
-## 3. Las intervenciones básicas
+## 4. Las intervenciones básicas
 
 El simulador solo sabe ejecutar estas operaciones. Cualquier intervención, sea un mall, una obra o una mitigación, se arma combinándolas:
 
@@ -66,7 +78,7 @@ Esta lista también sostiene la regla de que **ningún agente inventa números**
 - Un agente no puede proponer algo que no se pueda escribir con estas operaciones.
 - Todas las cifras las calcula el código de métricas, no el agente.
 
-## 4. Las métricas
+## 5. Las métricas
 
 Una biblioteca común calcula las métricas de cualquier escenario. Cada plantilla elige cuáles usa y con qué umbral.
 
@@ -79,7 +91,7 @@ Una biblioteca común calcula las métricas de cualquier escenario. Cada plantil
 | `vel_buses` | Velocidad media de los buses en los corredores del área |
 | `personas_h` | Personas por hora que pasan frente a un punto |
 
-## 5. Los agentes genéricos
+## 6. Los agentes genéricos
 
 | Agente | Qué hace |
 |---|---|
@@ -91,7 +103,7 @@ Una biblioteca común calcula las métricas de cualquier escenario. Cada plantil
 
 Lo propio de cada trámite vive en una plantilla, no en los agentes. Por ejemplo, la categoría y el área de influencia del IMIV son pasos de la plantilla `imiv_mayor`.
 
-## 6. Las plantillas
+## 7. Las plantillas
 
 Cada plantilla es una carpeta `plantillas/<nombre>/` con:
 
@@ -107,19 +119,24 @@ Cada plantilla es una carpeta `plantillas/<nombre>/` con:
 | `desvio_obra` | Municipalidad y UOCT | Taco trasladado a calles locales, velocidad de buses y saturación de las rutas de desvío | Segunda plantilla, si alcanza el tiempo |
 | `area_influencia` | Expansión de DKo | Población y tiempo de viaje hasta la tienda | Después del evento; necesita datos de otras ciudades |
 
-## 7. Lo que cambia en el código
+## 8. Lo que cambia en el código
 
 | Servicio | Cambio |
 |---|---|
 | Datos (`apps/front/scripts`) | `build_demo_data.py` pasa a un comando que recibe la zona, por ejemplo `--comuna Conchalí`, y descarga el límite, OSM, el GTFS recortado y el mapa base |
 | Modelo (`apps/model`) | Su contrato es `simular(especificación) → network.json + métricas`. En el MVP puede responder desde escenarios calculados de antemano, pero con esa firma, para que después corra en vivo con UXsim sin cambiar nada más |
 | Agentes (`apps/agent`) | Los cinco agentes genéricos más un cargador de plantillas |
-| Front (`apps/front`) | Un campo para escribir el problema, el panel de agentes y el selector de plantilla |
+| Modelo, servidor (`apps/model/servidor.py`) | Simula en vivo un proyecto dibujado: recibe el polígono, el tipo y las características, y devuelve los KPIs y la capa del mapa |
+| Front (`apps/front`) | Dibujar el terreno, el formulario del proyecto, la lista de exigencias, el panel de agentes y el barrido de características |
 
-## 8. Qué hacemos con el tiempo que queda
+## 9. Qué hacemos con el tiempo que queda
 
-1. **Ahora:** fijar la especificación, las operaciones básicas y la firma de `simular`. Implementar solo lo que necesita El Cortijo: `generador`, `editar_tramo`, `editar_semaforo` y `reparto_modal`.
-2. **Demo principal:** el IMIV de El Cortijo de punta a punta, como está en el guion.
-3. **Si alcanza, 30 segundos al final con un segundo problema escrito en palabras:** «¿Qué pasa si el sábado cierran Independencia entre Dorsal y Vespucio por obras?». La misma herramienta corre el escenario con `desvio_obra` y muestra hacia qué calles se va el taco. Eso demuestra que es general y responde la pregunta del track tal como está escrita.
+1. **Terreno y tipo de proyecto:** dibujar el polígono, elegir el tipo y simular en vivo con el servidor del modelo. Catálogo con cinco tipos.
+2. **Exigencias:** el agente que lee Ley Chile en Croma y confirma o corrige los permisos del catálogo, con el artículo.
+3. **Barrido:** probar combinaciones de características y mostrar cuáles cumplen.
+4. **Demo principal:** El Cortijo de punta a punta, ahora entrando por el terreno: se dibuja, se elige «mall», aparecen el IMIV y la DIA, se simula y se ajusta hasta cumplir.
+5. **Si alcanza:** el segundo problema escrito en palabras, el cierre de Independencia por obras con `desvio_obra`.
 
-**Riesgo:** querer hacerlo todo y que nada quede pulido. La segunda plantilla entra solo si la demo principal ya está ensayada.
+**Riesgo:** querer hacerlo todo y que nada quede pulido. Cada paso se sube funcionando antes de empezar el siguiente.
+
+**Límite conocido:** el tránsito de hoy es sintético y sale muy saturado, así que hoy casi ningún proyecto cumple. Para que el barrido encuentre combinaciones que cumplen hay que calibrar con la velocidad real de los buses.
