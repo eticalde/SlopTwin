@@ -62,6 +62,8 @@ const FIT_LABEL_PX = 40;
 export interface MapInset {
   left: number;
   bottom: number;
+  /** Franja de arriba tapada por la barra de la zona y el rótulo del mapa. */
+  top?: number;
 }
 
 const NO_INSET: MapInset = { left: 0, bottom: 0 };
@@ -69,7 +71,8 @@ const NO_INSET: MapInset = { left: 0, bottom: 0 };
 /** Cámara que deja un punto al centro de la parte del mapa que no tapa la hoja. */
 function centeredOn(view: { w: number; h: number }, inset: MapInset, k: number, lon: number, lat: number) {
   const cx = inset.left + (view.w - inset.left) / 2;
-  const cy = (view.h - inset.bottom) / 2;
+  const top = inset.top ?? 0;
+  const cy = top + (view.h - top - inset.bottom) / 2;
   return zoomIdentity.translate(cx - k * lonToU(lon), cy - k * latToV(lat)).scale(k);
 }
 

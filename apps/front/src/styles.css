@@ -4602,10 +4602,9 @@ button {
 
 .evaluation-index {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: var(--s-1) 0 var(--s-3);
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .evaluation-index button {
@@ -4628,7 +4627,7 @@ button {
 }
 
 .ev-anchor {
-  scroll-margin-top: 104px;
+  scroll-margin-top: 152px;
 }
 
 .ev-anchor:focus {

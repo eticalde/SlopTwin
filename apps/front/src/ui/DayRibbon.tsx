@@ -29,6 +29,11 @@ function useWidth<T extends HTMLElement>() {
 }
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+// En una cinta angosta las horas cada tres se juntan: se marcan cada seis.
+const HOURS_NARROW = [0, 6, 12, 18, 24];
+const NARROW_PX = 220;
+// Bajo este ancho las 21 h chocan con el rótulo final.
+const CROWDED_PX = 360;
 
 export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -48,11 +53,11 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
   const ticks = useMemo(
     () =>
       axis &&
-      HOURS.map((h) => (
+      (width < NARROW_PX ? HOURS_NARROW : HOURS).map((h) => (
         <g key={h} transform={`translate(${Math.min(Math.max(x(h * 3600), 0.5), width - 0.5)},0)`}>
           <line y1={height} y2={height + 4} className="ribbon-tick" />
           <text y={height + 14} textAnchor={h === 0 ? "start" : h === 24 ? "end" : "middle"} className="ribbon-hour">
-            {h === 24 ? "24 h" : h === 21 && width < 360 ? "" : `${h}`}
+            {h === 24 ? (width < NARROW_PX ? "24" : "24 h") : h === 21 && width < CROWDED_PX ? "" : `${h}`}
           </text>
         </g>
       )),
