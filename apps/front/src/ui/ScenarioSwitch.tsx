@@ -1,6 +1,6 @@
 import type { Escenario } from "./ProjectPanel";
 
-const ESCENARIOS: { id: Escenario; label: string }[] = [
+export const ESCENARIOS: { id: Escenario; label: string }[] = [
   { id: "base", label: "Sin proyecto" },
   { id: "proyecto", label: "Con proyecto" },
   { id: "diferencia", label: "Diferencia" },
