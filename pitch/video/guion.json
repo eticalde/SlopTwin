@@ -1,5 +1,5 @@
 {
-  "total_seconds": 43,
+  "total_seconds": 37.0,
   "shots": [
     {
       "id": "01-gancho",
@@ -11,20 +11,6 @@
         "final_minimo": 0.8
       },
       "setup": "Fresh page, 1920x1080, narrow sheet (never «Ampliar la hoja»). PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until evaluation.loading is false and the summary row «Tránsito · DS 30» reads «No cumple» ; note where the row «Tránsito · DS 30» sits ; click «Ajustar proyecto ›» ; click «Buscar cómo cumplir» ; wait until the options appear ; scroll the sheet so the first option marked «Cumple» (1.813 estacionamientos, acceso por Avenida La Palmilla, 300 UF) ends 14 px below where the Tránsito row sat. ON CAMERA: hold 0.6 s ; click its «Usar esta opción» ; wait until evaluation.meetsCriteria is true and the button turns into «En uso en el mapa» ; hold 0.4 s ; click «‹ Resumen» ; the summary row «Tránsito · DS 30» reads «Cumple» and the answer ends «El tránsito cumple.» ; hold to the end. Never use the first option of the list (2.400 estacionamientos, it does not cumple) nor one «acceso por Filibusteros». The caption is the hook and names Inercia from frame 1."
-    },
-    {
-      "id": "02-donde-cabe",
-      "seconds": 6,
-      "caption": "Inercia simula el tránsito y muestra dónde cabe un mall",
-      "debe_mostrar": [
-        "107.000 m²",
-        "1 %"
-      ],
-      "pausas": {
-        "antes": 1,
-        "entre_teclas": 0.5
-      },
-      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «¿Dónde cabe?» ; wait until the panel «¿Dónde cabe?» is visible and 2.5 s more for the map to finish zooming out to the whole commune ; focus slider «Superficie construida» and press Home (it reads «4.000 m²» and «99 % de la comuna aguanta este tamaño», grid almost all green). ON CAMERA: hold 1 s ; press ArrowRight once every 0.5 s (8 steps) until the slider reads «107.000 m²» and the panel says «1 %» (grid almost all red) ; hold 1 s. Do not hover or click any grid square."
     },
     {
       "id": "03-ejemplo",
@@ -42,10 +28,10 @@
     {
       "id": "04-veredicto",
       "seconds": 3.5,
-      "caption": "No cumple: la cuadra más cargada queda al 103 % de su capacidad",
-      "voz": "No cumple: cinco cuadras quedan al límite.",
+      "caption": "No cumple: la cuadra más cargada queda al 148 % de su capacidad",
+      "voz": "No cumple: nueve cuadras quedan al límite.",
       "debe_mostrar": [
-        "103 %"
+        "148 %"
       ],
       "setup": "Fresh page, 1920x1080, narrow sheet (never «Ampliar la hoja»). PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until evaluation.loading is false and the summary row «Tránsito · DS 30» reads «No cumple». ON CAMERA: hold 0.3 s on the summary (same image as the end of 03-ejemplo) ; click the row «Tránsito · DS 30» ; the page «Tránsito» opens and the map zooms out to the red corridors ; hold to the end on the card «Cuadras al límite: 2 cuadras … Avenida La Palmilla. La más cargada queda al 100 %». Do not scroll and do not toggle «Sin proyecto» / «Con proyecto».",
       "pausas": {
@@ -55,10 +41,10 @@
     {
       "id": "05-movilidad",
       "seconds": 5.5,
-      "caption": "Entre todos, quienes ya circulan perderían 491,1 horas al día",
-      "voz": "Entre todos, quienes ya circulan perderían casi quinientas horas al día.",
+      "caption": "Entre todos, quienes ya circulan perderían 5.298,9 horas al día",
+      "voz": "Entre todos, quienes ya circulan perderían más de cinco mil horas al día.",
       "debe_mostrar": [
-        "491,1"
+        "5.298,9"
       ],
       "pausas": {
         "tarjetas": 1.5

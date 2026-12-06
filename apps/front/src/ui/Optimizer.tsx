@@ -9,6 +9,7 @@ import {
 } from "../project";
 
 const integer = new Intl.NumberFormat("es-CL");
+const seconds = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
 interface Props {
   request: ProjectRequest;
@@ -82,7 +83,7 @@ export function Optimizer({ request, onApply }: Props) {
   return (
     <>
       <p className="scenario-hint">
-        Probó {result.candidatos} combinaciones en {result.segundos} s.{" "}
+        Probó {result.candidatos} combinaciones en {seconds.format(result.segundos)} s.{" "}
         {result.estacionamientos_minimo !== null &&
           `Mínimo legal: ${integer.format(result.estacionamientos_minimo)} estacionamientos (PRMS art. 7.1.2.9, 1 cada 75 m² útiles).`}{" "}
         Tu diseño, sin obras, {result.actual.cumple_sin_obras ? "ya cumple." : "no cumple."}

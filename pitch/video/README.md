@@ -1,6 +1,6 @@
 # Video de Inercia
 
-Graba el video de la demo (43 s, con voz en off y subtítulos quemados) manejando la app de verdad con Playwright. Como la interfaz sigue cambiando, el video se regenera completo con un solo comando y sin pasos a mano.
+Graba el video de la demo (37 s, con voz en off y subtítulos quemados) manejando la app de verdad con Playwright. Como la interfaz sigue cambiando, el video se regenera completo con un solo comando y sin pasos a mano.
 
 ## Antes de grabar
 
@@ -24,7 +24,7 @@ Tarda unos 2 minutos: la toma del borrador espera fuera de cámara a que el agen
 | Archivo | Para qué |
 |---|---|
 | `inercia-demo-16x9.mp4` | Proyector, 1920x1080 |
-| `inercia-demo-4x5.mp4` | Feed de LinkedIn, 1080x1350: bandas apiladas (arriba el mapa alrededor del terreno y debajo los trozos de la hoja que importan; en «¿Dónde cabe?», la franja del deslizador arriba y la comuna entera abajo) y el subtítulo en una franja |
+| `inercia-demo-4x5.mp4` | Feed de LinkedIn, 1080x1350: bandas apiladas (arriba el mapa alrededor del terreno y debajo los trozos de la hoja que importan) y el subtítulo en una franja |
 | `frames/16x9/`, `frames/4x5/` | Un cuadro por segundo de cada video, para revisarlos de una mirada |
 | `build/` | Intermedios: cuadros grabados, secuencias, subtítulos, `montaje.sh` con los pasos de ffmpeg. No se sube a git |
 
@@ -45,7 +45,7 @@ Todo sale de [`guion.json`](guion.json). En cada toma:
 
 - `caption`: el subtítulo. Se parte solo en dos líneas.
 - `seconds`: lo que dura la toma en el video. La última pausa de la toma se estira o se acorta para completarla.
-- `pausas` (opcional): las pausas intermedias, en segundos. Por ejemplo, en `01-gancho`, `antes` es lo que se sostiene antes de usar la opción y `antes_de_volver` lo que pasa entre que cumple y el clic en «‹ Resumen»; en `02-donde-cabe`, `antes` es lo que se sostiene antes de mover el deslizador y `entre_teclas` el tiempo entre cada paso; en `08-borrador`, `desplazamiento` es lo que tarda el borrador en bajar; en `09-cierre`, `fundido` es el fundido desde la toma anterior.
+- `pausas` (opcional): las pausas intermedias, en segundos. Por ejemplo, en `01-gancho`, `antes` es lo que se sostiene antes de usar la opción y `antes_de_volver` lo que pasa entre que cumple y el clic en «‹ Resumen»; en `08-borrador`, `desplazamiento` es lo que tarda el borrador en bajar; en `09-cierre`, `fundido` es el fundido desde la toma anterior.
 - `debe_mostrar` (opcional): textos con las cifras del subtítulo, por ejemplo `["100 %"]`. Al final de la toma, antes de apagar la cámara, el script los busca con `getByText` y exige que se vean en pantalla sin desplazar (da lo mismo si el espacio es normal o duro). Si no están, la grabación se detiene con el id de la toma y el texto que faltó.
 - `debe_contar` (opcional): para cifras que son una cantidad de cosas, como los 13 capítulos del borrador. Cada entrada dice `rol` y `nombre` (regex del nombre accesible) para `getByRole`, y la `cantidad` esperada; se cuenta dentro del diálogo abierto, si hay uno.
 - `titulo` y `bajada` (solo en `09-cierre`): el texto de la tarjeta final.

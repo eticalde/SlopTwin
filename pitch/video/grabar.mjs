@@ -104,15 +104,17 @@ async function mapaQuieto(t) {
   );
 }
 
-const sello = (page) => page.locator(".verdict-hero .verdict");
-const resultado = (page) => page.getByRole("region", { name: "Resultado por categoría" });
+const resultado = (page) => page.getByRole("region", { name: "Veredicto por categoría" });
+// El estado de la fila del tránsito en el resumen: «Cumple» o «No cumple».
+const sello = (page) => resultado(page).locator('[data-opens="transito"] .status-tag');
 const hoja = (page) => page.getByRole("region", { name: "Flujo del proyecto" });
 // La evaluación es el único artículo con título h2; sus tarjetas llevan h3.
 const evaluacion = (page) => page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2 }) });
-const filaCategoria = (page, nombre) => resultado(page).getByRole("button", { name: new RegExp(`^${nombre}`) });
+// El nombre accesible de la fila parte con su estado («No cumple Tránsito · DS 30 …»).
+const filaCategoria = (page, nombre) => resultado(page).getByRole("button", { name: new RegExp(` ${nombre}`) });
 const tarjeta = (page, titulo) =>
   page
-    .getByRole("article")
+    .locator("article, .crit-row")
     .filter({ has: page.getByRole("heading", { name: titulo, level: 3 }) })
     .filter({ hasNot: page.getByRole("heading", { level: 2 }) });
 const volver = (page) => page.getByRole("button", { name: "Resumen", exact: true });
@@ -139,7 +141,7 @@ async function evaluacionLista(t) {
 async function cargarEjemplo(t) {
   await clic(t, t.page.getByRole("button", { name: "Ver un ejemplo" }));
   await evaluacionLista(t);
-  const texto = (await sello(t.page).textContent())?.trim();
+  const texto = (await sello(t.page).textContent())?.replace(/^\W+/u, "").trim();
   if (texto !== "No cumple") aviso(t.id, `el ejemplo da «${texto}» y el guion espera «No cumple»; revisa los subtítulos.`);
 }
 
@@ -254,7 +256,7 @@ async function aplicarOpcion(t) {
 /** Vuelve de la página al resumen y espera que el tránsito diga «Cumple». */
 async function resumenCumple(t) {
   await clic(t, volver(t.page));
-  await paso(t.id, `que ${sello(t.page)} diga «Cumple»`, () => expect(sello(t.page)).toHaveText("Cumple", { timeout: ESPERA_SIMULACION }));
+  await paso(t.id, `que ${sello(t.page)} diga «Cumple»`, () => expect(sello(t.page)).toHaveText(/^\W*Cumple$/u, { timeout: ESPERA_SIMULACION }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -388,68 +390,13 @@ async function apilado(t, trozos) {
   return [mapa, ...bandas];
 }
 
-const ESCALA_FRANJA_PANEL = 2.2;
 // En la toma 07, distancia del borde de arriba del contenido de la hoja a la opción que se usa.
 const ALTO_SOBRE_OPCION = 260;
 // Ancho a la derecha del mapa con los botones de zoom, que no van en el encuadre 4:5.
 const MARGEN_CONTROLES = 72;
 const redondear = (b) => ({ ...b, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) });
 
-/**
- * Rectángulo en la página que encierra el límite de la comuna (meta.boundary: tramos [lon, lat, lon, lat, …]),
- * o el marco simulado (meta.bbox) si no trae límite. null si no se cargó meta.json.
- */
-async function marcoZona(t) {
-  if (!t.meta?.bbox) {
-    aviso(t.id, "no vi meta.json con bbox; el mapa 4:5 queda centrado en la pantalla.");
-    return null;
-  }
-  const coords = (t.meta.boundary ?? []).flat();
-  const lons = coords.filter((_, i) => i % 2 === 0);
-  const lats = coords.filter((_, i) => i % 2 === 1);
-  const [o, s, e, n] = lons.length ? [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)] : t.meta.bbox;
-  const [a, b] = await t.page.evaluate(([o, s, e, n]) => [window.__inercia.toPage(o, n), window.__inercia.toPage(e, s)], [o, s, e, n]);
-  if (!a || !b) return null;
-  return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
-}
-
-/**
- * Recorte del mapa con la proporción 1080 x altoSalida, centrado en la comuna y con ella entera si cabe,
- * sin pasar a la izquierda de `xMin` para no repetir los paneles.
- */
-function encuadrarMapa(marco, altoSalida, xMin) {
-  const proporcion = V45.ancho / altoSalida;
-  const m = marco ?? { x0: xMin, y0: 0, x1: ANCHO, y1: ALTO };
-  const arriba = 24;
-  const abajo = 24;
-  const lado = 24;
-  let h = Math.max(m.y1 - m.y0 + arriba + abajo, (m.x1 - m.x0 + 2 * lado) / proporcion);
-  h = Math.min(h, ALTO);
-  let w = h * proporcion;
-  if (w > ANCHO - xMin) {
-    w = ANCHO - xMin;
-    h = w / proporcion;
-  }
-  const cx = (m.x0 + m.x1) / 2;
-  const x = limitar(cx - w / 2, xMin, ANCHO - w);
-  const y = limitar(m.y0 - arriba - (h - (m.y1 - m.y0 + arriba + abajo)) / 2, 0, ALTO - h);
-  return { x, y, w, h };
-}
-
 const ENCUADRES = {
-  dondeCabe: async (t) => {
-    // Arriba, la franja del panel con el deslizador y el porcentaje; abajo, el mapa centrado en la comuna.
-    const region = t.page.getByRole("region", { name: "¿Dónde cabe?" });
-    const panel = await caja(t, region);
-    const etiqueta = await caja(t, region.getByText("Superficie construida", { exact: true }));
-    const leyenda = await caja(t, region.getByRole("list"));
-    const franja = { x: panel.x - 16, y: etiqueta.y - 12, w: panel.width + 32, h: leyenda.y + leyenda.height + 14 - (etiqueta.y - 12) };
-    franja.escala = Math.min(ESCALA_FRANJA_PANEL, (V45.ancho - 96) / franja.w);
-    const altoMapa = V45.contenido - Math.round(franja.h * franja.escala);
-    const marco = await marcoZona(t);
-    const mapa = encuadrarMapa(marco, altoMapa, franja.x + franja.w + 8);
-    return [franja, mapa].map(redondear);
-  },
   veredicto: async (t) => {
     // La tarjeta de las cuadras al límite, con la calle más cargada al 100 %.
     const c = await caja(t, tarjeta(t.page, "Cuadras al límite"));
@@ -463,7 +410,7 @@ const ENCUADRES = {
   },
   movilidad: async (t) => {
     // La fila de tarjetas con la del tiempo perdido; el resto, el mapa con las horas por calle.
-    const boton = await caja(t, t.page.getByRole("button", { name: /^Ver tiempo perdido/ }));
+    const boton = await caja(t, t.page.getByRole("button", { name: /^Tiempo que pierden quienes ya circulan/ }));
     return apilado(t, [[boton.y - 12, boton.y + boton.height + 14]]);
   },
   buscar: async (t) => {
@@ -576,39 +523,6 @@ const TOMAS = {
     },
   },
 
-  "02-donde-cabe": {
-    encuadre: ENCUADRES.dondeCabe,
-    async preparar(t) {
-      await abrir(t, "?time=18:30");
-      await clic(t, t.page.getByRole("button", { name: "¿Dónde cabe?" }));
-      const panel = t.page.getByRole("region", { name: "¿Dónde cabe?" });
-      await visible(t, panel);
-      await paso(t.id, `que ${panel} termine de calcular (aria-busy)`, () =>
-        expect(panel).toHaveAttribute("aria-busy", "false", { timeout: ESPERA_SIMULACION }),
-      );
-      const deslizador = t.page.getByRole("slider", { name: "Superficie construida" });
-      await visible(t, deslizador, ESPERA_SIMULACION);
-      await mapaQuieto(t);
-      await paso(t.id, `llevar ${deslizador} al mínimo`, async () => {
-        await deslizador.focus();
-        await t.page.keyboard.press("Home");
-        await expect(deslizador).toHaveJSProperty("value", "0");
-      });
-      t.deslizador = deslizador;
-    },
-    async filmar(t) {
-      await esperar(t.p.antes ?? 1);
-      const valor = () => paso(t.id, `leer ${t.deslizador}`, () => t.deslizador.inputValue({ timeout: ESPERA_ELEMENTO }));
-      const max = await paso(t.id, `leer el máximo de ${t.deslizador}`, () => t.deslizador.getAttribute("max", { timeout: ESPERA_ELEMENTO }));
-      for (let i = 0; i < 50 && (await valor()) !== max; i++) {
-        await t.page.keyboard.press("ArrowRight");
-        await esperar(t.p.entre_teclas ?? 0.5);
-      }
-      if ((await valor()) !== max) throw new FallaToma(`[${t.id}] ${t.deslizador} no llegó al máximo con ArrowRight`);
-      await sostenerHastaElFinal(t);
-    },
-  },
-
   "03-ejemplo": {
     encuadre: ENCUADRES.ejemplo,
     async preparar(t) {
@@ -651,7 +565,7 @@ const TOMAS = {
       await abrirPagina(t, filaCategoria(t.page, "Barrio"), "Barrio");
     },
     async filmar(t) {
-      const boton = t.page.getByRole("button", { name: "Ver tiempo perdido en el mapa y en detalle" });
+      const boton = t.page.getByRole("button", { name: /^Tiempo que pierden quienes ya circulan/ });
       await enPantalla(t, boton);
       await sobreElSubtitulo(t, boton);
       await esperar(t.p.tarjetas ?? 1.5);
