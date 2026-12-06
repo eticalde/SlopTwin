@@ -52,3 +52,19 @@ export async function waitForTwin(page: Page, check: (state: AgentState) => bool
     throw new Error(`El gemelo no llegó al estado esperado. Último estado: ${JSON.stringify(last, null, 2)}`, { cause: error });
   }
 }
+
+/**
+ * Abre el chip de "Accesos y obras" si las herramientas de obras no están visibles.
+ *
+ * Args:
+ *   page: la página de la prueba.
+ *
+ * Returns:
+ *   Nada.
+ */
+export async function openWorks(page: Page) {
+  const tools = page.getByRole("button", { name: /^(Marcar entrada|Agregar semáforo)/ }).first();
+  if (!(await tools.isVisible())) {
+    await page.getByRole("button", { name: /^Accesos y obras/ }).click();
+  }
+}

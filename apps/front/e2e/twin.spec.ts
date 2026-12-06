@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openTwin, twinState, waitForTwin } from "./twin";
+import { openTwin, openWorks, twinState, waitForTwin } from "./twin";
 
 // Terreno junto al Metro Conchalí, el mismo de las respuestas grabadas.
 const MALL_PLOT = "-70.6960,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675;-70.6960,-33.3675";
@@ -61,6 +61,7 @@ test("un semáforo nuevo entra al proyecto y vuelve a pedir el informe", async (
   });
   const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&zoom=17.5&lon=-70.694169&lat=-33.366696`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
+  await openWorks(page);
   await page.getByRole("button", { name: "Agregar semáforo" }).click();
   const spot = await page.evaluate(([lon, lat]) => window.__inercia!.toPage(lon, lat), junction);
   expect(spot?.covered).toBe(false);
@@ -84,6 +85,7 @@ test("la entrada marcada en el terreno va en el pedido al modelo", async ({ page
   });
   const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&zoom=17.5&lon=-70.694169&lat=-33.366696`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
+  await openWorks(page);
   await page.getByRole("button", { name: "Marcar entrada" }).click();
   const spot = await page.evaluate(([lon, lat]) => window.__inercia!.toPage(lon, lat), gate);
   expect(spot?.covered).toBe(false);

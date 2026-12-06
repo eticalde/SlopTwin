@@ -51,7 +51,7 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, a
   const total = items.length + access.items.length;
   const hasItems = total > 0;
   const [override, setOverride] = useState<boolean | null>(null);
-  const autoOpen = hasItems || busy || (chip && evaluated);
+  const autoOpen = chip ? busy : hasItems || busy;
   const open = busy || (override ?? autoOpen);
 
   const tools = (
