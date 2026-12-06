@@ -194,6 +194,59 @@ Quedan fuera las tablas de TRANSYT, que identifican el arco con un solo número.
 
 `informe, cuadro, tipo_pista, flujo_ade_h_pista, nota, pagina, archivo`. Las filas de los cuadros «Flujos de saturación utilizados», «Flujo de saturación básico» y «Flujos de saturación base», en ADE/h por pista. Se toma cada número entre 800 y 3.000 con su etiqueta. Si una fila trae varios flujos, `tipo_pista` es el encabezado de cada columna y la etiqueta de la fila va en `nota`. `nota` dice además si el cuadro es de flujos `utilizado`, `basico` o `base`.
 
+## TRANSYT, mediciones de calibración y programas UOCT
+
+```bash
+python3 apps/imiv/transyt.py                    # todas las zonas; lee data/raw/imiv/<zona>/
+python3 apps/imiv/transyt.py --raw otra/carpeta el-cortijo
+python3 apps/imiv/mediciones.py                 # todas las zonas; lee data/imiv/docs/<zona>/
+python3 apps/imiv/programas.py --docs otra/carpeta el-cortijo
+```
+
+Los tres scripts omiten la zona sin carpeta de entrada y dicen cómo bajarla. `mediciones.py` y `programas.py` usan openpyxl, que no lee los `.xls`: los omiten y `programas.py` lista los que por su nombre son programas de semáforos.
+
+### `transyt_<zona>.csv`
+
+Una fila por arco de cada corrida `.prt` de TRANSYT 8S, con la tabla de arcos del último ajuste impreso: el inicial, o el final si la corrida optimiza los semáforos (`ajuste` = `inicial` u `optimizado`).
+
+| Columna | Qué trae |
+|---|---|
+| `informe`, `archivo`, `titulo` | Carpeta del informe, ruta del `.prt` dentro de ella y título de la corrida |
+| `escenario` | `actual`, `base`, `proyecto` o `mitigado`. Gana `mitigado` si lo dicen el título («MEJ», «MITIG») o el nombre del archivo; si no, decide el título, después el nombre (`TBPM20` base, `TPPT21` proyecto, `TMPM26` mitigado; `AC_`, `BA_`, `PR_`, `MI_`) y al final las carpetas |
+| `periodo` | `punta_manana`, `mediodia`, `punta_tarde` o `sabado`, del nombre del archivo, de las carpetas o del título |
+| `corte` | Año del título o de la carpeta; vacío si ninguno lo trae |
+| `ciclo_s` | Ciclo de la tarjeta 2 |
+| `arco`, `bus`, `nodo` | Número del arco, si es la copia de buses de un arco, y nodo de salida de los arcos semaforizados |
+| `flujo_veq_h`, `flujo_limitado` | Flujo que entra al arco y la marca «<» de TRANSYT |
+| `flujo_saturacion_veq_h`, `comparte_con` | Flujo de saturación; los arcos de buses no lo traen y `comparte_con` dice de qué arco toman la línea de detención |
+| `grado_saturacion_pct`, `tiempo_crucero_s`, `demora_media_s` | Grado de saturación, tiempo de crucero y demora media por veq |
+| `demora_uniforme_veq_h_h`, `demora_aleatoria_sobresaturacion_veq_h_h` | Demora uniforme y aleatoria más sobresaturación |
+| `detenciones_pct`, `cola_max_media_veq`, `cola_excede` | Detenciones por veq, cola máxima media y la marca «+» de la columna de exceso de cola |
+| `indice_desempeno` | Índice de desempeño del arco |
+| `verde_inicio_s`, `verde_fin_s`, `verde_s`, `verde2_inicio_s`, `verde2_fin_s` | Inicio y fin de cada verde; `verde_s` es la duración total, módulo el ciclo |
+
+TRANSYT imprime la tabla en columnas de ancho fijo y pega dos valores cuando uno es grande («88.31054.2» es 88,3 s de crucero y 1.054,2 s de demora); el lector los separa en esos bordes. Los desbordes «****» quedan vacíos.
+
+### `mediciones_<zona>.csv`
+
+`informe, archivo, hoja, fila, variable, unidad, periodo, arco, ubicacion, observado, modelado`. Una fila por punto de las tablas de calibración que ponen lado a lado el valor medido en terreno y el modelado. Reconoce el encabezado por una columna observada («Observado», «Medido», «Medida») y una modelada («Modelado», «Calibrado», «Simulado», «T8S», «Transyt»); si hay varios pares en la fila, cada columna observada se une con la modelada más cercana.
+
+- `variable` es `cola`, `tiempo_viaje` o `demora`, de los encabezados del par o del nombre del archivo y la hoja. `unidad` es `veq` o `m` si el encabezado la dice y `s` en tiempos y demoras.
+- `periodo` sale del encabezado del par, de la fila de arriba (celdas combinadas), de una columna «Período» o del nombre de la hoja. Queda vacío si nada lo dice.
+- `arco` sale de una columna «Arco», «LD» o «Link». `ubicacion` junta las demás etiquetas de la fila (PC, intersección, acceso, eje, tramo) como `etiqueta=valor`; las celdas combinadas se arrastran hacia abajo.
+- Se omite una tabla cuyo «Observado» abarca subcolumnas (pistas o tipos de vehículo), porque no se sabe cuál es el total.
+
+Las mediciones de cola ciclo a ciclo, sin valor modelado al lado, no entran.
+
+### `programas_<zona>.csv`
+
+`informe, archivo, hoja, codigo, cruce, comuna, version, plan, ciclo_s, fase, inicio_fase_s, inicio_verde_s, verde_s, entreverde_veh_s, verde_peatonal_s, entreverde_peatonal_s, inicio_sistema_s, vigencia`. Una fila por cruce, plan y fase de las tablas «Programación» de los formularios UOCT y de las planillas que copian su formato (una fila por cruce, con `CÓDIGO` e `INTERSECCIÓN`).
+
+- `codigo` sale del formulario («JUNCTION», «CÓDIGO»), de la tabla, del nombre de la hoja o del archivo.
+- El entreverde «F2aF1» se asigna a la fase 1, la que empieza al terminar.
+- `vigencia` junta las filas «DÍA HORA» de la periodización del plan, tal como las escribe el formulario: un rango («L 07:30-10:00») o solo la hora de inicio («L 06:30»).
+- Las planillas sin columna de plan (una tabla por período, como «PM» y «PT») dejan `plan` vacío; el período queda en `hoja`.
+
 ## Lectura asistida
 
 ```bash
