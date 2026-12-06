@@ -100,6 +100,11 @@ class Escenario:
         self.generadores = []
         self.semaforos_nuevos = []
         self.accesos = list(sobre.accesos) if sobre else []
+        # Entrada y salida marcadas en el terreno: el arco de cada una y los lados que no quedaron junto a una calle.
+        self.puertas = {}
+        self.sin_calle = []
+        self.entran_hora = {}
+        self.salen_hora = {}
         for op in escenario.get("intervenciones", []):
             getattr(self, "_" + op["tipo"])(op)
         self.tocados = {i for i in range(n) if self.pistas[i] != red.tramos[i].pistas or self.cap_pct[i]}
@@ -122,21 +127,55 @@ class Escenario:
         return seleccion
 
     def _generador(self, op):
+        """Proyecto que agrega viajes. Sus autos llegan y se van por sus `accesos`, que son calles por nombre.
+
+        Con `entrada` o `salida` (`{lon, lat}`), llegan por la calle que pasa frente a la entrada y se van por
+        la que pasa frente a la salida.
+        """
         sitio = punto(op["sitio"]) if "sitio" in op else self.sitio
-        accesos = []
-        for acceso in op["accesos"]:
-            excluir = set(acceso.get("excluir_cls", []))
-            calle = acceso["calle"].lower()
-            nodo = self.red.nodo_cercano(
-                sitio,
-                lambda t, calle=calle, excluir=excluir: not t.nueva and calle in t.nombre.lower() and t.cls not in excluir,
-                radio_m=acceso.get("radio_m", 500),
-            )
-            if nodo is None:
-                raise ValueError(f"No hay un tramo de «{acceso['calle']}» cerca del sitio")
-            accesos.append(nodo)
+        puertas = self._puertas(op, sitio)
+        if puertas:
+            entra, sale = puertas["entrada"], puertas["salida"]
+            self.puertas = puertas
+            accesos = sorted({entra["desde"], sale["hasta"]})
+            entradas, salidas = [(entra["desde"], entra["tramo"])], [(sale["hasta"], sale["tramo"])]
+        else:
+            accesos = []
+            for acceso in op["accesos"]:
+                excluir = set(acceso.get("excluir_cls", []))
+                calle = acceso["calle"].lower()
+                nodo = self.red.nodo_cercano(
+                    sitio,
+                    lambda t, calle=calle, excluir=excluir: not t.nueva and calle in t.nombre.lower() and t.cls not in excluir,
+                    radio_m=acceso.get("radio_m", 500),
+                )
+                if nodo is None:
+                    raise ValueError(f"No hay un tramo de «{acceso['calle']}» cerca del sitio")
+                accesos.append(nodo)
+            entradas = [(nodo, None) for nodo in accesos]
+            salidas = entradas
         self.accesos.extend(accesos)
-        self.generadores.append({**op, "nodos": accesos, "sitio": sitio})
+        self.generadores.append({**op, "nodos": accesos, "entradas": entradas, "salidas": salidas, "sitio": sitio})
+
+    def _puertas(self, op, sitio):
+        """Arcos por donde entran y salen los autos, según lo marcado en el terreno.
+
+        Un lado sin marcar, o marcado lejos de toda calle, usa el arco del otro.
+
+        Args:
+            op: el generador, con `entrada` y `salida` opcionales.
+            sitio: centro del terreno.
+
+        Returns:
+            `{"entrada": arco, "salida": arco}`, o None si no se marcó nada o nada quedó junto a una calle.
+        """
+        arcos = {lado: self.red.arco_de_acceso(punto(op[lado]), sitio) for lado in ("entrada", "salida") if op.get(lado)}
+        self.sin_calle = sorted(lado for lado, arco in arcos.items() if not arco)
+        unidos = [arco for arco in arcos.values() if arco]
+        if not unidos:
+            return None
+        puertas = {"entrada": arcos.get("entrada") or unidos[0], "salida": arcos.get("salida") or unidos[0]}
+        return puertas
 
     def _editar_tramo(self, op):
         for i in self._seleccion(op):
@@ -279,18 +318,25 @@ class Escenario:
                 continue
             self.viajes_hora[hora] = round(total)
             entrada = cuota_entrada(hora, generador.get("cuota_entrada"))
+            self.entran_hora[hora] = total * entrada
+            self.salen_hora[hora] = total * (1 - entrada)
             extra = [0.0] * len(self.red.tramos)
             for _ in range(INCREMENTOS):
                 tiempos = self._tiempos(hora, extra)
-                hacia = [self.red.dijkstra(a, tiempos, inverso=True) for a in generador["nodos"]]
-                desde = [self.red.dijkstra(a, tiempos) for a in generador["nodos"]]
-                for arboles, cuota, inverso in ((hacia, entrada, True), (desde, 1 - entrada, False)):
+                hacia = [self.red.dijkstra(nodo, tiempos, inverso=True) for nodo, _ in generador["entradas"]]
+                desde = [self.red.dijkstra(nodo, tiempos) for nodo, _ in generador["salidas"]]
+                lados = ((hacia, generador["entradas"], entrada, True), (desde, generador["salidas"], 1 - entrada, False))
+                for arboles, puertas, cuota, inverso in lados:
                     alcanzables = {n: w for n, w in pesos.items() if min(d[n] for d, _ in arboles) < math.inf}
                     suma = sum(alcanzables.values())
                     for n, w in alcanzables.items():
                         k = min(range(len(arboles)), key=lambda j: arboles[j][0][n])
                         flujo = total * cuota * w / suma / INCREMENTOS
-                        for ti in set(self.red.camino(n, arboles[k][1], inverso=inverso)):
+                        tramos = set(self.red.camino(n, arboles[k][1], inverso=inverso))
+                        # El camino termina en el cruce; de ahí a la puerta el auto pasa por el tramo de enfrente.
+                        if puertas[k][1] is not None:
+                            tramos.add(puertas[k][1])
+                        for ti in tramos:
                             extra[ti] += flujo
             for i, f in enumerate(extra):
                 if f:

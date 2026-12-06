@@ -13,6 +13,9 @@ export interface UrlState {
   paused: boolean;
   layers: LayerVisibility | null;
   plot: [number, number][] | null;
+  /** Punto del terreno por donde entran los autos y punto por donde salen. */
+  entrada: { lon: number; lat: number } | null;
+  salida: { lon: number; lat: number } | null;
   tipo: string | null;
   promotor: Promotor | null;
   simulate: boolean;
@@ -70,6 +73,14 @@ function parsePlot(value: string | null): [number, number][] | null {
   return corners as [number, number][];
 }
 
+/** Un punto «lon,lat». */
+function parsePoint(value: string | null): { lon: number; lat: number } | null {
+  if (!value) return null;
+  const [lon, lat, ...rest] = value.split(",").map(Number);
+  if (rest.length || !Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+  return { lon, lat };
+}
+
 /**
  * Lee el estado inicial desde los parámetros de la URL. Un parámetro ausente o inválido queda en
  * null y la app usa su valor por defecto.
@@ -93,6 +104,8 @@ export function readUrlState(search: string = window.location.search): UrlState 
     paused: params.has("paused"),
     layers: parseLayers(params.get("layers")),
     plot: parsePlot(params.get("plot")),
+    entrada: parsePoint(params.get("entrada")),
+    salida: parsePoint(params.get("salida")),
     tipo: tipo || null,
     promotor: promotor && PROMOTORES.includes(promotor) ? promotor : null,
     simulate: params.has("simulate"),

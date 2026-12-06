@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ACCESS_SIDES,
+  accessFronts,
+  accessItems,
+  accessSummary,
+  gateMarks,
+  gateSpots,
+  markedAccess,
+  type AccessMarks,
+  type AccessSide,
+} from "./access";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU, uToLon, vToLat, zoomFromScale } from "./geo";
@@ -38,6 +49,7 @@ import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { setSimProject } from "./sim/micro";
 import { tripsOf } from "./sim/trips";
+import { useAccess } from "./useAccess";
 import { useWorks } from "./useWorks";
 import { drawnWorks, workEffects, type WorkTool } from "./works";
 import { AreaPicker } from "./ui/AreaPicker";
@@ -108,6 +120,18 @@ const SELECTION_TO_LAYER: Partial<Record<NonNullable<Selection>["kind"], keyof L
   imiv: "imiv",
 };
 const URL_STATE = readUrlState();
+
+/** Entrada y salida de autos pedidas en la URL, que valen junto con su terreno. */
+function urlAccess(): AccessMarks {
+  const marks: AccessMarks = {};
+  for (const side of ACCESS_SIDES) {
+    const point = URL_STATE[side];
+    if (URL_STATE.plot && point) marks[side] = { u: lonToU(point.lon), v: latToV(point.lat) };
+  }
+  return marks;
+}
+
+const URL_ACCESS = urlAccess();
 // Movimiento del puntero sobre el mapa que ya cuenta como arrastre y suelta el mapa de la hoja.
 const DRAG_DETACH_PX = 6;
 // Metros por grado de latitud y, en el ecuador, de longitud.
@@ -337,6 +361,8 @@ export function App() {
   const [loading, setLoading] = useState(false);
   // El modelo respondió sin leer las obras del pedido: es una versión anterior a ellas.
   const [worksIgnored, setWorksIgnored] = useState(false);
+  // Lo mismo con la entrada y la salida marcadas en el terreno.
+  const [accessIgnored, setAccessIgnored] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
@@ -376,6 +402,15 @@ export function App() {
   const obras = useWorks(data, isHome, redrawMap, escenario !== "base");
   const drawn = useMemo(() => drawnWorks(obras.works), [obras.works]);
   const effects = useMemo(() => workEffects(result?.obras_dibujadas), [result]);
+  const acceso = useAccess(isHome ? data : null, polygon, URL_ACCESS);
+  const marked = useMemo(() => markedAccess(acceso.marks), [acceso.marks]);
+  // La calle frente a cada acceso se busca en la red del mapa, que cambia con las obras.
+  const fronts = useMemo(() => (data ? accessFronts(data, acceso.marks) : {}), [data, acceso.marks, version]);
+  const gates = accessIgnored ? undefined : result?.accesos_marcados;
+  const accessList = useMemo(
+    () => accessItems(acceso.marks, fronts, gates, Math.round((result?.criterios.saturacion_max ?? 0) * 100)),
+    [acceso.marks, fronts, gates, result],
+  );
   const addedSignals = obras.works.signals.length;
   // Un semáforo recién agregado se tiene que ver: se prende su capa.
   useEffect(() => {
@@ -390,11 +425,13 @@ export function App() {
       terrenoAbierto: drawing,
       sitio: result ? at(stampAnchor(result.sitio, polygon, result.accesos[0])) : null,
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
-      accesos: result ? result.accesos.map(at) : [],
+      // Con la entrada y la salida marcadas, sus fichas ya muestran por dónde pasan los autos.
+      accesos: result && !gates?.entrada ? result.accesos.map(at) : [],
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
       obras: obras.marks,
+      puertas: escenario === "base" ? [] : gateMarks(acceso.marks, fronts),
       cabe:
         fitOpen && fit
           ? {
@@ -405,7 +442,7 @@ export function App() {
             }
           : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks]);
+  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks, acceso.marks, fronts, gates, escenario]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const stage: Stage | null = !isHome ? null : split ? (result ? "evaluar" : "simular") : terrainReady ? "proyecto" : "terreno";
@@ -468,10 +505,11 @@ export function App() {
     if (!data || !isHome) return;
     const shown = escenario === "base" ? null : result;
     const type = catalog?.tipos.find((t) => t.id === shown?.tipo);
-    const plot = polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
-    const access = shown?.accesos[0];
-    const near = access ? { u: lonToU(access.lon), v: latToV(access.lat) } : null;
-    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near) : null);
+    const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
+    const plot = polygon.map(([lon, lat]) => at({ lon, lat }));
+    const near = shown?.accesos[0] ? at(shown.accesos[0]) : null;
+    const spots = gateSpots(shown?.accesos_marcados, at);
+    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near, spots) : null);
   }, [data, isHome, result, escenario, catalog, polygon, obras.works]);
 
   useEffect(() => {
@@ -488,6 +526,7 @@ export function App() {
             poligono: polygon,
             caracteristicas: features,
             obras_dibujadas: drawn,
+            accesos_marcados: marked,
             situacion_base: situacionBase.length ? situacionBase : undefined,
           },
           controller.signal,
@@ -496,6 +535,7 @@ export function App() {
             setPrevious(resultRef.current);
             setResult(r);
             setWorksIgnored(Boolean(drawn) && !r.obras_dibujadas);
+            setAccessIgnored(Boolean(marked) && !r.accesos_marcados);
             setLoading(false);
           })
           .catch((err: Error) => {
@@ -511,7 +551,7 @@ export function App() {
       controller.abort();
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
-  }, [requested, closed, polygon, tipo, promotor, features, drawn, situacionBaseKey]);
+  }, [requested, closed, polygon, tipo, promotor, features, drawn, marked, situacionBaseKey]);
 
   useEffect(() => {
     setSweep(null);
@@ -525,13 +565,17 @@ export function App() {
       .catch((err: Error) => setSimError(err.message))
       .finally(() => setSweeping(false));
   };
-  const pickCombination = (superficie: number, acceso: string) =>
-    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso, obras: undefined }));
+  // Elegir el acceso por su calle deja sin efecto la entrada y la salida marcadas en el terreno.
+  const pickCombination = (superficie: number, street: string) => {
+    acceso.reset();
+    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso: street, obras: undefined }));
+  };
   // Las obras del optimizador valen para su acceso y estacionamientos; un cambio a mano las descarta.
   const editFeatures = (f: Features) => setFeatures({ ...f, obras: undefined });
 
   const startDraw = () => {
     obras.reset();
+    acceso.reset();
     setSelection(null);
     setPolygon([]);
     setFeatures({});
@@ -577,6 +621,7 @@ export function App() {
   };
   const loadExample = () => {
     obras.reset();
+    acceso.reset();
     setSelection(null);
     setDrawing(false);
     setPolygon(EXAMPLE.poligono);
@@ -753,6 +798,7 @@ export function App() {
     if (!cell) return;
     setFitHover(null);
     obras.reset();
+    acceso.reset();
     const type = catalog?.tipos.find((t) => t.id === tipo);
     const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
     const terrain = squareAround(cell.lon, cell.lat, area);
@@ -886,6 +932,7 @@ export function App() {
       selection: selection && { kind: selection.kind, id: selection.id },
       drawing,
       plot: polygon,
+      access: marked ?? null,
       catalog: !catalogLoaded ? "loading" : catalog ? "ready" : "down",
       evaluation: split
         ? {
@@ -930,6 +977,7 @@ export function App() {
     const target = event.target as HTMLElement;
     // Escape cierra lo abierto sobre el mapa aunque el foco esté en un botón.
     if (event.key === "Escape") {
+      if (acceso.tool) return acceso.choose(null);
       if (obras.tool) return obras.choose(null);
       if (drawing) cancelDraw();
       if (fitOpen) closeFit();
@@ -999,7 +1047,18 @@ export function App() {
   const chooseWorkTool = (tool: WorkTool | null) => {
     // Las obras son parte del proyecto: se marcan sobre el mapa con proyecto.
     if (tool && escenario === "base") setEscenario("proyecto");
+    if (tool) acceso.choose(null);
     obras.choose(tool);
+  };
+  const chooseAccessTool = (side: AccessSide | null) => {
+    if (side && escenario === "base") setEscenario("proyecto");
+    if (side) obras.choose(null);
+    acceso.choose(side);
+  };
+  const pickAccess = (lon: number, lat: number) => {
+    if (!acceso.pick(lon, lat)) return;
+    // El acceso por calle y las obras del optimizador valían para otra entrada.
+    setFeatures((f) => (f.acceso || f.obras ? { ...f, acceso: undefined, obras: undefined } : f));
   };
 
   const worksPanel = (embedded: boolean) => (
@@ -1014,6 +1073,14 @@ export function App() {
       hint={obras.hint}
       onTool={chooseWorkTool}
       onRemove={obras.remove}
+      access={{
+        items: accessList,
+        tool: acceso.tool,
+        hint: acceso.hint,
+        onTool: chooseAccessTool,
+        onRemove: acceso.remove,
+        ignored: accessIgnored,
+      }}
     />
   );
 
@@ -1069,7 +1136,7 @@ export function App() {
         title={result ? projectLabel(result) : (catalog.tipos.find((t) => t.id === tipo)?.nombre ?? "Proyecto")}
         subtitle={
           result
-            ? `Terreno de ${integer.format(result.terreno_m2)} m², acceso por ${result.caracteristicas.acceso}`
+            ? `Terreno de ${integer.format(result.terreno_m2)} m², ${accessSummary(gates) ?? `acceso por ${result.caracteristicas.acceso}`}`
             : `Terreno de ${integer.format(areaM2)} m²`
         }
         result={result}
@@ -1108,6 +1175,7 @@ export function App() {
             key={JSON.stringify([polygon, tipo, features.superficie_m2])}
             request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
             onApply={(c) => {
+              acceso.reset();
               setOpcion(c);
               setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }));
             }}
@@ -1295,8 +1363,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
-        onPickPoint={obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
-        onHoverPoint={obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
+        onPickPoint={acceso.tool ? pickAccess : obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
+        onHoverPoint={acceso.tool || obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         home={home}
         fitHome={!isHome}

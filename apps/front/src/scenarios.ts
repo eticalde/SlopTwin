@@ -1,3 +1,4 @@
+import type { GateMark } from "./access";
 import { citySpeeds, type TwinData } from "./data";
 import { makeStream } from "./sim/stream";
 import type { WorkMarks } from "./works";
@@ -57,6 +58,8 @@ export interface MapMarks {
   radio: number;
   cabe: FitMarks | null;
   obras: WorkMarks | null;
+  /** Entrada y salida de autos marcadas en el terreno. */
+  puertas: GateMark[];
 }
 
 export interface FitMarks {
@@ -78,6 +81,7 @@ export const NO_MARKS: MapMarks = {
   radio: 0,
   cabe: null,
   obras: null,
+  puertas: [],
 };
 
 export function applyOverlay(data: TwinData, overlay: Overlay | null): void {

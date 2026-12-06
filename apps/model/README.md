@@ -42,6 +42,14 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 
   La respuesta agrega `obras_dibujadas`, con lo que hizo cada obra: por semáforo, la calle `principal` (`null` si no quedó sobre una calle), las que `ganan` y los porcentajes; por calle, si quedó `unida` y los autos del proyecto que la usan en la punta (`veh_h_punta`). Cada tramo de la capa del mapa trae `cap_pct`, el cambio de capacidad en porcentaje, para que el front pinte la velocidad con la capacidad nueva. `/api/barrido` y `/api/optimizar` no leen las obras dibujadas.
 
+  Con `accesos_marcados`, la entrada y la salida de autos van donde se marcaron en el terreno: `{entrada: {lon, lat}, salida: {lon, lat}}`, con una de las dos o con ambas.
+
+  - **Calle de cada acceso.** Cada punto toma la calle más cercana a 80 m o menos, sin autopistas ni enlaces; puede ser una calle nueva de `obras_dibujadas`. En una calle de dos sentidos toma el sentido que deja el terreno a su derecha, que es por donde un auto entra y sale sin cruzar la calle.
+  - **Viajes.** Los que llegan se asignan hasta el cruce donde empieza el tramo de la entrada y lo cargan; los que salen cargan el tramo de la salida y siguen desde el cruce donde termina. Sin accesos marcados, los viajes llegan y salen por el cruce de la calle de acceso más cercano al terreno, repartidos entre sus sentidos.
+  - **Lo que no se marca.** Un lado sin marcar, o marcado lejos de toda calle, usa la calle del otro. Si ninguno queda junto a una calle, el modelo usa el acceso de `caracteristicas`, como si no se hubiera marcado nada.
+
+  La respuesta agrega `accesos_marcados`: `entrada` y `salida`, cada una con su `punto` sobre la calle, la `calle`, el `tramo`, los autos del proyecto que pasan por ahí en su hora más cargada (`veh_h_punta`) y la saturación del tramo en los períodos del proyecto, hoy y con proyecto (`saturacion_pct`); y `sin_calle`, con los lados marcados lejos de toda calle. `accesos` pasa a ser los puntos de esas calles y `caracteristicas.acceso`, la calle de la entrada. `/api/barrido` y `/api/optimizar` no leen los accesos marcados: prueban el acceso por nombre de calle.
+
 - `POST /api/barrido` con el mismo cuerpo: simula seis tamaños (de 25 % a 150 % de la superficie) con las tres calles de acceso más cercanas, en paralelo, en menos de un segundo. Devuelve por combinación los autos en la punta, el peor costo social, los tramos sobre el tope, la parte por calles locales y el reparto de autos-km por tipo de calle. Mantiene la proporción de estacionamientos.
 
 Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
@@ -82,7 +90,7 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 
 | `tipo` | Qué hace en el modelo |
 |---|---|
-| `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`). Con `sitio` (`{lon, lat}`), busca los accesos y reparte los viajes desde ese punto en vez del sitio del escenario. Con `veh_h_punta`, toma esos autos en la hora punta en vez de superficie × tasa, y `reparto_modal` no los cambia |
+| `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`). Con `sitio` (`{lon, lat}`), busca los accesos y reparte los viajes desde ese punto en vez del sitio del escenario. Con `veh_h_punta`, toma esos autos en la hora punta en vez de superficie × tasa, y `reparto_modal` no los cambia. Con `entrada` y `salida` (`{lon, lat}`), los viajes llegan por la calle frente a la primera y salen por la calle frente a la segunda |
 | `editar_tramo` | Suma pistas o capacidad a tramos por `calle` y `radio_m`, o por lista de `tramos` |
 | `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad. Con `punto` (`{lon, lat}`), pone un semáforo nuevo en ese cruce: la calle principal pierde la mitad de `capacidad_pct` y las que llegan a ella lo ganan |
 | `reparto_modal` | Multiplica los viajes en auto de los generadores con superficie y tasa por `factor_auto` |

@@ -149,6 +149,31 @@ def validar_situacion_base(aprobados):
                 raise ValueError(f"situacion_base: «{campo}» debe ser un número")
 
 
+def validar_accesos(marcados):
+    """Revisa la entrada y la salida de autos marcadas en el terreno.
+
+    Args:
+        marcados: valor de `accesos_marcados` en el pedido, o None.
+
+    Returns:
+        `{"entrada": {"lon", "lat"}, "salida": {"lon", "lat"}}` con los lados que vengan. Lanza ValueError si el
+        valor no tiene esa forma.
+    """
+    marcados = marcados or {}
+    if not isinstance(marcados, dict):
+        raise ValueError("accesos_marcados debe traer la entrada, la salida o las dos")
+    numero = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+    limpios = {}
+    for lado in ("entrada", "salida"):
+        p = marcados.get(lado)
+        if p is None:
+            continue
+        if not isinstance(p, dict) or not numero(p.get("lon")) or not numero(p.get("lat")):
+            raise ValueError(f"La {lado} marcada necesita lon y lat")
+        limpios[lado] = {"lon": p["lon"], "lat": p["lat"]}
+    return limpios
+
+
 class Modelo:
     def __init__(self, zona, ruta_tipologias, ruta_red=None):
         """Carga la red de la zona, las reglas de su país y los datos opcionales que traiga.
@@ -233,7 +258,7 @@ class Modelo:
             "obras": self.validar_obras(pedidas.get("obras", [])),
         }
 
-    def intervenciones(self, tipo, superficie, factor_auto, acceso):
+    def intervenciones(self, tipo, superficie, factor_auto, acceso, marcados=None):
         generador = {
             "tipo": "generador",
             "superficie_m2": superficie,
@@ -243,6 +268,7 @@ class Modelo:
         }
         if "cuota_entrada" in tipo:
             generador["cuota_entrada"] = tipo["cuota_entrada"]
+        generador.update(marcados or {})
         return [generador, {"tipo": "reparto_modal", "factor_auto": round(factor_auto, 3)}]
 
     def validar_obras(self, obras):
@@ -306,7 +332,7 @@ class Modelo:
                 self.redes[clave] = (red, base)
             return self.redes[clave]
 
-    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), red=None, base=None):
+    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), red=None, base=None, marcados=None):
         red, base = red or self.red, base or self.base
         tipo = self.tipos[tipo_id]
         punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
@@ -317,7 +343,7 @@ class Modelo:
             "area_influencia_m": 1500,
             "umbral_veh_h": max(5, min(30, punta * 0.1)),
         }
-        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)
+        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso, marcados) + list(obras)
         esc = Escenario(red, spec, {"intervenciones": intervenciones})
         area = area_influencia(red, spec, [esc])
         resumen = metricas(red, spec, base, esc, area)
@@ -407,14 +433,17 @@ class Modelo:
             validar_situacion_base(pedido["situacion_base"])
         tipo = datos["tipo"]
         dibujadas = self.validar_dibujadas(pedido.get("obras_dibujadas"))
+        marcados = validar_accesos(pedido.get("accesos_marcados"))
         red, hoy = self.red_con(dibujadas["calles"])
         semaforos = [
             {"tipo": "editar_semaforo", "id": s["id"], "punto": s, "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo marcado en el mapa"}
             for s in dibujadas["semaforos"]
         ]
         spec, intervenciones, esc, area, resumen = self.simular(
-            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, red, hoy
+            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, red, hoy, marcados
         )
+        puertas = efecto_accesos(red, hoy, esc, spec["periodos"]) if marcados else None
+        entrada = puertas["entrada"] if puertas else None
         kpis = [{"id": k, **self.catalogo["kpis"][k]} for k in tipo["kpis"]]
         permisos = []
         dueños = [("comun", p) for p in self.catalogo["permisos_comunes"]] + [(tipo["id"], p) for p in tipo["permisos"]]
@@ -450,6 +479,8 @@ class Modelo:
         if datos["obras"]:
             supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o["motivo"] for o in datos["obras"]) + ".")
         supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"])))
+        if entrada:
+            supuestos.append(supuesto_accesos(puertas))
         bienestar = None
         if datos["promotor"] == "publico" and self.bienestar:
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -467,7 +498,7 @@ class Modelo:
                 "superficie_m2": datos["superficie"],
                 "estacionamientos": datos["estacionamientos"],
                 "estacionamientos_referencia": datos["referencia"],
-                "acceso": datos["acceso"],
+                "acceso": (entrada and entrada["calle"]) or datos["acceso"],
                 "area_verde_m2": datos["area_verde"],
             },
             "calles_cercanas": datos["calles"],
@@ -475,7 +506,7 @@ class Modelo:
             "criterios": spec["criterios"],
             "metricas": resumen,
             "base_viajes": {"tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"], "factor_auto": round(datos["factor_auto"], 3)},
-            "accesos": [{"lon": red.nodos[n][0], "lat": red.nodos[n][1]} for n in esc.accesos],
+            "accesos": puntos_de_acceso(red, esc),
             "area_influencia": [red.tramos[i].id for i in area],
             "permisos": permisos,
             "kpis": kpis,
@@ -487,6 +518,8 @@ class Modelo:
         }
         if semaforos or dibujadas["calles"]:
             respuesta["obras_dibujadas"] = {"semaforos": esc.semaforos_nuevos, "calles": uso_calles(red, esc, dibujadas["calles"])}
+        if puertas:
+            respuesta["accesos_marcados"] = puertas
         if pedido.get("situacion_base"):
             respuesta["situacion_base"] = self.situacion_base(pedido["situacion_base"], spec, intervenciones, area, resumen, red, hoy)
             respuesta["segundos"] = round(time.time() - inicio, 2)
@@ -674,6 +707,62 @@ def supuestos_dibujadas(semaforos, calles):
             f"Incluye {cuantas} del mapa: local, de una pista por lado y 30 km/h, unida a la red por el cruce más cercano de cada extremo."
         )
     return frases
+
+
+def puntos_de_acceso(red, esc):
+    """Puntos del mapa por donde entran y salen los autos: las puertas marcadas o, sin ellas, los cruces de acceso."""
+    if esc.puertas:
+        puntos = list(dict.fromkeys(arco["punto"] for arco in esc.puertas.values()))
+    else:
+        puntos = [red.nodos[n] for n in esc.accesos]
+    accesos = [{"lon": lon, "lat": lat} for lon, lat in puntos]
+    return accesos
+
+
+def efecto_accesos(red, hoy, esc, periodos):
+    """Qué pasa en la calle de la entrada y en la de la salida marcadas en el terreno.
+
+    Args:
+        red: red sobre la que se simuló.
+        hoy: situación de hoy sobre esa red.
+        esc: escenario con el proyecto.
+        periodos: períodos del proyecto, `{nombre: [hora inicial, hora final]}`.
+
+    Returns:
+        `entrada` y `salida`, cada una con su `punto` sobre la calle, la `calle`, el `tramo`, los autos del
+        proyecto que pasan por ella en su hora más cargada (`veh_h_punta`) y la saturación del tramo en los
+        períodos, hoy y con proyecto (`saturacion_pct`). Las dos son None si nada quedó junto a una calle.
+        `sin_calle` lista los lados marcados lejos de toda calle.
+    """
+    bins = [b for h0, h1 in periodos.values() for b in range(h0 * 4, h1 * 4)]
+    autos = {"entrada": esc.entran_hora, "salida": esc.salen_hora}
+    efecto = {"entrada": None, "salida": None, "sin_calle": esc.sin_calle}
+    for lado, arco in esc.puertas.items():
+        ti = arco["tramo"]
+        tramo = red.tramos[ti]
+        efecto[lado] = {
+            "punto": {"lon": arco["punto"][0], "lat": arco["punto"][1]},
+            "calle": tramo.nombre,
+            "tramo": tramo.id,
+            "veh_h_punta": round(max(autos[lado].values(), default=0)),
+            "saturacion_pct": {
+                "hoy": round(100 * max(hoy.x[ti][b] for b in bins)),
+                "con_proyecto": round(100 * max(esc.x[ti][b] for b in bins)),
+            },
+        }
+    return efecto
+
+
+def supuesto_accesos(efecto):
+    """Frase que explica por dónde entran y salen los autos cuando se marcó en el terreno."""
+    entrada, salida = efecto["entrada"], efecto["salida"]
+    nombre = lambda lado: lado["calle"] or "una calle sin nombre"
+    if entrada["tramo"] == salida["tramo"]:
+        por = f"entran y salen por {nombre(entrada)}"
+    else:
+        por = f"entran por {nombre(entrada)} y salen por {nombre(salida)}"
+    return f"Los autos del proyecto {por}, donde se marcó en el terreno, por el sentido de la calle que deja el terreno a su derecha."
+
 
 def nota_viajes(tipo, norma_tasas):
     """Explica de dónde sale la tasa de viajes en auto del tipo, para la lista de supuestos.

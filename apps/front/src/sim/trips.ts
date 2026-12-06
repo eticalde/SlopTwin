@@ -1,5 +1,15 @@
+import type { Segment } from "../data";
 import { pointAt, type PointOnLine } from "../geo";
 import { controlDelay, GATE_MARK_M, type MicroNet, TURN_LEFT, TURN_STRAIGHT } from "./network";
+
+/** Acceso marcado en el terreno: el tramo que eligió el modelo y el punto de la calle que tiene al frente. */
+export interface GateSpot {
+  u: number;
+  v: number;
+  /** Id del tramo, con su sentido. */
+  seg: string;
+  street: string;
+}
 
 /** Viajes en auto de un proyecto: de dónde salen y por dónde llegan, para simularlos auto por auto. */
 export interface ProjectTrips {
@@ -9,6 +19,8 @@ export interface ProjectTrips {
   street: string;
   /** Punto de esa calle donde el modelo carga los viajes; el portón queda lo más cerca posible. */
   near: { u: number; v: number } | null;
+  /** Entrada y salida marcadas en el terreno: los autos llegan a una y parten de la otra. */
+  gates: { in: GateSpot; out: GateSpot } | null;
   /** Autos por hora que llegan y que salen, en cada hora del día. */
   arrive: number[];
   leave: number[];
@@ -25,8 +37,10 @@ export interface TripGate {
 /** Rutas de los autos de un proyecto sobre la red. */
 export interface TripPlan {
   trips: ProjectTrips;
+  /** Portón por el que entran los autos y portón por el que salen; son el mismo si no se marcaron por separado. */
   gate: TripGate;
-  /** Por destino, el arco que sigue desde cada arco. El destino 0 es el acceso del proyecto; los demás, salidas de la red. */
+  gateOut: TripGate;
+  /** Por destino, el arco que sigue desde cada arco. El destino 0 es la entrada del proyecto; los demás, salidas de la red. */
   hops: Int32Array[];
   /** Entradas a la red desde las que se llega al proyecto, con su peso acumulado. */
   entries: Int32Array;
@@ -46,7 +60,8 @@ const MAX_EXITS = 40;
 
 const p: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
 
-function distToPlot(plot: ProjectTrips["plot"], u: number, v: number): number {
+/** Distancia de un punto al borde del terreno, en unidades del mapa. */
+export function distToPlot(plot: ProjectTrips["plot"], u: number, v: number): number {
   let best = Infinity;
   for (let i = 0; i < plot.length; i++) {
     const a = plot[i];
@@ -60,19 +75,23 @@ function distToPlot(plot: ProjectTrips["plot"], u: number, v: number): number {
   return best;
 }
 
-/** El portón del proyecto: sobre su calle de acceso, junto al acceso del modelo o, si no hay, al terreno. */
-function placeGate(net: MicroNet, trips: ProjectTrips): TripGate | null {
+/**
+ * El portón del proyecto: sobre su calle de acceso, junto al acceso del modelo o, si no hay, al terreno.
+ * Con un acceso marcado va en el tramo que eligió el modelo, lo más cerca posible de su punto.
+ */
+function placeGate(net: MicroNet, trips: ProjectTrips, spot: GateSpot | null = null): TripGate | null {
   const segs = net.data.segments;
   const mpu = net.data.mpu;
   const cu = trips.plot.reduce((sum, q) => sum + q.u, 0) / trips.plot.length;
   const cv = trips.plot.reduce((sum, q) => sum + q.v, 0) / trips.plot.length;
-  const street = trips.street.trim().toLowerCase();
-  const search = (named: boolean): TripGate | null => {
+  const street = (spot ? spot.street : trips.street).trim().toLowerCase();
+  const near = spot ?? trips.near;
+  const search = (allow: (seg: Segment) => boolean): TripGate | null => {
     let best: TripGate | null = null;
     let bestCost = Infinity;
     for (let l = 0; l < net.nLinks; l++) {
       const seg = segs[net.seg[l]];
-      if (net.rank[l] >= 5 || (named && !seg.name.toLowerCase().includes(street))) continue;
+      if (net.rank[l] >= 5 || !allow(seg)) continue;
       const span = net.len[l] - net.a[l] - net.b[l];
       const lo = net.a[l] + Math.max(6, Math.min(30, span / 3));
       const hi = net.len[l] - net.b[l] - 10;
@@ -82,8 +101,8 @@ function placeGate(net: MicroNet, trips: ProjectTrips): TripGate | null {
         pointAt(curb, net.s0[l] + x, p);
         const right = (cu - p.u) * -p.dv + (cv - p.v) * p.du >= 0;
         // En una calle de dos sentidos sirve el sentido que deja el terreno a la derecha.
-        const away = trips.near
-          ? Math.hypot(trips.near.u - p.u, trips.near.v - p.v)
+        const away = near
+          ? Math.hypot(near.u - p.u, near.v - p.v)
           : distToPlot(trips.plot, p.u, p.v) + 0.02 * Math.hypot(cu - p.u, cv - p.v);
         const cost = away * mpu + (right || seg.oneway ? 0 : 40);
         if (cost >= bestCost) continue;
@@ -93,7 +112,10 @@ function placeGate(net: MicroNet, trips: ProjectTrips): TripGate | null {
     }
     return best;
   };
-  const gate = (street ? search(true) : null) ?? search(false);
+  const gate =
+    (spot ? search((seg) => seg.id === spot.seg) : null) ??
+    (street ? search((seg) => seg.name.toLowerCase().includes(street)) : null) ??
+    search(() => true);
   if (!gate) return null;
   const lines = segs[net.seg[gate.link]].laneLines;
   pointAt(gate.side > 0 ? lines[lines.length - 1] : lines[0], net.s0[gate.link] + gate.x, p);
@@ -164,12 +186,16 @@ function cumulative(weights: number[]): Float32Array {
 
 /**
  * Prepara las rutas de los autos de un proyecto: llegan desde las entradas de la red hasta su
- * portón y salen desde ahí hacia las salidas, en proporción a los autos que mueve cada una al día.
+ * portón de entrada y salen por el de salida hacia las salidas de la red, en proporción a los autos
+ * que mueve cada una al día.
  */
 export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array): TripPlan | null {
   if (trips.plot.length < 3) return null;
-  const gate = placeGate(net, trips);
+  const marked = trips.gates;
+  const gate = placeGate(net, trips, marked?.in);
   if (!gate) return null;
+  const apart = marked && (marked.out.seg !== marked.in.seg || marked.out.u !== marked.in.u || marked.out.v !== marked.in.v);
+  const gateOut = (apart ? placeGate(net, trips, marked.out) : null) ?? gate;
   const segs = net.data.segments;
   const time = new Float64Array(net.nLinks);
   const daily = new Float64Array(net.nLinks);
@@ -191,14 +217,14 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
   for (let l = 0; l < net.nLinks; l++) if (net.entry[l] && toGate[l] !== NONE) entries.push(l);
 
   const candidates: number[] = [];
-  for (let l = 0; l < net.nLinks; l++) if (net.exit[l] && l !== gate.link) candidates.push(l);
+  for (let l = 0; l < net.nLinks; l++) if (net.exit[l] && l !== gateOut.link) candidates.push(l);
   candidates.sort((a, b) => daily[b] - daily[a]);
   const hops = [toGate];
   const exits: number[] = [];
   for (const exit of candidates) {
     if (exits.length >= MAX_EXITS) break;
     const hop = hopsTo(net, preds, time, exit);
-    if (hop[gate.link] === NONE) continue;
+    if (hop[gateOut.link] === NONE) continue;
     hops.push(hop);
     exits.push(exit);
   }
@@ -206,6 +232,7 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
   return {
     trips,
     gate,
+    gateOut,
     hops,
     entries: Int32Array.from(entries),
     entryCum: cumulative(entries.map((l) => daily[l] + 1)),
@@ -233,6 +260,7 @@ export function tripsOf(
   street: string,
   plot: ProjectTrips["plot"],
   near: ProjectTrips["near"] = null,
+  gates: ProjectTrips["gates"] = null,
 ): ProjectTrips | null {
   const profile = type?.perfil;
   if (!profile || peak <= 0 || plot.length < 3) return null;
@@ -246,5 +274,5 @@ export function tripsOf(
     arrive[hour] = cars * share;
     leave[hour] = cars * (1 - share);
   }
-  return { plot, street, near, arrive, leave };
+  return { plot, street, near, gates, arrive, leave };
 }

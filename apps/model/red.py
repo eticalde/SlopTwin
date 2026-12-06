@@ -27,6 +27,8 @@ SIN_OBRAS = {"motorway", "link"}
 CALLE_NUEVA_KMH = 30
 CALLE_NUEVA_VEH_H = 130
 RADIO_EMPALME_M = 15
+# Un acceso marcado en el terreno toma la calle que pase a esta distancia de su punto.
+RADIO_ACCESO_M = 80
 
 
 def distancia_m(a, b):
@@ -51,6 +53,29 @@ def distancia_a_linea_m(puntos, p):
             f = min(max(-(ax * dx + ay * dy) / largo2, 0), 1) if largo2 else 0
             mejor = min(mejor, math.hypot(ax + f * dx, ay + f * dy))
         previo = (x, y)
+    return mejor
+
+
+def proyectar(puntos, p):
+    """Punto de la línea más cercano a p.
+
+    Args:
+        puntos: vértices de la línea, `(lon, lat)`; al menos dos.
+        p: punto `(lon, lat)`.
+
+    Returns:
+        La distancia en metros, el índice del segmento donde cae y el punto.
+    """
+    kx = 111320 * math.cos(math.radians(p[1]))
+    mejor = (math.inf, 0, puntos[0])
+    for j, (a, b) in enumerate(zip(puntos, puntos[1:])):
+        ax, ay = (a[0] - p[0]) * kx, (a[1] - p[1]) * 110540
+        dx, dy = (b[0] - a[0]) * kx, (b[1] - a[1]) * 110540
+        largo2 = dx * dx + dy * dy
+        f = min(max(-(ax * dx + ay * dy) / largo2, 0), 1) if largo2 else 0
+        d = math.hypot(ax + f * dx, ay + f * dy)
+        if d < mejor[0]:
+            mejor = (d, j, (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])))
     return mejor
 
 
@@ -167,6 +192,45 @@ class Red:
             return None
         nodos = self.empalmes.get(mejor) or [self.indice[q] for q in self.tramos[mejor].puntos if q in self.indice]
         return min(nodos, key=lambda n: distancia_m(self.nodos[n], p))
+
+    def arco_de_acceso(self, p, sitio, radio_m=RADIO_ACCESO_M):
+        """Arco de calle frente a un acceso marcado en p: por él llegan y se van los autos del terreno.
+
+        En una calle de dos sentidos toma el que deja el terreno a su derecha, que es por donde un auto entra
+        y sale sin cruzar la calle.
+
+        Args:
+            p: punto marcado, `(lon, lat)`.
+            sitio: centro del terreno; dice de qué lado de la calle queda.
+            radio_m: distancia máxima del punto a la calle.
+
+        Returns:
+            `{"tramo", "desde", "hasta", "punto"}`: índice del tramo, nodos donde empieza y termina el arco y
+            el punto de la calle frente al acceso. None si no hay calle a esa distancia.
+        """
+        candidatos = []
+        for ti, tramo in enumerate(self.tramos):
+            if tramo.cls in SIN_OBRAS or tramo.distancia_a(p, radio_m) == math.inf:
+                continue
+            d, j, q = proyectar(tramo.puntos, p)
+            a, b = tramo.puntos[j], tramo.puntos[j + 1]
+            kx = math.cos(math.radians(q[1]))
+            cruz = (b[0] - a[0]) * kx * (sitio[1] - q[1]) - (b[1] - a[1]) * (sitio[0] - q[0]) * kx
+            candidatos.append((d, cruz > 0, ti, j, q))
+        if not candidatos:
+            return None
+        cerca = min(candidatos)
+        via = self.tramos[cerca[2]].id.rsplit("-", 1)[0]
+        # El otro sentido de la misma calle pasa por la misma línea: entre los dos, el que deja el terreno a la derecha.
+        sentidos = [c for c in candidatos if c[0] <= cerca[0] + 1 and self.tramos[c[2]].id.rsplit("-", 1)[0] == via]
+        _, _, ti, j, q = min(sentidos, key=lambda c: (c[1], c[0]))
+        if ti in self.empalmes:
+            desde, hasta = self.empalmes[ti]
+        else:
+            puntos = self.tramos[ti].puntos
+            desde = next(self.indice[puntos[i]] for i in range(j, -1, -1) if puntos[i] in self.indice)
+            hasta = next(self.indice[puntos[i]] for i in range(j + 1, len(puntos)) if puntos[i] in self.indice)
+        return {"tramo": ti, "desde": desde, "hasta": hasta, "punto": q}
 
     def con_calles(self, calles):
         """Copia de la red con calles nuevas de doble sentido.

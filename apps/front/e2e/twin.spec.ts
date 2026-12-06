@@ -75,6 +75,33 @@ test("un semáforo nuevo entra al proyecto y vuelve a pedir el informe", async (
   expect(errors).toEqual([]);
 });
 
+test("la entrada marcada en el terreno va en el pedido al modelo", async ({ page }) => {
+  // Borde del terreno que da a Julio Parra Santos.
+  const gate: [number, number] = [-70.6945, -33.3674];
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/proyecto")) sent.push(request.postDataJSON().accesos_marcados ?? null);
+  });
+  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&zoom=17.5&lon=-70.694169&lat=-33.366696`);
+  await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
+  await page.getByRole("button", { name: "Marcar entrada" }).click();
+  const spot = await page.evaluate(([lon, lat]) => window.__inercia!.toPage(lon, lat), gate);
+  expect(spot?.covered).toBe(false);
+  await page.mouse.click(spot!.x, spot!.y);
+  // Con un solo lado marcado, los autos entran y salen por ahí.
+  await expect(page.locator(".works-list li")).toHaveText(/Entrada y salida por Julio Parra Santos/);
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[0]).toBeNull();
+  expect(sent[1]).toEqual({ entrada: { lon: expect.closeTo(gate[0], 4), lat: expect.closeTo(gate[1], 4) } });
+  expect((await twinState(page)).access).toEqual(sent[1]);
+  // El modelo grabado es anterior a los accesos marcados: el panel avisa que no los leyó.
+  await expect(page.locator(".works-note")).toHaveText(/no reconoce la entrada y la salida/);
+  await page.getByRole("button", { name: /^Quitar: Entrada y salida/ }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("el borrador del IMIV se abre con sus capítulos aunque el agente no responda", async ({ page }) => {
   const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);

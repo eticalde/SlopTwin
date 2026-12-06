@@ -293,6 +293,15 @@ export class MicroSim {
     return this.project?.gate ?? null;
   }
 
+  /**
+   * Portones del proyecto cuando su entrada y su salida se marcaron en el terreno, con sus viajes por hora;
+   * null si el proyecto usa el acceso que eligió el modelo.
+   */
+  get projectGates(): { in: TripGate; out: TripGate; trips: ProjectTrips } | null {
+    const plan = this.project;
+    return plan?.trips.gates ? { in: plan.gate, out: plan.gateOut, trips: plan.trips } : null;
+  }
+
   /** Autos del proyecto que van circulando: los que llegan y los que se van. */
   projectCars(): { arriving: number; leaving: number } {
     let arriving = 0;
@@ -766,7 +775,7 @@ export class MicroSim {
     return k;
   }
 
-  /** Autos del proyecto: llegan por las entradas de la red y salen por su portón, uno a la vez. */
+  /** Autos del proyecto: llegan por las entradas de la red y salen por su portón de salida, uno a la vez. */
   private spawnProject(h: number) {
     const plan = this.project;
     if (!plan) return;
@@ -782,7 +791,7 @@ export class MicroSim {
     }
     this.tripDueOut += (plan.trips.leave[hour] / 3600) * h;
     if (this.tripDueOut < this.tripNeedOut) return;
-    if (this.leaveGate(plan.gate, this.pick(plan.exitCum) + 1)) {
+    if (this.leaveGate(plan.gateOut, this.pick(plan.exitCum) + 1)) {
       this.tripDueOut -= this.tripNeedOut;
       this.tripNeedOut = -Math.log(1 - this.rand());
       this.stats.projectOut++;
@@ -838,7 +847,7 @@ export class MicroSim {
       along(0, plan.entries[k], 0, arrive * (plan.entryCum[k] - (k ? plan.entryCum[k - 1] : 0)));
     }
     for (let k = 0; k < plan.exits.length; k++) {
-      along(k + 1, plan.gate.link, plan.gate.x + 8, leave * (plan.exitCum[k] - (k ? plan.exitCum[k - 1] : 0)));
+      along(k + 1, plan.gateOut.link, plan.gateOut.x + 8, leave * (plan.exitCum[k] - (k ? plan.exitCum[k - 1] : 0)));
     }
   }
 

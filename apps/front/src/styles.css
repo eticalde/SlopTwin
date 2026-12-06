@@ -503,11 +503,12 @@ button {
 
 .works-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
 }
 
 .works-tools button {
-  flex: 1;
+  flex: 1 1 calc(50% - var(--s-2));
   padding: var(--s-2) var(--s-2);
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius);

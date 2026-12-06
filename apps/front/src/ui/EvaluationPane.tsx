@@ -296,7 +296,7 @@ function AjustarPage(props: AjustarProps) {
       )}
       <section className="page-section">
         <h3 className="page-subhead">Proyecto</h3>
-        <p className="scenario-hint">Cada cambio vuelve a simular. Los semáforos y calles nuevas se agregan en la barra de obras, sobre el mapa.</p>
+        <p className="scenario-hint">Cada cambio vuelve a simular. La entrada y la salida de autos, los semáforos y las calles nuevas se marcan en la barra de accesos y obras, sobre el mapa.</p>
         <div className="evaluation-fields">{props.fields}</div>
       </section>
       {props.imiv && requiresImiv(result) && (

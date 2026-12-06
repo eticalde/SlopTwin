@@ -32,7 +32,8 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
 | Ver una sección en el mapa | Al leer una sección de la hoja, o con un clic en su paso o al abrir una página de la evaluación, el mapa pasa a su escenario, capa, hora y encuadre. Arrastrar o acercar el mapa lo suelta; «Seguir el panel», un paso o «Ver en el mapa» lo vuelven a unir. Con movimiento reducido solo cambia con clics |
 | Comparar escenarios | Sin proyecto, Con proyecto y Diferencia, junto al reloj en la franja de la hora; el rótulo de la franja (arriba del mapa en el teléfono) dice escenario, período y capa |
 | Centrar el mapa | El botón redondo bajo el zoom, a la derecha: lleva al terreno dibujado o, sin terreno, al centro de la zona |
-| Sumar obras al proyecto | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en la barra de obras arriba del mapa: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
+| Marcar por dónde entran y salen los autos | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en el panel de accesos y obras arriba del mapa: «Marcar entrada» o «Marcar salida» y un clic en el borde del terreno que da a la calle. Escape cancela |
+| Sumar obras al proyecto | En el mismo panel: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
 | Ver los atajos | El botón «?» de la franja de la hora |
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
@@ -49,6 +50,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `paused` | `paused` | No echa a andar el reloj |
 | `layers` | `speed,signals,stops` | Capas encendidas; las demás quedan apagadas |
 | `plot` | `-70.696,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675` | Terreno ya cerrado, esquinas `lon,lat` (solo Conchalí) |
+| `entrada`, `salida` | `entrada=-70.66725,-33.3956&salida=-70.6656,-33.3958` | Entrada y salida de autos marcadas en el terreno, cada una `lon,lat`; valen junto con `plot` |
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
 | `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
@@ -86,9 +88,22 @@ La velocidad con que se pinta cada calle sale de su flujo por pista (`citySpeeds
 
 Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo y el acceso lleva una marca en la vereda. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
 
+### Entrada y salida del proyecto
+
+Sin marcar nada, el modelo elige el acceso: la calle con nombre más cercana al terreno, por sus dos sentidos. Con «Marcar entrada» y «Marcar salida» se dice por dónde pasan los autos: un clic dentro del terreno o a 40 m o menos de su borde, con una calle a 80 m o menos. Con un solo lado marcado, los autos entran y salen por ahí.
+
+Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj, y los autos del proyecto entran por un portón y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+
+Límites:
+
+- El modelo carga el tramo entero de la calle, de cruce a cruce: el mapa pinta toda la cuadra y no solo la parte que va hasta el portón.
+- Elegir un acceso por su calle, con «Cuánto proyecto cabe» o «Cómo hacer que cumpla», quita la entrada y la salida marcadas. Esas dos herramientas calculan sin ellas.
+- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo y los autos siguen por el acceso que eligió el modelo.
+- `state().access` trae lo marcado. Con `entrada` y `salida` en la URL se abre con los accesos puestos; lo que se marca después no vuelve a la URL.
+
 ### Obras del proyecto
 
-Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado; después de simular, desde la barra de obras arriba del mapa. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
+Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado; después de simular, desde el panel de accesos y obras arriba del mapa. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
 
 Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras. Si el modelo que responde es anterior a las obras y no devuelve `obras_dibujadas`, como las respuestas grabadas, la lista avisa que hay que reiniciarlo.
 
@@ -188,10 +203,12 @@ src/
   imiv.ts          índice y fichas de los IMIV, búsqueda por radio y situación base
   works.ts         obras del proyecto: semáforos y calles nuevas, y cómo se suman a la red
   useWorks.ts      estado de las obras y de la herramienta para marcarlas en el mapa
+  access.ts        entrada y salida de autos marcadas en el terreno: qué clic sirve, el pedido al modelo y lo que dice el panel
+  useAccess.ts     estado de la entrada y la salida y de la herramienta para marcarlas en el mapa
   sim/micro.ts     simulación de agentes: una ecuación por auto o bus, integrada con Euler
   sim/network.ts   red de la simulación: cruces, semáforos, fuentes y demanda de cada intervalo
   sim/transit.ts   recorridos de bus y paraderos calzados sobre la red
-  sim/trips.ts     viajes del proyecto: acceso, rutas de llegada y de salida
+  sim/trips.ts     viajes del proyecto: portón de entrada y de salida, rutas de llegada y de salida
   sim/stream.ts    curvas de velocidad y flujo de cada tramo, e interpolación entre intervalos
   sim/clock.ts     reloj del día (reproducir, pausar, velocidad)
   map/render.ts    dibujo en canvas: mapa base, velocidad, vehículos, etiquetas
@@ -199,7 +216,7 @@ src/
   movilidad.ts     tipos de los indicadores de movilidad y su paso al mapa (colas por tramo, demora por recorrido)
   map/imiv.ts      pines de los IMIV, radio de búsqueda, y cruces y medidas del estudio abierto
   ui/              paneles: capas, cinta del día, inspector y leyenda
-  ui/WorksPanel.tsx  obras del proyecto: botones para agregar semáforos y calles, y la lista de las ya puestas
+  ui/WorksPanel.tsx  accesos y obras del proyecto: botones para marcar la entrada y la salida y agregar semáforos y calles, y la lista de lo ya puesto
   ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
   ui/ImivSection.tsx  situación base de tu IMIV: informes cercanos, «Sumar», tasas y observaciones de la SEREMITT
   ui/ImivDossier.tsx  ficha de un informe: cifras, pronóstico, conteos, modelo y resolución
