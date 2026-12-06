@@ -84,7 +84,9 @@ src/
   sim/clock.ts     reloj del día (reproducir, pausar, velocidad)
   map/render.ts    dibujo en canvas: mapa base, velocidad, vehículos, etiquetas
   map/MapCanvas.tsx  zoom con d3-zoom, capas y selección
+  movilidad.ts     tipos de los indicadores de movilidad y su paso al mapa (colas por tramo, demora por recorrido)
   ui/              paneles: capas, cinta del día, inspector y leyenda
+  ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
 ```
 
 El mapa usa cuatro canvas superpuestos para no redibujar todo en cada cuadro: el mapa base cambia solo con el zoom, la velocidad por calle cada 15 minutos simulados y los vehículos en cada cuadro.

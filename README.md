@@ -21,6 +21,7 @@ data/
 docs/
   PROBLEMA_Y_MVP.md  problema de Patagónica en El Cortijo, solución, MVP y demo
   IMIV.md            qué exige el IMIV y cómo lo arman los agentes
+  INDICADORES.md     cálculo, datos y fuentes de los indicadores de movilidad
   GENERALIZACION.md  cómo el MVP se vuelve una herramienta para otros problemas
   FUENTES.md         datos disponibles, en detalle
   BRAINSTORM.md      ideas a partir de los datos
