@@ -41,6 +41,9 @@ for area in "${areas[@]}"; do
 
   overpass "[out:json][timeout:150];(way[\"building\"]($bbox);way[\"leisure\"~\"^(park|garden|pitch|playground)$\"]($bbox);way[\"landuse\"~\"^(grass|recreation_ground)$\"]($bbox);way[\"natural\"=\"water\"]($bbox);way[\"waterway\"~\"^(river|canal)$\"]($bbox);way[\"highway\"~\"^(service|living_street|pedestrian|footway|cycleway)$\"]($bbox););out geom tags;" \
     "$RAW/$area/osm_base.json"
+
+  overpass "[out:json][timeout:60];node[\"highway\"=\"traffic_signals\"]($bbox);out;" \
+    "$RAW/$area/osm_signals.json"
 done
 
 ls -la "$RAW"

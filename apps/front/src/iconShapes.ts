@@ -4,7 +4,7 @@ export interface IconStroke {
   width?: number;
 }
 
-export type IconName = "speed" | "car" | "bus" | "route" | "metro" | "stop" | "building" | "count" | "filter";
+export type IconName = "speed" | "car" | "bus" | "route" | "metro" | "signal" | "stop" | "building" | "count" | "filter";
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
@@ -40,6 +40,12 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: circle(6.8, 10.3, 0.7), fill: "ink" },
     { d: circle(11.2, 10.3, 0.7), fill: "ink" },
     { d: "M6.5 13l-1.8 2.8M11.5 13l1.8 2.8" },
+  ],
+  signal: [
+    { d: rect(6, 1.5, 6, 15, 2) },
+    { d: circle(9, 4.7, 1.4), fill: "ink" },
+    { d: circle(9, 9, 1.4) },
+    { d: circle(9, 13.3, 1.4) },
   ],
   stop: [{ d: "M6 16V2.5" }, { d: rect(6, 2.5, 8, 5.5, 0.5), fill: "paper" }, { d: "M8.2 5.2h3.6" }, { d: "M4 16h4" }],
   building: [

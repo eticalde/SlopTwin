@@ -1794,3 +1794,7 @@ button {
     transition-delay: 0ms !important;
   }
 }
+
+.layer-sub {
+  padding: 3px;
+}

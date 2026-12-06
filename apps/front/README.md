@@ -33,6 +33,8 @@ npm run data                          # arma public/data/ para todas las zonas c
 
 Las líneas de Metro de Santiago (número, color oficial, trazado y estaciones con sus líneas) salen del mismo GTFS con `python3 -I scripts/build_metro.py --raw ../../data/raw --out public/data`, que escribe `metro.json` en cada zona.
 
+Los cruces con semáforo salen de OSM (`highway=traffic_signals`, descargados por `fetch_raw.sh`). OSM marca un semáforo por acceso, así que `python3 -I scripts/build_signals.py --raw ../../data/raw --out public/data` junta los que están a menos de 35 m en un cruce y escribe `signals.json`.
+
 El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el polo de empleo de cada zona y punta tarde de vuelta, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
 
 ### Contrato para el modelo

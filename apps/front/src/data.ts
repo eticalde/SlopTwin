@@ -160,6 +160,14 @@ interface RawMetro {
   stations: (Omit<MetroStation, "u" | "v"> & { lon: number; lat: number })[];
 }
 
+export interface Signal {
+  id: string;
+  heads: number;
+  sound: boolean;
+  u: number;
+  v: number;
+}
+
 export interface TwinData {
   meta: Meta;
   mpu: number;
@@ -170,6 +178,7 @@ export interface TwinData {
   base: Base;
   context: Context | null;
   metro: Metro | null;
+  signals: Signal[];
 }
 
 export async function getJson<T>(path: string): Promise<T> {
@@ -220,6 +229,9 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     getJson<RawContext>(`${dir}context.json`).catch(() => null),
     getJson<RawMetro>(`${dir}metro.json`).catch(() => null),
   ]);
+  const rawSignals = await getJson<{ signals: (Omit<Signal, "u" | "v"> & { lon: number; lat: number })[] }>(
+    `${dir}signals.json`,
+  ).catch(() => ({ signals: [] }));
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -291,5 +303,6 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     },
     context,
     metro,
+    signals: rawSignals.signals.map(({ lon, lat, ...s }) => ({ ...s, u: lonToU(lon), v: latToV(lat) })),
   };
 }

@@ -7,6 +7,7 @@ interface Props {
   onChange: (layers: LayerVisibility) => void;
   hasMeasured?: boolean;
   metroLines?: MetroLine[];
+  hasSignals?: boolean;
 }
 
 interface Row {
@@ -16,6 +17,7 @@ interface Row {
   hint?: string;
   measuredOnly?: boolean;
   metroOnly?: boolean;
+  signalsOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -51,6 +53,13 @@ const ROWS: Row[] = [
     metroOnly: true,
   },
   {
+    key: "signals",
+    label: "Semáforos",
+    icon: <Icon name="signal" />,
+    hint: "Cruces con semáforo, según OpenStreetMap",
+    signalsOnly: true,
+  },
+  {
     key: "stops",
     label: "Paraderos",
     icon: <Icon name="stop" />,
@@ -68,17 +77,13 @@ const ROWS: Row[] = [
     hint: "Cruces con conteo de un estudio de impacto vial aprobado",
     measuredOnly: true,
   },
-  {
-    key: "onlyMeasured",
-    label: "Solo medidos",
-    icon: <Icon name="filter" />,
-    hint: "Oculta las calles con tránsito estimado",
-    measuredOnly: true,
-  },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [] }: Props) {
-  const rows = ROWS.filter((row) => (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly));
+export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false }: Props) {
+  const rows = ROWS.filter(
+    (row) =>
+      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly),
+  );
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">
       <ul className="panel">
@@ -97,6 +102,20 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
           </li>
         ))}
       </ul>
+      {hasMeasured && layers.measured && (
+        <div className="layer-sub panel">
+          <button
+            type="button"
+            className="layer-toggle"
+            aria-pressed={layers.onlyMeasured}
+            title="Oculta las calles con tránsito estimado"
+            onClick={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })}
+          >
+            <Icon name="filter" />
+            Solo calles medidas
+          </button>
+        </div>
+      )}
       {layers.metro && metroLines.length > 0 && (
         <ul className="metro-legend panel" aria-label="Líneas de Metro en el mapa">
           {metroLines.map((line) => (

@@ -23,6 +23,7 @@ export interface LayerVisibility {
   buses: boolean;
   routes: boolean;
   metro: boolean;
+  signals: boolean;
   stops: boolean;
   buildings: boolean;
   measured: boolean;
@@ -564,6 +565,29 @@ function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number,
   drawIcon(ctx, name, x, y, size - 5, ink, bg);
 }
 
+/** Cruces con semáforo: un punto con poco zoom y, al acercarse, la ficha con su ícono. */
+function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const z = zoomOf(view);
+  if (z < 14) return;
+  for (const s of data.signals) {
+    const x = view.tx + view.k * s.u;
+    const y = view.ty + view.k * s.v;
+    if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    if (z >= 15.5) {
+      drawIconBadge(ctx, "signal", x, y, 18, false);
+      boxes.push({ x, y, r: 10 });
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.tinta;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.stroke();
+    }
+  }
+}
+
 /** Cruces con conteo IMIV, con el ícono de conteo. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
@@ -648,6 +672,7 @@ export function drawLabels(
   drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
+  if (layers.signals) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
 
   if (layers.stops && z >= 15) {
