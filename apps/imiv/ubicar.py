@@ -8,12 +8,16 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from fetch import ZONES
+
 ROOT = Path(__file__).resolve().parents[2]
 IMIV = ROOT / "data" / "imiv"
 NETWORKS = {
     "conchali": ROOT / "apps/front/public/data/network.json",
     "santa-lucia": ROOT / "apps/front/public/data/areas/santa-lucia/network.json",
 }
+# Zonas sin área propia en el gemelo: sus cruces se buscan en las calles OSM y la red de un área vecina.
+ZONA_TO_AREA = {"el-cortijo": "conchali"}
 
 # Abreviaturas que usan las consultoras, a la forma de OSM.
 EXPAND = {
@@ -64,8 +68,8 @@ def meters(a, b, lat0):
     return math.hypot(dx, dy)
 
 
-def load_ways(zona):
-    data = json.load(open(ROOT / "data" / "raw" / zona / "osm_roads.json"))
+def load_ways(area):
+    data = json.load(open(ROOT / "data" / "raw" / area / "osm_roads.json"))
     ways = []
     for el in data["elements"]:
         name = el.get("tags", {}).get("name")
@@ -179,9 +183,10 @@ def approach_segment(point, side, streets, segments, lat0):
 def main(zonas):
     for zona in zonas:
         rows = list(csv.DictReader(open(IMIV / f"conteos_{zona}.csv", encoding="utf-8")))
-        ways = load_ways(zona)
+        area = ZONA_TO_AREA.get(zona, zona)
+        ways = load_ways(area)
         anchors = report_points(zona)
-        segments = json.load(open(NETWORKS[zona]))["segments"]
+        segments = json.load(open(NETWORKS[area]))["segments"]
         lat0 = sum(p[1] for w in ways for p in w["pts"][:1]) / max(1, len(ways))
 
         pairs = sorted({(r["informe"], r["cruce"]) for r in rows})
@@ -226,4 +231,4 @@ def main(zonas):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["conchali", "santa-lucia"])
+    main(sys.argv[1:] or list(ZONES))
