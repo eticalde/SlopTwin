@@ -44,6 +44,9 @@ for area in "${areas[@]}"; do
 
   overpass "[out:json][timeout:60];node[\"highway\"=\"traffic_signals\"]($bbox);out;" \
     "$RAW/$area/osm_signals.json"
+
+  overpass "[out:json][timeout:120];(nwr[\"amenity\"=\"parking\"]($bbox);nwr[\"amenity\"~\"^(school|college|university|hospital|clinic|kindergarten|marketplace|fuel)$\"]($bbox);nwr[\"shop\"~\"^(mall|supermarket|department_store|doityourself|wholesale)$\"]($bbox);way[\"landuse\"~\"^(retail|commercial|industrial)$\"]($bbox);way[\"leisure\"~\"^(stadium|sports_centre)$\"]($bbox););out geom tags;" \
+    "$RAW/$area/osm_sources.json"
 done
 
 ls -la "$RAW"

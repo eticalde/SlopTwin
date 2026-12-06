@@ -27,6 +27,7 @@ const LAYER_KEYS: (keyof LayerVisibility)[] = [
   "metro",
   "signals",
   "stops",
+  "sources",
   "buildings",
   "measured",
   "onlyMeasured",

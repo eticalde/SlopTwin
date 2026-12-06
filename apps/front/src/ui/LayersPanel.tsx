@@ -66,6 +66,12 @@ const ROWS: Row[] = [
     hint: "Paraderos y estaciones; los de bus se ven desde zoom 16",
   },
   {
+    key: "sources",
+    label: "Accesos",
+    icon: <Icon name="parking" />,
+    hint: "Estacionamientos, comercio, colegios e industrias por donde entran y salen autos; se ven desde zoom 15,5",
+  },
+  {
     key: "buildings",
     label: "Edificios",
     icon: <Icon name="building" />,

@@ -4,7 +4,25 @@ export interface IconStroke {
   width?: number;
 }
 
-export type IconName = "speed" | "car" | "bus" | "route" | "metro" | "signal" | "stop" | "building" | "count" | "filter";
+export type IconName =
+  | "speed"
+  | "car"
+  | "bus"
+  | "route"
+  | "metro"
+  | "signal"
+  | "stop"
+  | "building"
+  | "count"
+  | "filter"
+  | "parking"
+  | "shop"
+  | "factory"
+  | "school"
+  | "health"
+  | "fuel"
+  | "sport"
+  | "house";
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
@@ -66,6 +84,22 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: "M6.2 7.5v5M8.2 7.5v5M10.2 7.5v5M5.4 11.6l6-3.2" },
   ],
   filter: [{ d: "M2.5 3.5h13l-5 6v5l-3 1.5v-6.5z" }],
+  parking: [{ d: rect(2.5, 2.5, 13, 13, 2.5) }, { d: "M7 13.2V5.4h2.6a2.4 2.4 0 0 1 0 4.8H7" }],
+  shop: [{ d: "M3.8 6.5h10.4l-.9 9H4.7z" }, { d: "M6.5 8.6V5.2a2.5 2.5 0 0 1 5 0v3.4" }],
+  factory: [{ d: "M2.5 15.5V8.5l4 2.4V8.5l4 2.4V3.5h3l1 12z" }],
+  school: [
+    { d: "M1.8 7.2L9 3.8l7.2 3.4L9 10.6z" },
+    { d: "M4.8 8.8v3.3c0 1 1.9 2.1 4.2 2.1s4.2-1.1 4.2-2.1V8.8" },
+    { d: "M16.2 7.2v4" },
+  ],
+  health: [{ d: "M7 2.8h4V7h4.2v4H11v4.2H7V11H2.8V7H7z" }],
+  fuel: [
+    { d: rect(3, 2.8, 7.5, 12.7, 1.2) },
+    { d: "M5 5.3h3.5v3H5z" },
+    { d: "M10.5 8.5h1.2a1.3 1.3 0 0 1 1.3 1.3v3a1.1 1.1 0 0 0 2.2 0V6.8l-1.9-1.9" },
+  ],
+  sport: [{ d: circle(9, 9, 6.2) }, { d: "M9 2.8v12.4" }, { d: "M4.2 5a7 7 0 0 1 0 8M13.8 5a7 7 0 0 0 0 8" }],
+  house: [{ d: "M2.5 9.2L9 3.2l6.5 6" }, { d: "M4.3 8v7.3h9.4V8" }, { d: "M7.6 15.3v-3.8h2.8v3.8" }],
 };
 
 const cache = new Map<string, Path2D>();

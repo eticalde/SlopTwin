@@ -46,6 +46,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   metro: false,
   signals: true,
   stops: true,
+  sources: true,
   buildings: true,
   measured: true,
   onlyMeasured: false,

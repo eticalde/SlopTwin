@@ -174,6 +174,29 @@ export interface Signal {
   v: number;
 }
 
+export type SourceKind = "parking" | "retail" | "industry" | "school" | "health" | "fuel" | "sport" | "housing" | "building";
+
+/** Recinto de donde salen y adonde llegan autos: un estacionamiento o un edificio grande. */
+export interface Source {
+  id: string;
+  kind: SourceKind;
+  name?: string;
+  /** Autos por hora que mueve en su hora punta. */
+  cars: number;
+  /** Borde del recinto que da a la calle. */
+  u: number;
+  v: number;
+  /** Punto de la calle por donde entran y salen los autos. */
+  gateU: number;
+  gateV: number;
+}
+
+interface RawSource extends Omit<Source, "u" | "v" | "gateU" | "gateV"> {
+  lon: number;
+  lat: number;
+  gate: [number, number];
+}
+
 export interface TwinData {
   meta: Meta;
   mpu: number;
@@ -185,6 +208,7 @@ export interface TwinData {
   context: Context | null;
   metro: Metro | null;
   signals: Signal[];
+  sources: Source[];
 }
 
 export async function getJson<T>(path: string): Promise<T> {
@@ -238,6 +262,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
   const rawSignals = await getJson<{ signals: (Omit<Signal, "u" | "v"> & { lon: number; lat: number })[] }>(
     `${dir}signals.json`,
   ).catch(() => ({ signals: [] }));
+  const rawSources = await getJson<{ sources: RawSource[] }>(`${dir}sources.json`).catch(() => ({ sources: [] }));
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -313,5 +338,12 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     context,
     metro,
     signals: rawSignals.signals.map(({ lon, lat, ...s }) => ({ ...s, u: lonToU(lon), v: latToV(lat) })),
+    sources: rawSources.sources.map(({ lon, lat, gate, ...s }) => ({
+      ...s,
+      u: lonToU(lon),
+      v: latToV(lat),
+      gateU: lonToU(gate[0]),
+      gateV: latToV(gate[1]),
+    })),
   };
 }

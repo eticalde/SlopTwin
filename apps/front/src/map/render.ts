@@ -1,6 +1,6 @@
 import { interpolateLab, scaleLinear } from "d3";
 import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
-import type { Segment, TwinData } from "../data";
+import type { Segment, SourceKind, TwinData } from "../data";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
@@ -36,6 +36,7 @@ export interface LayerVisibility {
   metro: boolean;
   signals: boolean;
   stops: boolean;
+  sources: boolean;
   buildings: boolean;
   measured: boolean;
   onlyMeasured: boolean;
@@ -45,7 +46,7 @@ export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, buses: 0, lights: 0, signals: 0, stops: 0, measured: 0 };
+export const drawnCounts = { streets: 0, cars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -773,6 +774,37 @@ function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number,
   drawIcon(ctx, name, x, y, size - 5, ink, bg);
 }
 
+const SOURCE_ICONS: Record<SourceKind, IconName> = {
+  parking: "parking",
+  retail: "shop",
+  industry: "factory",
+  school: "school",
+  health: "health",
+  fuel: "fuel",
+  sport: "sport",
+  housing: "house",
+  building: "building",
+};
+
+/** Portones por donde entran y salen autos: una ficha en la vereda con el ícono del tipo de recinto. */
+function drawSources(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  if (zoomOf(view) < 15.5) return;
+  const size = 17;
+  const h = size / 2;
+  for (const gate of simOf(data).net.gates) {
+    const x = view.tx + view.k * gate.u;
+    const y = view.ty + view.k * gate.v;
+    if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
+    ctx.fillRect(x - h + 1.5, y - h + 1.5, size, size);
+    ctx.fillStyle = COLORS.marca;
+    ctx.fillRect(x - h, y - h, size, size);
+    drawIcon(ctx, SOURCE_ICONS[data.sources[gate.source].kind], x, y, size - 5, COLORS.papel, COLORS.marca);
+    boxes.push({ x, y, r: 10 });
+    drawnCounts.sources++;
+  }
+}
+
 /** Cruces con semáforo vistos de lejos: un punto y, al acercarse, la ficha con su ícono. De cerca se dibujan sus luces. */
 function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
   const z = zoomOf(view);
@@ -904,6 +936,7 @@ export function drawLabels(
   drawnCounts.signals = 0;
   drawnCounts.measured = 0;
   drawnCounts.stops = 0;
+  drawnCounts.sources = 0;
 
   if (layers.routes) drawRoutes(ctx, view, data, selectedRoute);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
@@ -913,6 +946,7 @@ export function drawLabels(
   if (marks) drawMarks(ctx, view, marks);
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
+  if (layers.sources) drawSources(ctx, view, data, boxes);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

@@ -6,8 +6,11 @@ import {
   CTRL_SIGNAL,
   CTRL_YIELD,
   criticalGap,
+  controlDelay,
   demandAt,
+  demandSoon,
   type Demand,
+  type Gate,
   GREEN,
   type MicroNet,
   RED,
@@ -42,7 +45,10 @@ const WARM_STEP_S = 0.5;
 // Tras un salto de hora se espera a que el reloj se quede quieto antes de partir de nuevo.
 const SETTLE_MS = 130;
 const FADE_S = 1.2;
-const DRIFT_M = 2.8;
+// El que sale de un recinto cruza la vereda y entra despacio a la calle; el que llega frena para entrar.
+const GATE_DRIFT_M = 6.5;
+const GATE_S = 2.2;
+const GATE_V = 3.5;
 const LANE_CHANGE_S = 2.4;
 const NONE = -1;
 const UNPLANNED = -2;
@@ -108,7 +114,7 @@ export class MicroSim {
   count = 0;
   top = 0;
   ghosts: Ghost[] = [];
-  stats = { spawned: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+  stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
 
   alive = new Uint8Array(0);
   x = new Float64Array(0);
@@ -118,7 +124,8 @@ export class MicroSim {
   lane = new Int32Array(0);
   brake = new Uint8Array(0);
   born = new Float64Array(0);
-  side = new Uint8Array(0);
+  /** Lado del portón por el que el auto salió a la calle: 1 derecha, -1 izquierda, 0 si entró por la orilla. */
+  side = new Int8Array(0);
   private v0f = new Float32Array(0);
   private amax = new Float32Array(0);
   private headway = new Float32Array(0);
@@ -132,6 +139,8 @@ export class MicroSim {
   private boxOf = new Int32Array(0);
   private turnK = new Uint8Array(0);
   private sinkX = new Float64Array(0);
+  /** Lado por el que el auto deja la calle al llegar a su destino: 1 derecha, -1 izquierda, 0 si sale de la red. */
+  private sinkSide = new Int8Array(0);
   private prevLink = new Int32Array(0);
   private prevLane = new Int32Array(0);
   private turnV = new Float32Array(0);
@@ -181,6 +190,8 @@ export class MicroSim {
   private readonly grantLink: Int32Array;
   private readonly due: Float32Array;
   private readonly need: Float32Array;
+  private readonly gateDue: Float32Array;
+  private readonly gateNeed: Float32Array;
   private readonly signalLinks: number[];
   private readonly runs: BusRun[];
   private readonly stops: (Float32Array | null)[];
@@ -228,6 +239,8 @@ export class MicroSim {
     this.grantLink = new Int32Array(net.nNodes).fill(-1);
     this.due = new Float32Array(net.nLinks);
     this.need = new Float32Array(net.nLinks);
+    this.gateDue = new Float32Array(net.nLinks);
+    this.gateNeed = new Float32Array(net.nLinks);
     this.passes = new Uint32Array(net.nLinks);
     this.occupied = new Float64Array(net.nLinks);
     this.travelled = new Float64Array(net.nLinks);
@@ -275,9 +288,15 @@ export class MicroSim {
       next.set(old);
       return next;
     };
+    const i8 = (old: Int8Array) => {
+      const next = new Int8Array(cap);
+      next.set(old);
+      return next;
+    };
     this.alive = u8(this.alive);
     this.brake = u8(this.brake);
-    this.side = u8(this.side);
+    this.side = i8(this.side);
+    this.sinkSide = i8(this.sinkSide);
     this.turnK = u8(this.turnK);
     this.why = u8(this.why);
     this.x = f64(this.x);
@@ -341,7 +360,10 @@ export class MicroSim {
     const meta = this.net.data.meta;
     const bin = Math.floor(this.t / meta.bin_s) % meta.bins;
     if (bin === this.demBin) return;
-    this.dem = demandAt(this.net, bin);
+    // Sobre la marcha sigue con la demanda anterior hasta que la del intervalo nuevo esté lista.
+    const next = this.demBin < 0 ? demandAt(this.net, bin) : demandSoon(this.net, bin, 2);
+    if (!next) return;
+    this.dem = next;
     this.demBin = bin;
   }
 
@@ -351,14 +373,17 @@ export class MicroSim {
     return -1;
   }
 
-  /** Sortea el arco siguiente a `l`, o NONE si el viaje termina ahí. */
-  private draw(l: number): number {
+  /**
+   * Sortea el arco siguiente a `l`, o NONE si el viaje termina ahí: en una de sus fuentes o al salir
+   * de la red. Con `through` el auto no entra a ninguna fuente del arco.
+   */
+  private draw(l: number, through = false): number {
     const net = this.net;
     const k0 = net.turnStart[l];
     const k1 = net.turnStart[l + 1];
-    if (k0 === k1) return NONE;
+    if (!through && this.dem.ends[l] > 0 && this.rand() < this.dem.ends[l]) return NONE;
+    if (k0 === k1 || this.dem.sink[l]) return NONE;
     const r = this.rand();
-    if (r < this.dem.sink[l]) return NONE;
     let j = net.turnTo[k1 - 1];
     for (let k = k0; k < k1; k++) {
       if (this.dem.cum[k] > r) {
@@ -366,12 +391,30 @@ export class MicroSim {
         break;
       }
     }
-    // Si la calle que sigue está en taco, parte de los autos termina antes su viaje.
+    // Si la calle que sigue está en taco, parte de los autos toma la salida más despejada del cruce.
     if (net.len[j] >= 40) {
-      const fill = (this.linkCount[j] * (CAR_LEN + S0)) / (net.len[j] * net.lanes[j]);
-      if (fill > 0.55 && this.rand() < Math.min(0.9, (fill - 0.55) / 0.35)) return NONE;
+      const fill = this.fill(j);
+      if (fill > 0.55 && this.rand() < Math.min(0.9, (fill - 0.55) / 0.35)) {
+        let best = j;
+        let bestFill = fill;
+        for (let k = k0; k < k1; k++) {
+          const alt = net.turnTo[k];
+          if (alt === j || net.len[alt] < 40 || this.dem.cum[k] - (k > k0 ? this.dem.cum[k - 1] : 0) < 0.02) continue;
+          const altFill = this.fill(alt);
+          if (altFill < bestFill - 0.15) {
+            best = alt;
+            bestFill = altFill;
+          }
+        }
+        return best;
+      }
     }
     return j;
+  }
+
+  /** Parte de la calle ocupada por autos, de 0 a 1. */
+  private fill(l: number): number {
+    return (this.linkCount[l] * (CAR_LEN + S0)) / (this.net.len[l] * this.net.lanes[l]);
   }
 
   /** Pista del arco siguiente: cada pista vira a la que le queda al mismo lado. */
@@ -426,6 +469,7 @@ export class MicroSim {
     this.wait[i] = 0;
     this.brake[i] = 0;
     this.side[i] = 0;
+    this.sinkSide[i] = 0;
     this.born[i] = -1e9;
     this.lcT[i] = 1;
     this.lcFrom[i] = 0;
@@ -441,22 +485,46 @@ export class MicroSim {
   }
 
   /** Fija por dónde sigue el auto al final del arco `l` y desde qué pistas puede hacerlo. */
-  private plan(i: number, l: number, lane: number, n1: number) {
+  private plan(i: number, l: number, lane: number, n1: number, born = false) {
     const net = this.net;
     const lanes = net.lanes[l];
     this.next[i] = n1;
     this.next2[i] = UNPLANNED;
     this.wantLo[i] = 0;
     this.wantHi[i] = lanes - 1;
+    this.sinkSide[i] = 0;
     if (n1 < 0) {
-      this.turnK[i] = TURN_STRAIGHT;
-      this.turnV[i] = Infinity;
-      this.nextLane[i] = 0;
-      const span = net.len[l] - net.a[l] - net.b[l];
-      const deadEnd = net.turnStart[l + 1] === net.turnStart[l];
-      this.sinkX[i] = deadEnd ? Infinity : net.a[l] + (0.2 + 0.65 * this.rand()) * span;
-      if (!deadEnd) this.wantLo[i] = lanes - 1;
-      return;
+      // El viaje termina en una fuente del arco a la que alcance a frenar, o al salir de la red.
+      const leaves = this.dem.sink[l] === 1 || net.turnStart[l + 1] === net.turnStart[l];
+      // El que recién salió de una fuente no entra a otra de la misma cuadra.
+      const share = born ? 0 : leaves ? this.dem.ends[l] : 1;
+      const vi = this.v[i];
+      const reach = Math.max(6, (vi * vi - GATE_V * GATE_V) / 4.4 + 4);
+      const gate = share > 0 && (share >= 1 || this.rand() < share) ? this.pickGate(l, this.x[i] + reach) : null;
+      if (gate || leaves) {
+        this.turnK[i] = TURN_STRAIGHT;
+        this.turnV[i] = Infinity;
+        this.nextLane[i] = 0;
+        this.sinkX[i] = Infinity;
+        if (gate) {
+          this.sinkX[i] = gate.x;
+          this.sinkSide[i] = gate.side;
+          const lane = gate.side > 0 ? lanes - 1 : 0;
+          this.wantLo[i] = lane;
+          this.wantHi[i] = lane;
+        }
+        return;
+      }
+      // No alcanza a entrar a ninguna: sigue de largo.
+      n1 = this.draw(l, true);
+      this.next[i] = n1;
+      if (n1 < 0) {
+        this.turnK[i] = TURN_STRAIGHT;
+        this.turnV[i] = Infinity;
+        this.nextLane[i] = 0;
+        this.sinkX[i] = Infinity;
+        return;
+      }
     }
     const slot = this.slotOf(l, n1);
     const kind = net.turnKind[slot];
@@ -506,14 +574,14 @@ export class MicroSim {
   }
 
   /** Pone el auto en el arco y sortea cómo sigue su viaje. */
-  private enter(i: number, l: number, lane: number) {
+  private enter(i: number, l: number, lane: number, born = false) {
     this.link[i] = l;
     this.lane[i] = lane;
     this.lcT[i] = 1;
     this.xp[i] = this.x[i];
     const planned = this.next2[i];
     const bus = this.route[i] >= 0;
-    this.plan(i, l, lane, bus ? this.onRoute(i, 1) : planned === UNPLANNED ? this.draw(l) : planned);
+    this.plan(i, l, lane, bus ? this.onRoute(i, 1) : planned === UNPLANNED ? this.draw(l, born) : planned, born);
     if (bus) this.pickStop(i, l, this.x[i] + this.len[i] / 2 + 20);
     const arr = this.laneVeh[this.net.laneBase[l] + lane];
     let p = arr.length;
@@ -538,35 +606,79 @@ export class MicroSim {
     this.release(i);
   }
 
+  /** Sortea una de las fuentes del arco de `from` en adelante, según cuántos autos mueve cada una. */
+  private pickGate(l: number, from: number): Gate | null {
+    const net = this.net;
+    const list = net.gatesOf[l];
+    if (!list) return null;
+    let total = 0;
+    for (const k of list) if (net.gates[k].x >= from) total += net.data.sources[net.gates[k].source].cars;
+    if (total <= 0) return null;
+    let r = this.rand() * total;
+    let last: Gate | null = null;
+    for (const k of list) {
+      const gate = net.gates[k];
+      if (gate.x < from) continue;
+      last = gate;
+      r -= net.data.sources[gate.source].cars;
+      if (r <= 0) break;
+    }
+    return last;
+  }
+
+  /** Entra un auto por el inicio del arco, desde la orilla de la red. */
   private spawn(l: number): boolean {
     const net = this.net;
     const lanes = net.lanes[l];
-    const boundary = net.free[net.from[l]] === 1;
-    const span = net.len[l] - net.a[l] - net.b[l] - 4;
-    const tries = boundary ? lanes : 1;
-    const first = boundary ? Math.floor(this.rand() * lanes) : lanes - 1;
-    const xNew = boundary || span < 6 ? Math.min(CAR_LEN / 2 + 0.2, net.len[l] * 0.5) : net.a[l] + 2 + (0.1 + 0.65 * this.rand()) * span;
-    for (let k = 0; k < tries; k++) {
+    const first = Math.floor(this.rand() * lanes);
+    const xNew = Math.min(CAR_LEN / 2 + 0.2, net.len[l] * 0.5);
+    for (let k = 0; k < lanes; k++) {
       const lane = (first + k) % lanes;
       const arr = this.laneVeh[net.laneBase[l] + lane];
-      let p = 0;
-      while (p < arr.length && this.x[arr[p]] >= xNew) p++;
-      const front = p > 0 ? arr[p - 1] : NONE;
-      const back = p < arr.length ? arr[p] : NONE;
-      const gapF = front >= 0 ? this.x[front] - xNew - (this.len[front] + CAR_LEN) / 2 : Infinity;
-      const gapB = back >= 0 ? xNew - this.x[back] - (this.len[back] + CAR_LEN) / 2 : Infinity;
-      if (gapF < 3 || (back >= 0 && gapB < 5 + 2 * this.v[back])) continue;
+      const back = arr.length ? arr[arr.length - 1] : NONE;
+      const gapF = back >= 0 ? this.x[back] - xNew - (this.len[back] + CAR_LEN) / 2 : Infinity;
+      if (gapF < 3) continue;
       const i = this.create(CAR_LEN);
-      const cruise = this.linkV0[l] * this.v0f[i] * (boundary ? 0.95 : 0.7);
+      const cruise = this.linkV0[l] * this.v0f[i] * 0.95;
       this.x[i] = xNew;
-      this.v[i] = front >= 0 && gapF < 40 ? Math.min(cruise, this.v[front] + gapF / 3) : cruise;
+      this.v[i] = back >= 0 && gapF < 40 ? Math.min(cruise, this.v[back] + gapF / 3) : cruise;
       this.born[i] = this.t;
-      this.side[i] = boundary ? 0 : 1;
       this.enter(i, l, lane);
       this.stats.spawned++;
       return true;
     }
     return false;
+  }
+
+  /** Sale un auto de una de las fuentes del arco, si hay espacio en la calle para entrar. */
+  private spawnAtGate(l: number): boolean {
+    const net = this.net;
+    const gate = this.pickGate(l, 0);
+    if (!gate) return false;
+    const lane = gate.side > 0 ? net.lanes[l] - 1 : 0;
+    const xNew = gate.x;
+    const arr = this.laneVeh[net.laneBase[l] + lane];
+    let p = 0;
+    while (p < arr.length && this.x[arr[p]] >= xNew) p++;
+    const front = p > 0 ? arr[p - 1] : NONE;
+    const back = p < arr.length ? arr[p] : NONE;
+    const gapF = front >= 0 ? this.x[front] - xNew - (this.len[front] + CAR_LEN) / 2 : Infinity;
+    const gapB = back >= 0 ? xNew - this.x[back] - (this.len[back] + CAR_LEN) / 2 : Infinity;
+    // Sale despacio: el que viene por la calle tiene que alcanzar a frenar con calma.
+    if (gapF < 3) return false;
+    if (back >= 0) {
+      const closing = Math.max(0, this.v[back] - GATE_V);
+      if (gapB < 4 + 1.2 * this.v[back] + (closing * closing) / 5) return false;
+    }
+    const i = this.create(CAR_LEN);
+    this.x[i] = xNew;
+    this.v[i] = front >= 0 ? Math.min(GATE_V, this.v[front] + gapF / 3) : GATE_V;
+    this.born[i] = this.t;
+    this.side[i] = gate.side;
+    this.enter(i, l, lane, true);
+    this.stats.spawned++;
+    this.stats.fromGates++;
+    return true;
   }
 
   /** Buses por segundo que salen por el tramo de recorrido `r` a esta hora. */
@@ -631,11 +743,15 @@ export class MicroSim {
     this.demBin = -1;
     this.useDemand();
     this.refreshSpeeds();
+    this.gateDue.fill(0);
     for (let l = 0; l < net.nLinks; l++) {
       this.need[l] = -Math.log(1 - this.rand());
+      this.gateNeed[l] = -Math.log(1 - this.rand());
       const span = net.len[l] - net.a[l] - net.b[l];
       if (span < 6 || !this.carsOn) continue;
-      const expected = (this.dem.flow[l] * net.len[l]) / (3600 * this.linkV0[l]);
+      // Los que van pasando más los que esperan en el cruce del final.
+      const flow = this.dem.flow[l];
+      const expected = (flow / 3600) * (net.len[l] / this.linkV0[l] + controlDelay(net, l, flow));
       const n = Math.floor(expected + this.rand());
       for (let k = 0; k < n; k++) {
         const lane = Math.floor(this.rand() * net.lanes[l]);
@@ -1004,6 +1120,8 @@ export class MicroSim {
           const tv = through ? Math.min(this.turnV[i], toStop > 0 ? approachV : Infinity) : Infinity;
           if (tv < vm) vm = Math.min(vm, Math.sqrt(tv * tv + 2.4 * Math.max(toStop, 0)));
           if (xi < this.slowTo[i] && this.slowV[i] < vm) vm = this.slowV[i];
+          // El que llega a su destino frena para entrar al recinto.
+          if (this.sinkSide[i]) vm = Math.min(vm, Math.sqrt(GATE_V * GATE_V + 2.4 * Math.max(this.sinkX[i] - xi, 0)));
           this.vmax[i] = vm;
 
           // Dónde tiene que detenerse, si es que tiene que hacerlo.
@@ -1156,10 +1274,11 @@ export class MicroSim {
         this.stats.stuck++;
       } else {
         this.stats.arrived++;
+        this.stats.toGates++;
         this.passes[this.link[i]]++;
       }
       this.detach(i);
-      this.retire(i, stuck ? 0 : 1);
+      this.retire(i, stuck ? 0 : this.sinkSide[i]);
     }
 
     const dem = this.dem;
@@ -1176,6 +1295,19 @@ export class MicroSim {
         }
         this.due[l] -= this.need[l];
         this.need[l] = -Math.log(1 - this.rand());
+      }
+    }
+    for (let k = 0; this.carsOn && k < dem.gateLinks.length; k++) {
+      const l = dem.gateLinks[k];
+      this.gateDue[l] += dem.gate[l] * h;
+      // De un portón sale un auto a la vez; los demás esperan adentro.
+      if (this.gateDue[l] < this.gateNeed[l]) continue;
+      if (this.spawnAtGate(l)) {
+        this.gateDue[l] -= this.gateNeed[l];
+        this.gateNeed[l] = -Math.log(1 - this.rand());
+      } else if (this.gateDue[l] > this.gateNeed[l] + 3) {
+        this.stats.lost += this.gateDue[l] - this.gateNeed[l] - 3;
+        this.gateDue[l] = this.gateNeed[l] + 3;
       }
     }
 
@@ -1332,6 +1464,7 @@ export class MicroSim {
         if (performance.now() - now > budgetMs) break;
       }
     }
+    if (this.ready && this.demBin >= 0) demandSoon(this.net, (this.demBin + 1) % this.net.data.meta.bins, 1.5);
     if (!this.ready) {
       if (wrapDay(tClock - this.t) <= 0.26) this.ready = true;
     } else if (this.alpha < 1) {
@@ -1350,13 +1483,15 @@ export class MicroSim {
   ghostPose(g: Ghost, out: PointOnLine): number {
     const age = Math.min(Math.max(this.t - g.t0, 0), FADE_S);
     const f = age / FADE_S;
-    // Sigue un poco más, frenando, y el que llegó a su destino se arrima a la vereda.
+    // Sigue un poco más, frenando; el que llegó a su destino dobla hacia el portón.
     const along = (g.speed * age * (1 - f / 2)) / this.net.data.mpu;
-    const side = (g.drift * DRIFT_M * f) / this.net.data.mpu;
+    const side = (g.drift * GATE_DRIFT_M * f) / this.net.data.mpu;
     out.u = g.u + g.du * along - g.dv * side;
     out.v = g.v + g.dv * along + g.du * side;
-    out.du = g.du;
-    out.dv = g.dv;
+    const lean = g.drift * 1.2 * f;
+    const norm = Math.hypot(1, lean);
+    out.du = (g.du - g.dv * lean) / norm;
+    out.dv = (g.dv + g.du * lean) / norm;
     return 1 - f;
   }
 
@@ -1385,13 +1520,19 @@ export class MicroSim {
         out.v = poseB.v + (out.v - poseB.v) * w;
       }
     }
-    if (this.side[i]) {
-      const age = this.t - this.born[i];
-      if (age < FADE_S) {
-        const d = ((1 - age / FADE_S) * DRIFT_M) / net.data.mpu;
-        out.u -= out.dv * d;
-        out.v += out.du * d;
-      }
+    const side = this.side[i];
+    const age = this.t - this.born[i];
+    if (side && age < GATE_S) {
+      // Sale del recinto en diagonal y se va enderezando al tomar la pista.
+      const rest = 1 - age / GATE_S;
+      const d = (side * rest * rest * GATE_DRIFT_M) / net.data.mpu;
+      const lean = (side * 2 * rest * GATE_DRIFT_M) / (GATE_S * Math.max(this.v[i], 1.5));
+      const norm = Math.hypot(1, lean);
+      const { du, dv } = out;
+      out.u -= dv * d;
+      out.v += du * d;
+      out.du = (du + dv * lean) / norm;
+      out.dv = (dv - du * lean) / norm;
     }
     return out;
   }
@@ -1443,7 +1584,7 @@ export class MicroSim {
     this.passes.fill(0);
     this.occupied.fill(0);
     this.travelled.fill(0);
-    this.stats = { spawned: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+    this.stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
   }
 }
 

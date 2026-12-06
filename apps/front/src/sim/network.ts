@@ -1,5 +1,5 @@
-import type { TwinData } from "../data";
-import { pointAt, type PointOnLine } from "../geo";
+import type { SourceKind, TwinData } from "../data";
+import { latToV, lonToU, pointAt, type PointOnLine } from "../geo";
 import { CLASS_RANK } from "../scale";
 
 export const GREEN = 0;
@@ -26,11 +26,55 @@ const MIDBLOCK_M = 12;
 const SHORT_APPROACH_M = 28;
 // Semáforos unidos por un tramo más corto que esto son un mismo cruce y comparten programa.
 const SAME_JUNCTION_M = 45;
-// Los flujos por tramo se ajustan dentro de esta tolerancia para que lo que entra a un cruce sea lo que sale.
-const BALANCE_TOL = 0.25;
-const MEASURED_TOL = 0.03;
-const BALANCE_SWEEPS = 60;
+// Cuánto pesa parecerse al flujo de los datos frente a conservar los autos en cada arco.
+const PULL = 0.02;
+const PULL_MEASURED = 0.3;
+// Cuánto pesa mantener el reparto de giros de cada cruce, y no pasar la capacidad del arco.
+const TURN_PULL = 0.5;
+const CAP_PULL = 1;
+// Cuánto pesa que cada fuente mueva los autos que le tocan a esa hora.
+const GATE_PULL = 0.02;
+const BALANCE_SWEEPS = 600;
+const BALANCE_RELAX = 1.6;
+const DUAL_EVERY = 20;
 const FURNESS_ROUNDS = 6;
+// Una fuente mueve hasta este múltiplo de su flujo punta estimado.
+const GATE_FACTOR = 1.5;
+// Un nodo suelto a menos de esto del borde del área es orilla de la red: por ahí entran y salen autos.
+const EDGE_M = 80;
+// El portón de una fuente queda sobre el eje de su calle; la cuadra tiene que dar para entrar y salir.
+const GATE_SNAP_M = 6;
+const GATE_SPAN_M = 16;
+const GATE_SHIFT_M = 60;
+// La marca del portón va en la vereda, a esta distancia del eje de la pista del borde.
+const GATE_MARK_M = 6.5;
+
+function day(night: number, ...spans: [number, number, number][]): Float32Array {
+  const levels = new Float32Array(24).fill(night);
+  for (const [from, to, level] of spans) for (let h = from; h < to; h++) levels[h] = level;
+  return levels;
+}
+
+/** Parte de su flujo punta que mueve cada tipo de recinto a cada hora del día. */
+const ACTIVITY: Record<SourceKind, Float32Array> = {
+  parking: day(0.1, [6, 23, 1]),
+  retail: day(0.05, [8, 10, 0.4], [10, 21, 1], [21, 23, 0.4]),
+  industry: day(0.15, [6, 20, 1]),
+  school: day(0.03, [6, 9, 1], [9, 12, 0.2], [12, 18, 0.7], [18, 19, 0.3]),
+  health: day(0.25, [7, 21, 1]),
+  fuel: day(0.3, [6, 23, 1]),
+  sport: day(0.03, [7, 17, 0.4], [17, 23, 1]),
+  housing: day(0.2, [5, 23, 1]),
+  building: day(0.1, [7, 21, 1]),
+};
+
+/** Parte de los viajes de un recinto que son salidas: en la mañana se sale de la casa y se llega al trabajo. */
+function outShare(kind: SourceKind, hour: number): number {
+  if (kind === "retail" || kind === "fuel" || kind === "sport") return 0.5;
+  const share = hour < 12 ? 0.2 : hour >= 16 ? 0.8 : 0.5;
+  return kind === "housing" ? 1 - share : share;
+}
+
 // Autos por hora y pista que evacúa una línea de detención con verde permanente, y sin cruce.
 const SATURATION_VPH = 1500;
 const FREE_VPH = 1750;
@@ -53,13 +97,32 @@ export interface SignalPlan {
 export interface Demand {
   /** Autos por hora en cada arco, ajustados para conservar el flujo en los cruces. */
   flow: Float32Array;
-  /** Probabilidad acumulada de cada giro, por arco de llegada; parte en la de terminar el viaje. */
+  /** Probabilidad acumulada de cada giro entre los autos que llegan al final del arco. */
   cum: Float32Array;
-  /** Probabilidad de terminar el viaje en el arco. */
-  sink: Float32Array;
-  /** Autos por segundo que parten su viaje en el arco. */
+  /** 1 si el que llega al final del arco sale ahí de la red. */
+  sink: Uint8Array;
+  /** Parte de los autos que entran al arco y terminan su viaje en una de sus fuentes. */
+  ends: Float32Array;
+  /** Autos por segundo que entran por el inicio del arco, desde la orilla de la red. */
   src: Float32Array;
   srcLinks: Int32Array;
+  /** Autos por segundo que salen de las fuentes del arco. */
+  gate: Float32Array;
+  gateLinks: Int32Array;
+}
+
+/** Por dónde entran y salen los autos de una fuente. */
+export interface Gate {
+  /** Índice de la fuente en data.sources. */
+  source: number;
+  link: number;
+  /** Posición a lo largo del arco. */
+  x: number;
+  /** 1 si el recinto queda a la derecha de la calle; -1 si queda a la izquierda. */
+  side: number;
+  /** Dónde va su marca en el mapa: en la vereda, frente al portón. */
+  u: number;
+  v: number;
 }
 
 export interface MicroNet {
@@ -104,6 +167,14 @@ export interface MicroNet {
   ins: number[][];
   outs: number[][];
   free: Uint8Array;
+  /** Nodos de la orilla de la red: por ahí entran y salen autos. */
+  edge: Uint8Array;
+  /** Arcos por cuyo inicio entran autos desde la orilla, y por cuyo fin salen. */
+  entry: Uint8Array;
+  exit: Uint8Array;
+  /** Portones de las fuentes de autos y, por arco, los que dan a él. */
+  gates: Gate[];
+  gatesOf: (Int32Array | null)[];
   turnStart: Int32Array;
   turnTo: Int32Array;
   turnSeed: Float32Array;
@@ -112,8 +183,12 @@ export interface MicroNet {
   /** Pistas desde las que se puede hacer cada giro, de turnLo a turnHi. */
   turnLo: Uint8Array;
   turnHi: Uint8Array;
+  /** Giros por los que puede pasar un auto que viene de la orilla o de una fuente y va a otra. */
+  turnLive: Uint8Array;
   signals: SignalPlan[];
   demand: Map<number, Demand>;
+  /** Demanda del intervalo que viene, a medio calcular. */
+  pending: Balance | null;
 }
 
 interface Cut {
@@ -319,6 +394,11 @@ export function buildNet(data: TwinData): MicroNet {
     ins: Array.from({ length: nNodes }, () => []),
     outs: Array.from({ length: nNodes }, () => []),
     free: new Uint8Array(nNodes),
+    edge: new Uint8Array(nNodes),
+    entry: new Uint8Array(nLinks),
+    exit: new Uint8Array(nLinks),
+    gates: [],
+    gatesOf: [],
     turnStart: new Int32Array(nLinks + 1),
     turnTo: new Int32Array(0),
     turnSeed: new Float32Array(0),
@@ -326,8 +406,10 @@ export function buildNet(data: TwinData): MicroNet {
     turnSpeed: new Float32Array(0),
     turnLo: new Uint8Array(0),
     turnHi: new Uint8Array(0),
+    turnLive: new Uint8Array(0),
     signals: [],
     demand: new Map(),
+    pending: null,
   };
 
   const byEnds = new Map<string, number>();
@@ -398,7 +480,128 @@ export function buildNet(data: TwinData): MicroNet {
     const deadEnd = net.ins[n].every((l) => net.turnStart[l + 1] === net.turnStart[l]);
     net.free[n] = !net.ins[n].length || !net.outs[n].length || deadEnd ? 1 : 0;
   }
+  markEdge(net);
+  buildGates(net);
+  markLive(net);
   return net;
+}
+
+/** Separa la orilla de la red, por donde entran y salen autos, de las calles sin salida de adentro. */
+function markEdge(net: MicroNet) {
+  const { data } = net;
+  const [west, south, east, north] = data.meta.bbox;
+  const pad = EDGE_M / data.mpu;
+  const u0 = lonToU(west) + pad;
+  const u1 = lonToU(east) - pad;
+  const v0 = latToV(north) + pad;
+  const v1 = latToV(south) - pad;
+  for (let n = 0; n < net.nNodes; n++) {
+    const inside = net.nodeU[n] > u0 && net.nodeU[n] < u1 && net.nodeV[n] > v0 && net.nodeV[n] < v1;
+    net.edge[n] = net.free[n] && !inside ? 1 : 0;
+  }
+}
+
+/**
+ * Por dónde puede haber tránsito: un auto nace en la orilla o en una fuente y termina en otra, sin
+ * girar en U. Una calle que solo lleva a un pasaje sin salida y sin fuentes queda vacía.
+ */
+function markLive(net: MicroNet) {
+  const { nLinks, turnStart, turnTo } = net;
+  const nSlots = turnTo.length;
+  const slotFrom = new Int32Array(nSlots);
+  for (let l = 0; l < nLinks; l++) for (let k = turnStart[l]; k < turnStart[l + 1]; k++) slotFrom[k] = l;
+  // Arcos a los que llega tránsito y arcos de los que el tránsito tiene salida.
+  const fed = new Uint8Array(nLinks);
+  const drains = new Uint8Array(nLinks);
+  for (let l = 0; l < nLinks; l++) {
+    const gated = net.gatesOf[l] ? 1 : 0;
+    fed[l] = gated || net.edge[net.from[l]] ? 1 : 0;
+    drains[l] = gated || net.edge[net.to[l]] ? 1 : 0;
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let k = 0; k < nSlots; k++) {
+      const i = slotFrom[k];
+      const j = turnTo[k];
+      if (fed[i] && !fed[j]) {
+        fed[j] = 1;
+        changed = true;
+      }
+      if (drains[j] && !drains[i]) {
+        drains[i] = 1;
+        changed = true;
+      }
+    }
+  }
+  net.turnLive = new Uint8Array(nSlots);
+  for (let k = 0; k < nSlots; k++) net.turnLive[k] = fed[slotFrom[k]] && drains[turnTo[k]] ? 1 : 0;
+  for (let l = 0; l < nLinks; l++) {
+    net.entry[l] = net.edge[net.from[l]] && drains[l] ? 1 : 0;
+    net.exit[l] = net.edge[net.to[l]] && fed[l] ? 1 : 0;
+  }
+}
+
+/** Ubica el portón de cada fuente en el arco que pasa frente a ella, del lado en que queda el recinto. */
+function buildGates(net: MicroNet) {
+  const { data } = net;
+  const segs = data.segments;
+  const mpu = data.mpu;
+  const linksOf: number[][] = segs.map(() => []);
+  for (let l = 0; l < net.nLinks; l++) linksOf[net.seg[l]].push(l);
+  const pad = GATE_SNAP_M / mpu;
+  const byLink: number[][] = Array.from({ length: net.nLinks }, () => []);
+  data.sources.forEach((source, k) => {
+    let best: Gate | null = null;
+    let bestCost = Infinity;
+    segs.forEach((seg, si) => {
+      if ((CLASS_RANK[seg.cls] ?? 1) >= 5) return;
+      const [u0, v0, u1, v1] = seg.center.bbox;
+      if (source.gateU < u0 - pad || source.gateU > u1 + pad || source.gateV < v0 - pad || source.gateV > v1 + pad) return;
+      const { u, v, cum } = seg.center;
+      let dist = Infinity;
+      let at = 0;
+      for (let i = 0; i + 1 < u.length; i++) {
+        const du = u[i + 1] - u[i];
+        const dv = v[i + 1] - v[i];
+        const len2 = du * du + dv * dv || 1;
+        const f = Math.min(Math.max(((source.gateU - u[i]) * du + (source.gateV - v[i]) * dv) / len2, 0), 1);
+        const d = Math.hypot(source.gateU - (u[i] + f * du), source.gateV - (v[i] + f * dv)) * mpu;
+        if (d < dist) {
+          dist = d;
+          at = cum[i] + f * (cum[i + 1] - cum[i]);
+        }
+      }
+      if (dist > GATE_SNAP_M) return;
+      pointAt(seg.center, at, scratch);
+      const right = (source.u - source.gateU) * -scratch.dv + (source.v - source.gateV) * scratch.du >= 0;
+      for (const l of linksOf[si]) {
+        // Lejos del inicio de la cuadra, para que el que llega alcance a frenar.
+        const span = net.len[l] - net.a[l] - net.b[l];
+        const lo = net.a[l] + Math.max(6, Math.min(30, span / 3));
+        const hi = net.len[l] - net.b[l] - 10;
+        if (span < GATE_SPAN_M || hi < lo) continue;
+        const x = Math.min(Math.max(at - net.s0[l], lo), hi);
+        const shift = Math.abs(x - (at - net.s0[l]));
+        if (shift > GATE_SHIFT_M) continue;
+        // En una calle de dos sentidos sirve el sentido que deja el recinto a la derecha.
+        const cost = dist + shift + (right || seg.oneway ? 0 : 40);
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { source: k, link: l, x, side: right || !seg.oneway ? 1 : -1, u: 0, v: 0 };
+        }
+      }
+    });
+    if (!best) return;
+    const gate = best as Gate;
+    const lines = segs[net.seg[gate.link]].laneLines;
+    pointAt(gate.side > 0 ? lines[lines.length - 1] : lines[0], net.s0[gate.link] + gate.x, scratch);
+    const off = (gate.side * GATE_MARK_M) / mpu;
+    gate.u = scratch.u - scratch.dv * off;
+    gate.v = scratch.v + scratch.du * off;
+    byLink[gate.link].push(net.gates.length);
+    net.gates.push(gate);
+  });
+  net.gatesOf = byLink.map((list) => (list.length ? Int32Array.from(list) : null));
 }
 
 function buildTurns(net: MicroNet) {
@@ -610,6 +813,17 @@ export function criticalGap(net: MicroNet, l: number): number {
   return Math.max(3.5, Math.sqrt(clear / 0.9) - 0.7);
 }
 
+/** Segundos que espera en promedio un auto al final del arco, según cómo se regula el cruce. */
+export function controlDelay(net: MicroNet, l: number, flow: number): number {
+  if (net.ctrl[l] === CTRL_YIELD) return 6;
+  if (net.ctrl[l] === CTRL_EQUAL) return 4;
+  if (net.ctrl[l] !== CTRL_SIGNAL) return 0;
+  const plan = net.signals[net.signal[l]];
+  const share = plan.green[net.group[l]] / plan.cycle;
+  const load = Math.min(flow / (net.lanes[l] * SATURATION_VPH * share), 0.95);
+  return (0.5 * plan.cycle * (1 - share) ** 2) / (1 - load * share);
+}
+
 /** Autos por hora que puede evacuar cada arco, según cómo se regula el cruce donde termina. */
 function capacityOf(net: MicroNet, flow: Float64Array): Float64Array {
   const cap = new Float64Array(net.nLinks);
@@ -643,140 +857,251 @@ function capacityOf(net: MicroNet, flow: Float64Array): Float64Array {
   return cap;
 }
 
+/** Ajuste de la demanda de un intervalo a medio resolver. */
+interface Balance {
+  bin: number;
+  sweep: number;
+  q: Float64Array;
+  cap: Float64Array;
+  pull: Float64Array;
+  bornGoal: Float64Array;
+  endGoal: Float64Array;
+  gateMax: Float64Array;
+  /** Reparto de giros de partida y autos por cada giro. */
+  goal: Float64Array;
+  m: Float64Array;
+  /** Autos que entran y salen por la orilla, y los que nacen y terminan en las fuentes. */
+  come: Float64Array;
+  go: Float64Array;
+  born: Float64Array;
+  end: Float64Array;
+  fin: Float64Array;
+  fout: Float64Array;
+  /** Multiplicador de cada arco: lo que falta para que salga exactamente lo que entra. */
+  dual: Float64Array;
+}
+
 /**
- * Demanda del intervalo: flujos de los datos, acotados a lo que cada cruce puede evacuar y ajustados
- * para conservarse; giros por Furness y viajes que parten o terminan en cada arco.
+ * Plantea la demanda del intervalo. Parte de los flujos de los datos, acotados a lo que cada cruce
+ * puede evacuar; después se ajustan giro por giro para que de cada arco salgan los autos que entran:
+ * lo que sobra o falta solo puede entrar o salir por la orilla de la red o por una fuente marcada.
  */
-export function demandAt(net: MicroNet, bin: number): Demand {
-  const cached = net.demand.get(bin);
-  if (cached) return cached;
-  const { nLinks, nNodes } = net;
+function startBalance(net: MicroNet, bin: number): Balance {
+  const { nLinks, nNodes, turnStart, turnTo, turnLive, entry, exit } = net;
   const segs = net.data.segments;
-  const target = new Float64Array(nLinks);
-  const lo = new Float64Array(nLinks);
-  const hi = new Float64Array(nLinks);
-  const f = new Float64Array(nLinks);
-  for (let l = 0; l < nLinks; l++) f[l] = Math.max(segs[net.seg[l]].flow[bin % segs[net.seg[l]].flow.length], 0);
-  const cap = capacityOf(net, f);
+  const hour = Math.floor((bin * net.data.meta.bin_s) / 3600) % 24;
+  const nSlots = turnTo.length;
+  const q = new Float64Array(nLinks);
+  for (let l = 0; l < nLinks; l++) q[l] = Math.max(segs[net.seg[l]].flow[bin % segs[net.seg[l]].flow.length], 0);
+  const cap = capacityOf(net, q);
+  const pull = new Float64Array(nLinks);
+  // Autos que nacen y que terminan en las fuentes de cada arco: lo que les toca a esa hora y su tope.
+  const bornGoal = new Float64Array(nLinks);
+  const endGoal = new Float64Array(nLinks);
+  const gateMax = new Float64Array(nLinks);
   for (let l = 0; l < nLinks; l++) {
-    const q = Math.min(f[l], cap[l]);
-    const tol = segs[net.seg[l]].measured ? MEASURED_TOL : BALANCE_TOL;
-    target[l] = q;
-    lo[l] = q * (1 - tol);
-    hi[l] = Math.min(q * (1 + tol), cap[l]);
-    f[l] = q;
-  }
-  const excess = new Float64Array(nNodes);
-  for (let l = 0; l < nLinks; l++) {
-    excess[net.to[l]] += f[l];
-    excess[net.from[l]] -= f[l];
-  }
-  for (let sweep = 0; sweep < BALANCE_SWEEPS; sweep++) {
-    for (let l = 0; l < nLinks; l++) {
-      const a = net.from[l];
-      const b = net.to[l];
-      const freeA = net.free[a];
-      const freeB = net.free[b];
-      if (freeA && freeB) continue;
-      let d = freeA ? -excess[b] : freeB ? excess[a] : (excess[a] - excess[b]) / 2;
-      d -= 0.02 * (f[l] - target[l]);
-      const next = Math.min(Math.max(f[l] + d, lo[l]), hi[l]);
-      d = next - f[l];
-      f[l] = next;
-      excess[b] += d;
-      excess[a] -= d;
+    q[l] = Math.min(q[l], cap[l]);
+    pull[l] = segs[net.seg[l]].measured ? PULL_MEASURED : PULL;
+    const gates = net.gatesOf[l];
+    if (!gates) continue;
+    for (const k of gates) {
+      const source = net.data.sources[net.gates[k].source];
+      const trips = source.cars * ACTIVITY[source.kind][hour];
+      const out = outShare(source.kind, hour);
+      bornGoal[l] += trips * out;
+      endGoal[l] += trips * (1 - out);
+      gateMax[l] += GATE_FACTOR * trips;
     }
   }
 
-  const nSlots = net.turnTo.length;
-  const m = new Float64Array(nSlots);
-  const mSink = new Float64Array(nLinks);
-  const mSrc = new Float64Array(nLinks);
+  // Reparto de giros de partida: Furness en cada cruce sobre los flujos de los datos.
+  const goal = new Float64Array(nSlots);
   const col = new Float64Array(nLinks);
-  const cum = new Float32Array(nSlots);
-  const sink = new Float32Array(nLinks);
-  const src = new Float32Array(nLinks);
   const tiny = 1e-3;
-
   for (let n = 0; n < nNodes; n++) {
     const ins = net.ins[n];
     const outs = net.outs[n];
-    if (!ins.length || net.free[n]) {
-      for (const j of outs) src[j] = f[j] / 3600;
-      for (const i of ins) sink[i] = 1;
-      continue;
-    }
+    if (!ins.length || !outs.length || net.free[n]) continue;
     let rows = 0;
     let cols = 0;
-    for (const i of ins) rows += f[i] + tiny;
-    for (const j of outs) cols += f[j] + tiny;
-    const toSink = Math.max(0, rows - cols);
-    const fromSrc = Math.max(0, cols - rows);
+    for (const i of ins) rows += q[i] + tiny;
+    for (const j of outs) cols += q[j] + tiny;
+    const scale = rows / cols;
     for (const i of ins) {
-      for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) m[k] = net.turnSeed[k] * (f[net.turnTo[k]] + tiny);
-      mSink[i] = (toSink * (f[i] + tiny)) / rows;
+      for (let k = turnStart[i]; k < turnStart[i + 1]; k++) goal[k] = turnLive[k] ? net.turnSeed[k] * (q[turnTo[k]] + tiny) : 0;
     }
-    for (const j of outs) mSrc[j] = (fromSrc * (f[j] + tiny)) / cols;
-
     const scaleRows = () => {
       for (const i of ins) {
-        let sum = mSink[i];
-        for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) sum += m[k];
+        let sum = 0;
+        for (let k = turnStart[i]; k < turnStart[i + 1]; k++) sum += goal[k];
         if (sum <= 0) continue;
-        const factor = (f[i] + tiny) / sum;
-        mSink[i] *= factor;
-        for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) m[k] *= factor;
+        const factor = (q[i] + tiny) / sum;
+        for (let k = turnStart[i]; k < turnStart[i + 1]; k++) goal[k] *= factor;
       }
-    };
-    const columnSums = () => {
-      for (const j of outs) col[j] = 0;
-      for (const i of ins) for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) col[net.turnTo[k]] += m[k];
     };
     for (let round = 0; round < FURNESS_ROUNDS; round++) {
       scaleRows();
-      if (fromSrc > 0) {
-        let sum = 0;
-        for (const j of outs) sum += mSrc[j];
-        if (sum > 0) for (const j of outs) mSrc[j] *= fromSrc / sum;
-      }
-      columnSums();
-      for (const j of outs) col[j] += mSrc[j];
+      for (const j of outs) col[j] = 0;
+      for (const i of ins) for (let k = turnStart[i]; k < turnStart[i + 1]; k++) col[turnTo[k]] += goal[k];
       for (const i of ins) {
-        for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) {
-          const j = net.turnTo[k];
-          if (col[j] > 0) m[k] *= (f[j] + tiny) / col[j];
+        for (let k = turnStart[i]; k < turnStart[i + 1]; k++) {
+          const j = turnTo[k];
+          if (col[j] > 0) goal[k] *= ((q[j] + tiny) * scale) / col[j];
         }
-      }
-      for (const j of outs) if (col[j] > 0) mSrc[j] *= (f[j] + tiny) / col[j];
-      if (toSink > 0) {
-        let sum = 0;
-        for (const i of ins) sum += mSink[i];
-        if (sum > 0) for (const i of ins) mSink[i] *= toSink / sum;
       }
     }
     scaleRows();
-    for (const i of ins) {
-      let total = mSink[i];
-      for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) total += m[k];
-      if (net.turnStart[i + 1] === net.turnStart[i] || total <= 0) {
-        sink[i] = 1;
-        continue;
-      }
-      sink[i] = mSink[i] / total;
-      let acc = mSink[i];
-      for (let k = net.turnStart[i]; k < net.turnStart[i + 1]; k++) {
-        acc += m[k];
-        cum[k] = acc / total;
-      }
-    }
-    columnSums();
-    for (const j of outs) src[j] = Math.max(0, f[j] - col[j]) / 3600;
   }
 
+  const m = Float64Array.from(goal);
+  const come = new Float64Array(nLinks);
+  const go = new Float64Array(nLinks);
+  const born = new Float64Array(nLinks);
+  const end = new Float64Array(nLinks);
+  const fin = new Float64Array(nLinks);
+  const fout = new Float64Array(nLinks);
+  const dual = new Float64Array(nLinks);
+  for (let l = 0; l < nLinks; l++) {
+    if (entry[l]) fin[l] = come[l] = q[l];
+    if (exit[l]) fout[l] = go[l] = q[l];
+    if (gateMax[l] > 0) {
+      born[l] = Math.min(bornGoal[l], gateMax[l]);
+      end[l] = Math.min(endGoal[l], gateMax[l]);
+    }
+  }
+  for (let l = 0; l < nLinks; l++) {
+    for (let k = turnStart[l]; k < turnStart[l + 1]; k++) {
+      fout[l] += m[k];
+      fin[turnTo[k]] += m[k];
+    }
+  }
+  return { bin, sweep: 0, q, cap, pull, bornGoal, endGoal, gateMax, goal, m, come, go, born, end, fin, fout, dual };
+}
+
+/** Avanza el ajuste hasta que cuadra o hasta la hora `deadline`; devuelve si ya terminó. */
+function runBalance(net: MicroNet, balance: Balance, deadline: number): boolean {
+  const { nLinks, turnStart, turnTo, turnLive, entry, exit } = net;
+  const { q, cap, pull, bornGoal, endGoal, gateMax, goal, m, come, go, born, end, fin, fout, dual } = balance;
+  const relax = BALANCE_RELAX;
+  while (balance.sweep < BALANCE_SWEEPS) {
+    balance.sweep++;
+    for (let l = 0; l < nLinks; l++) {
+      const p = pull[l];
+      const ql = q[l];
+      const cl = cap[l];
+      if (entry[l]) {
+        const over = fin[l] > cl ? CAP_PULL : 0;
+        const grad = p * (fin[l] - ql) + over * (fin[l] - cl) - (fout[l] - fin[l] - born[l] + end[l] + dual[l]);
+        const next = Math.max(0, come[l] - (relax * grad) / (p + over + 1));
+        fin[l] += next - come[l];
+        come[l] = next;
+      }
+      if (gateMax[l] > 0) {
+        let rest = fout[l] - fin[l] - born[l] + end[l] + dual[l];
+        const nextBorn = Math.min(Math.max(born[l] - (relax * (GATE_PULL * (born[l] - bornGoal[l]) - rest)) / (1 + GATE_PULL), 0), gateMax[l]);
+        rest -= nextBorn - born[l];
+        born[l] = nextBorn;
+        end[l] = Math.min(Math.max(end[l] - (relax * (GATE_PULL * (end[l] - endGoal[l]) + rest)) / (1 + GATE_PULL), 0), Math.min(gateMax[l], fin[l]));
+      }
+      if (exit[l]) {
+        const over = fout[l] > cl ? CAP_PULL : 0;
+        const grad = p * (fout[l] - ql) + over * (fout[l] - cl) + (fout[l] - fin[l] - born[l] + end[l] + dual[l]);
+        const next = Math.max(0, go[l] - (relax * grad) / (p + over + 1));
+        fout[l] += next - go[l];
+        go[l] = next;
+      }
+      for (let k = turnStart[l]; k < turnStart[l + 1]; k++) {
+        if (!turnLive[k]) continue;
+        const j = turnTo[k];
+        const pj = pull[j];
+        const overL = fout[l] > cl ? CAP_PULL : 0;
+        const overJ = fin[j] > cap[j] ? CAP_PULL : 0;
+        const stiff = TURN_PULL / (goal[k] + 1);
+        const restL = fout[l] - fin[l] - born[l] + end[l] + dual[l];
+        const restJ = fout[j] - fin[j] - born[j] + end[j] + dual[j];
+        const grad = p * (fout[l] - ql) + overL * (fout[l] - cl) + pj * (fin[j] - q[j]) + overJ * (fin[j] - cap[j]) + restL - restJ + stiff * (m[k] - goal[k]);
+        const next = Math.max(0, m[k] - (relax * grad) / (p + overL + pj + overJ + 2 + stiff));
+        const step = next - m[k];
+        m[k] = next;
+        fout[l] += step;
+        fin[j] += step;
+      }
+    }
+    if (balance.sweep % DUAL_EVERY === 0) {
+      let worst = 0;
+      for (let l = 0; l < nLinks; l++) {
+        const rest = fout[l] - fin[l] - born[l] + end[l];
+        dual[l] += rest;
+        if (Math.abs(rest) > worst) worst = Math.abs(rest);
+      }
+      if (worst < 1) balance.sweep = BALANCE_SWEEPS;
+    } else if (balance.sweep % 4 === 0 && performance.now() > deadline) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Pasa el ajuste terminado a lo que usa la simulación: por dónde entran los autos y cómo giran. */
+function finishBalance(net: MicroNet, balance: Balance): Demand {
+  const { nLinks, turnStart, turnTo } = net;
+  const { m, come, born, end, fin, fout } = balance;
+  const nSlots = turnTo.length;
+  const tiny = 1e-3;
+
+  const cum = new Float32Array(nSlots);
+  const sink = new Uint8Array(nLinks);
+  const ends = new Float32Array(nLinks);
+  const src = new Float32Array(nLinks);
+  const gate = new Float32Array(nLinks);
+  const flow = new Float32Array(nLinks);
   const srcLinks: number[] = [];
-  for (let l = 0; l < nLinks; l++) if (src[l] > 1e-5) srcLinks.push(l);
-  const demand: Demand = { flow: Float32Array.from(f), cum, sink, src, srcLinks: Int32Array.from(srcLinks) };
+  const gateLinks: number[] = [];
+  for (let l = 0; l < nLinks; l++) {
+    flow[l] = Math.max(fin[l], fout[l]);
+    if (come[l] > 0.05) {
+      src[l] = come[l] / 3600;
+      srcLinks.push(l);
+    }
+    if (born[l] > 0.5) {
+      gate[l] = born[l] / 3600;
+      gateLinks.push(l);
+    }
+    // En un arco con fuentes, parte de los autos que entran termina ahí su viaje.
+    ends[l] = fin[l] > 0 ? Math.min(1, Math.min(end[l], fin[l]) / fin[l]) : 0;
+    let total = 0;
+    for (let k = turnStart[l]; k < turnStart[l + 1]; k++) total += m[k];
+    if (total <= tiny) {
+      sink[l] = 1;
+      continue;
+    }
+    let acc = 0;
+    for (let k = turnStart[l]; k < turnStart[l + 1]; k++) {
+      acc += m[k];
+      cum[k] = acc / total;
+    }
+  }
+  return { flow, cum, sink, ends, src, srcLinks: Int32Array.from(srcLinks), gate, gateLinks: Int32Array.from(gateLinks) };
+}
+
+/**
+ * Demanda del intervalo, si está lista. Si no, dedica hasta `ms` milisegundos a calcularla y devuelve
+ * null mientras falte, para no trabar el dibujo cuando el reloj pasa de un intervalo al siguiente.
+ */
+export function demandSoon(net: MicroNet, bin: number, ms: number): Demand | null {
+  const cached = net.demand.get(bin);
+  if (cached) return cached;
+  if (net.pending?.bin !== bin) net.pending = startBalance(net, bin);
+  const balance = net.pending;
+  if (!runBalance(net, balance, performance.now() + ms)) return null;
+  net.pending = null;
+  const demand = finishBalance(net, balance);
   if (net.demand.size > 8) net.demand.clear();
   net.demand.set(bin, demand);
   return demand;
+}
+
+/** Demanda del intervalo, calculada de una vez. */
+export function demandAt(net: MicroNet, bin: number): Demand {
+  return demandSoon(net, bin, Infinity) as Demand;
 }
