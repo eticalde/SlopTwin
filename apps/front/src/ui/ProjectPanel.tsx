@@ -153,6 +153,7 @@ export function ProjectFields(props: FieldsProps) {
   // Sin área verde escrita, o con cero, el modelo usa el terreno entero: el campo muestra ese valor.
   const areaVerde = features.area_verde_m2 || shownPark(result, tipo) || Math.round(props.areaM2) || undefined;
   const shown = result?.tipo === tipo ? result.caracteristicas : null;
+  const parkingRange = (!parque && shown && result?.base_viajes?.estacionamientos_rango) || null;
   const estimate =
     type && !type.constructibilidad
       ? 0
@@ -226,6 +227,12 @@ export function ProjectFields(props: FieldsProps) {
       {parque && (
         <p className="scenario-hint field-hint">
           El área verde cambia los indicadores de beneficio público. Los viajes en auto salen de «Baños o sede».
+        </p>
+      )}
+      {parkingRange && shown && (
+        <p className="scenario-hint field-hint">
+          Estacionamientos de referencia: {integer.format(shown.estacionamientos_referencia)}. Entre {integer.format(parkingRange[0])} y{" "}
+          {integer.format(parkingRange[1])} cambian los viajes en auto; con menos o con más, ya no.
         </p>
       )}
     </>
