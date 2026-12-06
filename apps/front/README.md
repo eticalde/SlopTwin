@@ -142,7 +142,7 @@ npm run data:imiv
 
 `scripts/build_imiv.py` lee `data/imiv/catalogo.csv` y los CSV de cada zona descargada (`informes_`, `impacto_`, `razones_`, `saturacion_`, `modelo_vs_observado_`, `conteos_` y `cruces_<zona>.csv`, ver `apps/imiv`). Completa lo que esos CSV dejan vacío con la lectura asistida de `data/imiv/asistido/` (ver «Lectura asistida» en `apps/imiv/README.md`) y le suma a cada estudio aprobado sus medidas de mitigación comprometidas (`asistido/modelo_medidas_<zona>.csv`). Escribe en `public/data/imiv/`:
 
-- `index.json`: todos los estudios del catálogo con su ubicación, dictamen, autos en punta tarde, superficie, qué datos se leyeron, el grupo que junta las versiones de un mismo proyecto y `origen`. El mapa lo carga al partir.
+- `index.json`: todos los estudios del catálogo con su ubicación (el punto del terreno que imprime el informe o, si no lo trae, el del catálogo; `fuente_punto` dice cuál), dictamen, autos en punta tarde, superficie, qué datos se leyeron, el grupo que junta las versiones de un mismo proyecto y `origen`. El mapa lo carga al partir.
 - `<id>.json`: el detalle de cada estudio con datos leídos (impacto, razones de rechazo, arcos saturados, calibración del modelo, cruces con su hora punta, medidas comprometidas y `origen`). Se carga al abrir su ficha: la pestaña «Medidas» las lista y el mapa marca con un rombo las que tienen punto.
 
 Un dato que el informe no trae queda en `null`. La capa IMIV del mapa y la sección «Situación base de tu IMIV» necesitan estos archivos; sin `index.json` no aparecen.

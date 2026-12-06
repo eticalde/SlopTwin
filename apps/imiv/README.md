@@ -93,6 +93,7 @@ Criterios:
 - `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
 - Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
 - `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
+- Una columna `Cuarto` con códigos como 7.1 a 7.4 (hora y número de cuarto) da el inicio de cada cuarto de hora, con `minutos` 15. Manda sobre la columna `Hora`, que en esas planillas repite la hora entera en los cuatro cuartos.
 - Algunas planillas anotan el cuarto de hora como minuto: 07:01, 07:02, 07:03 y 07:04 son el primer al cuarto cuarto de las 07h. Si todas las horas sin duración de una hoja y fecha caen en los minutos 01 a 04 y usan más de un código, se leen como 07:00, 07:15, 07:30 y 07:45, con `minutos` 15.
 
 Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
@@ -126,6 +127,7 @@ Una fila por carpeta.
 | `resolucion`, `resolucion_numero`, `resolucion_fecha` | Dictamen (`aprobado`, `rechazado`, `desistido`), número y fecha ISO de la resolución |
 | `estado` | `completo`, `parcial` o `sin_datos` |
 | `fuente` | Archivos y páginas de donde salió cada dato, y los PDF relevantes sin texto |
+| `lon_informe`, `lat_informe` | Punto del terreno que imprime la ficha SEIM o el informe en una línea con «Latitud» y «Longitud». Vacíos si no lo trae o si queda a más de 10 km del punto del catálogo (otro proyecto o un error de tipeo) |
 
 El flujo inducido sale de los cuadros «Flujo inducido» o «Flujos vehiculares inducidos» de transporte privado. Si el cuadro junta entrada y salida, se toma la primera columna; si las separa y trae el total, la columna total. Se descartan los cuadros que repiten un período (uno por etapa o por sentido en la misma tabla). Entre varios cuadros válidos gana el que suma más etapas, después el que dice «total» y después el último del informe. Los códigos de período se leen así:
 
