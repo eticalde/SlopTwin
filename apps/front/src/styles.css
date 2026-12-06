@@ -285,12 +285,6 @@ button {
   color: var(--grafito);
 }
 
-.inspector-empty p {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--grafito);
-  line-height: 1.45;
-}
 
 .close {
   flex: none;
@@ -572,9 +566,6 @@ button {
     width: auto;
   }
 
-  .inspector-empty {
-    display: none;
-  }
 
   .legend {
     display: none;

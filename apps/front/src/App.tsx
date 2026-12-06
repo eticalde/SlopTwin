@@ -369,7 +369,6 @@ export function App() {
           data={data}
           selection={selection}
           onClose={() => setSelection(null)}
-          compact={hasResults}
           compareLabel="Sin proyecto"
         />
       </div>

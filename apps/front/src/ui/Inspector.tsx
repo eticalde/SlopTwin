@@ -11,13 +11,12 @@ interface Props {
   data: TwinData;
   selection: Selection;
   onClose: () => void;
-  compact?: boolean;
   compareLabel?: string;
 }
 
 const NEAR_STOP_M = 25;
 
-export function Inspector({ data, selection, onClose, compact = false, compareLabel = "Sin proyecto" }: Props) {
+export function Inspector({ data, selection, onClose, compareLabel = "Sin proyecto" }: Props) {
   const t = useClockStep(60);
   const binS = data.meta.bin_s;
   const bin = Math.floor(t / binS);
@@ -88,14 +87,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
     );
   }
 
-  if (!segment && !stop) {
-    if (compact) return null;
-    return (
-      <aside className="inspector panel inspector-empty">
-        <p>Haz clic en una calle para ver cómo cambia su velocidad durante el día, o en un paradero para ver qué buses pasan.</p>
-      </aside>
-    );
-  }
+  if (!segment && !stop) return null;
 
   if (segment) {
     const ratios = segment.speed.map((s) => s / segment.vf);
