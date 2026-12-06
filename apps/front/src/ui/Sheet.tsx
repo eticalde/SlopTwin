@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject, createContext, useEffect, useRef } from "react";
 
 export const DETENTS = ["peek", "half", "full"] as const;
 
@@ -23,6 +23,14 @@ const DETENT_TO_LABEL: Record<Detent, string> = {
   full: "entera",
 };
 
+/** Acción del menú «⋯» del encabezado de la hoja. */
+export interface SheetMenuItem {
+  label: string;
+  onClick: () => void;
+  /** true cuando la acción deja un estado activo, como «Ampliar la hoja». */
+  pressed?: boolean;
+}
+
 interface Props {
   /** Paso actual; null cuando la zona no admite proyectos y el flujo queda deshabilitado. */
   stage: Stage | null;
@@ -35,38 +43,70 @@ interface Props {
   /** Pasos a los que se puede ir con un clic; cada uno lleva la hoja y el mapa a su sección. */
   stepTargets?: Stage[];
   onStep?: (stage: Stage) => void;
+  /** Acciones del menú «⋯» del encabezado; sin ellas no hay menú. */
+  menu?: SheetMenuItem[];
   children: ReactNode;
 }
 
-interface StepperProps {
-  stage: Stage | null;
-  targets: Stage[];
-  onStep?: (stage: Stage) => void;
+/** Lo que la hoja le pide al contenido: abrir la hoja a media altura desde la asomada. */
+export const SheetContext = createContext<{ openDetails: () => void }>({ openDetails: () => {} });
+
+/**
+ * Menú «⋯» del encabezado: acciones que no son parte de la lectura.
+ *
+ * Args:
+ *   items: las acciones del menú.
+ *
+ * Returns:
+ *   El menú.
+ */
+function Menu({ items }: { items: SheetMenuItem[] }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const run = (action: () => void) => () => {
+    if (ref.current) ref.current.open = false;
+    action();
+  };
+  return (
+    <details ref={ref} className="more-menu">
+      <summary aria-label="Más acciones" title="Más acciones">
+        <span aria-hidden="true">⋯</span>
+      </summary>
+      <div className="more-menu-list">
+        {items.map((item) => (
+          <button key={item.label} type="button" aria-pressed={item.pressed} onClick={run(item.onClick)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
 }
 
-function Stepper({ stage, targets, onStep }: StepperProps) {
+function Dots({ stage, targets, onStep }: { stage: Stage | null; targets: Stage[]; onStep?: (stage: Stage) => void }) {
   const current = stage ? STAGES.indexOf(stage) : -1;
   return (
-    <ol className="stepper" aria-label="Pasos del proyecto">
+    <ol className="sheet-dots" aria-label="Pasos del proyecto">
       {STAGES.map((s, i) => {
         const state = current < 0 ? "todo" : i < current ? "done" : i === current ? "current" : "todo";
-        const content = (
-          <>
-            <span className="step-n" aria-hidden="true">
-              {state === "done" ? "✓" : i + 1}
-            </span>
-            <span className="stepper-label">{STAGE_TO_LABEL[s]}</span>
-            {state === "done" && <span className="visually-hidden"> (listo)</span>}
-          </>
-        );
+        const clickable = onStep && targets.includes(s);
         return (
-          <li key={s} className={`stepper-item ${state}`} aria-current={state === "current" ? "step" : undefined}>
-            {onStep && targets.includes(s) ? (
-              <button type="button" className="stepper-go" title={`Ir a ${STAGE_TO_LABEL[s]} en la hoja y en el mapa`} onClick={() => onStep(s)}>
-                {content}
+          <li key={s} className={`sheet-dot-item ${state}${clickable ? "" : " static"}`}>
+            {clickable ? (
+              <button
+                type="button"
+                className="sheet-dot"
+                aria-current={state === "current" ? "step" : undefined}
+                aria-label={`Ir a ${STAGE_TO_LABEL[s]}`}
+                title={`Ir a ${STAGE_TO_LABEL[s]}`}
+                onClick={() => onStep(s)}
+              >
+                <span aria-hidden="true" />
               </button>
             ) : (
-              content
+              <span className="sheet-dot" aria-current={state === "current" ? "step" : undefined}>
+                <span aria-hidden="true" />
+                <span className="visually-hidden">{STAGE_TO_LABEL[s]}</span>
+              </span>
             )}
           </li>
         );
@@ -86,12 +126,13 @@ function Stepper({ stage, targets, onStep }: StepperProps) {
  *   bodyRef: recibe el elemento que desplaza el contenido.
  *   stepTargets: pasos a los que se puede ir con un clic.
  *   onStep: lleva la hoja y el mapa a un paso.
+ *   menu: acciones del menú «⋯» del encabezado.
  *   children: contenido del paso, que se desplaza dentro de la hoja.
  *
  * Returns:
- *   La hoja con su asa, la lista de pasos, el contenido y el pie.
+ *   La hoja con su asa, la línea de progreso, el contenido y el pie.
  */
-export function Sheet({ stage, detent, onDetent, footer, bodyRef, stepTargets = [], onStep, children }: Props) {
+export function Sheet({ stage, detent, onDetent, footer, bodyRef, stepTargets = [], onStep, menu, children }: Props) {
   const ref = useRef<HTMLElement>(null);
   const shownStage = useRef(stage);
   const i = DETENTS.indexOf(detent);
@@ -118,23 +159,37 @@ export function Sheet({ stage, detent, onDetent, footer, bodyRef, stepTargets = 
     if (detent === "peek" && event.target.matches(":focus-visible")) onDetent("half");
   };
 
+  const openDetails = () => onDetent("half");
+
   return (
-    <section ref={ref} className="sheet" data-detent={detent} aria-label="Flujo del proyecto" tabIndex={-1}>
-      <button
-        type="button"
-        className="sheet-handle"
-        aria-label={`Hoja ${DETENT_TO_LABEL[detent]}. Cambiar su altura`}
-        title="Cambiar la altura de la hoja (flechas arriba y abajo)"
-        onClick={() => onDetent(detent === "full" ? "peek" : larger)}
-        onKeyDown={onHandleKey}
-      >
-        <span aria-hidden="true" />
-      </button>
-      <Stepper stage={stage} targets={stepTargets} onStep={onStep} />
-      <div ref={bodyRef} className="sheet-body" onFocus={onBodyFocus}>
-        {children}
-      </div>
-      {footer && <div className="sheet-footer">{footer}</div>}
-    </section>
+    <SheetContext.Provider value={{ openDetails }}>
+      <section ref={ref} className="sheet" data-detent={detent} aria-label="Flujo del proyecto" tabIndex={-1}>
+        <div className="sheet-header">
+          <button
+            type="button"
+            className="sheet-handle"
+            aria-label={`Hoja ${DETENT_TO_LABEL[detent]}. Cambiar su altura`}
+            title="Cambiar la altura de la hoja (flechas arriba y abajo)"
+            onClick={() => onDetent(detent === "full" ? "peek" : larger)}
+            onKeyDown={onHandleKey}
+          >
+            <span aria-hidden="true" />
+          </button>
+          <div className="sheet-progress">
+            {stage && (
+              <span className="sheet-progress-line">
+                Paso {STAGES.indexOf(stage) + 1} de {STAGES.length} · {STAGE_TO_LABEL[stage]}
+              </span>
+            )}
+            <Dots stage={stage} targets={stepTargets} onStep={onStep} />
+          </div>
+          {menu && menu.length > 0 && <Menu items={menu} />}
+        </div>
+        <div ref={bodyRef} className="sheet-body" onFocus={onBodyFocus}>
+          {children}
+        </div>
+        {footer && <div className="sheet-footer">{footer}</div>}
+      </section>
+    </SheetContext.Provider>
   );
 }

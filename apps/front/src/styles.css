@@ -4241,19 +4241,25 @@ button {
   max-height: 64%;
 }
 
-/* Asomada, la hoja mide lo que su contenido hasta un tope; el fundido cae sobre el margen inferior y solo tapa texto si hay más abajo. */
+/* Asomada, la hoja muestra solo la respuesta: asa, línea de progreso y el enlace a los detalles. */
 .sheet[data-detent="peek"] .sheet-body {
   flex: none;
   max-height: 440px;
-  mask-image: linear-gradient(#000 calc(100% - var(--s-5)), transparent);
-}
-
-/* La evaluación asomada muestra solo su resumen: el proyecto, la respuesta y las categorías */
-.sheet[data-detent="peek"] .evaluation-root .summary-rows {
-  display: none;
 }
 
 .sheet[data-detent="peek"] .sheet-footer {
+  display: none;
+}
+
+.sheet[data-detent="peek"] .evaluation-head {
+  display: none;
+}
+
+.sheet[data-detent="peek"] .evaluation-rail {
+  display: none;
+}
+
+.sheet[data-detent="peek"] .evaluation-root > *:not(.verdict-band):not(.verdict-more) {
   display: none;
 }
 
@@ -4269,9 +4275,8 @@ button {
   align-self: center;
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 24px;
-  margin-top: 2px;
+  width: 64px;
+  height: 44px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -4289,31 +4294,93 @@ button {
   background: var(--grafito);
 }
 
-.stepper {
+/* Encabezado de la hoja: asa, línea de progreso y menú «⋯» */
+.sheet-header {
   flex: none;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--s-2);
-  margin: 0;
-  padding: 0 var(--s-5) var(--s-3);
+  padding: 0 var(--s-3);
   border-bottom: 1px solid var(--linea);
-  list-style: none;
 }
 
-.stepper-item {
-  flex: 0 1 auto;
+.sheet-progress {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: var(--s-2);
   min-width: 0;
-  font-size: var(--t-sm);
+}
+
+.sheet-progress-line {
+  overflow: hidden;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--grafito);
 }
 
-.stepper-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.sheet-dots {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-dot-item {
+  display: flex;
+  align-items: center;
+}
+
+.sheet-dot {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.sheet-dot > span:first-child {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--linea-fuerte);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.sheet-dot-item.done .sheet-dot > span:first-child {
+  border-color: var(--marca);
+  background: var(--marca);
+}
+
+.sheet-dot-item.current .sheet-dot > span:first-child {
+  border-color: var(--marca);
+  box-shadow: 0 0 0 3px var(--marca-suave);
+}
+
+.sheet-dot-item.static .sheet-dot {
+  cursor: default;
+}
+
+.sheet-dot-item.static .sheet-dot > span:first-child {
+  border-color: var(--linea-fuerte);
+}
+
+.sheet-dot:hover > span:first-child {
+  border-color: var(--marca);
+}
+
+.sheet-dot:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
 }
 
 .step-n {
@@ -4328,48 +4395,6 @@ button {
   font-size: var(--t-xs);
   font-weight: 600;
   color: var(--grafito);
-}
-
-.stepper-item.current {
-  font-weight: 600;
-  color: var(--tinta);
-}
-
-.stepper-item.current .step-n {
-  border-color: var(--marca);
-  background: var(--marca);
-  color: var(--papel);
-}
-
-.stepper-item.done .step-n {
-  border-color: var(--ok);
-  background: var(--ok-suave);
-  color: var(--ok);
-}
-
-.stepper-go {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 32px;
-  margin: 0 -6px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.stepper-go:hover {
-  background: var(--plano);
-}
-
-.stepper-go:hover .stepper-label {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* «Ver en el mapa»: lleva el mapa al estado de la sección */
@@ -6102,8 +6127,8 @@ button {
     padding: 0 var(--s-4) var(--s-4);
   }
 
-  .stepper {
-    padding: 0 var(--s-4) var(--s-2);
+  .sheet-header {
+    padding: 0 var(--s-4);
   }
 
   .sheet-widen {
@@ -6131,18 +6156,8 @@ button {
     max-height: 40vh;
   }
 
-  .stepper-item:not(.current) .stepper-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .stepper {
-    justify-content: flex-start;
-    gap: var(--s-3);
+  .sheet-progress-line {
+    display: none;
   }
 
   .map-caption {
