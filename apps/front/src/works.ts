@@ -39,10 +39,10 @@ export function workEffects(effect: DrawnWorksEffect | undefined): Record<string
       texts[s.id] = "El modelo no tiene una calle en ese punto: no cambia el informe.";
       continue;
     }
-    const loses = `${s.principal} pierde un ${percent(s.pierde_pct)} % de capacidad`;
-    texts[s.id] = s.ganan.length
-      ? `${loses}; ${names.format(s.ganan)} ${s.ganan.length > 1 ? "ganan" : "gana"} un ${percent(s.gana_pct)} %.`
-      : `Paso peatonal: ${loses}.`;
+    const main = `${s.principal} tiene ${percent(s.verde_principal_s ?? 0)} s de verde cada ${s.ciclo_s} s`;
+    texts[s.id] = s.cruzan.length
+      ? `${main}; ${names.format(s.cruzan)}, ${percent(s.verde_cruce_s ?? 0)} s.`
+      : `Paso peatonal: ${main}.`;
   }
   for (const c of effect?.calles ?? []) {
     if (!c.unida) texts[c.id] = "El modelo no la pudo unir a la red por dos cruces distintos: no cambia el informe.";

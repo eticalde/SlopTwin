@@ -12,16 +12,28 @@ from pathlib import Path
 from bienestar import Bienestar
 from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
-from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
+from metricas import (
+    BANDA_LIMITE,
+    CUOTA_PROYECTO_MIN,
+    CUOTA_TRAMO_DOMINANTE,
+    PROYECTO_CHICO_VEH_H,
+    area_influencia,
+    categoria_imiv,
+    metricas,
+    metricas_periodo,
+)
 from mitigar import mitigar
 from normativa import cargar_perfil
-from red import ANO_BASE, Red, distancia_m, factor_horizonte
-from simular import Escenario
+from red import ANO_BASE, PERDIDO_CICLO_S, Red, distancia_m, factor_horizonte
+from simular import CICLO_SEMAFORO_NUEVO_S, SATURACION_MAX_DESVIO, Escenario
 from tasas_ds30 import tasa_critica
 from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
 
 AQUI = Path(__file__).parent
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
+# Supuesto: el acceso por defecto es la calle terciaria o mayor más cercana a menos de RADIO_ACCESO_M; si no hay, la calle con nombre más cercana.
+CLASES_ACCESO_PRINCIPAL = {"trunk", "primary", "secondary", "tertiary"}
+RADIO_ACCESO_M = 350
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
 CELDA_M = 250
@@ -35,6 +47,7 @@ PCT_SEMAFORO_NUEVO = 15
 # Obras marcadas en el mapa que acepta un pedido.
 MAX_SEMAFOROS_DIBUJADOS = 12
 MAX_CALLES_DIBUJADAS = 6
+MAX_CIERRES_DIBUJADOS = 6
 MAX_PUNTOS_CALLE = 60
 REDES_EN_MEMORIA = 8
 # Años de horizonte que acepta el pedido, contados desde ANO_BASE.
@@ -69,17 +82,34 @@ def area_y_centroide(poligono):
     return abs(a), (lon0 + x / kx, lat0 + y / 110_540)
 
 
-def calles_cercanas(red, sitio, radio_m=350, maximo=6):
-    """Calles con nombre por donde puede entrar un auto, de la más cercana a la más lejana."""
+def calles_cercanas(red, sitio, radio_m=RADIO_ACCESO_M, maximo=6):
+    """Calles con nombre por donde puede entrar un auto, con el acceso por defecto primero.
+
+    Args:
+        red: la red del modelo.
+        sitio: (lon, lat) del centro del terreno.
+        radio_m: distancia máxima del terreno a la calle.
+        maximo: cuántas calles devolver.
+
+    Returns:
+        Nombres de calles: primero la colectora o arterial más cercana, si hay, y luego las demás de la más cercana a la
+        más lejana.
+    """
     distancia = {}
+    distancia_principal = {}
     for tramo in red.tramos:
         if not tramo.nombre or tramo.cls in SIN_ACCESO:
             continue
         d = min(distancia_m(p, sitio) for p in tramo.puntos)
         if d <= radio_m and d < distancia.get(tramo.nombre, math.inf):
             distancia[tramo.nombre] = d
-    calles = sorted(distancia, key=distancia.get)[:maximo]
-    return calles
+        if d <= radio_m and tramo.cls in CLASES_ACCESO_PRINCIPAL and d < distancia_principal.get(tramo.nombre, math.inf):
+            distancia_principal[tramo.nombre] = d
+    calles = sorted(distancia, key=distancia.get)
+    if distancia_principal:
+        principal = min(distancia_principal, key=distancia_principal.get)
+        calles = [principal] + [c for c in calles if c != principal]
+    return calles[:maximo]
 
 
 def dentro(punto, segmentos):
@@ -144,6 +174,29 @@ def leer_horizonte(pedido):
     if isinstance(horizonte, bool) or not isinstance(horizonte, int) or not ANO_BASE <= horizonte <= ANO_BASE + HORIZONTE_MAX_ANOS:
         raise ValueError(f"horizonte debe ser un año entre {ANO_BASE} y {ANO_BASE + HORIZONTE_MAX_ANOS}")
     return horizonte
+
+
+def es_numero(valor):
+    """Si el valor es un número finito y no un booleano."""
+    return not isinstance(valor, bool) and isinstance(valor, (int, float)) and math.isfinite(valor)
+
+
+def validar_trazado(obra, nombre):
+    """Revisa que una obra dibujada traiga un id y un trazado de 2 a MAX_PUNTOS_CALLE pares lon, lat.
+
+    Args:
+        obra: la calle o el cierre tal como viene en `obras_dibujadas`.
+        nombre: cómo se llama la obra en el mensaje de error.
+
+    Returns:
+        `{"id", "puntos"}`. Lanza ValueError si no tiene esa forma.
+    """
+    puntos = obra.get("puntos") if isinstance(obra, dict) else None
+    if not isinstance(puntos, list) or not isinstance(obra.get("id"), str) or not 2 <= len(puntos) <= MAX_PUNTOS_CALLE:
+        raise ValueError(f"{nombre} necesita un id y su trazado")
+    if any(not isinstance(p, list) or len(p) != 2 or not es_numero(p[0]) or not es_numero(p[1]) for p in puntos):
+        raise ValueError(f"El trazado de {nombre.lower()} son pares lon, lat")
+    return {"id": obra["id"], "puntos": puntos}
 
 
 def validar_situacion_base(aprobados):
@@ -293,50 +346,55 @@ class Modelo:
         return [generador, {"tipo": "reparto_modal", "factor_auto": round(factor_auto, 3)}]
 
     def validar_obras(self, obras):
-        """Las obras vienen del front (las propuso el optimizador): solo semáforos y pistas sobre tramos que existen."""
+        """Revisa las obras que vienen del front: semáforos, pistas y cierres sobre tramos que existen.
+
+        Args:
+            obras: valor de `caracteristicas.obras` en el pedido.
+
+        Returns:
+            Las mismas obras. Lanza ValueError si alguna no está permitida o está fuera de rango.
+        """
         for obra in obras:
-            if obra.get("tipo") not in ("editar_semaforo", "editar_tramo"):
+            if obra.get("tipo") not in ("editar_semaforo", "editar_tramo", "cerrar_tramo"):
                 raise ValueError(f"Obra no permitida: {obra.get('tipo')}")
             if any(t not in self.red.por_id for t in obra.get("tramos", [])):
                 raise ValueError("Una obra apunta a un tramo que no existe")
+            if obra["tipo"] == "cerrar_tramo" and not obra.get("tramos"):
+                raise ValueError("Un cierre necesita la lista de tramos")
             if not -50 <= obra.get("capacidad_pct", 0) <= 50 or obra.get("pistas", 0) not in (0, 1):
                 raise ValueError("Obra fuera de rango")
         return obras
 
     def validar_dibujadas(self, dibujadas):
-        """Obras marcadas en el mapa: semáforos por su punto y calles nuevas por su trazado.
+        """Revisa las obras marcadas en el mapa: semáforos por su punto, calles nuevas y cierres por su trazado.
 
         Args:
             dibujadas: valor de `obras_dibujadas` en el pedido, o None.
 
         Returns:
-            `{"semaforos": [{"id", "lon", "lat"}], "calles": [{"id", "puntos"}]}`. Lanza ValueError si no tiene esa forma.
+            `{"semaforos": [{"id", "lon", "lat"}], "calles": [{"id", "puntos"}], "cierres": [{"id", "puntos"}]}`.
+            Lanza ValueError si no tiene esa forma.
         """
         dibujadas = dibujadas or {}
         if not isinstance(dibujadas, dict):
-            raise ValueError("obras_dibujadas debe traer listas de semáforos y de calles")
-        semaforos, calles = dibujadas.get("semaforos", []), dibujadas.get("calles", [])
-        if not isinstance(semaforos, list) or not isinstance(calles, list):
-            raise ValueError("obras_dibujadas debe traer listas de semáforos y de calles")
-        if len(semaforos) > MAX_SEMAFOROS_DIBUJADOS or len(calles) > MAX_CALLES_DIBUJADAS:
+            raise ValueError("obras_dibujadas debe traer listas de semáforos, calles y cierres")
+        semaforos, calles, cierres = (dibujadas.get(k, []) for k in ("semaforos", "calles", "cierres"))
+        if not all(isinstance(lista, list) for lista in (semaforos, calles, cierres)):
+            raise ValueError("obras_dibujadas debe traer listas de semáforos, calles y cierres")
+        if len(semaforos) > MAX_SEMAFOROS_DIBUJADOS or len(calles) > MAX_CALLES_DIBUJADAS or len(cierres) > MAX_CIERRES_DIBUJADOS:
             raise ValueError("Demasiadas obras marcadas en el mapa")
-        numero = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
         limpios = []
         for semaforo in semaforos:
-            if not isinstance(semaforo, dict) or not numero(semaforo.get("lon")) or not numero(semaforo.get("lat")):
+            if not isinstance(semaforo, dict) or not es_numero(semaforo.get("lon")) or not es_numero(semaforo.get("lat")):
                 raise ValueError("Un semáforo marcado necesita lon y lat")
             limpios.append({"id": str(semaforo.get("id", len(limpios))), "lon": semaforo["lon"], "lat": semaforo["lat"]})
         limpias = []
         for calle in calles:
-            puntos = calle.get("puntos") if isinstance(calle, dict) else None
-            if not isinstance(puntos, list) or not isinstance(calle.get("id"), str) or not 2 <= len(puntos) <= MAX_PUNTOS_CALLE:
-                raise ValueError("Una calle marcada necesita un id y su trazado")
-            if any(not isinstance(p, list) or len(p) != 2 or not numero(p[0]) or not numero(p[1]) for p in puntos):
-                raise ValueError("El trazado de una calle marcada son pares lon, lat")
-            if f"{calle['id']}-fwd" in self.red.por_id or any(c["id"] == calle["id"] for c in limpias):
+            limpia = validar_trazado(calle, "Una calle marcada")
+            if f"{limpia['id']}-fwd" in self.red.por_id or any(c["id"] == limpia["id"] for c in limpias):
                 raise ValueError("El id de una calle marcada ya está en uso")
-            limpias.append({"id": calle["id"], "puntos": puntos})
-        return {"semaforos": limpios, "calles": limpias}
+            limpias.append(limpia)
+        return {"semaforos": limpios, "calles": limpias, "cierres": [validar_trazado(c, "Un cierre marcado") for c in cierres]}
 
     def red_en(self, horizonte):
         """Red y simulación sin proyecto con la demanda crecida hasta el año de horizonte; se arman una vez por año.
@@ -484,11 +542,12 @@ class Modelo:
         marcados = validar_accesos(pedido.get("accesos_marcados"))
         red, hoy = self.red_con(dibujadas["calles"], horizonte)
         semaforos = [
-            {"tipo": "editar_semaforo", "id": s["id"], "punto": s, "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo marcado en el mapa"}
-            for s in dibujadas["semaforos"]
+            {"tipo": "editar_semaforo", "id": s["id"], "punto": s, "motivo": "Semáforo nuevo marcado en el mapa"} for s in dibujadas["semaforos"]
         ]
+        cierres = [{"tipo": "cerrar_tramo", "id": c["id"], "puntos": c["puntos"], "motivo": "Cierre marcado en el mapa"} for c in dibujadas["cierres"]]
+        obras = list(datos["obras"]) + cierres + semaforos
         spec, intervenciones, esc, area, resumen = self.simular(
-            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, horizonte, red, hoy, marcados
+            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], obras, horizonte, red, hoy, marcados
         )
         puertas = efecto_accesos(red, hoy, esc, spec["periodos"]) if marcados else None
         entrada = puertas["entrada"] if puertas else None
@@ -530,10 +589,11 @@ class Modelo:
         )
         movilidad = calcular_movilidad(contexto)
         if datos["obras"]:
-            supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o["motivo"] for o in datos["obras"]) + ".")
-        supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"])))
+            supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o.get("motivo", o["tipo"]) for o in datos["obras"]) + ".")
+        supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"]), len(esc.cerrados)))
         if entrada:
             supuestos.append(supuesto_accesos(puertas))
+        supuestos.extend(supuestos_criterios(self.catalogo["criterios"], resumen))
         bienestar = None
         if datos["promotor"] == "publico" and self.bienestar:
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -575,8 +635,12 @@ class Modelo:
             "overlay": esc.overlay(),
             "segundos": round(time.time() - inicio, 2),
         }
-        if semaforos or dibujadas["calles"]:
-            respuesta["obras_dibujadas"] = {"semaforos": esc.semaforos_nuevos, "calles": uso_calles(red, esc, dibujadas["calles"])}
+        if semaforos or dibujadas["calles"] or esc.cerrados:
+            respuesta["obras_dibujadas"] = {
+                "semaforos": esc.semaforos_nuevos,
+                "calles": uso_calles(red, esc, dibujadas["calles"]),
+                "cierres": uso_cierres(red, esc),
+            }
         if puertas:
             respuesta["accesos_marcados"] = puertas
         if pedido.get("situacion_base"):
@@ -750,20 +814,68 @@ def uso_calles(red, esc, calles):
     return usos
 
 
-def supuestos_dibujadas(semaforos, calles):
-    """Frases que explican cómo entran al cálculo las obras marcadas en el mapa."""
+def uso_cierres(red, esc):
+    """Tramos cerrados: los autos de hoy que pierden y los que sus desvíos no alcanzan a llevar.
+
+    Args:
+        red: la red sobre la que se simuló.
+        esc: el escenario con proyecto.
+
+    Returns:
+        Por tramo cerrado, `veh_h_desviados` (su demanda de hoy en su hora más cargada), `con_desvio`,
+        `veh_h_suprimidos_punta` (lo que no cabe en los desvíos en esa hora) y `veh_dia_suprimidos` (en el día).
+    """
+    usos = []
+    for i in sorted(esc.cerrados):
+        tramo = red.tramos[i]
+        suprimido = esc.suprimido.get(i, [0.0] * len(tramo.demanda_base))
+        pico = max(range(len(tramo.demanda_base)), key=lambda b: tramo.demanda_base[b])
+        hora = range(pico // 4 * 4, pico // 4 * 4 + 4)
+        usos.append(
+            {
+                "id": tramo.id,
+                "nombre": tramo.nombre or "calle sin nombre",
+                "veh_h_desviados": round(max(tramo.demanda_base)),
+                "con_desvio": bool(esc.desvio_de.get(i)),
+                "veh_h_suprimidos_punta": round(sum(suprimido[b] for b in hora) / 4),
+                "veh_dia_suprimidos": round(sum(suprimido) / 4),
+            }
+        )
+    return usos
+
+
+def supuestos_dibujadas(semaforos, calles, cierres):
+    """Frases que explican cómo entran al cálculo las obras marcadas en el mapa.
+
+    Args:
+        semaforos: cuántos semáforos nuevos se marcaron.
+        calles: cuántas calles nuevas se marcaron.
+        cierres: cuántos tramos quedaron cerrados.
+
+    Returns:
+        Una frase por tipo de obra presente.
+    """
     frases = []
     if semaforos:
         cuantos = "1 semáforo nuevo" if semaforos == 1 else f"{semaforos} semáforos nuevos"
-        mitad = f"{PCT_SEMAFORO_NUEVO / 2:g}".replace(".", ",")
         frases.append(
-            f"Incluye {cuantos} del mapa: cada uno les da un {PCT_SEMAFORO_NUEVO} % más de capacidad a las calles que llegan "
-            f"a la principal del cruce y a ella le quita un {mitad} %; a media cuadra, la calle pierde ese {mitad} %."
+            f"Incluye {cuantos} del mapa, cada uno con un plan de {CICLO_SEMAFORO_NUEVO_S} s y dos fases: la calle principal "
+            f"y las que cruzan se reparten {CICLO_SEMAFORO_NUEVO_S - PERDIDO_CICLO_S} s de verde según su demanda de hoy por "
+            "pista. La principal suma la demora del rojo y pierde capacidad; las que cruzan descargan con su verde."
         )
     if calles:
         cuantas = "1 calle nueva" if calles == 1 else f"{calles} calles nuevas"
         frases.append(
-            f"Incluye {cuantas} del mapa: local, de una pista por lado y 30 km/h, unida a la red por el cruce más cercano de cada extremo."
+            f"Incluye {cuantas} del mapa: local, de una pista por lado y 30 km/h, unida a la red por el cruce más cercano de "
+            "cada extremo, con la capacidad, el almacenamiento y el tránsito de hoy de una calle local."
+        )
+    if cierres:
+        cuantos = "1 tramo cerrado" if cierres == 1 else f"{cierres} tramos cerrados"
+        frases.append(
+            f"Incluye {cuantos}: su tránsito de hoy toma el camino más rápido entre sus extremos y cuenta como parte del "
+            f"proyecto. Los desvíos se cargan hasta {SATURACION_MAX_DESVIO * 100:g} % de su capacidad; el resto son viajes que "
+            "se suprimen o cambian de hora (ver `veh_dia_suprimidos`). En el costo social, todo el tránsito de hoy del tramo "
+            "cerrado, también el suprimido, cuenta con el tiempo promedio de sus caminos de desvío."
         )
     return frases
 
@@ -821,6 +933,37 @@ def supuesto_accesos(efecto):
     else:
         por = f"entran por {nombre(entrada)} y salen por {nombre(salida)}"
     return f"Los autos del proyecto {por}, donde se marcó en el terreno, por el sentido de la calle que deja el terreno a su derecha."
+
+
+def supuestos_criterios(criterios, resumen):
+    """Frases que explican cómo se aplican los criterios de saturación y costo, y cuándo el resultado pide cautela.
+
+    Args:
+        criterios: los criterios del país.
+        resumen: las métricas del proyecto.
+
+    Returns:
+        Las frases para `supuestos`.
+    """
+    tolerancia = criterios["tolerancia_sobre_tope"]
+    tope = round(criterios["saturacion_max"] * 100)
+    frases = [
+        f"Un tramo no cumple el {tope} % solo si el proyecto pone al menos el {CUOTA_PROYECTO_MIN * 100:g} % de su flujo y "
+        f"sube su saturación más de {tolerancia * 100:g} punto. Los tramos a menos de {BANDA_LIMITE * 100:g} puntos del "
+        f"{tope} % se informan en el límite y no deciden solos el resultado.",
+        "El costo social sale del tiempo de viaje de los autos de hoy, con su demora completa en cola.",
+    ]
+    if resumen["un_tramo_domina"]:
+        frases.append(
+            f"Un solo tramo lleva más del {CUOTA_TRAMO_DOMINANTE * 100:g} % del aumento del costo social en algún período: "
+            "el resultado depende de cómo está modelado ese tramo (ver `tramo_dominante`)."
+        )
+    if not resumen["costo_comparable_imp"]:
+        frases.append(
+            f"Con menos de {PROYECTO_CHICO_VEH_H} autos en la hora punta, el costo social del modelo no es comparable con el "
+            "IMP de un IMIV, que modela la red local y sus cruces."
+        )
+    return frases
 
 
 def nota_viajes(tipo, norma_tasas):
