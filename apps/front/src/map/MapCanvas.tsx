@@ -29,6 +29,8 @@ import {
   vehiclesVisible,
   type View,
   zoomOf,
+  routesInView,
+  setRouteViewInset,
 } from "./render";
 import { clipToSim, drawContext, drawContextLabels } from "./context";
 import { type ImivMarks, pickImiv } from "./imiv";
@@ -69,6 +71,8 @@ interface Props {
   onHoverPoint?: (lon: number, lat: number) => void;
   /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
   insetRight?: number;
+  /** Called when the set of bus routes crossing the visible map changes. */
+  onRoutesInView?: (routes: string[]) => void;
   /** Vista con la que abre el mapa; lo que falte sale del centro de la zona y del zoom inicial. */
   initialView?: { lon: number | null; lat: number | null; zoom: number | null } | null;
 }
@@ -106,6 +110,7 @@ const LIVE_REDRAW_MS = 12;
 // Margen dibujado fuera de pantalla en las capas estáticas, en px CSS: al mover el mapa ya hay
 // contenido listo en los bordes mientras llega el redibujo.
 const OVERSCAN = 256;
+setRouteViewInset(OVERSCAN);
 const dprOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
 function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility, imiv: ImivMarks | null): Selection {
@@ -175,6 +180,7 @@ export function MapCanvas({
   marks,
   imiv = null,
   version = 0,
+  onRoutesInView,
   focus = null,
   home = null,
   drawing = false,
@@ -192,13 +198,14 @@ export function MapCanvas({
     vehicles: null,
     labels: null,
   });
+  const routesKeyRef = useRef("");
   const viewRef = useRef<View>({ tx: 0, ty: 0, k: scaleFromZoom(INITIAL_ZOOM), w: 0, h: 0, mpu: data.mpu });
   const dirty = useRef(new Set<CanvasName>(CANVASES));
   const frame = useRef(0);
   const binRef = useRef(-1);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
-  const propsRef = useRef({ layers, selection, mode, marks, imiv, drawing });
-  propsRef.current = { layers, selection, mode, marks, imiv, drawing };
+  const propsRef = useRef({ layers, selection, mode, marks, imiv, drawing, onRoutesInView });
+  propsRef.current = { layers, selection, mode, marks, imiv, drawing, onRoutesInView };
   const hoverRef = useRef<readonly [number, number] | null>(null);
   const [zoomLevel, setZoomLevel] = useState(INITIAL_ZOOM);
 
@@ -330,6 +337,11 @@ export function MapCanvas({
           sel?.kind === "imiv" ? sel.id : null,
         );
         drawContextLabels(ctx.labels, sv, data);
+        const routesKey = routesInView.join("|");
+        if (routesKey !== routesKeyRef.current) {
+          routesKeyRef.current = routesKey;
+          propsRef.current.onRoutesInView?.(routesInView);
+        }
         if (streetMode === "demora") drawLostTimeLabels(ctx.labels, sv, data);
         const last = mapMarks?.terreno.at(-1);
         const hover = hoverRef.current;
@@ -719,7 +731,11 @@ export function MapCanvas({
             onPickPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
             return;
           }
-          onSelect(pick(data, view, x, y, layers, imiv));
+          const picked = pick(data, view, x, y, layers, imiv);
+          const current = propsRef.current.selection;
+          // A second click on whatever is selected clears it.
+          const same = Boolean(picked && current && picked.kind === current.kind && picked.id === current.id);
+          onSelect(same ? null : picked);
         }}
         onMouseMove={(event) => {
           const [x, y] = pointer(event);
@@ -774,7 +790,7 @@ export function MapCanvas({
           −
         </button>
         <button type="button" className="reset" onClick={resetView}>
-          Volver al inicio
+          Centrar el mapa
         </button>
       </div>
     </div>

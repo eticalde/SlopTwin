@@ -61,31 +61,37 @@ export function NumberField({
   );
 }
 
-function Terrain({ closed, areaM2, onStartDraw, onExample }: Pick<Props, "closed" | "areaM2" | "onStartDraw" | "onExample">) {
-  const example = (
-    <button type="button" className="example-link" onClick={onExample}>
-      O mira un ejemplo: mall en Av. La Palmilla
-    </button>
-  );
-  if (closed) {
-    return (
-      <div className="terrain">
+function Terrain({
+  closed,
+  areaM2,
+  onStartDraw,
+  onExample,
+  onFit,
+}: Pick<Props, "closed" | "areaM2" | "onStartDraw" | "onExample"> & { onFit?: () => void }) {
+  return (
+    <div className="terrain">
+      {closed ? (
         <div className="terrain-actions">
           <span>Terreno de {integer.format(areaM2)} m²</span>
           <button type="button" onClick={onStartDraw}>
             Dibujarlo de nuevo
           </button>
         </div>
-        {example}
+      ) : (
+        <button type="button" className="primary wide" onClick={onStartDraw}>
+          Dibujar el terreno
+        </button>
+      )}
+      <div className="terrain-alt">
+        <button type="button" className="example-link" onClick={onExample}>
+          Ver un ejemplo
+        </button>
+        {onFit && (
+          <button type="button" className="example-link" onClick={onFit}>
+            Buscar dónde cabe
+          </button>
+        )}
       </div>
-    );
-  }
-  return (
-    <div className="terrain">
-      <button type="button" className="primary wide" onClick={onStartDraw}>
-        Dibujar el terreno
-      </button>
-      {example}
     </div>
   );
 }
@@ -260,23 +266,41 @@ export function ProjectPanel(props: Props) {
     );
   }
   return (
-    <section className="scenarios panel" aria-labelledby="project-title">
-      <h2 id="project-title">Proyecto nuevo</h2>
-      <Terrain closed={closed} areaM2={props.areaM2} onStartDraw={props.onStartDraw} onExample={props.onExample} />
-      <ProjectFields {...props} catalog={catalog} />
-      <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
-        {loading ? "Simulando…" : "Simular"}
-      </button>
-      {byArea && (
-        <button type="button" className="fit-open wide" onClick={props.onFit}>
-          Ver dónde cabe en la comuna
+    <ol className="steps scenarios" aria-label="Proyecto nuevo">
+      <li className={closed ? "step panel done" : "step panel current"}>
+        <h2>
+          <span className="step-n" aria-hidden="true">{closed ? "✓" : "1"}</span>
+          Terreno
+        </h2>
+        <Terrain
+          closed={closed}
+          areaM2={props.areaM2}
+          onStartDraw={props.onStartDraw}
+          onExample={props.onExample}
+          onFit={byArea ? props.onFit : undefined}
+        />
+      </li>
+      <li className="step panel">
+        <h2>
+          <span className="step-n" aria-hidden="true">2</span>
+          Proyecto
+        </h2>
+        <ProjectFields {...props} catalog={catalog} />
+      </li>
+      <li className={closed ? "step panel current" : "step panel"}>
+        <h2>
+          <span className="step-n" aria-hidden="true">3</span>
+          Resultado
+        </h2>
+        <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
+          {loading ? "Simulando…" : closed ? "Simular" : "Simular (falta el terreno)"}
         </button>
-      )}
-      {error && (
-        <p className="scenario-error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
+        {error && (
+          <p className="scenario-error" role="alert">
+            {error}
+          </p>
+        )}
+      </li>
+    </ol>
   );
 }

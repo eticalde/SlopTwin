@@ -692,6 +692,26 @@ const ROUTE_LABEL_GAP_PX = 220;
 const ROUTE_LABEL_CLEAR_PX = 30;
 
 /** Recorridos coloreados por familia; con uno elegido, el resto se apaga y solo él lleva números. */
+/** Routes drawn in the last frame, for the legend. */
+export let routesInView: string[] = [];
+// The static canvas is drawn larger than the screen; this many pixels on each side are off screen.
+let routeViewInset = 0;
+
+export function setRouteViewInset(px: number) {
+  routeViewInset = px;
+}
+
+/** True when some vertex of the line falls inside the visible map (bbox alone is too coarse for long routes). */
+function crossesView(view: View, line: Line): boolean {
+  const { u, v } = line;
+  for (let i = 0; i < u.length; i++) {
+    const x = view.tx + view.k * u[i];
+    const y = view.ty + view.k * v[i];
+    if (x >= routeViewInset && y >= routeViewInset && x <= view.w - routeViewInset && y <= view.h - routeViewInset) return true;
+  }
+  return false;
+}
+
 function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedRoute: string | null) {
   const z = zoomOf(view);
   const index = routeIndex(data.buses);
@@ -701,8 +721,11 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData, s
   const ordered = selectedRoute
     ? [...data.buses.filter((b) => b.route !== selectedRoute), ...data.buses.filter((b) => b.route === selectedRoute)]
     : data.buses;
+  const seen = new Set<string>();
   for (const bus of ordered) {
     if (!visible(view, bus.line.bbox)) continue;
+    if (!crossesView(view, bus.line)) continue;
+    seen.add(bus.route);
     const chosen = bus.route === selectedRoute;
     ctx.globalAlpha = selectedRoute ? (chosen ? 1 : 0.14) : 0.75;
     ctx.strokeStyle = index.byRoute.get(bus.route)?.color ?? bus.color;
@@ -752,6 +775,7 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData, s
       count++;
     }
   }
+  routesInView = [...seen].sort();
 }
 
 function drawRouteBadge(ctx: CanvasRenderingContext2D, route: string, color: string, x: number, y: number) {
@@ -972,6 +996,7 @@ export function drawLabels(
   drawnCounts.sources = 0;
 
   if (layers.routes) drawRoutes(ctx, view, data, selectedRoute);
+  else routesInView = [];
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);

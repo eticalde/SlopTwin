@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MetroLine } from "../data";
 import type { LayerVisibility } from "../map/render";
 import { Icon } from "./icons";
@@ -6,14 +6,25 @@ import { Icon } from "./icons";
 interface Props {
   layers: LayerVisibility;
   onChange: (layers: LayerVisibility) => void;
+  onReset: () => void;
   hasMeasured?: boolean;
   metroLines?: MetroLine[];
   hasSignals?: boolean;
   hasImiv?: boolean;
 }
 
+type GroupId = "transito" | "publico" | "contexto" | "datos";
+
+const GROUPS: { id: GroupId; label: string }[] = [
+  { id: "transito", label: "Tránsito" },
+  { id: "publico", label: "Transporte público" },
+  { id: "contexto", label: "Ciudad" },
+  { id: "datos", label: "Datos de respaldo" },
+];
+
 interface Row {
   key: keyof LayerVisibility;
+  group: GroupId;
   label: string;
   icon: React.ReactNode;
   hint?: string;
@@ -26,30 +37,35 @@ interface Row {
 const ROWS: Row[] = [
   {
     key: "speed",
+    group: "transito",
     label: "Velocidad",
     icon: <Icon name="speed" />,
     hint: "Color de cada calle según su velocidad respecto del flujo libre",
   },
   {
     key: "vehicles",
+    group: "transito",
     label: "Autos",
     icon: <Icon name="car" />,
-    hint: "Se ven al acercarse (zoom 15 o más)",
+    hint: "Autos en movimiento; aparecen al acercar el mapa",
   },
   {
     key: "buses",
+    group: "transito",
     label: "Buses",
     icon: <Icon name="bus" />,
-    hint: "Buses en movimiento; se ven al acercarse (zoom 15 o más)",
+    hint: "Buses en movimiento; aparecen al acercar el mapa",
   },
   {
     key: "routes",
+    group: "publico",
     label: "Recorridos",
     icon: <Icon name="route" />,
-    hint: "Trazado de los recorridos de buses",
+    hint: "Trazado de los recorridos que pasan por la zona visible",
   },
   {
     key: "metro",
+    group: "publico",
     label: "Metro",
     icon: <Icon name="metro" />,
     hint: "Líneas de Metro con su número y color",
@@ -57,6 +73,7 @@ const ROWS: Row[] = [
   },
   {
     key: "signals",
+    group: "contexto",
     label: "Semáforos",
     icon: <Icon name="signal" />,
     hint: "Cruces con semáforo, según OpenStreetMap",
@@ -64,23 +81,27 @@ const ROWS: Row[] = [
   },
   {
     key: "stops",
+    group: "publico",
     label: "Paraderos",
     icon: <Icon name="stop" />,
     hint: "Paraderos y estaciones; los de bus se ven desde zoom 16",
   },
   {
     key: "sources",
+    group: "contexto",
     label: "Accesos",
     icon: <Icon name="parking" />,
     hint: "Estacionamientos, comercio, colegios e industrias por donde entran y salen autos; se ven desde zoom 15,5",
   },
   {
     key: "buildings",
+    group: "contexto",
     label: "Edificios",
     icon: <Icon name="building" />,
   },
   {
     key: "measured",
+    group: "datos",
     label: "Conteos",
     icon: <Icon name="count" />,
     hint: "Cruces con conteo de un estudio de impacto vial aprobado",
@@ -88,6 +109,7 @@ const ROWS: Row[] = [
   },
   {
     key: "imiv",
+    group: "datos",
     label: "IMIV",
     icon: <Icon name="imiv" />,
     hint: "Informes de mitigación del MTT: índigo aprobado, rojo rechazado, gris desistido y blanco sin resolución leída",
@@ -95,7 +117,15 @@ const ROWS: Row[] = [
   },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false, hasImiv = false }: Props) {
+export function LayersPanel({
+  layers,
+  onChange,
+  onReset,
+  hasMeasured = false,
+  metroLines = [],
+  hasSignals = false,
+  hasImiv = false,
+}: Props) {
   const rows = ROWS.filter(
     (row) =>
       (hasMeasured || !row.measuredOnly) &&
@@ -103,50 +133,117 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
       (hasSignals || !row.signalsOnly) &&
       (hasImiv || !row.imivOnly),
   );
-  const barRef = useRef<HTMLUListElement>(null);
-  // La barra pasa a dos filas cuando el mapa se angosta; el detalle de la derecha se ubica bajo ella.
-  useLayoutEffect(() => {
-    const bar = barRef.current;
-    const app = bar?.closest<HTMLElement>(".app");
-    if (!bar || !app) return;
-    const observer = new ResizeObserver(() => app.style.setProperty("--layer-bar-h", `${bar.offsetHeight}px`));
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, []);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent
+          ? e.key === "Escape"
+          : !ref.current?.contains(e.target as Node)
+      )
+        setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const active = rows.filter((row) => layers[row.key]).length;
   return (
-    <nav className="layer-bar" aria-label="Capas del mapa">
-      <ul className="panel" ref={barRef}>
-        {rows.map((row) => (
-          <li key={row.key}>
-            <button
-              type="button"
-              className="layer-toggle"
-              aria-pressed={layers[row.key]}
-              title={row.hint}
-              aria-label={row.label}
-              onClick={() => onChange({ ...layers, [row.key]: !layers[row.key] })}
-            >
-              {row.icon}
-              <span className="layer-label">{row.label}</span>
-            </button>
-          </li>
-        ))}
-        {hasMeasured && layers.measured && (
-          <li className="layer-filter">
-            <button
-              type="button"
-              className="layer-toggle"
-              aria-pressed={layers.onlyMeasured}
-              title="Oculta las calles con tránsito estimado"
-              aria-label="Solo calles medidas"
-              onClick={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })}
-            >
-              <Icon name="filter" />
-              <span className="layer-label">Solo medidas</span>
-            </button>
-          </li>
-        )}
-      </ul>
+    <nav ref={ref} className="layer-bar" aria-label="Capas del mapa">
+      <button
+        type="button"
+        className="layers-open panel"
+        aria-expanded={open}
+        aria-controls="layers-menu"
+        onClick={() => setOpen(!open)}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 3 8l9 5 9-5-9-5Z" />
+          <path d="m3 13 9 5 9-5" />
+        </svg>
+        Capas
+        <span className="layers-active" aria-hidden="true">
+          {rows
+            .filter((row) => layers[row.key])
+            .map((row) => (
+              <span key={row.key} title={row.label}>
+                {row.icon}
+              </span>
+            ))}
+        </span>
+        <span className="layers-more">
+          {active} de {rows.length}
+        </span>
+      </button>
+      {open && (
+        <div id="layers-menu" className="layers-menu panel">
+          {GROUPS.map((group) => {
+            const items = rows.filter((row) => row.group === group.id);
+            if (!items.length) return null;
+            return (
+              <fieldset key={group.id}>
+                <legend>{group.label}</legend>
+                {items.map((row) => (
+                  <div key={row.key}>
+                    <label className="layer-row">
+                      <input
+                        type="checkbox"
+                        checked={layers[row.key]}
+                        onChange={() =>
+                          onChange({ ...layers, [row.key]: !layers[row.key] })
+                        }
+                      />
+                      {row.icon}
+                      <span className="layer-text">
+                        <span className="layer-label">{row.label}</span>
+                        {row.hint && <small>{row.hint}</small>}
+                      </span>
+                    </label>
+                    {row.key === "measured" && layers.measured && (
+                      <label className="layer-row layer-sub">
+                        <input
+                          type="checkbox"
+                          checked={layers.onlyMeasured}
+                          onChange={() =>
+                            onChange({
+                              ...layers,
+                              onlyMeasured: !layers.onlyMeasured,
+                            })
+                          }
+                        />
+                        <span className="layer-text">
+                          <span className="layer-label">
+                            Ocultar calles sin conteo
+                          </span>
+                          <small>
+                            Deja solo las calles cuyo tránsito viene de un
+                            conteo real; el resto es estimado
+                          </small>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+            );
+          })}
+          <button type="button" className="layers-reset" onClick={onReset}>
+            Volver a las capas iniciales
+          </button>
+        </div>
+      )}
     </nav>
   );
 }
