@@ -221,12 +221,8 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
         <p className="inspector-note">
           Lo más lento entre las {formatClock(worst * binS)} y las {formatClock((worst + 1) * binS)}: {segment.speed[worst].toFixed(0)} km/h
         </p>
-        {data.measured.length > 0 && (
-          <p className="inspector-note">
-            {segment.measured
-              ? "Tránsito contado en un IMIV aprobado"
-              : `Tránsito estimado: sin conteo oficial${data.quality ? ` (error típico ±${data.quality.typical_error_pct} %)` : ""}`}
-          </p>
+        {segment.measured && (
+          <p className="inspector-note">Tránsito contado en un IMIV aprobado</p>
         )}
       </aside>
     );
