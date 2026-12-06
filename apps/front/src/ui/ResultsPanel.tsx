@@ -15,8 +15,8 @@ export const integer = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0
 
 type Periodos = Record<string, [number, number]>;
 
-function goTo(h0: number) {
-  clock.setTime((h0 + 0.5) * 3600);
+function goTo(h0: number, reason: string) {
+  clock.jump((h0 + 0.5) * 3600, reason);
 }
 
 export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: Periodos; criterios: Criteria; metricas: Metrics }) {
@@ -29,7 +29,7 @@ export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: P
           <th scope="col">Indicador</th>
           {periods.map(([name, [h0]]) => (
             <th key={name} scope="col">
-              <button type="button" onClick={() => goTo(h0)} title={`Ir a las ${formatClock((h0 + 0.5) * 3600)}`}>
+              <button type="button" onClick={() => goTo(h0, (PERIOD_LABEL[name] ?? name).toLowerCase())} title={`Ir a las ${formatClock((h0 + 0.5) * 3600)}`}>
                 {PERIOD_LABEL[name] ?? name}
               </button>
             </th>
