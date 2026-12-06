@@ -30,7 +30,7 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   works?: ReactNode;
   /** Situación base del IMIV: una fila más del proyecto, una vez marcado el terreno. */
   base?: ReactNode;
-  /** Se llama al abrir los datos del proyecto antes de tener terreno, para dar espacio a la hoja. */
+  /** Se llama al abrir los datos del proyecto antes de tener terreno, para que la hoja se abra entera. */
   onOpenFields?: () => void;
 }
 

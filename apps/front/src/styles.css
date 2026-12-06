@@ -4188,8 +4188,13 @@ button {
 /* Asomada, la hoja mide lo que su contenido hasta un tope; el fundido cae sobre el margen inferior y solo tapa texto si hay más abajo. */
 .sheet[data-detent="peek"] .sheet-body {
   flex: none;
-  max-height: 300px;
+  max-height: 440px;
   mask-image: linear-gradient(#000 calc(100% - var(--s-5)), transparent);
+}
+
+/* La evaluación asomada muestra solo su resumen: el proyecto y el veredicto */
+.sheet[data-detent="peek"] .evaluation > :not(.evaluation-summary) {
+  display: none;
 }
 
 .sheet[data-detent="peek"] .sheet-footer {
@@ -5197,6 +5202,12 @@ button {
   .sheet[data-detent="peek"] .sheet-body {
     flex: 1 1 auto;
     max-height: none;
+  }
+
+  .sheet[data-detent="peek"] .evaluation-sub,
+  .sheet[data-detent="peek"] .evaluation-actions,
+  .sheet[data-detent="peek"] .verdict-hero > p:not(.verdict-rules) {
+    display: none;
   }
 
   .sheet-body {
