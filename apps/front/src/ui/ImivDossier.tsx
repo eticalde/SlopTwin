@@ -91,62 +91,58 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
   const origen = detail?.origen ?? study.origen;
   const mark = (...keys: string[]) => isAssisted(origen, ...keys) && <AssistedMark label="asistida" />;
   return (
-    <dl className="dossier-figures">
+    <dl className="figures">
       {superficie !== null && (
-        <div className="dossier-figure">
+        <div className="figure">
           <dt>
-            <span className="dossier-figure-label">Superficie</span> {mark("superficie_m2")}
+            <span className="figure-label">Superficie</span> {mark("superficie_m2")}
           </dt>
           <dd>
             {integer.format(superficie)} <small>m²</small>
           </dd>
-          <p className="dossier-figure-caption">
-            {others.length > 0 && (
-              <>
-                {others.map((v, i) => (
-                  <span key={v.id}>
-                    {i > 0 && " · "}
-                    {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
-                    {isAssisted(v.origen, "superficie_m2") && <AssistedMark label="asistida" />}
-                  </span>
-                ))}
-              </>
-            )}
-          </p>
+          <dd className="figure-caption">
+            {others.map((v, i) => (
+              <span key={v.id}>
+                {i > 0 && " · "}
+                {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
+                {isAssisted(v.origen, "superficie_m2") && <AssistedMark label="asistida" />}
+              </span>
+            ))}
+          </dd>
         </div>
       )}
       {detail?.impacto_max_pct != null && (
-        <div className="dossier-figure">
+        <div className="figure">
           <dt>
-            <span className="dossier-figure-label">Peor impacto</span> {mark("impacto_max_pct")}
+            <span className="figure-label">Peor impacto</span> {mark("impacto_max_pct")}
           </dt>
           <dd>
             {signed.format(detail.impacto_max_pct)} <small>%</small>
           </dd>
-          <p className="dossier-figure-caption">
-            {detail.impacto_max_periodo && `${impactPeriodLabel(detail.impacto_max_periodo)}`}
+          <dd className="figure-caption">
+            {detail.impacto_max_periodo && impactPeriodLabel(detail.impacto_max_periodo)}
             {detail.impacto_max_corte && `, corte ${detail.impacto_max_corte}`}
-          </p>
+          </dd>
         </div>
       )}
       {pt !== null ? (
-        <div className="dossier-figure">
+        <div className="figure">
           <dt>
-            <span className="dossier-figure-label">Autos en punta</span> {mark("veh_h_pt", "veh_h_pm")}
+            <span className="figure-label">Autos en punta</span> {mark("veh_h_pt", "veh_h_pm")}
           </dt>
           <dd>
             {integer.format(pt)} <small>veh/h</small>
           </dd>
-          <p className="dossier-figure-caption">Punta tarde</p>
+          <dd className="figure-caption">Punta tarde</dd>
         </div>
       ) : (
         arcos !== null && (
-          <div className="dossier-figure">
+          <div className="figure">
             <dt>
-              <span className="dossier-figure-label">Arcos 85 %</span> {mark("arcos_no_cumplen", "saturacion")}
+              <span className="figure-label">Arcos 85 %</span> {mark("arcos_no_cumplen", "saturacion")}
             </dt>
             <dd>{integer.format(arcos)}</dd>
-            <p className="dossier-figure-caption">Sobre el 85 %</p>
+            <dd className="figure-caption">Sobre el 85 %</dd>
           </div>
         )
       )}
@@ -201,10 +197,10 @@ function Forecast({ detail }: { detail: ImivDetail }) {
           <h3 className="imiv-subhead">
             Arcos que no cumplen el 85 % {isAssisted(detail.origen, "saturacion") && <AssistedMark />}
           </h3>
-          <ul className="imiv-list">
+          <ul className="panel-list">
             {detail.saturacion.map((a) => (
               <li key={a.arco}>
-                <span className="mono">{a.arco}</span> {a.interseccion}
+                <span className="num">{a.arco}</span> {a.interseccion}
               </li>
             ))}
           </ul>
@@ -216,14 +212,14 @@ function Forecast({ detail }: { detail: ImivDetail }) {
 
 function Counts({ detail }: { detail: ImivDetail }) {
   return (
-    <ul className="imiv-list">
+    <ul className="panel-list">
       {detail.cruces.map((c) => (
         <li key={c.cruce} className="imiv-count">
           <span>
             {c.cruce}
             {c.lon === null && <small> Sin ubicar en el mapa</small>}
           </span>
-          <span className="mono">
+          <span className="num">
             {c.veh_h_punta === null ? "—" : `${integer.format(c.veh_h_punta)} veh/h`}
             {c.hora && <small> {c.hora}</small>}
           </span>
@@ -417,12 +413,12 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
         {isAssisted(study.origen, "resolucion") && <AssistedMark />}
       </div>
       <div className="dossier-meta">
-        <p className="dossier-meta-line">
+        <p className="panel-meta">
           {study.tipo} · {study.fecha.slice(0, 4)}
         </p>
-        {study.consultora && <p className="dossier-meta-line">{study.consultora}</p>}
-        {place && <p className="dossier-meta-line">{place}</p>}
-        {distanceM !== null && <p className="dossier-meta-line">A {formatDistance(distanceM)} de tu terreno</p>}
+        {study.consultora && <p className="panel-meta">{study.consultora}</p>}
+        {place && <p className="panel-meta">{place}</p>}
+        {distanceM !== null && <p className="panel-meta">A {formatDistance(distanceM)} de tu terreno</p>}
       </div>
       {others.length > 0 && (
         <p className="imiv-meta dossier-versions">
@@ -443,7 +439,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
       {!loading && !failed && !tabs.length && <p className="inspector-note">No se leyeron datos de este informe.</p>}
       {tabs.length > 0 && (
         <>
-          <div className="dossier-tabs" role="tablist" aria-label="Secciones del informe">
+          <div className="tabs" role="tablist" aria-label="Secciones del informe">
             {TABS.filter((t) => tabs.includes(t.id)).map((t) => (
               <button
                 key={t.id}
@@ -464,18 +460,18 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
         </>
       )}
       {detail && (
-        <section className="dossier-similar">
-          <h3 className="dossier-similar-head">
+        <section className="panel-section">
+          <h3 className="panel-subhead">
             Proyectos parecidos {detail.similares.some((s) => s.por_que) && <AssistedMark />}
           </h3>
-          <p className="dossier-hint">
+          <p className="scenario-hint">
             {detail.similares.length
               ? "Similares en base a sus características."
               : "Ni la ficha ni el nombre del informe dicen sus usos, así que no se puede comparar."}
           </p>
           {detail.similares.length > 0 && (
             <>
-              <ul className="dossier-similar-list">
+              <ul className="panel-list">
                 {similarVisible.map((s) => (
                   <li key={s.id}>
                     <button type="button" className="link imiv-similar" onClick={() => onOpenVersion(s.id)}>
@@ -488,7 +484,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
               {detail.similares.length > SIMILARES_VISIBLE && (
                 <button
                   type="button"
-                  className="dossier-more"
+                  className="secondary small"
                   aria-expanded={showAllSimilar}
                   onClick={() => setShowAllSimilar((v) => !v)}
                 >
@@ -500,8 +496,8 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
         </section>
       )}
       {hasDocuments && (
-        <footer className="dossier-documents">
-          <h3 className="dossier-documents-head">Documentos</h3>
+        <footer className="panel-section">
+          <h3 className="panel-subhead">Documentos</h3>
           {folder && (
             <p className="dossier-doc-link">
               <a className="link" href={folder} target="_blank" rel="noopener noreferrer">
@@ -510,7 +506,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
             </p>
           )}
           {detail && detail.fuentes.length > 0 && (
-            <details className="dossier-sources">
+            <details className="disclosure dossier-sources">
               <summary>Archivos fuente ({detail.fuentes.length})</summary>
               <ul>
                 {detail.fuentes.map((f) => (

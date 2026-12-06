@@ -15,7 +15,7 @@ import { looseGaps, NormasList, ruleVerdicts } from "./NormasList";
 import type { ImivVariant, NearbyCounts } from "./ImivSection";
 import { TransitoPage } from "./TransitoPage";
 import { type PageId, PAGE_TO_MAP_STEP, PAGE_TO_TITLE, ROOT_MAP_STEP, ROOT_TITLE } from "./pages";
-import { StatusTag, type Verdict, worstOf } from "./status";
+import { InfoTag, StatusTag, type Verdict, worstOf } from "./status";
 import { answerSentence, periodLabel, trafficFigures, worstCostPeriod } from "./verdict";
 import { type Blocker, type ReadinessPoint, readinessBlockers, readinessPoints } from "./readiness";
 import { ReadinessSummary, TallyCounts } from "./ReadinessSummary";
@@ -88,8 +88,8 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
           <span className="verdict-row-main">
             <span className="verdict-row-title">Tránsito · DS 30</span>
             <span className="verdict-row-data">
-              Demora <span className="mono">{signed.format(traffic.costPct)} %</span> (máx. {traffic.costLimitPct} %) ·{" "}
-              <span className="mono">{traffic.atLimit}</span> {traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite
+              Demora <span className="num">{signed.format(traffic.costPct)} %</span> (máx. {traffic.costLimitPct} %) ·{" "}
+              <span className="num">{traffic.atLimit}</span> {traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite
             </span>
           </span>
           <span className="verdict-row-chevron" aria-hidden="true">
@@ -99,7 +99,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         {barrio && (
           <button type="button" className="verdict-row" data-opens="barrio" onClick={() => onOpen("barrio")}>
             <span className="verdict-row-status">
-              {barrio.toReview ? <StatusTag verdict="revisar" /> : <span className="verdict-row-status-plain">Sin puntos a revisar</span>}
+              {barrio.toReview ? <StatusTag verdict="revisar" /> : <InfoTag label="Nada a revisar" />}
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Barrio</span>
@@ -123,7 +123,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         {requires ? (
           <button type="button" className="verdict-row" data-opens="tramite" onClick={() => onOpen("tramite")}>
             <span className="verdict-row-status">
-              <span className="verdict-row-status-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>
+              <InfoTag label={`IMIV ${m.categoria_imiv}`} />
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Trámite IMIV</span>
@@ -138,7 +138,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         ) : (
           <div className="verdict-row static">
             <span className="verdict-row-status">
-              <span className="verdict-row-status-plain">No requiere IMIV</span>
+              <InfoTag label="No requiere" />
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Trámite IMIV</span>
@@ -273,32 +273,32 @@ function AjustarPage(props: AjustarProps) {
   return (
     <>
       {props.previous && (
-        <section className="page-section">
-          <h3 className="page-subhead">Cambio con el último ajuste</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">Cambio con el último ajuste</h3>
           <Deltas result={result} previous={props.previous} />
         </section>
       )}
-      <section className="page-section">
-        <h3 className="page-subhead">Proyecto</h3>
+      <section className="panel-section">
+        <h3 className="panel-subhead">Proyecto</h3>
         <p className="scenario-hint">Cada cambio vuelve a simular. La entrada y la salida de autos, los semáforos y las calles nuevas se marcan en la barra de accesos y obras, sobre el mapa.</p>
         <div className="evaluation-fields">{props.fields}</div>
       </section>
       {props.imiv && requiresImiv(result) && (
-        <section className="page-section">
-          <h3 className="page-subhead">Proyectos aprobados en la simulación</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">Proyectos aprobados en la simulación</h3>
           {props.imiv("sum")}
         </section>
       )}
       {result.movilidad && (
-        <section className="page-section">
-          <h3 className="page-subhead">Ocupación de autos y buses</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">Ocupación de autos y buses</h3>
           <p className="scenario-hint">Pasa el tiempo perdido en el barrio a horas de personas. No tiene fuente oficial urbana.</p>
           <OcupacionFields ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} />
         </section>
       )}
       {!park && (
-        <section className="page-section">
-          <h3 className="page-subhead">Cuánto proyecto cabe</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">Cuánto proyecto cabe</h3>
           {props.sweep ? (
             <>
               <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
@@ -315,8 +315,8 @@ function AjustarPage(props: AjustarProps) {
         </section>
       )}
       {!park && (
-        <section className="page-section">
-          <h3 className="page-subhead">{result.metricas.cumple ? "Opciones con menos obras" : "Cómo hacer que cumpla"}</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">{result.metricas.cumple ? "Opciones con menos obras" : "Cómo hacer que cumpla"}</h3>
           {props.optimizer}
         </section>
       )}
@@ -330,34 +330,38 @@ function CalculoPage({ result, onNormas }: { result: ProjectResult; onNormas: ()
   const periods = Object.entries(result.periodos);
   return (
     <>
-      <dl className="summary-list">
-        <div>
-          <dt>Zona estudiada</dt>
-          <dd>{integer.format(result.metricas.tramos_area)} cuadras alrededor del proyecto</dd>
-        </div>
-        <div>
-          <dt>Períodos simulados</dt>
-          <dd>{periods.map(([name, [h0, h1]]) => `${PERIOD_LABEL[name] ?? name}, de ${h0} a ${h1} h`).join("; ")}</dd>
-        </div>
-        {result.base_viajes && (
+      <section className="panel-section">
+        <dl className="summary-list">
           <div>
-            <dt>Tasa de viajes</dt>
-            <dd>
-              {decimal.format(result.base_viajes.tasa_veh_h_100m2)} autos por hora cada 100 m² construidos, al{" "}
-              {integer.format(result.base_viajes.factor_auto * 100)} %
-            </dd>
+            <dt>Zona estudiada</dt>
+            <dd>{integer.format(result.metricas.tramos_area)} cuadras alrededor del proyecto</dd>
           </div>
-        )}
-      </dl>
-      <h3 className="page-subhead">Supuestos</h3>
-      <ul className="assumptions">
-        {result.supuestos.map((s) => (
-          <li key={s}>{plainWords(s)}</li>
-        ))}
-      </ul>
+          <div>
+            <dt>Períodos simulados</dt>
+            <dd>{periods.map(([name, [h0, h1]]) => `${PERIOD_LABEL[name] ?? name}, de ${h0} a ${h1} h`).join("; ")}</dd>
+          </div>
+          {result.base_viajes && (
+            <div>
+              <dt>Tasa de viajes</dt>
+              <dd>
+                {decimal.format(result.base_viajes.tasa_veh_h_100m2)} autos por hora cada 100 m² construidos, al{" "}
+                {integer.format(result.base_viajes.factor_auto * 100)} %
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      <section className="panel-section">
+        <h3 className="panel-subhead">Supuestos</h3>
+        <ul className="assumptions">
+          {result.supuestos.map((s) => (
+            <li key={s}>{plainWords(s)}</li>
+          ))}
+        </ul>
+      </section>
       {gaps.length > 0 && (
-        <>
-          <h3 className="page-subhead">Lo que el modelo no simula</h3>
+        <section className="panel-section">
+          <h3 className="panel-subhead">Lo que el modelo no simula</h3>
           <ul className="assumptions">
             {gaps.map((k) => (
               <li key={k.id}>{k.nombre}</li>
@@ -366,7 +370,7 @@ function CalculoPage({ result, onNormas }: { result: ProjectResult; onNormas: ()
           <button type="button" className="link" onClick={onNormas}>
             Ver cómo quedan en Normas y permisos ›
           </button>
-        </>
+        </section>
       )}
       <p className="page-note">El mapa muestra las estaciones de conteo con que se calibró el tránsito de hoy.</p>
     </>

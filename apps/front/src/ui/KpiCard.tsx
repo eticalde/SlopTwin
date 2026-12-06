@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { StatusTag, type Verdict } from "./status";
 
-/** Estado de una tarjeta: cumple o no un límite, pasa una referencia del modelo, o es un dato sin umbral. */
+/** Estado de un indicador: cumple o no un límite, pasa una referencia del modelo, o es un dato sin umbral. */
 export type Status = "ok" | "fail" | "review" | "info";
 
-const STATUS_LABEL: Record<Status, string> = { ok: "Cumple", fail: "No cumple", review: "Revisar", info: "" };
-const STATUS_MARK: Record<Status, string> = { ok: "✓", fail: "✕", review: "!", info: "i" };
+const STATUS_TO_VERDICT: Record<Exclude<Status, "info">, Verdict> = { ok: "cumple", fail: "falla", review: "revisar" };
 
 /** Barra del valor contra su límite; el límite queda marcado con una raya. */
 export function Gauge({ value, max, limit }: { value: number; max: number; limit?: number }) {
@@ -29,19 +29,27 @@ interface CardProps {
   detail?: ReactNode;
 }
 
+/**
+ * Indicador con su cifra: título, estado como sello, valor con unidad, barra y nota.
+ *
+ * Args:
+ *   title: nombre del indicador.
+ *   status: estado; «info» no lleva sello.
+ *   value: la cifra.
+ *   unit: su unidad.
+ *   gauge: barra del valor contra su límite.
+ *   children: nota bajo la cifra.
+ *   detail: lo que va bajo la nota.
+ *
+ * Returns:
+ *   El indicador.
+ */
 export function KpiCard({ title, status, value, unit, gauge, children, detail }: CardProps) {
   return (
     <article className={`kpi kpi-${status}`}>
       <header>
         <h3>{title}</h3>
-        {status !== "info" && (
-          <span className="kpi-status">
-            <span className="kpi-mark" aria-hidden="true">
-              {STATUS_MARK[status]}
-            </span>
-            {STATUS_LABEL[status]}
-          </span>
-        )}
+        {status !== "info" && <StatusTag verdict={STATUS_TO_VERDICT[status]} />}
       </header>
       <p className="kpi-value">
         {value}

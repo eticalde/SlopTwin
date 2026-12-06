@@ -35,7 +35,7 @@ function RuleRow({ rule, open, gap, onTraffic }: { rule: Rule; open: boolean; ga
   const verdict = RULE_TO_VERDICT[rule.estado];
   return (
     <li>
-      <details className={`rule-row status-${verdict}`} open={open}>
+      <details className="disclosure rule-row" open={open}>
         <summary>
           <span className="rule-row-name">{rule.nombre}</span>
           <StatusTag verdict={verdict} />
@@ -63,7 +63,7 @@ function RuleRow({ rule, open, gap, onTraffic }: { rule: Rule; open: boolean; ga
 function GapRow({ kpi }: { kpi: Kpi }) {
   return (
     <li>
-      <details className="rule-row status-sin_evaluar">
+      <details className="disclosure rule-row">
         <summary>
           <span className="rule-row-name">{kpi.nombre}</span>
           <span className="rule-row-why">no la simula Inercia</span>
@@ -81,7 +81,7 @@ function PermitRow({ permiso }: { permiso: Permiso }) {
   const note = PERMISO_TO_SOURCE_NOTE[permiso.estado];
   return (
     <li>
-      <details className="rule-row">
+      <details className="disclosure rule-row">
         <summary>
           <span className="rule-row-name">{permiso.resultado ?? permiso.nombre}</span>
           <span className="rule-row-why">{ORGANISMO_TO_NAME[permiso.organismo] ?? permiso.organismo}</span>
@@ -156,7 +156,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
       )}
       {attention.length > 0 && <ul className="rule-rows">{attention.map((r) => row(r, true))}</ul>}
       {unknown.length + loose.length > 0 && (
-        <details className="rule-group" open>
+        <details className="disclosure rule-group" open>
           <summary>
             <StatusTag verdict="sin_evaluar" label={`Sin evaluar (${unknown.length + loose.length})`} />
           </summary>
@@ -169,7 +169,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
         </details>
       )}
       {passing.length > 0 && (
-        <details className="rule-group">
+        <details className="disclosure rule-group">
           <summary>
             <StatusTag verdict="cumple" label={`Cumplen (${passing.length})`} />
           </summary>
@@ -177,7 +177,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
         </details>
       )}
       {permisos.length > 0 && (
-        <details className="rule-group">
+        <details className="disclosure rule-group">
           <summary>
             <span className="rule-group-plain">Permisos después del IMIV ({permisos.length})</span>
           </summary>

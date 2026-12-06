@@ -230,7 +230,7 @@ export function ProjectFields(props: FieldsProps) {
     return (
       <>
         <div className="field-inline">{identity}</div>
-        <details className="field-details">
+        <details className="disclosure field-details">
           <summary>{summary}</summary>
           {numbers}
         </details>
@@ -249,7 +249,7 @@ export function ProjectFields(props: FieldsProps) {
 /** Normas del proyecto antes de simular, plegadas en una fila con su conteo. */
 function RulesPreview({ rules }: { rules: Rule[] }) {
   return (
-    <details className="rules-preview">
+    <details className="disclosure rules-preview">
       <summary>
         Normas <VerdictCounts list={ruleVerdicts(rules)} />
       </summary>

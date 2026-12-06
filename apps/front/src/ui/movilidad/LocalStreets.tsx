@@ -15,7 +15,7 @@ export function LocalStreets({ desvio }: { desvio: DesvioLocal }) {
           <li key={c.tramo}>
             <div className="movilidad-row">
               <strong>{c.nombre}</strong>
-              <span className="mono">
+              <span className="num">
                 {integer.format(c.autos_dia_hoy)} + {integer.format(c.autos_dia_agregados)}
               </span>
             </div>

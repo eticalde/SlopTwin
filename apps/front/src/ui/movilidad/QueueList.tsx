@@ -34,7 +34,7 @@ export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
               <strong>{c.nombre}</strong>
               <button
                 type="button"
-                className="link mono"
+                className="link num"
                 onClick={() => {
                   goToBin(c.bin_max, binS, `cola en ${c.nombre}`);
                   onFocus(c.id);
@@ -62,7 +62,7 @@ export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
                   <polyline points={sparkline(c.serie_m, c.cola_max_m)} />
                 </svg>
               </button>
-              <span className="mono small">
+              <span className="num small">
                 {integer.format(c.cola_max_m)} m, cuadra de {integer.format(c.cuadra_m)} m
                 <br />
                 {binClock(c.desde_bin, binS)} a {binClock(c.hasta_bin + 1, binS)}

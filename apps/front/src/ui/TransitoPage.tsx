@@ -3,6 +3,7 @@ import type { ProjectResult } from "../project";
 import { clock } from "../sim/clock";
 import { Gauge } from "./KpiCard";
 import { integer, PERIOD_LABEL, signed } from "./ResultsPanel";
+import { StatusTag } from "./status";
 import { NEAR_LIMIT_SHARE, nearLimit, periodLabel, worstCostPeriod } from "./verdict";
 
 const SECONDS_PER_HOUR = 3600;
@@ -66,8 +67,7 @@ export function TransitoPage({ result, onTramite }: Props) {
 
   return (
     <div className="transito-page">
-      <p className="caption">Período mostrado</p>
-      <div className="period-chips" role="group" aria-label="Período que muestran las tarjetas y el mapa">
+      <div className="tabs" role="group" aria-label="Período que muestran las cifras y el mapa">
         {names.map((n) => (
           <button key={n} type="button" aria-pressed={n === shown} onClick={() => choose(n)}>
             {PERIOD_LABEL[n] ?? n}
@@ -79,7 +79,7 @@ export function TransitoPage({ result, onTramite }: Props) {
         <div className="crit-row">
           <div className="crit-head">
             <h3>Demora total en la zona</h3>
-            <span className={`crit-status ${costFails ? "fail" : "ok"}`}>{costFails ? "No cumple" : "Cumple"}</span>
+            <StatusTag verdict={costFails ? "falla" : "cumple"} />
           </div>
           <p className="crit-value">
             {signed.format(p.costo_social_delta_pct)} <small>%</small>
@@ -95,7 +95,7 @@ export function TransitoPage({ result, onTramite }: Props) {
         <div className="crit-row">
           <div className="crit-head">
             <h3>Cuadras al límite</h3>
-            <span className={`crit-status ${satFails ? "fail" : "ok"}`}>{satFails ? "No cumple" : "Cumple"}</span>
+            <StatusTag verdict={satFails ? "falla" : "cumple"} />
           </div>
           <p className="crit-value">
             {p.arcos_sobre_85.length} <small>{p.arcos_sobre_85.length === 1 ? "cuadra" : "cuadras"}</small>
@@ -112,7 +112,7 @@ export function TransitoPage({ result, onTramite }: Props) {
           {satNear && nearLimitLine}
         </div>
       </section>
-      <details className="period-compare">
+      <details className="disclosure period-compare">
         <summary>Comparar períodos</summary>
         <table className="period-compare-table">
           <thead>
@@ -157,7 +157,7 @@ export function TransitoPage({ result, onTramite }: Props) {
         <p className="imiv-line">Menos de 20 autos/h: no requiere IMIV.</p>
       )}
       <p className="page-footer">
-        Zona: {integer.format(m.tramos_area)} cuadras alrededor del proyecto · Fuente: <span className="source">DS 30/2017 MTT, art. 3.6.11</span>
+        Zona: {integer.format(m.tramos_area)} cuadras alrededor del proyecto · Fuente: DS 30/2017 MTT, art. 3.6.11
       </p>
     </div>
   );
