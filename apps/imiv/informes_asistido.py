@@ -1150,7 +1150,7 @@ def informes_aprobados(zona: str) -> list[str]:
 @functools.cache
 def _calles_de_zona(zona: str) -> list:
     """Calles con nombre de la red del gemelo de la zona, en el formato de `ubicar.locate`."""
-    ruta = ubicar.NETWORKS.get(ubicar.ZONA_TO_AREA.get(zona, zona))
+    ruta = ubicar.NETWORKS.get(zona)
     if not ruta or not ruta.exists():
         return []
     segmentos = json.loads(ruta.read_text(encoding="utf-8"))["segments"]

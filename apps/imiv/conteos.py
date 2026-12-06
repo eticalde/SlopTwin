@@ -38,6 +38,9 @@ MONTHS = {
     "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
 }
 
+MINUTOS_CUARTO = 15
+CODIGOS_CUARTO = range(1, 5)
+
 TIME_RE = re.compile(r"(\d{1,2}):(\d{2})(?::\d{2})?")
 DATE_RE = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})")
 ISO_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
@@ -153,7 +156,7 @@ def parse_quarter(value):
     quarter = round((x - hour) * 10)
     if not 0 <= hour < 24 or not 1 <= quarter <= 4:
         return None
-    return hour * 60 + (quarter - 1) * 15
+    return hour * 60 + (quarter - 1) * MINUTOS_CUARTO
 
 
 def day_type(date, *hints):
@@ -354,6 +357,33 @@ def read_blocks(rows, sheet):
     return records
 
 
+def corregir_cuartos(records):
+    """Lee como cuartos de hora las horas de inicio escritas como código de cuarto.
+
+    Algunas planillas anotan 07:01, 07:02, 07:03 y 07:04 para el primer al cuarto cuarto de
+    las 07h. Se corrige solo una hoja y fecha cuyas horas sin duración caen todas en los minutos
+    01 a 04 y usan más de un código; cualquier otro minuto deja la hoja intacta.
+
+    Args:
+        records: registros con `archivo`, `hoja`, `fecha`, `minuto` y `minutos`; se modifican en el lugar.
+
+    Returns:
+        None.
+    """
+    hoja_to_registros = defaultdict(list)
+    for rec in records:
+        if not rec["minutos"]:
+            hoja_to_registros[(rec["archivo"], rec["hoja"], rec["fecha"])].append(rec)
+    for registros in hoja_to_registros.values():
+        codigos = {rec["minuto"] % 60 for rec in registros}
+        if len(codigos) < 2 or not codigos <= set(CODIGOS_CUARTO):
+            continue
+        for rec in registros:
+            hora, codigo = divmod(rec["minuto"], 60)
+            rec["minuto"] = hora * 60 + (codigo - 1) * MINUTOS_CUARTO
+            rec["minutos"] = MINUTOS_CUARTO
+
+
 def fill_lengths(records):
     """Duración del intervalo cuando la planilla no la dice: el paso entre conteos seguidos."""
     groups = defaultdict(set)
@@ -415,6 +445,7 @@ def main(zonas):
             read_ok[zona] += 1
 
     for zona, records in by_zone.items():
+        corregir_cuartos(records)
         fill_lengths(records)
         seen = set()
         rows = []

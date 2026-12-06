@@ -93,6 +93,7 @@ Criterios:
 - `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
 - Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
 - `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
+- Algunas planillas anotan el cuarto de hora como minuto: 07:01, 07:02, 07:03 y 07:04 son el primer al cuarto cuarto de las 07h. Si todas las horas sin duración de una hoja y fecha caen en los minutos 01 a 04 y usan más de un código, se leen como 07:00, 07:15, 07:30 y 07:45, con `minutos` 15.
 
 Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
 
@@ -278,7 +279,7 @@ python3 apps/imiv/ubicar.py              # después de conteos.py
 python3 apps/imiv/ubicar.py el-cortijo   # una sola zona
 ```
 
-El Cortijo no es un área del gemelo: sus cruces se buscan en las calles OSM y la red de Conchalí, que cubren su parte sur oriente. Los cruces fuera de esa cobertura quedan `sin_ubicar`.
+Cada zona busca sus cruces en las calles OSM de `data/raw/<zona>/osm_roads.json` y en la red de su propia área del gemelo. Si falta el archivo, la zona se omite y el script indica cómo bajarlo con `fetch_raw.sh`.
 
 - `data/imiv/cruces_<zona>.csv`: cada cruce con `lon` y `lat`, `metodo` y `confianza`. Normaliza los nombres de calle («Avda.», «Pdte.», iniciales como «A. Vespucio») y busca el nodo de OSM que comparten las dos calles. Si no comparten nodo, usa el par de vértices más cercano a menos de 40 m. Cuando hay varios candidatos, elige el más cercano al proyecto del catálogo y descarta los que están a más de 2,5 km. Los que no aparecen quedan con `metodo=sin_ubicar`, y casi todos están fuera del recuadro de la zona. Un nombre que sin «Calle», «Pasaje» o «Avenida» queda en una letra o un número («Calle G», «Pasaje 1») no calza con ninguna calle, porque muchas villas repiten esos nombres.
 - `data/imiv/accesos_<zona>.csv`: el tramo de `network.json` por el que entra cada acceso. El acceso numérico sigue la convención de los IMIV (1 norte, 2 sur, 3 poniente, 4 oriente), confirmada contra las láminas que traen `SENTIDO`. El tramo elegido llega al cruce desde ese lado y, si puede, lleva el nombre de una de las calles del cruce.

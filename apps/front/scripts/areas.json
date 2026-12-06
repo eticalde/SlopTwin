@@ -23,6 +23,17 @@
     "services": ["L"],
     "bph_from": "frequencies"
   },
+  "el-cortijo": {
+    "name": "El Cortijo – Quilicura",
+    "place": "Santiago, Chile",
+    "bbox": [-70.7380, -33.3720, -70.6640, -33.3390],
+    "center": [-70.7050, -33.3580],
+    "downtown": [-70.6506, -33.4378],
+    "gtfs": "GTFS_20261114_v2.zip",
+    "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
+    "services": ["L"],
+    "bph_from": "frequencies"
+  },
   "bogota-caracas": {
     "name": "Av. Caracas",
     "place": "Bogotá, Colombia",
