@@ -647,6 +647,22 @@ class Escenario:
             self.cola[i] = [min(c + r, max(c, almacen)) for c, r in zip(self.cola[i], roja)]
             self.cola_cadena[i] = [c + r for c, r in zip(self.cola_cadena[i], roja)]
 
+    def series_cola(self, i):
+        """Lo que el mapa necesita para dibujar los autos y la cola del tramo i.
+
+        Args:
+            i: índice del tramo.
+
+        Returns:
+            `demand` (autos por hora que entran en cada bin), `capacity` (autos por hora) y `queue_veh` (autos en cola a la
+            mitad de cada bin).
+        """
+        return {
+            "demand": [round(v) for v in self.demanda_entra[i]],
+            "capacity": 0 if i in self.cerrados else round(self.capacidad(i)),
+            "queue_veh": [round(q, 2) for q in self.cola[i]],
+        }
+
     def overlay(self):
         segmentos = [
             {
@@ -656,9 +672,7 @@ class Escenario:
                 "speed": self.velocidad[i],
                 "flow": self.flujo[i],
                 "added": [round(v) for v in self.agregado[i]],
-                "demand": [round(v) for v in self.demanda_entra[i]],
-                "capacity": 0 if i in self.cerrados else round(self.capacidad(i)),
-                "queue_veh": [round(q, 2) for q in self.cola[i]],
+                **self.series_cola(i),
             }
             for i in sorted(self.cambiados)
         ]

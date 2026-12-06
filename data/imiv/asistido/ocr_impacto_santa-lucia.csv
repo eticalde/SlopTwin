@@ -1,1 +1,31 @@
 informe,corte,periodo,costo_base,costo_proyecto,impacto_pct,cumple,metodo
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PM-L,,,1,si,reocr
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PT-L,,,1,si,reocr
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PMd-F,,,1,si,reocr
+2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,2024,Punta Mañana,27504469,27912760,1.5,si,reocr
+2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,2024,Punta Mediodia,19649298,19945380,1.5,si,reocr
+2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,2024,Punta Tarde,24788965,25237897,1.8,si,reocr
+2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,2024,Punta Mañana,27024168,27771011,2.8,si,"ocr,reocr"
+2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,2024,Punta Mediodia,19637400,19838304,1,si,"ocr,reocr"
+2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,2024,Punta Tarde,24619118,25173656,2.3,si,"ocr,reocr"
+2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,2026,PM,122307.81,122428.02,0.1,si,reocr
+2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,2026,PT,136382.48,144141.98,5.69,no,reocr
+2024-01-02_IMIV_Intermedio_Espacio_18,2027,PM,1357381,1346910,-0.8,si,reocr
+2024-01-02_IMIV_Intermedio_Espacio_18,2027,PT,1306283,1301527,-0.4,si,reocr
+2024-10-07_IMIV_Edificio_San_Francisco,2026,PMd-F,,,1.5,si,reocr
+2024-10-07_IMIV_Edificio_San_Francisco,2026,PT-L,,,22.3,no,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2028,PM,,,0.3,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2028,PMD,,,2.73,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2028,PT,,,4.32,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2028,PMD-F,,,3.46,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2028,PT-F,,,2.71,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2029,PM,,,0.51,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2029,PMD,,,2.6,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2029,PT,,,5.19,no,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2029,PMD-F,,,3.45,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2029,PT-F,,,2.64,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2030,PM,,,1.19,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2030,PMD,,,2.79,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2030,PT,,,7.75,no,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2030,PMD-F,,,4.08,si,reocr
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,2030,PT-F,,,3.31,si,reocr

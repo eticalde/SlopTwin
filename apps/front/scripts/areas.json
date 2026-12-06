@@ -10,18 +10,20 @@
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "osm", "factor_min": 0.25}
   },
   "santa-lucia": {
     "name": "Santa Lucía",
     "place": "Santiago, Chile",
-    "bbox": [-70.6620, -33.4535, -70.6260, -33.4275],
+    "bbox": [-70.6840, -33.4735, -70.6230, -33.4275],
     "center": [-70.6440, -33.4405],
     "downtown": [-70.6506, -33.4378],
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "osm", "factor_min": 0.25}
   },
   "el-cortijo": {
     "name": "El Cortijo – Quilicura",
@@ -32,7 +34,8 @@
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "clase", "factor_min": 0.30}
   },
   "bogota-caracas": {
     "name": "Av. Caracas",

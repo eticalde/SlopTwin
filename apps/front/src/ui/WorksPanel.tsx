@@ -105,7 +105,7 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, a
       {access.items.length > 0 && !busy && (!evaluated || access.ignored) && (
         <p className="works-note">
           {evaluated
-            ? "El modelo que está corriendo no reconoce la entrada y la salida marcadas. Reinícialo para que el informe, los colores y los autos las usen."
+            ? "El modelo que está corriendo no reconoce la entrada y la salida marcadas: los autos del mapa ya pasan por ahí, pero el informe y los colores de las calles no cambian. Reinícialo para que también las usen."
             : "Al simular, los autos del proyecto entran y salen por donde marcaste."}
         </p>
       )}

@@ -76,11 +76,65 @@ TIEMPO_MAXIMO_PDFTOTEXT_S = 120
 TIEMPO_VERSION_OCRMYPDF_S = 300
 LARGO_ERROR_OCR = 300
 ESTADOS_INCOMPLETOS = {"parcial", "sin_datos"}
+# Valores de la columna `metodo` de ocr_<tabla>_<zona>.csv: PDF escaneado con OCR, o página con capa de texto corrupta releída.
+METODO_OCR = "ocr"
+METODO_REOCR = "reocr"
 
 # Los oficios ORD de los EISTU antiguos traen la aprobación; se suman a fichas, resoluciones e informes.
 ORD_ARCHIVO_RE = re.compile(r"(^|[^a-z])ord([^a-z]|$)|oficio", re.I)
 # Certificados, planos y mediciones no traen datos del informe.
 NO_RELEVANTE_RE = re.compile(r"(^|[^a-z])cip([^a-z]|$)|certificado|informes_previos|anteproyecto|catastro|plano|lamina|medicion|conteo", re.I)
+
+# Capa de texto corrupta: algunas fuentes de las resoluciones firmadas traen un mapa de caracteres errado, y
+# pdftotext da «hecIa» por «fecha», «O-cio» por «Oficio» o «f unidades» por «4 unidades». Cada señal suma hasta
+# 1 punto cuando llega a su valor de referencia; la página se vuelve a leer con OCR si suma el umbral.
+UMBRAL_TEXTO_CORRUPTO = 1.5
+# En un PDF con alguna página sobre el umbral, basta este puntaje: sus páginas de medidas suman menos puntos.
+UMBRAL_TEXTO_CORRUPTO_MISMO_PDF = 1.0
+MIN_PALABRAS_TEXTO_CORRUPTO = 40
+REFERENCIA_TOKENS_RAROS = 0.05
+REFERENCIA_FALLAS_DICCIONARIO = 0.10
+REFERENCIA_CORTES_POR_100_PALABRAS = 1.0
+REFERENCIA_CONTEOS_CON_LETRA = 1
+MIN_PALABRAS_DICCIONARIO = 8
+LARGO_MIN_PALABRA_DICCIONARIO = 5
+TOKEN_RE = re.compile(r"\S+")
+LETRAS_RE = re.compile(r"[^\W\d_]+")
+# Mayúscula en medio de una palabra en minúsculas («hecIa», «AyacucIo», «realiQar»).
+MAYUSCULA_INTERNA_RE = re.compile(r"[a-záéíóúñ]{2}[A-ZÁÉÍÓÚÑ]")
+LETRA_JUNTO_A_DIGITO_RE = re.compile(r"[a-záéíóúñ][0-9]|[0-9][a-záéíóúñ]")
+# Mezclas de letra y dígito que sí se imprimen: ordinales, unidades y códigos cortos como «m2», «3er» o «p1».
+LETRA_Y_DIGITO_VALIDO_RE = re.compile(
+    r"^\(?(\d+(ra|ro|er|do|da|to|ta|vo|va|mo|ma|no|na|°|º)s?|k?m[23²³]|\d[\d.,]*m[23²]?"
+    r"|\d[\d.,]*(km|mm|cm|kg|hrs?|seg|min|ha|h|m|s|x|v|a|b|c|d|e)|[a-z]\d{1,2})[).,:;]?$",
+    re.I,
+)
+# La ligadura «fi» leída como guion: «O-cio», «certi-cado», «modi-cación», «de-nido».
+CORTE_LIGADURA_RE = re.compile(r"[^\W\d_]-(?:c(?:io|ad|ac|ar|a\b|ó)|ni(?:d|r|t|c)|na(?:l|n)|gura|j[ao])")
+# Una consonante o barra donde va la cantidad: «f unidades», «/ metros».
+CONTEO_CON_LETRA_RE = re.compile(
+    r"(?<![\w-])[b-df-hj-np-tv-xzB-DF-HJ-NP-TV-XZ/][ \t]+(unidades|estacionamientos|pistas|metros|viviendas"
+    r"|departamentos|locales|pisos|plazas|bicicletas|veh|vehiculos|vehículos|meses|años|dias|días|horas|calzadas"
+    r"|accesos|niveles|subterráneos|carriles)\b"
+)
+VOCALES = set("aeiou")
+# Palabras frecuentes en las resoluciones e informes, sin tildes y de cinco letras o más. Quedan fuera las que tienen
+# vecinas comunes a una consonante de distancia («general» y «generar», «instalar» e «instalan»).
+PALABRAS_FRECUENTES = frozenset("""
+    fecha oficio proyecto mitigacion impacto resolucion secretaria regional ministerial transportes telecomunicaciones
+    titular mediante articulo decreto supremo conformidad categoria ingreso certificado considerando establece normativa
+    vigente aplicable contraloria republica medidas senalizacion vehicular peatonal acceso accesos municipalidad
+    santiago organos consultados respuesta solicitud prorroga informe consultor efectuado analisis senalado precedente
+    ministerio vivienda urbanismo reglamento movilidad derivados crecimiento urbano procedimientos administrativos
+    administracion estado espacio publico aportes sistema intermedio basico mayor representante inmobiliaria
+    categorizacion nueva observaciones siguiente presente recibidas decidido resolver respecto etapa numero
+    cruce semaforizado deteccion detencion direccionales flechas revisado aprobado debera
+    implementarse manual transito asimismo retiro aquellas verticales existentes produzcan confusion proyectada sentido
+    propone siguientes razones motivos rechazo aprueba fundamenta comercial
+""".split())
+LARGO_TO_PALABRAS_FRECUENTES = {
+    largo: [p for p in PALABRAS_FRECUENTES if len(p) == largo] for largo in {len(p) for p in PALABRAS_FRECUENTES}
+}
 
 TABLA_TO_COLUMNAS = {
     "informes": inf.COLUMNAS_INFORMES,
@@ -167,6 +221,121 @@ def _es_relevante(carpeta: Path, pdf: Path) -> bool:
     )
 
 
+def _es_token_raro(token: str) -> bool:
+    """Si el token tiene una mayúscula en medio de minúsculas o mezcla letras y dígitos fuera de las formas válidas."""
+    return bool(
+        MAYUSCULA_INTERNA_RE.search(token)
+        or (LETRA_JUNTO_A_DIGITO_RE.search(token) and not LETRA_Y_DIGITO_VALIDO_RE.match(token))
+    )
+
+
+def _casi_frecuente(palabra: str) -> bool:
+    """Si la palabra difiere de una palabra frecuente en una sola letra, sin contar un cambio entre vocales («presenta»)."""
+    for frecuente in LARGO_TO_PALABRAS_FRECUENTES.get(len(palabra), []):
+        distintas = [par for par in zip(palabra, frecuente) if par[0] != par[1]]
+        if len(distintas) == 1 and not set(distintas[0]) <= VOCALES:
+            return True
+    return False
+
+
+def _conteos_con_letra(texto: str) -> int:
+    """Cantidades escritas con una letra; tras un número la letra es una unidad («5 m metros») y no cuenta."""
+    return sum(1 for m in CONTEO_CON_LETRA_RE.finditer(texto) if not texto[:m.start()].rstrip(" \t")[-1:].isdigit())
+
+
+def _fallas_diccionario(texto: str) -> float:
+    """Parte de las palabras largas que casi son una palabra frecuente, entre las que lo son o casi; cero con pocas."""
+    aciertos = fallas = 0
+    for palabra in LETRAS_RE.findall(texto):
+        plana = inf._plano(palabra)
+        if len(plana) < LARGO_MIN_PALABRA_DICCIONARIO:
+            continue
+        if plana in PALABRAS_FRECUENTES:
+            aciertos += 1
+        elif _casi_frecuente(plana):
+            fallas += 1
+    return fallas / (aciertos + fallas) if aciertos + fallas >= MIN_PALABRAS_DICCIONARIO else 0.0
+
+
+@dataclass(frozen=True)
+class SenalesTextoCorrupto:
+    """Señales de que la capa de texto de una página trae caracteres cambiados."""
+
+    palabras: int
+    tokens_raros: float
+    fallas_diccionario: float
+    cortes_por_100_palabras: float
+    conteos_con_letra: int
+
+    @property
+    def puntaje(self) -> float:
+        """Suma de las señales, cada una dividida por su referencia y con tope 1; cero si la página tiene pocas palabras."""
+        if self.palabras < MIN_PALABRAS_TEXTO_CORRUPTO:
+            return 0.0
+        return sum(min(1.0, valor / referencia) for valor, referencia in (
+            (self.tokens_raros, REFERENCIA_TOKENS_RAROS),
+            (self.fallas_diccionario, REFERENCIA_FALLAS_DICCIONARIO),
+            (self.cortes_por_100_palabras, REFERENCIA_CORTES_POR_100_PALABRAS),
+            (self.conteos_con_letra, REFERENCIA_CONTEOS_CON_LETRA),
+        ))
+
+
+def senales_texto_corrupto(texto: str) -> SenalesTextoCorrupto:
+    """Mide en el texto de una página las señales de una capa de texto con caracteres cambiados.
+
+    Args:
+        texto: texto de la página según pdftotext.
+
+    Returns:
+        La parte de las palabras distintas con mezclas raras de letras, dígitos y mayúsculas; la parte de las palabras
+        largas que casi son una palabra frecuente; las ligaduras «fi» leídas como guion cada 100 palabras, y las
+        cantidades escritas con una letra.
+    """
+    palabras = [token for token in TOKEN_RE.findall(texto) if LETRAS_RE.search(token)]
+    distintas = set(palabras)
+    return SenalesTextoCorrupto(
+        palabras=len(palabras),
+        tokens_raros=sum(map(_es_token_raro, distintas)) / max(1, len(distintas)),
+        fallas_diccionario=_fallas_diccionario(texto),
+        cortes_por_100_palabras=100 * len(CORTE_LIGADURA_RE.findall(texto)) / max(1, len(palabras)),
+        conteos_con_letra=_conteos_con_letra(texto),
+    )
+
+
+def paginas_corruptas(paginas: list[str]) -> list[int]:
+    """Páginas de un PDF cuya capa de texto trae caracteres cambiados.
+
+    Args:
+        paginas: texto de cada página.
+
+    Returns:
+        Números de página, desde 1, con puntaje desde `UMBRAL_TEXTO_CORRUPTO_MISMO_PDF`, si alguna llega a
+        `UMBRAL_TEXTO_CORRUPTO`; si ninguna llega, vacío.
+    """
+    puntajes = [senales_texto_corrupto(pagina).puntaje for pagina in paginas]
+    if max(puntajes, default=0.0) < UMBRAL_TEXTO_CORRUPTO:
+        return []
+    return [n for n, puntaje in enumerate(puntajes, 1) if puntaje >= UMBRAL_TEXTO_CORRUPTO_MISMO_PDF]
+
+
+def paginas_a_releer(carpeta: Path, pdf: Path, documento: inf.Documento) -> list[int]:
+    """Páginas de un PDF relevante con capa de texto que se vuelven a leer con OCR porque su texto está corrupto.
+
+    Un PDF con nombre sin pistas cuenta como relevante si su encabezado dice «Resolución Exenta N°».
+
+    Args:
+        carpeta: carpeta del informe.
+        pdf: PDF original.
+        documento: el PDF extraído por `informes.extraer_documento`.
+
+    Returns:
+        Números de página, desde 1; vacío si el PDF no es relevante, es un escaneo o su texto está bien.
+    """
+    if not documento.con_texto or not (documento.es_resolucion or _es_relevante(carpeta, pdf)):
+        return []
+    return paginas_corruptas(documento.paginas)
+
+
 def ruta_ocr(zona: str, carpeta: Path, pdf: Path) -> Path:
     """Ruta del PDF con capa de OCR, con la misma ruta relativa que el original.
 
@@ -201,6 +370,25 @@ def ocrmypdf_disponible() -> bool:
     return False
 
 
+def _correr_ocrmypdf(opciones: list[str], origen: Path, destino: Path) -> bool:
+    """Corre ocrmypdf en español con las opciones comunes y las dadas; si falla, borra el destino e imprime el error."""
+    comando = [
+        *OCRMYPDF, "-l", IDIOMA_OCR, *opciones, "--rotate-pages", "--deskew",
+        "--output-type", "pdf", "--optimize", "0", "--invalidate-digital-signatures",
+        "-j", str(HILOS_POR_TRABAJO), "-q", str(origen), str(destino),
+    ]
+    try:
+        resultado = subprocess.run(comando, capture_output=True, timeout=TIEMPO_MAXIMO_OCR_S)
+    except (OSError, subprocess.TimeoutExpired):
+        destino.unlink(missing_ok=True)
+        return False
+    if resultado.returncode != 0:
+        print(f"  ocrmypdf falló en {origen.name}: {resultado.stderr.decode('utf-8', 'replace')[-LARGO_ERROR_OCR:]}")
+        destino.unlink(missing_ok=True)
+        return False
+    return True
+
+
 def aplicar_ocr(origen: Path, destino: Path) -> bool:
     """Agrega capa de texto en español a un PDF escaneado con ocrmypdf, si no existe ya.
 
@@ -216,21 +404,7 @@ def aplicar_ocr(origen: Path, destino: Path) -> bool:
     if not ocrmypdf_disponible():
         return False
     destino.parent.mkdir(parents=True, exist_ok=True)
-    comando = [
-        *OCRMYPDF, "-l", IDIOMA_OCR, "--skip-text", "--rotate-pages", "--deskew",
-        "--output-type", "pdf", "--optimize", "0", "--invalidate-digital-signatures",
-        "-j", str(HILOS_POR_TRABAJO), "-q", str(origen), str(destino),
-    ]
-    try:
-        resultado = subprocess.run(comando, capture_output=True, timeout=TIEMPO_MAXIMO_OCR_S)
-    except (OSError, subprocess.TimeoutExpired):
-        destino.unlink(missing_ok=True)
-        return False
-    if resultado.returncode != 0:
-        print(f"  ocrmypdf falló en {origen.name}: {resultado.stderr.decode('utf-8', 'replace')[-LARGO_ERROR_OCR:]}")
-        destino.unlink(missing_ok=True)
-        return False
-    return True
+    return _correr_ocrmypdf(["--skip-text"], origen, destino)
 
 
 def renderizar(pdf: Path, pagina: int, formato: Formato = Formato.JPEG, dpi: int = DPI_IMAGEN) -> bytes:
@@ -424,8 +598,65 @@ def leer_paginas_con_motor(carpeta: Path, documentos: list, paginas: list, motor
     return nuevos, pagina_to_motor, costo
 
 
-def documentos_de_carpeta(zona: str, carpeta: Path, originales: list | None = None) -> tuple[list[inf.Documento], set[str]]:
-    """Documentos de la carpeta, usando la versión con OCR de los PDF que la tienen.
+def ruta_pagina_releida(pdf: Path, pagina: int) -> Path:
+    """Ruta del texto de Tesseract de una página con capa de texto corrupta.
+
+    Args:
+        pdf: PDF original.
+        pagina: número de página, desde 1.
+
+    Returns:
+        La ruta en el caché de páginas, exista o no.
+    """
+    return CACHE_PAGINAS / Motor.TESSERACT.value / IDIOMA_OCR / hash_archivo(pdf) / f"{pagina}.json"
+
+
+def releer_paginas(pdf: Path, paginas: list[int]) -> bool:
+    """Lee con Tesseract, por ocrmypdf con --force-ocr, las páginas que faltan en el caché y guarda el texto de cada una.
+
+    Args:
+        pdf: PDF original con capa de texto corrupta.
+        paginas: números de página, desde 1.
+
+    Returns:
+        True si todas las páginas quedaron en el caché. Una página que pdftotext no lee o deja vacía no se guarda.
+    """
+    faltan = [n for n in paginas if not ruta_pagina_releida(pdf, n).exists()]
+    if not faltan:
+        return True
+    if not ocrmypdf_disponible():
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        salida = Path(tmp) / "ocr.pdf"
+        if not _correr_ocrmypdf(["--force-ocr", "--pages", ",".join(map(str, faltan))], pdf, salida):
+            return False
+        completas = True
+        for n in faltan:
+            try:
+                resultado = subprocess.run(
+                    [inf.PDFTOTEXT, "-layout", "-f", str(n), "-l", str(n), str(salida), "-"],
+                    capture_output=True, timeout=TIEMPO_MAXIMO_PDFTOTEXT_S,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                completas = False
+                continue
+            texto = resultado.stdout.decode("utf-8", "replace").split("\f")[0]
+            if resultado.returncode != 0 or not texto.strip():
+                completas = False
+                continue
+            ruta = ruta_pagina_releida(pdf, n)
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            temporal = ruta.with_suffix(".tmp")
+            temporal.write_text(json.dumps({"texto": texto}, ensure_ascii=False), encoding="utf-8")
+            temporal.replace(ruta)
+    return completas
+
+
+def documentos_de_carpeta(
+    zona: str, carpeta: Path, originales: list | None = None,
+) -> tuple[list[inf.Documento], set[str], set[tuple[str, int]]]:
+    """Documentos de la carpeta, con la versión con OCR de los PDF escaneados y el texto de Tesseract de las páginas
+    con capa de texto corrupta que ya están en el caché.
 
     Args:
         zona: nombre de la zona.
@@ -433,17 +664,25 @@ def documentos_de_carpeta(zona: str, carpeta: Path, originales: list | None = No
         originales: documentos ya extraídos de los PDF originales, en el orden de `pdfs_de_carpeta`, para no leerlos de nuevo.
 
     Returns:
-        Los documentos extraídos y el conjunto de nombres (rutas relativas) leídos desde el OCR.
+        Los documentos extraídos, el conjunto de nombres (rutas relativas) leídos desde el OCR y los pares
+        (nombre, página) releídos con Tesseract.
     """
-    documentos, con_ocr = [], set()
+    documentos, con_ocr, releidas = [], set(), set()
     for i, pdf in enumerate(pdfs_de_carpeta(carpeta)):
         ocr = ruta_ocr(zona, carpeta, pdf)
         if ocr.exists():
             documentos.append(inf.extraer_documento(OCR / zona / carpeta.name, ocr))
             con_ocr.add(str(pdf.relative_to(carpeta)))
-        else:
-            documentos.append(originales[i] if originales else inf.extraer_documento(carpeta, pdf))
-    return documentos, con_ocr
+            continue
+        documento = originales[i] if originales else inf.extraer_documento(carpeta, pdf)
+        paginas = list(documento.paginas)
+        for n in paginas_a_releer(carpeta, pdf, documento):
+            ruta = ruta_pagina_releida(pdf, n)
+            if ruta.exists():
+                paginas[n - 1] = json.loads(ruta.read_text(encoding="utf-8"))["texto"]
+                releidas.add((documento.nombre, n))
+        documentos.append(dataclasses.replace(documento, paginas=paginas) if paginas != documento.paginas else documento)
+    return documentos, con_ocr, releidas
 
 
 def separar_filas(carpeta_nombre: str, fila: dict, catalogo: dict, metodo: str) -> dict:
@@ -520,38 +759,58 @@ def pendientes_de_ocr(zona: str) -> list[tuple[Path, Path]]:
 
 
 def procesar_zona(zona: str) -> None:
-    """Aplica OCR a los PDF escaneados de los informes incompletos y vuelve a leerlos con informes.py.
+    """Aplica OCR a los PDF escaneados de los informes incompletos, relee las páginas con capa de texto corrupta y
+    vuelve a leer esos informes con informes.py.
 
-    Escribe ocr_<tabla>_<zona>.csv con las carpetas que tienen al menos un PDF con OCR. Sus valores no tienen
-    segunda lectura: la hace informes_asistido.py. Si ocrmypdf no corre y falta el OCR de algún PDF, no reescribe esos CSV.
+    Escribe ocr_<tabla>_<zona>.csv con las carpetas que tienen al menos un PDF con OCR o una página releída, con
+    `metodo` `ocr`, `reocr` o los dos. Sus valores no tienen segunda lectura: la hace informes_asistido.py. Si
+    ocrmypdf no corre y falta el OCR de algún PDF o página, no reescribe esos CSV.
 
     Args:
         zona: nombre de la zona.
 
     Returns:
-        Nada. Imprime cuántos PDF se procesaron y el estado antes y después de cada carpeta con OCR.
+        Nada. Imprime cuántos PDF y páginas se procesaron y el estado antes y después de cada carpeta con OCR.
     """
     pares = pendientes_de_ocr(zona)
     with cf.ThreadPoolExecutor(TRABAJOS_PARALELOS) as pool:
         listos = list(pool.map(lambda par: aplicar_ocr(*par), pares))
     print(f"{zona}: {len(pares)} PDF escaneados relevantes, {sum(listos)} con OCR")
-    if not all(listos) and not ocrmypdf_disponible():
+
+    carpeta_to_originales = {}
+    a_releer = []
+    for nombre in informes_incompletos(zona):
+        carpeta = inf.DOCS / zona / nombre
+        pdfs = pdfs_de_carpeta(carpeta)
+        carpeta_to_originales[nombre] = [inf.extraer_documento(carpeta, pdf) for pdf in pdfs]
+        for pdf, documento in zip(pdfs, carpeta_to_originales[nombre]):
+            paginas = [] if ruta_ocr(zona, carpeta, pdf).exists() else paginas_a_releer(carpeta, pdf, documento)
+            if paginas:
+                a_releer.append((nombre, pdf, paginas))
+    with cf.ThreadPoolExecutor(TRABAJOS_PARALELOS) as pool:
+        relecturas_completas = list(pool.map(lambda trio: releer_paginas(trio[1], trio[2]), a_releer))
+    print(
+        f"{zona}: {sum(len(paginas) for _, _, paginas in a_releer)} páginas con capa de texto corrupta en "
+        f"{len(a_releer)} PDF de {len({nombre for nombre, _, _ in a_releer})} informes, "
+        f"{sum(relecturas_completas)} PDF releídos"
+    )
+    if not (all(listos) and all(relecturas_completas)) and not ocrmypdf_disponible():
         print(f"  {zona}: sin ocrmypdf quedan PDF sin OCR; no se reescriben los ocr_<tabla>_{zona}.csv")
         return
 
     carpeta_to_catalogo = inf._catalogo(zona)
     tabla_to_filas = {tabla: [] for tabla in TABLA_TO_COLUMNAS}
     cambios = Counter()
-    for nombre in informes_incompletos(zona):
+    for nombre, originales in carpeta_to_originales.items():
         carpeta = inf.DOCS / zona / nombre
-        if not any(ruta_ocr(zona, carpeta, pdf).exists() for pdf in pdfs_de_carpeta(carpeta)):
+        documentos, con_ocr, releidas = documentos_de_carpeta(zona, carpeta, originales)
+        if not con_ocr and not releidas:
             continue
-        originales = [inf.extraer_documento(carpeta, p) for p in pdfs_de_carpeta(carpeta)]
-        documentos, _ = documentos_de_carpeta(zona, carpeta, originales)
         antes = inf.leer_informe(carpeta, originales)
         despues = inf.leer_informe(carpeta, documentos)
         cambios[(antes["estado"], despues["estado"])] += 1
-        for tabla, filas in separar_filas(nombre, despues, carpeta_to_catalogo.get(nombre, {}), "ocr").items():
+        metodo = ",".join(m for m, usado in ((METODO_OCR, con_ocr), (METODO_REOCR, releidas)) if usado)
+        for tabla, filas in separar_filas(nombre, despues, carpeta_to_catalogo.get(nombre, {}), metodo).items():
             tabla_to_filas[tabla] += filas
     escribir_tablas("ocr", zona, tabla_to_filas)
     for (antes, despues), n in sorted(cambios.items()):

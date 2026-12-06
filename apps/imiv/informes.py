@@ -74,8 +74,12 @@ FUENTE_RE = re.compile(r"^\s*fuente\b")
 TITULO_INDUCIDO_RE = re.compile(r"flujos?\s+(vehiculares?\s+)?(total(es)?\s+)?inducidos?")
 TITULO_OTROS_MODOS_RE = re.compile(r"otros modos|peaton|ciclo|public|matriz")
 TITULO_IMPACTO_RE = re.compile(
-    r"impacto del proyecto|impacto por incremento del flujo|variacion porcentual del (impacto|costo social)"
+    r"impacto del proyecto|impacto por incremento del flujo|variacion (porcentual|%) del (impacto|costo social)"
+    r"|comparacion entre situaciones base y proyecto"
 )
+# Títulos de resultados de una situación («Resumen Salidas 2024 Sit. Proyecto»); su año es el corte de un cuadro de
+# impacto que no lo trae.
+TITULO_SITUACION_RE = re.compile(r"\bsit(uacion|\.)?\s+(base|(con\s+)?proyecto)\b")
 # El cuadro del proyecto mitigado o mejorado lo dice en el título o en su alternativa («PROYMIT», «MEJORADO»).
 MITIGADO_RE = re.compile(r"mitig|proymit|mejorad|proyecto mej")
 TITULO_SATURACION_RE = re.compile(r"supera\w*\s+(el\s+)?grado\s+de\s+saturacion")
@@ -94,8 +98,8 @@ NOTA_RE = re.compile(r"^\d{1,2}$")
 NUMERO_CAMPO_RE = re.compile(r"^\d{1,2}(,\d)?$")
 PERIODO_RE = r"(?<![\w-])(?P<periodo>P[MT]D?(?:-?[LFS])?)"
 FILA_INDUCIDO_RE = re.compile(PERIODO_RE + r"\s+(?P<valores>-?\d[\d.,]*(?:\s+-?\d[\d.,]*)*)\s*$", re.I)
-# En los cuadros de impacto el mediodía también se escribe «MD».
-PERIODO_IMPACTO_RE = r"(?<![\w-])(?P<periodo>P[MT]D?(?:-?[LFS])?|MD)"
+# En los cuadros de impacto el mediodía también se escribe «MD», y algunos escriben el período entero («Punta Mañana»).
+PERIODO_IMPACTO_RE = r"(?<![\w-])(?P<periodo>P[MT]D?(?:-?[LFS])?|MD|Punta\s+(?:Ma[ñn]ana|Medio\s?d[ií]a|Tarde))"
 FILA_IMPACTO_RE = re.compile(
     PERIODO_IMPACTO_RE + r"\s+(?P<valores>[-$\d.,%\s]*\d%?)\s*(?P<cumple>S[IÍ]|NO)?\s*$", re.I
 )
@@ -357,23 +361,30 @@ def _fila_impacto(m):
         return None
     pct = _numero(valores[-1])
     base = proyecto = None
-    if not porcentual:
+    # Una fila con dos costos y un solo porcentaje al final trae costos aunque el porcentaje lleve «%».
+    con_costos = len(valores) >= 3 and m.group("valores").count("%") <= 1
+    if con_costos:
         base, proyecto = _numero(valores[0]), _numero(valores[1])
         if not base or abs((proyecto - base) / base * 100 - pct) > TOLERANCIA_IMPACTO_PCT:
-            return None
+            if not porcentual:
+                return None
+            base = proyecto = None
     cumple = m.group("cumple")
     if cumple:
         cumple = "no" if cumple.upper() == "NO" else "si"
     else:
         cumple = "si" if pct <= UMBRAL_SEMEJANZA_PCT else "no"
     return {
-        "periodo": m.group("periodo"), "costo_base": base, "costo_proyecto": proyecto,
+        "periodo": " ".join(m.group("periodo").split()), "costo_base": base, "costo_proyecto": proyecto,
         "impacto_pct": pct, "cumple": cumple,
     }
 
 
-def _impacto_de_tabla(titulo, cuerpo):
-    """Filas de una tabla de impacto con su corte temporal; descarta los grupos de períodos sin año y los mitigados."""
+def _impacto_de_tabla(titulo, cuerpo, corte_previo=""):
+    """Filas de una tabla de impacto con su corte temporal; descarta los grupos mitigados y los sin año.
+
+    Si la tabla tiene un solo grupo de períodos y no trae año, el corte es `corte_previo`.
+    """
     filas = []
     texto_ano = [titulo]
     for linea in cuerpo:
@@ -390,7 +401,7 @@ def _impacto_de_tabla(titulo, cuerpo):
     # Un corte temporal agrupa una vez cada período; su año y su alternativa están en alguna línea del grupo.
     inicio = 0
     grupo = []
-    con_corte = []
+    grupos = []
     for i, fila in enumerate(filas):
         grupo.append(fila)
         siguiente = filas[i + 1]["periodo"].upper() if i + 1 < len(filas) else None
@@ -399,21 +410,39 @@ def _impacto_de_tabla(titulo, cuerpo):
             anos = ANO_RE.findall(" ".join(texto_ano[inicio:fin]))
             while siguiente is None and fin < len(texto_ano) and texto_ano[fin].strip():
                 fin += 1
-            mitigado = MITIGADO_RE.search(_plano(" ".join(texto_ano[inicio:fin])))
-            if anos and not mitigado:
-                con_corte += [{**{k: v for k, v in f.items() if k != "linea"}, "corte": anos[0]} for f in grupo]
+            grupos.append((grupo, anos, MITIGADO_RE.search(_plano(" ".join(texto_ano[inicio:fin])))))
             inicio = fila["linea"] + 1
             grupo = []
-    return con_corte
+    if len(grupos) == 1 and not grupos[0][1] and corte_previo:
+        grupos = [(grupos[0][0], [corte_previo], grupos[0][2])]
+    return [
+        {**{k: v for k, v in f.items() if k != "linea"}, "corte": anos[0]}
+        for grupo, anos, mitigado in grupos if anos and not mitigado for f in grupo
+    ]
+
+
+def _corte_previo(lineas, pagina, titulo):
+    """Año del último título de cuadro de resultados de una situación base o con proyecto antes del cuadro dado, o vacío."""
+    ano = ""
+    for n, linea, plano in lineas:
+        if n == pagina and plano == titulo:
+            return ano
+        if TITULO_CUADRO_RE.match(plano) and not INDICE_RE.search(linea) and TITULO_SITUACION_RE.search(plano):
+            ano = next(iter(ANO_RE.findall(plano)), ano)
+    return ano
 
 
 def _impacto(lineas):
-    """Filas de la primera tabla de impacto del proyecto sin mitigar que se lee: (filas, página)."""
+    """Filas de las tablas de impacto del proyecto sin mitigar, cada corte de la primera tabla que lo trae: (filas, páginas)."""
+    filas, paginas = [], []
     for titulo, pagina, cuerpo in _tablas(lineas, TITULO_IMPACTO_RE):
-        filas = _impacto_de_tabla(titulo, cuerpo)
-        if filas:
-            return filas, pagina
-    return None
+        cortes = {f["corte"] for f in filas}
+        de_tabla = _impacto_de_tabla(titulo, cuerpo, _corte_previo(lineas, pagina, titulo))
+        nuevas = [f for f in de_tabla if f["corte"] not in cortes]
+        if nuevas:
+            filas += nuevas
+            paginas.append(pagina)
+    return (filas, paginas) if filas else None
 
 
 def _saturacion(lineas):
@@ -620,8 +649,8 @@ def leer_informe(carpeta: Path, documentos: list[Documento], punto_catalogo=None
     """Extrae los datos de un informe a partir de los PDF de su carpeta.
 
     Busca la superficie, los usos y el punto del terreno primero en la ficha SEIM y después en los
-    informes; las tablas, en los informes de más páginas primero. Cada dato sale del primer documento
-    que lo trae.
+    informes; las tablas, en los informes de la raíz de la carpeta antes que los de subcarpetas y, entre
+    ellos, en los de más páginas primero. Cada dato sale del primer documento que lo trae.
 
     Args:
         carpeta: carpeta del informe en data/imiv/docs/<zona>/.
@@ -634,7 +663,10 @@ def leer_informe(carpeta: Path, documentos: list[Documento], punto_catalogo=None
     """
     con_texto = [d for d in documentos if d.con_texto]
     fichas = [d for d in con_texto if d.es_ficha]
-    informes = sorted((d for d in con_texto if not d.es_ficha and not d.es_resolucion), key=lambda d: -len(d.paginas))
+    informes = sorted(
+        (d for d in con_texto if not d.es_ficha and not d.es_resolucion),
+        key=lambda d: (len(Path(d.nombre).parts) > 1, -len(d.paginas)),
+    )
     resoluciones = [d for d in documentos if d.es_resolucion]
     fuentes = {}
     fila = {"informe": carpeta.name}
@@ -662,7 +694,7 @@ def leer_informe(carpeta: Path, documentos: list[Documento], punto_catalogo=None
         fila.update(
             impacto_max_pct=maximo["impacto_pct"], impacto_max_periodo=maximo["periodo"], impacto_max_corte=maximo["corte"]
         )
-        _anotar(fuentes, doc.nombre, impacto[1])
+        _anotar(fuentes, doc.nombre, *impacto[1])
 
     saturacion, doc = _primero(informes, lambda d: _saturacion(d.lineas))
     fila["saturacion"] = saturacion[0] if saturacion else []

@@ -108,14 +108,17 @@ def clave(variable: str, archivo: Path) -> str:
 
     Args:
         variable: nombre de la variable de entorno.
-        archivo: archivo de respaldo.
+        archivo: archivo de respaldo; si tampoco está ahí, se busca en el .env de la raíz del repo.
 
     Returns:
         La clave; lanza SinClave si no está en ninguno.
     """
     valor = os.environ.get(variable, "")
-    if not valor and archivo.is_file():
-        for linea in archivo.read_text(encoding="utf-8").splitlines():
+    # El .env de la raíz del repo es el respaldo del respaldo: ahí quedó la clave del hackathon.
+    for ruta in (archivo, inf.ROOT / ".env"):
+        if valor or not ruta.is_file():
+            continue
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
             nombre, _, resto = linea.strip().removeprefix("export ").partition("=")
             if nombre.strip() == variable:
                 valor = resto.strip().strip("'\"")

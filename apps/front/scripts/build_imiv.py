@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+import math
 import re
 import unicodedata
 from collections import defaultdict
@@ -22,7 +23,7 @@ POINT_FROM_CATALOG = "catalogo"
 
 ASSISTED = "asistido"
 # Métodos de lectura asistida que pasaron la verificación contra el texto del informe (los de OCR, con segunda lectura).
-TRUSTED_METHODS = {"modelo_texto", "ocr+modelo", "ocr_mistral+modelo", "ocr_vision+modelo"}
+TRUSTED_METHODS = {"modelo_texto", "ocr+modelo", "ocr_mistral+modelo", "ocr_vision+modelo", "reocr+modelo"}
 # Campos de `modelo_informes_<zona>.csv` que completan los vacíos de la lectura determinista.
 ASSISTED_REPORT_FIELDS = (
     "superficie_m2", "usos", "veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab",
@@ -73,6 +74,26 @@ NAME_KEYWORD_TO_TIPOLOGIA = {
     "departamentos": "residencial",
     "viviendas": "residencial",
 }
+
+# Palabras de cada uso de la ficha que lo asignan a una categoría; un uso que nombra varias reparte sus m² entre ellas.
+USE_KEYWORD_TO_CATEGORY = {
+    "vivienda": "vivienda", "habitacional": "vivienda", "residencial": "vivienda",
+    "comerci": "comercio", "local": "comercio", "restaurant": "comercio", "fuente de soda": "comercio",
+    "bodega": "productivo", "industri": "productivo", "productiv": "productivo", "deposito": "productivo",
+    "distribucion": "productivo", "logistic": "productivo",
+    "servicio": "servicios", "oficina": "servicios", "corporativo": "servicios", "medico": "servicios",
+    "educacion": "educacion",
+    "deporte": "esparcimiento", "esparcimiento": "esparcimiento", "gimnasio": "esparcimiento",
+}
+USE_CATEGORIES = sorted(set(USE_KEYWORD_TO_CATEGORY.values()))
+# Categoría de uso de cada tipo de `tipologias.json`, para los estudios cuya ficha no trae usos.
+TIPOLOGIA_TO_CATEGORY = {
+    "residencial": "vivienda", "mall": "comercio", "colegio": "educacion", "jardin": "educacion", "clinica": "servicios",
+    "parque": "esparcimiento",
+}
+VECTOR_DIGITS = 4
+SIMILAR_MAX = 5
+SIMILAR_DIGITS = 3
 
 
 def _fold(text):
@@ -649,6 +670,99 @@ def detail(entry, row, data):
     }
 
 
+def use_mix(usos):
+    """Fracción de los m² de la ficha que cae en cada categoría de `USE_CATEGORIES`.
+
+    Args:
+        usos: m² de cada uso de la ficha, o None.
+
+    Returns:
+        Lista alineada con `USE_CATEGORIES`, o None si ningún uso cae en una categoría.
+    """
+    category_to_m2 = dict.fromkeys(USE_CATEGORIES, 0.0)
+    for use, m2 in (usos or {}).items():
+        folded = _fold(use)
+        categories = {c for keyword, c in USE_KEYWORD_TO_CATEGORY.items() if keyword in folded}
+        for category in categories:
+            category_to_m2[category] += m2 / len(categories)
+    total = sum(category_to_m2.values())
+    return [category_to_m2[c] / total for c in USE_CATEGORIES] if total else None
+
+
+def name_mix(nombre):
+    """Mezcla de usos deducida del nombre del estudio, para cuando la ficha no trae usos.
+
+    Args:
+        nombre: nombre del estudio, o None.
+
+    Returns:
+        Como `use_mix`: todo en la categoría que nombra, o None si el nombre no dice el uso.
+    """
+    folded = _fold(nombre or "")
+    for keyword, tipologia in NAME_KEYWORD_TO_TIPOLOGIA.items():
+        if keyword in folded:
+            return [float(c == TIPOLOGIA_TO_CATEGORY[tipologia]) for c in USE_CATEGORIES]
+    return use_mix({folded: 1})
+
+
+def study_vectors(details):
+    """Vector estandarizado de cada estudio con usos legibles, en la ficha o en el nombre.
+
+    El vector es la mezcla de usos, el log de la superficie y el log de los autos en punta tarde. Cada columna se
+    estandariza; un dato que falta queda en el promedio (0), así no empuja.
+
+    Args:
+        details: archivos de detalle, con `id`, `nombre`, `usos`, `superficie_m2` y `veh_h_pt`.
+
+    Returns:
+        Promedio y desviación de cada columna, para estandarizar otro proyecto igual, e id de cada estudio a su vector.
+    """
+    rows = {}
+    for d in details:
+        mix = use_mix(d["usos"]) or name_mix(d["nombre"])
+        if mix is None:
+            continue
+        size = [math.log10(d[k]) if d[k] else None for k in ("superficie_m2", "veh_h_pt")]
+        rows[d["id"]] = mix + size
+    columns = list(zip(*rows.values())) if rows else []
+    stats = []
+    for column in columns:
+        values = [v for v in column if v is not None]
+        mean = sum(values) / len(values) if values else 0
+        sd = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values)) if values else 0
+        stats.append((mean, sd or 1))
+    vectors = {
+        study_id: [(v - mean) / sd if v is not None else 0 for v, (mean, sd) in zip(row, stats)]
+        for study_id, row in rows.items()
+    }
+    return stats, vectors
+
+
+def similar_studies(details):
+    """Estudios con un proyecto parecido a cada uno, por similitud coseno de los vectores de `study_vectors`.
+
+    Args:
+        details: archivos de detalle, con `id`, `grupo`, `nombre`, `usos`, `superficie_m2` y `veh_h_pt`.
+
+    Returns:
+        Id de cada estudio a sus `SIMILAR_MAX` más parecidos de otros grupos, como `{"id", "score"}` de mayor a menor.
+    """
+    # ponytail: O(n²) en Python puro, suficiente para cientos de estudios; numpy si pasan de miles.
+    _, vectors = study_vectors(details)
+    id_to_group = {d["id"]: d["grupo"] for d in details}
+    id_to_norm = {i: math.hypot(*v) for i, v in vectors.items()}
+    result = {}
+    for a, va in vectors.items():
+        scores = [
+            (sum(x * y for x, y in zip(va, vb)) / (id_to_norm[a] * id_to_norm[b]), b)
+            for b, vb in vectors.items()
+            if id_to_group[b] != id_to_group[a] and id_to_norm[a] and id_to_norm[b]
+        ]
+        scores.sort(key=lambda s: (-s[0], s[1]))
+        result[a] = [{"id": b, "score": round(s, SIMILAR_DIGITS)} for s, b in scores[:SIMILAR_MAX]]
+    return result
+
+
 def write_json(path, payload):
     """Escribe un JSON compacto en UTF-8.
 
@@ -698,14 +812,32 @@ def build(imiv_dir, out):
     out.mkdir(parents=True, exist_ok=True)
     for stale in out.glob("*.json"):
         stale.unlink()
-    details = 0
-    for entry, row, data in entries:
-        if data and has_detail(entry):
-            write_json(out / f"{entry['id']}.json", detail(entry, row, data))
-            details += 1
+    details = [detail(entry, row, data) for entry, row, data in entries if data and has_detail(entry)]
+    id_to_similar = similar_studies(details)
+    id_to_name = {d["id"]: d["nombre"] for d in details}
+    # Frases de `similares_asistido.py`; un par que ya no es parecido queda sin frase.
+    explained = imiv_dir / "asistido" / "modelo_similares.csv"
+    pair_to_reason = {(r["id"], r["similar"]): r["por_que"] for r in read_csv(explained)} if explained.exists() else {}
+    for d in details:
+        d["similares"] = [
+            {**s, "nombre": id_to_name[s["id"]], "por_que": pair_to_reason.get((d["id"], s["id"]))}
+            for s in id_to_similar.get(d["id"], [])
+        ]
+        write_json(out / f"{d['id']}.json", d)
+    # Para que el front compare el proyecto dibujado con los estudios, en la misma escala.
+    stats, vectors = study_vectors(details)
+    write_json(out / "vectores.json", {
+        "categorias": USE_CATEGORIES,
+        "tipologia_categoria": TIPOLOGIA_TO_CATEGORY,
+        "columnas": [[round(mean, VECTOR_DIGITS), round(sd, VECTOR_DIGITS)] for mean, sd in stats],
+        "estudios": [
+            {"id": d["id"], "grupo": d["grupo"], "nombre": d["nombre"], "v": [round(x, VECTOR_DIGITS) for x in vectors[d["id"]]]}
+            for d in details if d["id"] in vectors
+        ],
+    })
     size = write_json(out / "index.json", {"estudios": [e for e, _, _ in entries]})
-    print(f"index.json: {len(entries)} estudios, {size / 1e3:.0f} kB; {details} archivos de detalle")
-    return len(entries), details
+    print(f"index.json: {len(entries)} estudios, {size / 1e3:.0f} kB; {len(details)} archivos de detalle, {len(id_to_similar)} con similares")
+    return len(entries), len(details)
 
 
 def main():

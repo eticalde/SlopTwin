@@ -29,6 +29,24 @@ export interface Cola {
   hasta_bin: number;
   pasa_al_cruce: boolean;
   serie_m: number[];
+  /** Autos en cola sobre el tramo en el peor momento, sin los que esperan atrás; los modelos anteriores no lo traen. */
+  autos_en_tramo?: number;
+}
+
+/** Colas que el mapa destaca: las que más crece el proyecto. */
+export const MAX_COLAS_MAPA = 10;
+
+/**
+ * Colas ordenadas de la que más crece con el proyecto a la que menos, como las ordena el modelo.
+ *
+ * Args:
+ *   colas: las colas que entrega el modelo.
+ *
+ * Returns:
+ *   Una lista nueva ordenada.
+ */
+export function colasPorAumento(colas: Cola[]): Cola[] {
+  return [...colas].sort((a, b) => b.cola_max_m - b.cola_max_base_m - (a.cola_max_m - a.cola_max_base_m) || a.id.localeCompare(b.id));
 }
 
 export interface HorasPerdidas {
@@ -175,7 +193,8 @@ export function focosDeDemora(demora: Demora, ocupacion: Ocupacion): Foco[] {
 
 /** Deja en cada tramo su cola por bin, sus horas extra casi lleno y, si es un foco, el tiempo que se pierde en él, para dibujarlos. */
 export function applyMobility(data: TwinData, movilidad: Movilidad | null, ocupacion: Ocupacion): void {
-  const tramoAColas = new Map(movilidad?.colas.tramos.map((t) => [t.id, t.serie_m]));
+  const destacadas = colasPorAumento(movilidad?.colas.tramos ?? []).slice(0, MAX_COLAS_MAPA);
+  const tramoAColas = new Map(destacadas.map((t) => [t.id, t.serie_m]));
   const tramoAHoras = movilidad?.duracion.tramo_a_horas ?? {};
   const focos = movilidad ? focosDeDemora(movilidad.demora, ocupacion) : [];
   const tramoAFoco = new Map(focos.map((f, rank) => [f.id, { horas: f.horas, rank }]));

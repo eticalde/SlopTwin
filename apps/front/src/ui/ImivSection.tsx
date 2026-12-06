@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   canSum,
   formatDistance,
@@ -8,12 +8,15 @@ import {
   type ImivStudy,
   insideBbox,
   isAssisted,
+  loadImivVectors,
+  similarToProject,
+  type ImivVectors,
   SEARCH_RADII,
   type SearchRadius,
   useImivDetails,
   versionSummary,
 } from "../imiv";
-import type { ComparisonMetrics, ProjectResult, SituacionBase } from "../project";
+import { type ComparisonMetrics, explainSimilar, type ProjectResult, type SituacionBase } from "../project";
 import { AssistedMark } from "./AssistedMark";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { Select } from "./Select";
@@ -195,7 +198,7 @@ function RateBars({ result, groups }: { result: ProjectResult | null; groups: Im
   const anyAssisted = rows.some((r) => r.assisted);
   return (
     <div className="imiv-block">
-      <h3 className="imiv-subhead">Tu tasa frente a proyectos parecidos</h3>
+      <h3 className="imiv-subhead">Tu tasa frente a proyectos cercanos</h3>
       <p className="scenario-hint">Autos por hora por cada 100 m² construidos. Los informes usan la punta tarde; tu proyecto, su hora punta.</p>
       <ul className={anyAssisted ? "imiv-rates with-assisted" : "imiv-rates"}>
         {rows.map((r) => (
@@ -204,6 +207,54 @@ function RateBars({ result, groups }: { result: ProjectResult | null; groups: Im
             <span className="imiv-rate-bar" style={{ width: `${(r.rate / top) * 100}%` }} aria-hidden="true" />
             <span className="imiv-rate-value">{decimal.format(r.rate)}</span>
             {r.assisted && <AssistedMark label="asistente" alignEnd />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ProjectSimilar({ result, onOpen }: { result: ProjectResult; onOpen: (id: string) => void }) {
+  const [vectors, setVectors] = useState<ImivVectors | null>(null);
+  const [reasons, setReasons] = useState<{ key: string; porQue: Record<string, string> } | null>(null);
+  useEffect(() => {
+    loadImivVectors().then(setVectors);
+  }, []);
+  const superficie = result.caracteristicas.superficie_m2;
+  const autos = result.metricas.viajes_auto_punta;
+  const similar = useMemo(
+    () => (vectors ? similarToProject(vectors, result.tipo, superficie, autos) : []),
+    [vectors, result.tipo, superficie, autos],
+  );
+  // La frase depende del proyecto y de los parecidos; un cambio en cualquiera la pide de nuevo.
+  const request = JSON.stringify({ proyecto: { nombre: result.nombre, superficie_m2: superficie, veh_h_pt: autos }, ids: similar.map((s) => s.id) });
+  useEffect(() => {
+    if (!similar.length) return;
+    const controller = new AbortController();
+    explainSimilar(JSON.parse(request), controller.signal)
+      .then((r) => setReasons({ key: request, porQue: r.por_que }))
+      .catch(() => controller.signal.aborted || setReasons({ key: request, porQue: {} }));
+    return () => controller.abort();
+  }, [request, similar.length]);
+  if (!similar.length) return null;
+  const current = reasons?.key === request ? reasons.porQue : null;
+  return (
+    <div className="imiv-block">
+      <h3 className="imiv-subhead">
+        IMIV parecidos a tu proyecto {current && Object.keys(current).length > 0 && <AssistedMark />}
+      </h3>
+      <p className="scenario-hint">Similares en base a sus características.</p>
+      <ul className="imiv-list">
+        {similar.map((s) => (
+          <li key={s.id}>
+            <button type="button" className="link imiv-similar" onClick={() => onOpen(s.id)}>
+              {s.nombre}
+            </button>
+            {current === null ? (
+              <span className="imiv-meta imiv-similar-reason">Explicando el parecido…</span>
+            ) : (
+              current[s.id] && <span className="imiv-meta imiv-similar-reason">{current[s.id]}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -383,6 +434,7 @@ export function ImivSection(props: Props) {
         </div>
       )}
       {variant !== "sum" && <RateBars result={result} groups={groups} />}
+      {variant !== "sum" && result && <ProjectSimilar result={result} onOpen={onOpen} />}
       {variant !== "sum" && <Observations rejected={rejected} />}
       <p className="rule-source">Fuente: DS 30/2017 MTT, art. 3.4.1</p>
     </>

@@ -211,6 +211,20 @@ export function signalState(plan: SignalPlan, group: number, t: number): number 
   return tau < startB + gB ? GREEN : tau < startB + gB + YELLOW_S ? YELLOW : RED;
 }
 
+/**
+ * Segundo del ciclo, contado desde el desfase del plan, en que se enciende el verde de un grupo de accesos.
+ *
+ * Args:
+ *   plan: el plan del semáforo.
+ *   group: el grupo de accesos, 0 o 1.
+ *
+ * Returns:
+ *   Segundos desde el inicio del ciclo.
+ */
+export function greenStart(plan: SignalPlan, group: number): number {
+  return group === 0 ? 0 : plan.green[0] + YELLOW_S + ALL_RED_S;
+}
+
 /** Segundos que le quedan a la luz amarilla del grupo; 0 si no está en amarillo. */
 export function yellowLeft(plan: SignalPlan, group: number, t: number): number {
   let tau = (t - plan.offset) % plan.cycle;

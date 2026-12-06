@@ -6,12 +6,12 @@ informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,esta
 2018-02-07_EISTU_Centro_Comercial_Buenaventura,EISTU Centro Comercial Buenaventura,EISTU,-70.723182,-33.362794,2.64,sin_datos,sin_datos,sin_datos,,
 2018-03-07_EISTU_Proyecto_Lo_Cruzat,EISTU Proyecto Lo Cruzat,EISTU,-70.715336,-33.357067,2.17,sin_datos,sin_datos,sin_datos,,
 2022-05-04_IMIV_Basico_Centro_de_pre_tratamiento_para_la_valorizacion_de_residuos,IMIV Básico Centro de pre tratamiento para la valorización de residuos (GIRI),IMIV Básico,-70.717724,-33.354631,2.5,parcial,parcial,parcial,ocr+modelo,resolucion
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,IMIV Intermedio Punto Centro Quilicura,IMIV Intermedio,-70.711112,-33.359887,1.68,parcial,parcial,parcial,modelo_texto,resolucion
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,IMIV Intermedio Punto Centro Quilicura,IMIV Intermedio,-70.711112,-33.359887,1.68,parcial,parcial,parcial,reocr+modelo,resolucion
 2022-09-27_IMIV_Basico_Avanza_Park_Galvarino,IMIV Básico Avanza Park Galvarino,IMIV Básico,-70.710044,-33.359539,1.61,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
 2022-09-30_IMIV_Basico_Condominio_Brisas_de_la_Vina,IMIV Básico Condominio Brisas de la Viña,IMIV Básico,-70.674327,-33.351254,2.61,parcial,parcial,parcial,modelo_texto,inducido
 2022-10-11_IMIV_Basico_Nuevo_Sion,IMIV Básico Nuevo Sion,IMIV Básico,-70.717232,-33.363343,2.09,parcial,parcial,parcial,,
 2022-10-25_IMIV_Basico_Ramon_Rosales,IMIV Básico Ramón Rosales,IMIV Básico,-70.70607199999999,-33.360775,1.22,parcial,parcial,parcial,,
-2022-12-06_IMIV_Basico_Los_Sauces_3,IMIV Básico Los Sauces 3,IMIV Básico,-70.670435,-33.361639,2.38,sin_datos,sin_datos,parcial,modelo_texto,"ficha,resolucion"
+2022-12-06_IMIV_Basico_Los_Sauces_3,IMIV Básico Los Sauces 3,IMIV Básico,-70.670435,-33.361639,2.38,sin_datos,sin_datos,parcial,"modelo_texto,reocr+modelo","ficha,resolucion"
 2023-01-04_IMIV_Intermedio_Proyecto_Ema_Briel,IMIV Intermedio Proyecto Ema Briel,IMIV Intermedio,-70.705113,-33.357231,1.42,parcial,parcial,parcial,,
 2023-01-17_IMIV_Mayor_Condominio_Parque_Quilicura,IMIV Mayor Condominio Parque Quilicura,IMIV Mayor,-70.708316,-33.365286999999995,1.23,sin_datos,parcial,sin_datos,,
 2023-02-09_IMIV_Intermedio_Avanza_Park_Galvarino,IMIV Intermedio Avanza Park Galvarino,IMIV Intermedio,-70.71588799999999,-33.364231,1.95,parcial,parcial,parcial,modelo_texto,inducido

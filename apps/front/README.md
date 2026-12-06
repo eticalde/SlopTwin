@@ -54,6 +54,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
 | `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
+| `render` | `engine` | Autos del motor de agentes en vez de los del modelo, como la capa «Autos como agentes» |
 | `tab` | `movilidad` | Nombre anterior de `page`: `imiv` abre el trámite, `movilidad` el barrio y `ajustar` Ajustar |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
@@ -62,9 +63,12 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 - `state()`: zona, vista, reloj, capas, selección, terreno, estado del catálogo (`loading`, `ready` o `down`), resultado de la evaluación y cuántas marcas dibujó cada capa en el último cuadro (`drawn`).
 - `errors()`: errores no capturados de la página.
 - `toPage(lon, lat)`: posición en la página de un punto, para hacer clic en el mapa.
-- `setTime("18:00")` y `pause()`. El reloj de `state()` va en `HH:MM:SS`.
+- `setTime("18:00")` o `setTime("18:00:30")`, y `pause()`. El reloj de `state()` va en `HH:MM:SS`.
+- `state().cars`: si el último cuadro dibujó los autos del modelo (`model`) o los del motor de agentes (`engine`); `state().modelCarsMs`, cuánto tardó en ubicar y pintar los del modelo.
+- `queueOn(tramo)`: la cola que el último cuadro dibujó sobre un tramo con los autos del modelo, en autos, y la hora del cuadro, para compararla con la tarjeta de colas.
+- `modelCarStats(reset)`: cuántos cuadros dibujaron autos del modelo, cuánto tardaron en promedio y el más lento, en ms; con `reset` en `true` devuelve la cuenta y la reinicia.
 
-**Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público y el barrido del mall, sin importar el terreno dibujado.
+**Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público, el barrido del mall, sin importar el terreno dibujado, y las series sin proyecto de Conchalí.
 
 **Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199 (fuera de CI reutiliza el que ya escuche en ese puerto; con `CI=1` siempre levanta el suyo), abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
 
@@ -74,7 +78,21 @@ Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con
 
 ## Simulación
 
-Los autos y los buses del mapa son agentes: cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
+### Autos del modelo
+
+Cuando el modelo responde, los autos del mapa siguen sus números. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
+
+- **Llegadas y salidas.** Cada tramo lleva la curva de autos que llegan a su línea de detención y la de los que salen; la diferencia es la cola. Un auto va a velocidad libre hasta su puesto en la cola, a 7,5 m por auto y pista.
+- **Semáforos.** La cola sigue el verde que dibuja la capa de luces: crece en rojo y se descarga en verde a flujo de saturación. Con el verde, la cola parte desde adelante y cada auto sale cuando la onda de partida llega a su puesto, así la cola crece por atrás un rato más. Lo más larga que llega en el ciclo es la cola del modelo; al final del verde queda la que el modelo arrastra al ciclo siguiente.
+- **Cola que no cabe.** Sigue en la cuadra anterior de la misma calle, detrás de la cola propia de esa cuadra, hasta unas pocas cuadras atrás.
+- **Autos del proyecto.** En cada tramo, la parte de autos que agrega el proyecto se pinta en índigo.
+- **Colas destacadas.** La tarjeta y la lista de colas, y la capa de colas del mapa, ordenan por cuánto crece la cola con el proyecto; el mapa destaca solo las primeras.
+
+Si el modelo no responde, o simula otra zona, el mapa usa el motor de agentes que sigue. La capa «Autos como agentes» o `render=engine` en la URL lo eligen a mano. Los buses siempre son agentes.
+
+### Motor de agentes
+
+En el motor de agentes, los autos y los buses son agentes: cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
 
 - **Cómo avanza cada vehículo.** Sigue al de adelante con el modelo de conductor inteligente (IDM): una ecuación diferencial por vehículo, que se integra con el método de Euler. El paso es de 0,25 s a ×1, de 0,5 s hasta ×60 y de 1 s a ×300. Al partir y después de un salto de hora se simulan hasta 80 s antes de mostrar los autos, para que las colas de los semáforos ya estén formadas.
 - **Dónde nacen los autos.** Entran por la orilla de la red y salen de las fuentes (capa «Accesos»): estacionamientos y recintos grandes, cada uno con un portón sobre su calle y un ritmo que depende de su tipo y de la hora. Por los mismos lugares terminan su viaje.
@@ -86,19 +104,25 @@ La velocidad con que se pinta cada calle sale de su flujo por pista (`citySpeeds
 
 ### Autos del proyecto
 
-Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo y el acceso lleva una marca en la vereda. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
+Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
+
+Al llegar, los autos dejan la calle por un paso pavimentado, entran al terreno y se estacionan en un patio. Los que salen parten de un estacionamiento del patio, hacen fila en el paso y se suman a la calle cuando hay espacio. El patio es una franja de hasta 32 m desde el borde del terreno hacia su centro, con estacionamientos a los dos lados de un pasillo. Un auto que llega queda estacionado hasta que otro ocupa su lugar. Con un solo acceso, cada sentido va por su derecha. De lejos, donde el patio no se distingue, el acceso lleva una marca en la vereda. `state().drawn.plotCars` dice cuántos autos están dentro del terreno o en su paso.
+
+El patio muestra por dónde entran y salen los autos. No es el estacionamiento real del proyecto ni entra en el cálculo.
 
 ### Entrada y salida del proyecto
 
 Sin marcar nada, el modelo elige el acceso: la calle con nombre más cercana al terreno, por sus dos sentidos. Con «Marcar entrada» y «Marcar salida» se dice por dónde pasan los autos: un clic dentro del terreno o a 40 m o menos de su borde, con una calle a 80 m o menos. Con un solo lado marcado, los autos entran y salen por ahí.
 
-Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj, y los autos del proyecto entran por un portón y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj y su propio paso y patio: los autos del proyecto entran por uno y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+
+El ejemplo de «Ver un ejemplo» viene con las dos marcadas: un mall que entra por Avenida La Palmilla y sale por Cencerro, una calle chica que se satura.
 
 Límites:
 
 - El modelo carga el tramo entero de la calle, de cruce a cruce: el mapa pinta toda la cuadra y no solo la parte que va hasta el portón.
 - Elegir un acceso por su calle, con «Cuánto proyecto cabe» o «Cómo hacer que cumpla», quita la entrada y la salida marcadas. Esas dos herramientas calculan sin ellas.
-- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo y los autos siguen por el acceso que eligió el modelo.
+- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo. Los autos del mapa igual pasan por la entrada y la salida marcadas, por la calle más cercana a cada punto, pero el informe y los colores de las calles no cambian.
 - `state().access` trae lo marcado. Con `entrada` y `salida` en la URL se abre con los accesos puestos; lo que se marca después no vuelve a la URL.
 
 ### Obras del proyecto
@@ -132,7 +156,12 @@ Los cruces con semáforo salen de OSM (`highway=traffic_signals`, descargados po
 
 Las fuentes de autos (estacionamientos, comercio, colegios, industrias y edificios grandes) también salen de OSM: `python3 -I scripts/build_sources.py --raw ../../data/raw --out public/data` estima los autos por hora que mueve cada recinto en su punta a partir de su superficie, sus pisos y su tipo (en un estacionamiento, de sus cupos), ubica su portón en la calle más cercana y escribe `sources.json`. Las tasas por tipo son supuestos de trabajo.
 
-El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conteos de los IMIV aprobados (`data/imiv/`, ver `apps/imiv`). Suma los vehículos contados en día laboral por hora y por acceso, deja las horas casi completas y promedia entre días; `accesos_<zona>.csv` dice a qué tramo de la red entra cada acceso. En un tramo medido, el flujo de las horas contadas es el conteo y el resto del día sigue la demanda estimada, escalada a la misma proporción. Los tramos sin conteo usan la demanda estimada (punta mañana hacia el polo de empleo de la zona y punta tarde de vuelta) multiplicada por la mediana de la razón entre conteo y estimación de su tipo de calle, con un tope arriba y abajo. Un tipo de calle con muy pocos tramos medidos usa la razón general, el volumen contado sobre el estimado de todos los tramos medidos, para que uno o dos conteos no fijen el flujo de todo el tipo. `meta.json` anota en `calibration` el factor de cada tipo y si es propio o general. La velocidad sale de una curva BPR. Una zona sin conteos, como la Av. Caracas, queda solo con la demanda estimada. `meta.json` describe la fuente en `sources.traffic` y lista los cruces medidos en `measured_points`. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
+El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conteos de los IMIV aprobados (`data/imiv/`, ver `apps/imiv`). Suma los vehículos contados en día laboral por hora y por acceso, deja las horas casi completas y promedia entre días; `accesos_<zona>.csv` dice a qué tramo de la red entra cada acceso. En un tramo medido, el flujo de las horas contadas es el conteo y el resto del día sigue la demanda estimada, escalada a la misma proporción. Los tramos sin conteo usan la demanda estimada (punta mañana hacia el polo de empleo de la zona y punta tarde de vuelta) multiplicada por la mediana de la razón entre conteo y estimación de su tipo de calle, con un tope arriba y abajo. Un tipo de calle con muy pocos tramos medidos usa la razón general, el volumen contado sobre el estimado de todos los tramos medidos, para que uno o dos conteos no fijen el flujo de todo el tipo. `meta.json` anota en `calibration` el factor de cada tipo y si es propio o general. Cada zona elige su método en `calibracion` de `scripts/areas.json`; sin esa clave usa la mediana por tipo de calle con piso 0,30. El método `osm` ajusta una regresión ridge sobre el log de la razón con el tipo de calle, las pistas, la velocidad máxima y el sentido único de cada tramo, y `meta.json` anota sus coeficientes y el factor mediano por tipo:
+
+- Conchalí y Santa Lucía usan `osm` con piso 0,25: con piso 0,30 la mediana por tipo deja casi todos los tipos en el piso y sobrestima los estudios que se dejan fuera del ajuste.
+- El Cortijo usa la mediana por tipo con piso 0,30: el ajuste `osm` sube su volumen sin conteo y rompe la validación del tiempo de viaje de los buses.
+
+La velocidad sale de una curva BPR. Una zona sin conteos, como la Av. Caracas, queda solo con la demanda estimada. `meta.json` describe la fuente en `sources.traffic` y lista los cruces medidos en `measured_points`. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
 
 ### Informes de mitigación (IMIV)
 
