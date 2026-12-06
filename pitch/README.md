@@ -1,6 +1,6 @@
-# Pitch de SlopTwin
+# Pitch de Inercia
 
-Material para el pitch del Hack Infra Futuro 2026, Track 02 «Digital Twins para la movilidad urbana», sponsoreado por Holding Patagónica.
+Material para el pitch de **Inercia**, el nombre de la app (el repo sigue llamándose SlopTwin), en el Hack Infra Futuro 2026, Track 02 «Digital Twins para la movilidad urbana», sponsoreado por Holding Patagónica.
 
 ## Qué hay en la carpeta
 
@@ -23,7 +23,7 @@ El tiempo de cada lámina va entre paréntesis. Si hay demo en vivo, va en la l�
 
 ### 1. Portada (15 s)
 
-«Somos SlopTwin. Hicimos un gemelo digital del tránsito que corre en el navegador. Dibujas tu proyecto en el mapa y en un minuto sabes cuánto taco genera, qué IMIV te toca y qué permisos te van a pedir.»
+«Esto es Inercia, un gemelo digital del tránsito que corre en el navegador. Dibujas tu proyecto en el mapa y en un minuto sabes cuánto taco genera, qué IMIV te toca y qué permisos te van a pedir.»
 
 ### 2. El problema (30 s)
 
@@ -31,7 +31,7 @@ El tiempo de cada lámina va entre paréntesis. Si hay demo en vivo, va en la l�
 
 ### 3. La solución (25 s)
 
-«SlopTwin da vuelta el orden. Primero dibujas el terreno y eliges qué es: mall, clínica, jardín, colegio o edificio. El gemelo calcula los autos en la hora punta, la categoría del IMIV y el costo social, y te lista lo que te van a exigir, cada exigencia con su norma. Después pruebas tamaños y accesos y ves cuánto proyecto cabe.»
+«Inercia da vuelta el orden. Primero dibujas el terreno y eliges qué es: mall, clínica, jardín, colegio o edificio. El gemelo calcula los autos en la hora punta, la categoría del IMIV y el costo social, y te lista lo que te van a exigir, cada exigencia con su norma. Después pruebas tamaños y accesos y ves cuánto proyecto cabe.»
 
 ### 4. La demo (40 s)
 
@@ -65,13 +65,19 @@ El tiempo de cada lámina va entre paréntesis. Si hay demo en vivo, va en la l�
 
 «Hoy tenemos tres zonas funcionando. De enero a marzo calibramos con conteos reales y sumamos el agente que verifica cada permiso. El primer semestre de 2027 hacemos pilotos pagados con dos consultoras y Conchalí, y el segundo semestre escalamos a todas las comunas y a Bogotá.»
 
-### 12. Cierre (10 s)
+### 12. Cierre (15 s)
 
-«Antes de diseñar, simula. Les pedimos tres cosas: los datos de El Cortijo para calibrar el caso real, dos consultoras para pilotear y un municipio que quiera revisar IMIV con datos. Gracias.»
+«Antes de diseñar, simula. En el tránsito todo tiene inercia: un acceso mal pensado o una mitigación mal evaluada se arrastran por años. Les pedimos tres cosas: los datos de El Cortijo para calibrar el caso real, dos consultoras para pilotear y un municipio que quiera revisar IMIV con datos. Gracias.»
+
+## Lema
+
+Propuesta: **«Corrige el rumbo antes de que el taco tome inercia.»**
+
+La idea: lo que se mueve sigue moviéndose. Un mall que abre con un mal acceso deja un taco que se queda, y una mitigación mal evaluada se arrastra por años. Inercia sirve para cambiar el rumbo cuando todavía es barato: antes de diseñar. El lema no aparece en las láminas; se puede decir al abrir o al cerrar. Otra opción, más corta: «Lo que se diseña mal, se arrastra por años».
 
 ## Preguntas que pueden hacer
 
-- **¿Reemplaza al consultor?** No. Un IMIV Intermedio o Mayor lo firma un consultor inscrito en el RECIMIV, y la modelación oficial usa herramientas validadas. SlopTwin es prefactibilidad y diseño: le entrega al consultor un proyecto que ya cumple.
+- **¿Reemplaza al consultor?** No. Un IMIV Intermedio o Mayor lo firma un consultor inscrito en el RECIMIV, y la modelación oficial usa herramientas validadas. Inercia es prefactibilidad y diseño: le entrega al consultor un proyecto que ya cumple.
 - **¿Los datos son reales?** Las calles (OpenStreetMap), los buses y paraderos (GTFS DTPM y TransMilenio) y el catálogo de IMIV sí lo son. El tránsito de autos de fondo todavía es sintético y lo estamos reemplazando por los conteos de los IMIV aprobados.
 - **¿Por qué «no cumple» casi todo?** Porque la base sintética viene saturada: muchos tramos ya pasan el 85 % sin proyecto. La calibración con conteos reales es lo primero del roadmap.
 - **¿Cuánto vale el mercado?** Nuestra estimación, y es una estimación, va de $1.200 a $20.000 MM al año solo en elaboración de IMIV en Chile. El cálculo está en la sección 6 de [investigacion.md](investigacion.md#6-estimaciones-propias-e).
