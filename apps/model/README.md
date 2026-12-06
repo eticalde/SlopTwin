@@ -33,6 +33,7 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 ```
 
 - `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs, más los `criterios` y `periodos` del país de la zona.
+- `GET /api/base?area=<zona>`: las series sin proyecto de cada tramo, con que el mapa dibuja los autos: `demand` (autos por hora que entran en cada bin), `capacity` y `queue_veh` (autos en cola a la mitad de cada bin, con la del rojo), las mismas claves que trae cada tramo de la capa de `/api/proyecto`. Responde 404 si el modelo simula otra zona.
 - `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}, horizonte}`: simula el proyecto en uno a tres segundos. `horizonte` es el año de evaluación (por defecto, el año de la red); la respuesta lo devuelve en `horizonte` con la tasa de crecimiento usada. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
 
   La respuesta trae también `movilidad`: autos del proyecto en calles locales, colas, demora de autos y buses, y duración de la congestión. Cómo se calcula cada uno y de dónde salen sus valores está en [docs/INDICADORES.md](../../docs/INDICADORES.md); el código, en `indicadores/`.

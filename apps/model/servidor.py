@@ -8,6 +8,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from bienestar import Bienestar
 from entradas import cargar_entradas, resumen as resumen_entradas, tasa_crecimiento
@@ -282,6 +283,7 @@ class Modelo:
         self.base = Escenario(self.red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
         self.horizonte_a_red = {ANO_BASE: (self.red, self.base)}
         self.horizonte_lock = threading.Lock()
+        self.series_base_json = None
         self.sin_bienestar = zona.faltan(BIENESTAR)
         self.bienestar = None
         if not self.sin_bienestar:
@@ -401,6 +403,22 @@ class Modelo:
                 raise ValueError("El id de una calle marcada ya está en uso")
             limpias.append(limpia)
         return {"semaforos": limpios, "calles": limpias, "cierres": [validar_trazado(c, "Un cierre marcado") for c in cierres]}
+
+    def series_base(self):
+        """Series de la red sin proyecto para que el mapa dibuje los autos de los tramos que el proyecto no cambia.
+
+        Returns:
+            `area`, `bin_s` y `segments`: por id de tramo, su `demand`, `capacity` y `queue_veh`, como en el overlay
+            de `/api/proyecto`.
+        """
+        if self.series_base_json is None:
+            base = self.base
+            self.series_base_json = {
+                "area": self.zona.id,
+                "bin_s": self.red.bin_s,
+                "segments": {t.id: base.series_cola(i) for i, t in enumerate(self.red.tramos)},
+            }
+        return self.series_base_json
 
     def red_en(self, horizonte):
         """Red y simulación sin proyecto con la demanda crecida hasta el año de horizonte; se arman una vez por año.
@@ -1047,8 +1065,15 @@ def servir(modelo, puerto, pool):
             self.wfile.write(datos)
 
         def do_GET(self):
-            if self.path == "/api/tipologias":
+            ruta, _, consulta = self.path.partition("?")
+            if ruta == "/api/tipologias":
                 self._responder(200, modelo.catalogo)
+            elif ruta == "/api/base":
+                area = parse_qs(consulta).get("area", [modelo.zona.id])[0]
+                if area != modelo.zona.id:
+                    self._responder(404, {"error": f"El modelo simula «{modelo.zona.id}», no «{area}»"})
+                else:
+                    self._responder(200, modelo.series_base())
             else:
                 self._responder(404, {"error": "No existe"})
 
