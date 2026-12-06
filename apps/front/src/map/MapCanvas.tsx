@@ -75,6 +75,8 @@ type StaticName = "base" | "streets" | "labels";
 const STATIC: StaticName[] = ["base", "streets", "labels"];
 // Espera tras el último evento de zoom antes del redibujo nítido.
 const SETTLE_MS = 60;
+// Si las capas estáticas se dibujan en menos que esto, se redibujan en cada cuadro del gesto.
+const LIVE_REDRAW_MS = 12;
 const dprOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
 function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility): Selection {
@@ -191,6 +193,8 @@ export function MapCanvas({
     };
     let gesturing = false;
     let settleTimer = 0;
+    // Promedio móvil del costo de redibujar las capas estáticas, en ms.
+    let staticCost = 0;
 
     const offsetOf = (name: StaticName, view: View) => {
       const d = drawn[name];
@@ -209,12 +213,18 @@ export function MapCanvas({
       const view = viewRef.current;
       const ctx = contexts();
       const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks, drawing: isDrawing } = propsRef.current;
-      // Si el bitmap quedó muy escalado o desplazado, se redibuja aunque siga el gesto.
+      // Si redibujar es barato, se hace en cada cuadro y nunca asoman bordes vacíos; si no, el
+      // bitmap se mueve con CSS hasta que queda muy escalado o desplazado.
+      const live = staticCost < LIVE_REDRAW_MS;
       for (const name of STATIC) {
         if (dirty.current.has(name)) continue;
         const { s, ox, oy } = offsetOf(name, view);
-        if (s < 0.5 || s > 2 || Math.abs(ox) > view.w * 0.6 || Math.abs(oy) > view.h * 0.6) dirty.current.add(name);
+        const moved = s !== 1 || ox !== 0 || oy !== 0;
+        if ((live && moved) || s < 0.5 || s > 2 || Math.abs(ox) > view.w * 0.6 || Math.abs(oy) > view.h * 0.6)
+          dirty.current.add(name);
       }
+      const fullStatic = STATIC.every((name) => dirty.current.has(name));
+      const t0 = performance.now();
       const dpr = dprOf();
       for (const name of dirty.current) ctx[name].setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = clock.get().t;
@@ -252,6 +262,7 @@ export function MapCanvas({
         }
         markDrawn("labels", view);
       }
+      if (fullStatic) staticCost = staticCost * 0.7 + (performance.now() - t0) * 0.3;
       // Las capas no redibujadas se mueven en la GPU, en el mismo frame que los vehículos.
       for (const name of STATIC) {
         if (dirty.current.has(name)) continue;
