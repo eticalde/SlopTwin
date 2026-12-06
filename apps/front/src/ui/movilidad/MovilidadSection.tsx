@@ -3,6 +3,7 @@ import { type CapaMovilidad, type DesvioLocal, focosDeDemora, type Movilidad, ty
 import type { ProjectResult } from "../../project";
 import { KpiCard } from "../KpiCard";
 import { PERIOD_LABEL } from "../ResultsPanel";
+import { BeforeAfter } from "./BeforeAfter";
 import { CongestionStrip } from "./CongestionStrip";
 import { DelayBreakdown, personasHora } from "./DelayBreakdown";
 import { binClock, decimal, formatPesos, goToBin, integer, short } from "./format";
@@ -201,6 +202,16 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
             status="info"
             value={!calle ? 0 : subePct !== null ? `+${integer.format(subePct)} %` : `+${integer.format(calle.autos_dia_agregados)}`}
             unit={!calle ? "autos" : subePct !== null ? undefined : "autos al día"}
+            gauge={
+              calle ? (
+                <BeforeAfter
+                  before={calle.autos_dia_hoy}
+                  after={calle.autos_dia_hoy + calle.autos_dia_agregados}
+                  unit="autos al día"
+                  format={integer.format}
+                />
+              ) : undefined
+            }
           >
             {calle ? (
               <>
@@ -219,6 +230,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
             status={cola?.pasa_al_cruce ? "review" : "info"}
             value={cola ? integer.format(cola.autos_max) : 0}
             unit="autos esperando"
+            gauge={cola ? <BeforeAfter before={cola.cola_max_base_m} after={cola.cola_max_m} unit="m" format={integer.format} /> : undefined}
           >
             {cola ? (
               <>
@@ -248,6 +260,16 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
             status={peakLonger ? "review" : "info"}
             value={congestion ? `+${short.format(congestion.horas_con - congestion.horas_base)}` : "0"}
             unit={congestion ? "horas al día" : "horas más"}
+            gauge={
+              congestion ? (
+                <BeforeAfter
+                  before={congestion.horas_base}
+                  after={congestion.horas_con}
+                  unit="horas"
+                  format={short.format}
+                />
+              ) : undefined
+            }
           >
             {congestion ? (
               <>
