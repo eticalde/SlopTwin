@@ -89,7 +89,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   zones: false,
 };
 
-const HOME_AREA = "conchali";
+const DEFAULT_HOME_AREA = "conchali";
 // Zoom con el que se abre un terreno, el mismo de la evaluación.
 const PLOT_ZOOM = 16.4;
 // Zoom al que una tarjeta de movilidad lleva el mapa hasta la calle que nombra.
@@ -260,7 +260,7 @@ function wholeArea([w, s, e, n]: [number, number, number, number], id: string) {
 export function App() {
   const [data, setData] = useState<TwinData | null>(null);
   const [areas, setAreas] = useState<AreaInfo[]>([]);
-  const [areaId, setAreaId] = useState(HOME_AREA);
+  const [areaId, setAreaId] = useState(DEFAULT_HOME_AREA);
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState(URL_STATE.layers ?? DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
@@ -316,7 +316,8 @@ export function App() {
   const lastShown = useRef<MapStep | null>(null);
   const dragFrom = useRef<[number, number] | null>(null);
 
-  const isHome = areaId === HOME_AREA;
+  const homeAreaId = catalog?.zona ?? DEFAULT_HOME_AREA;
+  const isHome = areaId === homeAreaId;
   const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
   const obras = useWorks(data, isHome, redrawMap, escenario !== "base");
   const drawn = useMemo(() => drawnWorks(obras.works), [obras.works]);
@@ -730,9 +731,9 @@ export function App() {
         setFitHover(null);
         setCapa(null);
         setEscenario("proyecto");
-        // El mapa nuevo no repite el último movimiento de la zona anterior; al volver a Conchalí abre en el terreno.
+        // El mapa nuevo no repite el último movimiento de la zona anterior; al volver a la zona del modelo abre en el terreno.
         setFocus(null);
-        setStartView(id === HOME_AREA ? plotView : null);
+        setStartView(id === homeAreaId ? plotView : null);
         setAreaId(id);
         setData(twin);
         setPendingArea(null);
@@ -908,9 +909,9 @@ export function App() {
     />
   );
 
-  const homeArea = areas.find((a) => a.id === HOME_AREA);
+  const homeArea = areas.find((a) => a.id === homeAreaId);
   const sheetContent = !isHome ? (
-    <ProjectsUnavailable homeName={homeArea?.name ?? "Conchalí"} onGoHome={() => switchArea(HOME_AREA)} />
+    <ProjectsUnavailable homeName={homeArea?.name ?? "Conchalí"} onGoHome={() => switchArea(homeAreaId)} />
   ) : split ? (
     catalog && (
       <EvaluationPane
@@ -1069,7 +1070,7 @@ export function App() {
         </h1>
         <div className="command-area">
           {areas.length > 1 ? (
-            <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} projectArea={HOME_AREA} />
+            <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} projectArea={homeAreaId} />
           ) : (
             <p className="area-name">{data.meta.area}</p>
           )}
