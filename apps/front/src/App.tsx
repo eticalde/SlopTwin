@@ -128,6 +128,10 @@ function urlAccess(): AccessMarks {
 }
 
 const URL_ACCESS = urlAccess();
+
+function toMap(p: { lon: number; lat: number }) {
+  return { u: lonToU(p.lon), v: latToV(p.lat) };
+}
 // Movimiento del puntero sobre el mapa que ya cuenta como arrastre y suelta el mapa de la hoja.
 const DRAG_DETACH_PX = 6;
 // Metros por grado de latitud y, en el ecuador, de longitud.
@@ -184,10 +188,10 @@ function sheetInset(phone: boolean, wide: boolean, detent: Detent): MapInset {
   return { left: tokenNumber("--gap") + tokenNumber(wide ? "--sheet-w-wide" : "--sheet-w"), bottom: 0 };
 }
 
-// Mall que no cumple por un tramo de Av. La Palmilla; con 40.000 m² ya cumple.
 // Con una herramienta de obras activa el mapa solo necesita saber que el clic es suyo.
 const NO_HOVER = () => {};
 
+// Mall que no cumple: sus autos entran por Av. La Palmilla y salen por Cencerro, una calle chica que se satura.
 const EXAMPLE = {
   poligono: [
     [-70.667447, -33.395063],
@@ -198,6 +202,8 @@ const EXAMPLE = {
   tipo: "mall",
   promotor: "privado" as Promotor,
   caracteristicas: { superficie_m2: 60_000 },
+  entrada: { lon: -70.66725, lat: -33.3956 },
+  salida: { lon: -70.6656, lat: -33.3958 },
 };
 
 /** Rectángulo [oeste, sur, este, norte] que contiene un círculo de `meters` alrededor de un punto. */
@@ -376,6 +382,8 @@ export function App() {
   // La calle frente a cada acceso se busca en la red del mapa, que cambia con las obras.
   const fronts = useMemo(() => (data ? accessFronts(data, acceso.marks) : {}), [data, acceso.marks, version]);
   const gates = accessIgnored ? undefined : result?.accesos_marcados;
+  // Portones de los autos del mapa: los tramos que eligió el modelo o, si no leyó lo marcado, la calle frente a cada punto.
+  const spots = useMemo(() => gateSpots(acceso.marks, fronts, result?.accesos_marcados, toMap), [acceso.marks, fronts, result]);
   const accessList = useMemo(
     () => accessItems(acceso.marks, fronts, gates, Math.round((result?.criterios.saturacion_max ?? 0) * 100)),
     [acceso.marks, fronts, gates, result],
@@ -395,14 +403,14 @@ export function App() {
       sitio: result ? at(stampAnchor(result.sitio, polygon, result.accesos[0])) : null,
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
       // Con la entrada y la salida marcadas, sus fichas ya muestran por dónde pasan los autos.
-      accesos: result && !gates?.entrada ? result.accesos.map(at) : [],
+      accesos: result && !spots ? result.accesos.map(at) : [],
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
       obras: obras.marks,
       puertas: escenario === "base" ? [] : gateMarks(acceso.marks, fronts),
     };
-  }, [isHome, polygon, drawing, result, tipo, data, obras.marks, acceso.marks, fronts, gates, escenario]);
+  }, [isHome, polygon, drawing, result, tipo, data, obras.marks, acceso.marks, fronts, spots, escenario]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const stage: Stage | null = !isHome ? null : split ? (result ? "evaluar" : "simular") : terrainReady ? "proyecto" : "terreno";
@@ -465,12 +473,10 @@ export function App() {
     if (!data || !isHome) return;
     const shown = escenario === "base" ? null : result;
     const type = catalog?.tipos.find((t) => t.id === shown?.tipo);
-    const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
-    const plot = polygon.map(([lon, lat]) => at({ lon, lat }));
-    const near = shown?.accesos[0] ? at(shown.accesos[0]) : null;
-    const spots = gateSpots(shown?.accesos_marcados, at);
+    const plot = polygon.map(([lon, lat]) => toMap({ lon, lat }));
+    const near = shown?.accesos[0] ? toMap(shown.accesos[0]) : null;
     setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near, spots) : null);
-  }, [data, isHome, result, escenario, catalog, polygon, obras.works]);
+  }, [data, isHome, result, escenario, catalog, polygon, obras.works, spots]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -581,7 +587,7 @@ export function App() {
   };
   const loadExample = () => {
     obras.reset();
-    acceso.reset();
+    acceso.place({ entrada: toMap(EXAMPLE.entrada), salida: toMap(EXAMPLE.salida) });
     setSelection(null);
     setDrawing(false);
     setPolygon(EXAMPLE.poligono);

@@ -1,7 +1,7 @@
 import type { TwinData } from "./data";
 import { uToLon, vToLat } from "./geo";
 import type { AccessGate, MarkedAccess, MarkedAccessEffect } from "./project";
-import { distToPlot, type GateSpot } from "./sim/trips";
+import { distToPlot, type GateSpot, insidePlot } from "./sim/trips";
 import { type Snap, snapToStreet, type WorkPoint } from "./works";
 
 export type AccessSide = "entrada" | "salida";
@@ -23,16 +23,6 @@ const PLOT_REACH_M = 40;
 const UNNAMED = "una calle sin nombre";
 
 const integer = new Intl.NumberFormat("es-CL");
-
-function insidePlot(plot: WorkPoint[], u: number, v: number): boolean {
-  let inside = false;
-  for (let i = 0, j = plot.length - 1; i < plot.length; j = i++) {
-    const a = plot[i];
-    const b = plot[j];
-    if (a.v > v !== b.v > v && u < ((b.u - a.u) * (v - a.v)) / (b.v - a.v) + a.u) inside = !inside;
-  }
-  return inside;
-}
 
 /** Calle que cada acceso marcado tiene al frente en la red del mapa. */
 export function accessFronts(data: TwinData, marks: AccessMarks): AccessFronts {
@@ -77,11 +67,42 @@ export function gateMarks(marks: AccessMarks, fronts: AccessFronts): GateMark[] 
   });
 }
 
-/** Dónde quedan los portones de la simulación, según los tramos que eligió el modelo; null si no hay accesos marcados. */
-export function gateSpots(effect: MarkedAccessEffect | undefined, at: (p: { lon: number; lat: number }) => WorkPoint): { in: GateSpot; out: GateSpot } | null {
-  if (!effect?.entrada || !effect.salida) return null;
-  const spot = (gate: AccessGate): GateSpot => ({ ...at(gate.punto), seg: gate.tramo, street: gate.calle });
-  return { in: spot(effect.entrada), out: spot(effect.salida) };
+/**
+ * Dónde quedan los portones de la simulación y por dónde cruzan los autos el borde del terreno.
+ *
+ * Args:
+ *   marks: lo marcado en el mapa.
+ *   fronts: calle que cada acceso tiene al frente en la red del mapa.
+ *   effect: lo que hizo el modelo con los accesos; undefined si no los leyó o todavía no responde.
+ *   at: paso de longitud y latitud a unidades del mapa.
+ *
+ * Returns:
+ *   El portón de entrada y el de salida, o null si no hay accesos marcados o no tienen una calle al frente.
+ */
+export function gateSpots(
+  marks: AccessMarks,
+  fronts: AccessFronts,
+  effect: MarkedAccessEffect | undefined,
+  at: (p: { lon: number; lat: number }) => WorkPoint,
+): { in: GateSpot; out: GateSpot } | null {
+  const other = (side: AccessSide): AccessSide => (side === "entrada" ? "salida" : "entrada");
+  // Un lado sin marcar pasa por el punto del otro.
+  const door = (side: AccessSide) => marks[side] ?? marks[other(side)];
+  if (!door("entrada")) return null;
+  if (effect) {
+    const { entrada, salida } = effect;
+    if (!entrada || !salida) return null;
+    const spot = (gate: AccessGate, side: AccessSide): GateSpot => ({ ...at(gate.punto), seg: gate.tramo, street: gate.calle, door: door(side) });
+    return { in: spot(entrada, "entrada"), out: spot(salida, "salida") };
+  }
+  // Sin la respuesta del modelo, los autos del mapa pasan por la calle que cada punto tiene al frente.
+  const local = (side: AccessSide): GateSpot | null => {
+    const front = fronts[side] ?? fronts[other(side)];
+    return front ? { u: front.u, v: front.v, seg: "", street: front.name, door: door(side) } : null;
+  };
+  const entry = local("entrada");
+  const exit = local("salida");
+  return entry && exit ? { in: entry, out: exit } : null;
 }
 
 /** Cómo nombrar el acceso del proyecto cuando el modelo usó la entrada y la salida marcadas; null si no las usó. */

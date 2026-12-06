@@ -86,19 +86,25 @@ La velocidad con que se pinta cada calle sale de su flujo por pista (`citySpeeds
 
 ### Autos del proyecto
 
-Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo y el acceso lleva una marca en la vereda. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
+Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
+
+Al llegar, los autos dejan la calle por un paso pavimentado, entran al terreno y se estacionan en un patio. Los que salen parten de un estacionamiento del patio, hacen fila en el paso y se suman a la calle cuando hay espacio. El patio es una franja de hasta 32 m desde el borde del terreno hacia su centro, con estacionamientos a los dos lados de un pasillo. Un auto que llega queda estacionado hasta que otro ocupa su lugar. Con un solo acceso, cada sentido va por su derecha. De lejos, donde el patio no se distingue, el acceso lleva una marca en la vereda. `state().drawn.plotCars` dice cuántos autos están dentro del terreno o en su paso.
+
+El patio muestra por dónde entran y salen los autos. No es el estacionamiento real del proyecto ni entra en el cálculo.
 
 ### Entrada y salida del proyecto
 
 Sin marcar nada, el modelo elige el acceso: la calle con nombre más cercana al terreno, por sus dos sentidos. Con «Marcar entrada» y «Marcar salida» se dice por dónde pasan los autos: un clic dentro del terreno o a 40 m o menos de su borde, con una calle a 80 m o menos. Con un solo lado marcado, los autos entran y salen por ahí.
 
-Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj, y los autos del proyecto entran por un portón y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj y su propio paso y patio: los autos del proyecto entran por uno y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+
+El ejemplo de «Ver un ejemplo» viene con las dos marcadas: un mall que entra por Avenida La Palmilla y sale por Cencerro, una calle chica que se satura.
 
 Límites:
 
 - El modelo carga el tramo entero de la calle, de cruce a cruce: el mapa pinta toda la cuadra y no solo la parte que va hasta el portón.
 - Elegir un acceso por su calle, con «Cuánto proyecto cabe» o «Cómo hacer que cumpla», quita la entrada y la salida marcadas. Esas dos herramientas calculan sin ellas.
-- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo y los autos siguen por el acceso que eligió el modelo.
+- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo. Los autos del mapa igual pasan por la entrada y la salida marcadas, por la calle más cercana a cada punto, pero el informe y los colores de las calles no cambian.
 - `state().access` trae lo marcado. Con `entrada` y `salida` en la URL se abre con los accesos puestos; lo que se marca después no vuelve a la URL.
 
 ### Obras del proyecto

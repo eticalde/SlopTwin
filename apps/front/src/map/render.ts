@@ -3,7 +3,8 @@ import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } 
 import type { Segment, SourceKind, TwinData } from "../data";
 import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
-import { type MicroSim, simOf } from "../sim/micro";
+import { type MicroSim, type ProjectWay, simOf } from "../sim/micro";
+import { BAY_HALF_M, BAY_PITCH_M, type Driveway } from "../sim/trips";
 import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
@@ -52,7 +53,7 @@ export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
+export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, plotCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -583,6 +584,7 @@ export function drawVehicles(
   ctx.clearRect(0, 0, view.w, view.h);
   drawnCounts.cars = 0;
   drawnCounts.projectCars = 0;
+  drawnCounts.plotCars = 0;
   drawnCounts.buses = 0;
   drawnCounts.lights = 0;
   if (!vehiclesVisible(view)) return;
@@ -612,6 +614,9 @@ export function drawVehicles(
     if (g.bus >= 0) pushBus(g.bus, alpha);
     else pushCar(alpha, 0, g.project);
   }
+  // Los autos del proyecto que van por dentro del terreno, entre el portón y su estacionamiento.
+  for (const parker of sim.parkers) pushCar(sim.parkerPose(parker, scratch), 0, true);
+  drawnCounts.plotCars = sim.parkers.length;
   drawCars(ctx, carPoses, ppm, sim.alpha);
   for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
   drawCars(ctx, tripPoses, ppm, sim.alpha, COLORS.proyecto);
@@ -677,19 +682,36 @@ function drawReach(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   }
 }
 
-function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks, ways: ProjectWay[]) {
   const pts = marks.terreno.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
   if (!pts.length) return;
   const ink = marks.verde ? COLORS.verde : COLORS.proyecto;
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  const trace = () => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  };
   if (!marks.terrenoAbierto) {
+    ctx.save();
+    // El achurado deja libres el paso y el patio de cada acceso, para que se vea a los autos entrar y salir.
+    const ppm = pxPerMeter(view);
+    for (const way of ways) {
+      for (const shape of [() => tracePatio(ctx, view, way.drive, PATIO_HALF_M * ppm), () => traceDrive(ctx, view, way, driveHalf(ppm) + 1)]) {
+        ctx.beginPath();
+        ctx.rect(0, 0, view.w, view.h);
+        shape();
+        ctx.clip("evenodd");
+      }
+    }
+    trace();
     ctx.closePath();
     ctx.fillStyle = marks.verde ? "rgba(30, 122, 78, 0.12)" : "rgba(67, 56, 202, 0.08)";
     ctx.fill();
     ctx.fillStyle = pattern(ctx, marks.verde ? "parque" : "trama") ?? "rgba(67, 56, 202, 0.12)";
     ctx.fill();
+    ctx.restore();
   }
+  trace();
+  if (!marks.terrenoAbierto) ctx.closePath();
   ctx.lineJoin = "round";
   ctx.strokeStyle = COLORS.papel;
   ctx.lineWidth = 5;
@@ -971,14 +993,26 @@ function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData,
   }
 }
 
+const STAMP_RISE_PX = 30;
+const STAMP_SPACING_PX = 1.5;
+
+/** Ancho en pantalla del timbre con el nombre del proyecto. */
+function stampWidth(ctx: CanvasRenderingContext2D, label: string): number {
+  ctx.save();
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  const w = ctx.measureText(label.toUpperCase()).width + STAMP_SPACING_PX * label.length + 20;
+  ctx.restore();
+  return w;
+}
+
 function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, ink: string = COLORS.proyecto) {
   const text = label.toUpperCase();
+  const w = stampWidth(ctx, label);
   ctx.save();
-  ctx.translate(x, y - 30);
+  ctx.translate(x, y - STAMP_RISE_PX);
   ctx.rotate(-0.07);
   ctx.font = `700 13px ${FONT_DISPLAY}`;
-  const spacing = 1.5;
-  const w = ctx.measureText(text).width + spacing * text.length + 20;
+  const spacing = STAMP_SPACING_PX;
   const h = 26;
   ctx.fillStyle = "rgba(251, 251, 254, 0.88)";
   ctx.fillRect(-w / 2, -h / 2, w, h);
@@ -1044,9 +1078,9 @@ function drawWorks(ctx: CanvasRenderingContext2D, view: View, works: WorkMarks) 
   });
 }
 
-function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks, ways: ProjectWay[]) {
   drawReach(ctx, view, marks);
-  drawTerrain(ctx, view, marks);
+  drawTerrain(ctx, view, marks, ways);
   if (marks.obras) drawWorks(ctx, view, marks.obras);
   for (const a of marks.accesos) {
     const x = view.tx + view.k * a.u;
@@ -1068,6 +1102,188 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
 }
 
 const GATE_LABEL: Record<GateMark["lado"], string> = { entrada: "Entrada", salida: "Salida", ambas: "Entrada y salida" };
+const NO_WAYS: ProjectWay[] = [];
+// Medio ancho, en metros, del patio donde estacionan los autos del proyecto y del paso que lo une con la calle.
+const PATIO_HALF_M = 13;
+const DRIVE_HALF_M = 3.5;
+const DRIVE_ARROW_PX = 9;
+// Ancho en pantalla desde el que el patio se distingue y reemplaza a la ficha del portón.
+const PATIO_SHOWS_PX = 18;
+// Ancho en pantalla desde el que se pintan las rayas de cada estacionamiento.
+const BAY_LINES_MIN_PX = 4;
+// Ancho en pantalla del patio desde el que su ficha cabe a un lado; con menos va por fuera, hacia la calle.
+const PATIO_LABEL_PX = 30;
+
+function driveHalf(ppm: number): number {
+  return Math.max(DRIVE_HALF_M * ppm, 3.5);
+}
+
+/** Traza el patio de un acceso: una franja desde donde los autos cruzan el borde del terreno hasta donde estacionan, redondeada al fondo. */
+function tracePatio(ctx: CanvasRenderingContext2D, view: View, drive: Driveway, half: number) {
+  const x0 = view.tx + view.k * drive.door.u;
+  const y0 = view.ty + view.k * drive.door.v;
+  const x1 = view.tx + view.k * drive.park.u;
+  const y1 = view.ty + view.k * drive.park.v;
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1) {
+    ctx.moveTo(x1 + half, y1);
+    ctx.arc(x1, y1, half, 0, Math.PI * 2);
+    return;
+  }
+  const nx = (-(y1 - y0) / len) * half;
+  const ny = ((x1 - x0) / len) * half;
+  const turn = Math.atan2(ny, nx);
+  ctx.moveTo(x0 + nx, y0 + ny);
+  ctx.lineTo(x1 + nx, y1 + ny);
+  ctx.arc(x1, y1, half, turn, turn - Math.PI, true);
+  ctx.lineTo(x0 - nx, y0 - ny);
+  ctx.closePath();
+}
+
+/** Traza el paso entre el portón de la calle y el punto por donde los autos cruzan el borde del terreno. */
+function traceDrive(ctx: CanvasRenderingContext2D, view: View, way: ProjectWay, half: number) {
+  const x0 = view.tx + view.k * way.gate.u;
+  const y0 = view.ty + view.k * way.gate.v;
+  const x1 = view.tx + view.k * way.drive.door.u;
+  const y1 = view.ty + view.k * way.drive.door.v;
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1) return;
+  const nx = (-(y1 - y0) / len) * half;
+  const ny = ((x1 - x0) / len) * half;
+  ctx.moveTo(x0 + nx, y0 + ny);
+  ctx.lineTo(x1 + nx, y1 + ny);
+  ctx.lineTo(x1 - nx, y1 - ny);
+  ctx.lineTo(x0 - nx, y0 - ny);
+  ctx.closePath();
+}
+
+/** Flecha pintada en el pavimento: punta en (x, y), en el sentido (dx, dy). */
+function paintArrow(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number) {
+  const s = DRIVE_ARROW_PX;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - dx * s - dy * s * 0.55, y - dy * s + dx * s * 0.55);
+  ctx.lineTo(x - dx * s + dy * s * 0.55, y - dy * s - dx * s * 0.55);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * Pavimento de los accesos del proyecto, que va bajo los autos: el paso entre la calle y el terreno, el patio
+ * donde estacionan y una flecha pintada con el sentido en que pasan.
+ */
+export function drawDriveways(ctx: CanvasRenderingContext2D, view: View, data: TwinData, marks: MapMarks | undefined) {
+  if (!marks?.sitio || marks.terreno.length < 3 || !vehiclesVisible(view)) return;
+  const ways = simOf(data).projectDrives;
+  if (!ways.length) return;
+  const ppm = pxPerMeter(view);
+  const half = PATIO_HALF_M * ppm;
+  const lane = driveHalf(ppm);
+  const at = (p: { u: number; v: number }) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const;
+  ctx.save();
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = COLORS.proyecto;
+  ctx.lineWidth = 1.5;
+  for (const way of ways) {
+    const [x0, y0] = at(way.gate);
+    const [x1, y1] = at(way.drive.door);
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1) continue;
+    ctx.beginPath();
+    traceDrive(ctx, view, way, lane);
+    ctx.fillStyle = COLORS.papel;
+    ctx.fill();
+    // Solo los bordes de los lados: las bocas quedan abiertas hacia la calle y hacia el patio.
+    const nx = (-(y1 - y0) / len) * lane;
+    const ny = ((x1 - x0) / len) * lane;
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx, y0 + ny);
+    ctx.lineTo(x1 + nx, y1 + ny);
+    ctx.moveTo(x0 - nx, y0 - ny);
+    ctx.lineTo(x1 - nx, y1 - ny);
+    ctx.stroke();
+  }
+  // El patio queda dentro del terreno.
+  ctx.save();
+  ctx.beginPath();
+  marks.terreno.forEach((p, i) => (i ? ctx.lineTo(...at(p)) : ctx.moveTo(...at(p))));
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = COLORS.papel;
+  for (const way of ways) {
+    ctx.beginPath();
+    tracePatio(ctx, view, way.drive, half);
+    ctx.fill();
+  }
+  if (BAY_PITCH_M * ppm >= BAY_LINES_MIN_PX) {
+    // Rayas entre los estacionamientos, a los dos lados del pasillo.
+    const deep = BAY_HALF_M * ppm;
+    const wide = (BAY_PITCH_M * ppm) / 2;
+    ctx.strokeStyle = "rgba(67, 56, 202, 0.3)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const way of ways) {
+      for (const bay of way.drive.bays) {
+        const [bx, by] = at(bay);
+        const [ax, ay] = at({ u: bay.au, v: bay.av });
+        const reach = Math.hypot(bx - ax, by - ay) || 1;
+        const lx = (bx - ax) / reach;
+        const ly = (by - ay) / reach;
+        for (const sign of [-1, 1]) {
+          const cx = bx - ly * sign * wide;
+          const cy = by + lx * sign * wide;
+          ctx.moveTo(cx - lx * deep, cy - ly * deep);
+          ctx.lineTo(cx + lx * deep, cy + ly * deep);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.strokeStyle = COLORS.proyecto;
+    ctx.lineWidth = 1.5;
+  }
+  ctx.setLineDash([5, 4]);
+  ways.forEach((way, k) => {
+    // El borde de un patio no cruza por dentro de otro.
+    ctx.save();
+    ways.forEach((other, j) => {
+      if (j === k) return;
+      ctx.beginPath();
+      ctx.rect(0, 0, view.w, view.h);
+      tracePatio(ctx, view, other.drive, half);
+      ctx.clip("evenodd");
+    });
+    ctx.beginPath();
+    tracePatio(ctx, view, way.drive, half);
+    ctx.stroke();
+    ctx.restore();
+  });
+  ctx.setLineDash([]);
+  ctx.restore();
+  for (const way of ways) {
+    const [x0, y0] = at(way.gate);
+    const [x, y] = at(way.drive.door);
+    const [px, py] = at(way.drive.park);
+    // El sentido hacia adentro: del portón al borde o, si están en el mismo punto, del borde al patio.
+    const far = Math.hypot(x - x0, y - y0) >= 1 ? [x - x0, y - y0] : [px - x, py - y];
+    const norm = Math.hypot(far[0], far[1]);
+    if (norm < 1) continue;
+    const dx = far[0] / norm;
+    const dy = far[1] / norm;
+    // La flecha va justo dentro del borde; con entrada y salida juntas, cada sentido por su derecha.
+    const cx = x + dx * (DRIVE_ARROW_PX + 5);
+    const cy = y + dy * (DRIVE_ARROW_PX + 5);
+    const off = way.way === "both" ? Math.max(lane * 0.6, 4) : 0;
+    ctx.fillStyle = "rgba(67, 56, 202, 0.55)";
+    if (way.way !== "out") paintArrow(ctx, cx - dy * off + (dx * DRIVE_ARROW_PX) / 2, cy + dx * off + (dy * DRIVE_ARROW_PX) / 2, dx, dy);
+    if (way.way !== "in") paintArrow(ctx, cx + dy * off - (dx * DRIVE_ARROW_PX) / 2, cy - dx * off - (dy * DRIVE_ARROW_PX) / 2, -dx, -dy);
+    ctx.fillStyle = COLORS.papel;
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 const GATE_PILL_H = 20;
 // Largo en pantalla desde el que el paso entre la calle y el terreno lleva una flecha con el sentido de los autos.
 const GATE_ARROW_MIN_PX = 18;
@@ -1076,10 +1292,21 @@ const GATE_ARROW_MIN_PX = 18;
  * Entrada y salida marcadas en el terreno: el paso entre la calle y el punto marcado, y una ficha con su
  * nombre y los autos del proyecto que pasan por ahí a esta hora.
  */
-function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, marks: MapMarks, boxes: Box[]) {
+function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, marks: MapMarks, boxes: Box[], ways: ProjectWay[]) {
   if (!marks.puertas.length) return;
   const sim = simOf(data).projectGates;
   const at = (p: { u: number; v: number }) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const;
+  const plot = marks.terreno.map(at);
+  const inPlot = (x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = plot.length - 1; i < plot.length; j = i++) {
+      const [xa, ya] = plot[i];
+      const [xb, yb] = plot[j];
+      if (ya > y !== yb > y && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside;
+    }
+    return inside;
+  };
+  const patioHalf = PATIO_HALF_M * pxPerMeter(view);
   const n = marks.terreno.length || 1;
   const [cx, cy] = at({ u: marks.terreno.reduce((sum, p) => sum + p.u, 0) / n, v: marks.terreno.reduce((sum, p) => sum + p.v, 0) / n });
   const near = zoomOf(view) >= 15;
@@ -1090,6 +1317,8 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
   // Si el modelo no usó lo marcado, los autos siguen por su portón de siempre y las fichas no lo tapan.
   const usual = sim ? null : simOf(data).projectGate;
   if (usual) pills.push({ x: at(usual)[0], y: at(usual)[1], w: 19 });
+  // Tampoco tapan el timbre con el nombre del proyecto.
+  if (marks.sitio && marks.etiqueta) pills.push({ x: at(marks.sitio)[0], y: at(marks.sitio)[1] - STAMP_RISE_PX, w: stampWidth(ctx, marks.etiqueta) });
   ctx.font = `600 11px ${FONT}`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -1097,7 +1326,9 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
   for (const gate of marks.puertas) {
     const [x, y] = at(gate);
     const [sx, sy] = at(sim ? (gate.lado === "salida" ? sim.out : sim.in) : gate.calle);
-    const len = Math.hypot(x - sx, y - sy);
+    // Con el proyecto simulado, el paso y el patio del acceso van pintados bajo los autos y aquí solo queda su ficha.
+    const paved = ways.find((w) => w.way === "both" || gate.lado === "ambas" || (gate.lado === "salida" ? w.way === "out" : w.way === "in"));
+    const len = paved ? 0 : Math.hypot(x - sx, y - sy);
     if (len > 3) {
       for (const [color, width] of [
         [COLORS.papel, 7],
@@ -1130,10 +1361,12 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
       ctx.stroke();
       ctx.fill();
     }
-    for (const [px, py, r] of [
-      [sx, sy, 3.5],
-      [x, y, 5.5],
-    ] as const) {
+    for (const [px, py, r] of paved
+      ? []
+      : ([
+          [sx, sy, 3.5],
+          [x, y, 5.5],
+        ] as const)) {
       ctx.fillStyle = COLORS.proyecto;
       ctx.strokeStyle = COLORS.papel;
       ctx.lineWidth = 2;
@@ -1151,10 +1384,31 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
     const w = nameW + rateW;
     // La ficha queda del lado del terreno, para no tapar la calle ni los autos que entran.
     const away = Math.hypot(cx - sx, cy - sy) || 1;
-    const ax = (cx - sx) / away;
-    const ay = (cy - sy) / away;
+    let ax = (cx - sx) / away;
+    let ay = (cy - sy) / away;
     const reach = 10 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
-    const pill = { x: x + ax * reach, y: y + ay * reach, w };
+    let pill = { x: x + ax * reach, y: y + ay * reach, w };
+    if (paved) {
+      // A un lado del patio, pegada al borde por donde entran: el lado que cae dentro del terreno y sin otra ficha.
+      const [qx, qy] = at(paved.drive.door);
+      const [px, py] = at(paved.drive.park);
+      const deep = Math.hypot(px - qx, py - qy);
+      if (deep >= 1) {
+        ax = (px - qx) / deep;
+        ay = (py - qy) / deep;
+      }
+      const side = patioHalf + 7 + (Math.abs(ay) * w) / 2 + (Math.abs(ax) * GATE_PILL_H) / 2;
+      const inward = 3 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
+      const options = [1, -1].map((sign) => ({ x: qx - sign * ay * side + ax * inward, y: qy + sign * ax * side + ay * inward, w }));
+      const cost = (q: { x: number; y: number }) =>
+        (inPlot(q.x, q.y) ? 0 : 2) + (pills.some((o) => Math.abs(o.x - q.x) < (o.w + w) / 2 + 4 && Math.abs(o.y - q.y) < GATE_PILL_H + 3) ? 1 : 0);
+      pill = cost(options[0]) <= cost(options[1]) ? options[0] : options[1];
+      if (patioHalf * 2 < PATIO_LABEL_PX) {
+        // De lejos el patio es más chico que su ficha: va por fuera, hacia la calle, y no lo tapa.
+        const out = 10 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
+        pill = { x: qx - ax * out, y: qy - ay * out, w };
+      }
+    }
     // Dos fichas marcadas muy cerca se apilan en vez de taparse.
     while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += GATE_PILL_H + 4;
     pills.push(pill);
@@ -1186,6 +1440,8 @@ function drawProjectGate(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   const gate = sim.projectGate;
   // Con la entrada y la salida marcadas en el terreno, sus fichas ya dicen por dónde pasan los autos.
   if (!gate || sim.projectGates || zoomOf(view) < 15) return;
+  // Con el patio del acceso a la vista, la ficha taparía a los autos que entran y salen por él.
+  if (sim.projectDrives.length && vehiclesVisible(view) && PATIO_HALF_M * 2 * pxPerMeter(view) >= PATIO_SHOWS_PX) return;
   const size = 19;
   const h = size / 2;
   const x = view.tx + view.k * gate.u;
@@ -1251,8 +1507,10 @@ export function drawLabels(
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
-  if (marks) drawMarks(ctx, view, marks);
-  if (marks) drawGates(ctx, view, data, marks, boxes);
+  // Con el proyecto simulado y los autos a la vista, sus accesos llevan paso y patio bajo los autos.
+  const ways = marks?.sitio && vehiclesVisible(view) ? simOf(data).projectDrives : NO_WAYS;
+  if (marks) drawMarks(ctx, view, marks, ways);
+  if (marks) drawGates(ctx, view, data, marks, boxes, ways);
   if (marks?.sitio && layers.vehicles) drawProjectGate(ctx, view, data, boxes);
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
