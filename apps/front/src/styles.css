@@ -4144,8 +4144,14 @@ button {
   white-space: nowrap;
 }
 
+.draw-bar {
+  padding-left: var(--s-2);
+}
+
+.draw-bar button,
 .draw-bar button.primary {
-  min-height: 40px;
+  min-height: var(--control-sm);
+  padding: 0 var(--s-3);
 }
 
 /* La hoja */
