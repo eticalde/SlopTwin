@@ -355,13 +355,12 @@ function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): 
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
-function streetAlpha(seg: Segment, bin: number, mode: StreetMode, high: boolean, rank: number, hasMeasured: boolean, binS: number) {
+function streetAlpha(seg: Segment, bin: number, mode: StreetMode, rank: number, binS: number) {
   if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
   if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
   if (mode === "colas" || mode === "demora") return 0.3;
   const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-  const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
-  return hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
+  return unchanged ? 0.25 : mode === "diff" ? 0.9 : rank === 1 ? 0.75 : 0.85;
 }
 
 /** Traza los últimos `meters` metros de la línea, que es donde se forma la cola antes del cruce. */
@@ -478,7 +477,7 @@ export function drawStreets(
     const rank = CLASS_RANK[seg.cls] ?? 1;
     const line = high ? seg.band : seg.center;
     const width = Math.round((high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank]) * 2) / 2;
-    const alpha = streetAlpha(seg, bin, mode, high, rank, hasMeasured, binS);
+    const alpha = streetAlpha(seg, bin, mode, rank, binS);
     const color = streetColor(seg, tb, mode, binS);
     const key = `${rank}|${color}|${alpha}|${width}`;
     const group = groups.get(key);

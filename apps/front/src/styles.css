@@ -234,6 +234,14 @@ button {
   font-size: var(--t-xs);
 }
 
+.speed-legend {
+  width: 216px;
+}
+
+.speed-legend figcaption {
+  font-weight: 600;
+}
+
 .timeline {
   display: grid;
   grid-template-columns: auto auto 1fr auto;
