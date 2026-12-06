@@ -1,7 +1,7 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
+import { type Line, latToV, lonToU, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
-import { forEachVehicle, lerpBins } from "../sim/stream";
+import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
@@ -407,18 +407,24 @@ function pushCar(alpha: number, brake: number) {
   list.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, brake);
 }
 
-function visitCar(i: number) {
-  vSim.pose(i, scratch);
-  pushCar(vSim.fade(i), vSim.brake[i]);
+// Buses por color de recorrido: los que van a la vista y los que van apareciendo o desapareciendo.
+const busPts = new Map<string, number[]>();
+const busFading = new Map<string, number[]>();
+let vBuses: TwinData["buses"];
+
+function pushBus(route: number, alpha: number) {
+  const map = alpha >= 1 ? busPts : busFading;
+  const color = vBuses[route].color;
+  let pts = map.get(color);
+  if (!pts) map.set(color, (pts = []));
+  pts.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
 }
 
-const busPts = new Map<string, number[]>();
-let busRoute: TwinData["buses"][number];
-let busPtsCur: number[];
-
-function visitBus(_lane: number, along: number) {
-  pointAt(busRoute.line, along, scratch);
-  busPtsCur.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
+function visitVehicle(i: number) {
+  vSim.pose(i, scratch);
+  const bus = vSim.busOf(i);
+  if (bus >= 0) pushBus(bus, vSim.fade(i));
+  else pushCar(vSim.fade(i), vSim.brake[i]);
 }
 
 export function drawVehicles(
@@ -438,36 +444,35 @@ export function drawVehicles(
   vTy = view.ty;
   vK = view.k;
   const sim = simOf(data);
-  const live = layers.vehicles && sim.ready;
+  const moving = layers.vehicles || layers.buses;
 
   // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
-  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, live ? sim.t : t);
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, moving && sim.ready ? sim.t : t);
+  if (!moving || sim.alpha <= 0) return;
 
-  if (layers.vehicles && sim.alpha > 0) {
-    carPoses.length = 0;
-    for (const list of fading) list.length = 0;
-    vSim = sim;
-    const m = 30 / view.k;
-    sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitCar);
-    for (const g of sim.ghosts) pushCar(Math.min(sim.ghostPose(g, scratch), 0.99), 0);
-    drawCars(ctx, carPoses, ppm, sim.alpha);
-    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
-    drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
+  carPoses.length = 0;
+  for (const list of fading) list.length = 0;
+  for (const pts of busPts.values()) pts.length = 0;
+  for (const pts of busFading.values()) pts.length = 0;
+  vSim = sim;
+  vBuses = data.buses;
+  const m = 40 / view.k;
+  sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitVehicle);
+  for (const g of sim.ghosts) {
+    const alpha = Math.min(sim.ghostPose(g, scratch), 0.99);
+    if (g.bus >= 0) pushBus(g.bus, alpha);
+    else pushCar(alpha, 0);
   }
-
-  if (layers.buses) {
-    for (const pts of busPts.values()) pts.length = 0;
-    for (const route of data.buses) {
-      if (!visible(view, route.line.bbox)) continue;
-      let pts = busPts.get(route.color);
-      if (!pts) busPts.set(route.color, (pts = []));
-      busRoute = route;
-      busPtsCur = pts;
-      forEachVehicle(route.stream, route.line.length, 1, route.phase, t, visitBus);
-    }
-    drawBuses(ctx, busPts, ppm);
-    for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
-  }
+  drawCars(ctx, carPoses, ppm, sim.alpha);
+  for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
+  ctx.globalAlpha = sim.alpha;
+  drawBuses(ctx, busPts, ppm);
+  ctx.globalAlpha = sim.alpha * 0.5;
+  drawBuses(ctx, busFading, ppm);
+  ctx.globalAlpha = 1;
+  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
+  for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
+  for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
 }
 
 interface Box {
