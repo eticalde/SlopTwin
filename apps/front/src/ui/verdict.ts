@@ -7,6 +7,23 @@ type Periodos = Record<string, [number, number]>;
 // Al buscar el período más cargado, cada cuadra al límite pesa más que la saturación de la cuadra más llena, que va de 0 a 1.
 const AT_LIMIT_WEIGHT = 10;
 
+/** Parte del límite dentro de la cual un criterio se considera «al borde», del lado que sea. */
+export const NEAR_LIMIT_SHARE = 0.2;
+
+/**
+ * ¿Está el valor cerca del límite, dentro de la fracción del límite que NEAR_LIMIT_SHARE define?
+ *
+ * Args:
+ *   value: el valor del criterio.
+ *   limit: el límite del criterio.
+ *
+ * Returns:
+ *   true si el valor está dentro de la fracción del límite.
+ */
+export function nearLimit(value: number, limit: number): boolean {
+  return Math.abs(value - limit) <= NEAR_LIMIT_SHARE * limit;
+}
+
 /** Un período del análisis, con su nombre en palabras y sus horas. */
 export interface Period {
   name: string;
@@ -100,6 +117,24 @@ export function trafficFigures(result: ProjectResult): TrafficFigures {
 }
 
 /**
+ * ¿Está algún criterio del DS 30 cerca de su límite en su peor período?
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   true si la demora total o la saturación máxima están cerca de su límite en su peor período.
+ */
+export function nearLimitInWorstPeriod(result: ProjectResult): boolean {
+  const m = result.metricas;
+  const cost = worstCostPeriod(result);
+  const costNear = nearLimit(m.periodos[cost.name].costo_social_delta_pct, result.criterios.costo_social_max_pct);
+  const sat = worstPeriod(result.periodos, (n) => m.periodos[n].arcos_sobre_85.length * AT_LIMIT_WEIGHT + m.periodos[n].saturacion_max);
+  const satNear = nearLimit(m.periodos[sat.name].saturacion_max, result.criterios.saturacion_max);
+  return costNear || satNear;
+}
+
+/**
  * Por qué el tránsito cumple o no los dos criterios del DS 30.
  *
  * Args:
@@ -143,5 +178,5 @@ export function answerSentence(result: ProjectResult, rules: Rule[], barrioToRev
   if (!result.metricas.cumple) return `El IMIV no pasaría: ${trafficReason(result)}`;
   if (barrioToReview === 1) return "Cumple, con un punto a revisar en el barrio.";
   if (barrioToReview > 1) return `Cumple, con ${barrioToReview} puntos a revisar en el barrio.`;
-  return "Cumple.";
+  return nearLimitInWorstPeriod(result) ? "Cumple por poco." : "Cumple.";
 }

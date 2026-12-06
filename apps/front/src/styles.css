@@ -2066,6 +2066,13 @@ button {
   white-space: nowrap;
 }
 
+.near-limit {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--alerta);
+  font-weight: 600;
+}
+
 .evaluation-loading > p {
   margin: var(--s-6) 0 0;
   font-size: var(--t-md);

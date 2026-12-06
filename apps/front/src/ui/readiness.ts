@@ -17,7 +17,7 @@ import { ruleVerdicts, TRAFFIC_RULE } from "./NormasList";
 import type { PageId } from "./pages";
 import { integer, signed } from "./ResultsPanel";
 import { countByVerdict, TASK_TO_LABEL, type Verdict, VERDICT_TO_LABEL, worstOf } from "./status";
-import { trafficFigures } from "./verdict";
+import { nearLimitInWorstPeriod, trafficFigures } from "./verdict";
 
 /** Puntos que revisa la SEREMI antes de recibir un IMIV, en su orden. */
 export const READINESS_POINTS = ["requiere", "normas", "zona", "aprobados", "vial", "barrio", "mitigacion", "informe"] as const;
@@ -137,9 +137,11 @@ function aprobados(result: ProjectResult, nearby: NearbyCounts | null): Readines
 
 function vial(result: ProjectResult): ReadinessPoint {
   const f = trafficFigures(result);
+  const near = result.metricas.cumple && nearLimitInWorstPeriod(result);
   return {
     id: "vial",
     verdict: result.metricas.cumple ? "cumple" : "falla",
+    label: near ? "Cumple por poco" : undefined,
     line: `Demora total ${signed.format(f.costPct)} % (máx. ${f.costLimitPct} %) · ${plural(f.atLimit, ["cuadra", "cuadras"])} al límite`,
   };
 }
