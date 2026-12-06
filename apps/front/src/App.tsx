@@ -236,6 +236,11 @@ export function App() {
   const isHome = areaId === HOME_AREA;
   const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
   const obras = useWorks(data, isHome, redrawMap);
+  const addedSignals = obras.works.signals.length;
+  // Un semáforo recién agregado se tiene que ver: se prende su capa.
+  useEffect(() => {
+    if (addedSignals) setLayers((l) => (l.signals ? l : { ...l, signals: true }));
+  }, [addedSignals]);
   const marks = useMemo<MapMarks>(() => {
     if (!isHome) return NO_MARKS;
     const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
@@ -705,6 +710,18 @@ export function App() {
     />
   );
 
+  const worksPanel = (embedded: boolean) => (
+    <WorksPanel
+      embedded={embedded}
+      works={obras.works}
+      tool={obras.tool}
+      draftPoints={obras.draft.length}
+      hint={obras.hint}
+      onTool={obras.choose}
+      onRemove={obras.remove}
+    />
+  );
+
   return (
     <main className={split ? "app split" : "app"}>
       <MapCanvas
@@ -775,18 +792,10 @@ export function App() {
             loading={loading}
             error={simError}
             applicable={applicableRegulations({ tipo, ...features, terreno_m2: areaM2, polygon: closed ? polygon : [] }, data)}
+            works={worksPanel(true)}
           />
         )}
-        {isHome && closed && !drawing && !fitOpen && (
-          <WorksPanel
-            works={obras.works}
-            tool={obras.tool}
-            draftPoints={obras.draft.length}
-            hint={obras.hint}
-            onTool={obras.choose}
-            onRemove={obras.remove}
-          />
-        )}
+        {isHome && split && closed && !drawing && !fitOpen && worksPanel(false)}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
       <LayersPanel layers={layers} onChange={changeLayers} onReset={() => changeLayers(DEFAULT_LAYERS)} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} hasSensitive={data.sensitive.length > 0} hasZones={Boolean(data.zoning)} />

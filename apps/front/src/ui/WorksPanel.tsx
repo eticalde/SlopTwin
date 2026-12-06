@@ -8,6 +8,8 @@ interface Props {
   hint: string | null;
   onTool: (tool: WorkTool | null) => void;
   onRemove: (id: string) => void;
+  /** Dentro del paso «Proyecto» va como un campo más; suelto, como panel propio. */
+  embedded?: boolean;
 }
 
 function steps(tool: WorkTool, draftPoints: number): string {
@@ -17,11 +19,12 @@ function steps(tool: WorkTool, draftPoints: number): string {
 }
 
 /** Semáforos y calles que el proyecto suma a la red, con las herramientas para marcarlos en el mapa. */
-export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove }: Props) {
+export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false }: Props) {
   const items = [...works.signals, ...works.streets];
+  const Frame = embedded ? "div" : "section";
   return (
-    <section className="scenarios works panel" aria-labelledby="works-title">
-      <h2 id="works-title">Obras del proyecto</h2>
+    <Frame className={embedded ? "field works" : "scenarios works panel"} role={embedded ? "group" : undefined} aria-labelledby="works-title">
+      {embedded ? <span id="works-title">Obras del proyecto</span> : <h2 id="works-title">Obras del proyecto</h2>}
       <div className="works-tools">
         <button type="button" aria-pressed={tool === "signal"} onClick={() => onTool(tool === "signal" ? null : "signal")}>
           {tool === "signal" ? "Cancelar" : "Agregar semáforo"}
@@ -52,6 +55,6 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove }:
       {items.length > 0 && !tool && (
         <p className="works-note">Los autos del mapa ya circulan con estas obras. El veredicto del IMIV todavía no las considera.</p>
       )}
-    </section>
+    </Frame>
   );
 }

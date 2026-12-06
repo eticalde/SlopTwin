@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import type { Applicable } from "../regulations";
 import { integer } from "./ResultsPanel";
@@ -24,6 +25,8 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   loading: boolean;
   error: string | null;
   applicable?: Applicable[];
+  /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
+  works?: ReactNode;
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -311,6 +314,7 @@ export function ProjectPanel(props: Props) {
           Proyecto
         </h2>
         <ProjectFields {...props} catalog={catalog} />
+        {closed && props.works}
         {props.applicable && <ApplicableList rules={props.applicable} />}
       </li>
       <li className={closed ? "step panel current" : "step panel"}>

@@ -695,6 +695,12 @@ button {
   margin-bottom: var(--s-2);
 }
 
+.field.works {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--linea);
+}
+
 .works-tools {
   display: flex;
   gap: var(--s-2);
