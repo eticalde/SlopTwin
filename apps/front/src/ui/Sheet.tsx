@@ -29,6 +29,8 @@ export interface SheetMenuItem {
   onClick: () => void;
   /** true cuando la acción deja un estado activo, como «Ampliar la hoja». */
   pressed?: boolean;
+  /** Clase extra para el botón, como «sheet-widen». */
+  className?: string;
 }
 
 interface Props {
@@ -73,7 +75,7 @@ function Menu({ items }: { items: SheetMenuItem[] }) {
       </summary>
       <div className="more-menu-list">
         {items.map((item) => (
-          <button key={item.label} type="button" aria-pressed={item.pressed} onClick={run(item.onClick)}>
+          <button key={item.label} type="button" className={item.className} aria-pressed={item.pressed} onClick={run(item.onClick)}>
             {item.label}
           </button>
         ))}
