@@ -5,6 +5,7 @@ import {
   CTRL_EQUAL,
   CTRL_SIGNAL,
   CTRL_YIELD,
+  criticalGap,
   demandAt,
   type Demand,
   GREEN,
@@ -32,6 +33,8 @@ const S0 = 2;
 const S0_WALL = 1;
 const B_COMF = 2;
 const B_MAX = 8;
+// Hasta este frenado el conductor reacciona sin apuro; más fuerte solo si hace falta para no chocar.
+const B_EASY = 3;
 const LOOK_M = 150;
 // Tiempo simulado antes de mostrar los autos, para que se formen las colas en los semáforos.
 const WARM_S = 80;
@@ -46,6 +49,8 @@ const UNPLANNED = -2;
 // Separación mínima entre dos autos de una misma pista: nunca se acercan más que esto.
 const GAP_MIN = 0.3;
 const STUCK_S = 150;
+// Si la calle a la que iba sigue sin espacio después de este rato, el auto toma otra salida del cruce.
+const DETOUR_S = 25;
 // Un auto detenido dentro de un cruce lo bloquea: se retira antes.
 const BOX_STUCK_S = 45;
 // Un tramo más corto que esto no da para detenerse: se cruza de una vez junto con el cruce que sigue.
@@ -160,6 +165,8 @@ export class MicroSim {
   private readonly stop: Uint8Array;
   /** Segundos de amarillo que le quedan a cada acceso con semáforo. */
   private readonly amber: Float32Array;
+  /** Brecha que pide cada acceso que cede el paso para entrar al cruce, en segundos. */
+  private readonly accept: Float32Array;
   private readonly gap: Float32Array;
   private readonly mgap: Float32Array;
   private readonly gapStep: Int32Array;
@@ -192,7 +199,7 @@ export class MicroSim {
   private seeded = false;
   private stale = false;
   private staleAt = 0;
-  /** Autos que salieron de cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
+  /** Autos que recorrieron cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
   readonly passes: Uint32Array;
   readonly occupied: Float64Array;
   readonly travelled: Float64Array;
@@ -205,6 +212,8 @@ export class MicroSim {
     this.linkV0 = new Float32Array(net.nLinks);
     this.stop = new Uint8Array(net.nLinks);
     this.amber = new Float32Array(net.nLinks);
+    this.accept = new Float32Array(net.nLinks);
+    for (let l = 0; l < net.nLinks; l++) this.accept[l] = criticalGap(net, l);
     this.gap = new Float32Array(net.nLinks);
     this.mgap = new Float32Array(net.nLinks);
     this.gapStep = new Int32Array(net.nLinks).fill(-1);
@@ -670,7 +679,11 @@ export class MicroSim {
         if (!arr.length) continue;
         const j = arr[0];
         const d = stopK - (x[j] + len[j] / 2);
-        if (v[j] <= 0.5) continue;
+        if (v[j] <= 0.5) {
+          // El que espera en la línea a que se despeje el cruce pasa primero: tiene la preferencia.
+          if (this.why[j] === 6 && d >= 0 && d < 3) return 0;
+          continue;
+        }
         if (d < 0) return -1;
         gap = Math.min(gap, d / v[j]);
       }
@@ -730,7 +743,7 @@ export class MicroSim {
     const net = this.net;
     const w = this.wait[i];
     // La paciencia se acaba: mientras más espera, menos espacio exige.
-    const accept = w < 10 ? 3.5 : w < 25 ? 2.5 : w < 40 ? 1.5 : 0;
+    const accept = this.accept[l] * (w < 10 ? 1 : w < 25 ? 0.7 : w < 40 ? 0.43 : 0);
     if (this.gap[l] < accept || this.mgap[l] < accept * 0.5) return false;
     if (net.ctrl[l] !== CTRL_EQUAL) return true;
     // Entre calles iguales pasa primero el que lleva más tiempo esperando en la línea.
@@ -831,6 +844,27 @@ export class MicroSim {
     this.stats.replanned++;
   }
 
+  /** El auto lleva rato sin poder entrar a la calle que sigue: toma otra salida del cruce que tenga espacio. */
+  private detour(i: number, l: number, lane: number) {
+    const net = this.net;
+    const lanes = net.lanes[l];
+    let best = -1;
+    let bestScore = 0;
+    for (let k = net.turnStart[l]; k < net.turnStart[l + 1]; k++) {
+      const j = net.turnTo[k];
+      if (j === this.next[i] || lane < net.turnLo[k] || lane > net.turnHi[k] || net.len[j] < SHORT_LINK_M) continue;
+      if (!this.room(i, j, this.laneFor(net.turnKind[k], lane, lanes, net.lanes[j], false))) continue;
+      const score = (net.turnKind[k] === TURN_STRAIGHT ? 2 : 1) * (this.dem.flow[j] + 1);
+      if (score > bestScore) {
+        best = j;
+        bestScore = score;
+      }
+    }
+    if (best < 0) return;
+    this.plan(i, l, lane, best);
+    this.stats.replanned++;
+  }
+
   private lookAhead(i: number, l: number) {
     const net = this.net;
     let acc = net.len[l];
@@ -862,7 +896,11 @@ export class MicroSim {
     return false;
   }
 
-  /** Aceleración del modelo IDM para el auto, con su líder y su línea de detención de este paso. */
+  /**
+   * Aceleración del modelo IDM para el auto, con su líder y su línea de detención de este paso.
+   * El IDM frena de más cuando el espacio se achica de golpe, así que el frenado se acota a lo que
+   * hace falta para no alcanzar al de adelante ni pasar la línea, con holgura.
+   */
   private accel(i: number): number {
     const { x, v } = this;
     const vi = v[i];
@@ -876,25 +914,28 @@ export class MicroSim {
       free = -B_COMF * (1 - Math.pow(v0 / vi, (a * 4) / B_COMF));
     }
     const sq = 2 * Math.sqrt(a * B_COMF);
-    let ratio = 0;
+    let acc = free;
     let floor = -B_MAX;
     const j = this.lead[i];
     if (j >= 0) {
       const gap = x[j] - x[i] + this.off[i];
-      const wanted = S0 + Math.max(0, vi * this.headway[i] + (vi * (vi - v[j])) / sq);
-      ratio = gap > 0.05 ? wanted / gap : 100;
+      const closing = vi - v[j];
+      const wanted = S0 + Math.max(0, vi * this.headway[i] + (vi * closing) / sq);
+      const ratio = gap > 0.05 ? wanted / gap : 100;
+      const need = closing > 0 ? (closing * closing) / (2 * Math.max(gap - 1, 0.1)) : 0;
+      acc = Math.max(free - a * ratio * ratio, -Math.max(B_EASY, 1.5 * need));
     }
     const w = this.wall[i];
     if (w < 1e9) {
       const gap = w - x[i] - this.len[i] / 2;
       const wanted = S0_WALL + Math.max(0, vi * this.headway[i] + (vi * vi) / sq);
-      const r = gap > 0.05 ? wanted / gap : 100;
-      if (r > ratio) ratio = r;
-      // Si no basta el freno normal, se frena lo que haga falta para quedar antes de la línea.
+      const ratio = gap > 0.05 ? wanted / gap : 100;
       const need = (vi * vi) / (2 * Math.max(gap - 0.2, 0.05));
+      const toWall = Math.max(free - a * ratio * ratio, -Math.max(B_EASY, 1.5 * need));
+      if (toWall < acc) acc = toWall;
+      // Si no basta el freno normal, se frena lo que haga falta para quedar antes de la línea.
       if (need > B_MAX) floor = -need;
     }
-    const acc = free - a * ratio * ratio;
     return acc < floor ? floor : acc;
   }
 
@@ -959,7 +1000,8 @@ export class MicroSim {
           let vm = v0 * this.v0f[i];
           const bus = this.route[i] >= 0;
           if (bus) vm = Math.min(vm, net.rank[l] >= 5 ? BUS_V_FAST : BUS_V);
-          const tv = through ? Math.min(this.turnV[i], approachV) : Infinity;
+          // Al ceda el paso se llega lento; el que ya entró al cruce lo despeja acelerando.
+          const tv = through ? Math.min(this.turnV[i], toStop > 0 ? approachV : Infinity) : Infinity;
           if (tv < vm) vm = Math.min(vm, Math.sqrt(tv * tv + 2.4 * Math.max(toStop, 0)));
           if (xi < this.slowTo[i] && this.slowV[i] < vm) vm = this.slowV[i];
           this.vmax[i] = vm;
@@ -1033,6 +1075,7 @@ export class MicroSim {
               why = this.stop[nl] === RED ? 1 : 2;
             }
           }
+          if (why === 5 && !bus && p === 0 && this.wait[i] > DETOUR_S + (i & 15)) this.detour(i, l, lane);
           if (bus && this.stopAt[i] < 1e9) {
             const at = this.stopAt[i];
             if (lane !== lanes - 1) {
@@ -1109,8 +1152,12 @@ export class MicroSim {
     for (const i of this.leavers) {
       if (!this.alive[i]) continue;
       const stuck = this.x[i] < this.sinkX[i];
-      if (stuck) this.stats.stuck++;
-      else this.stats.arrived++;
+      if (stuck) {
+        this.stats.stuck++;
+      } else {
+        this.stats.arrived++;
+        this.passes[this.link[i]]++;
+      }
       this.detach(i);
       this.retire(i, stuck ? 0 : 1);
     }

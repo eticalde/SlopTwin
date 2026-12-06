@@ -601,6 +601,15 @@ function buildSetbacks(net: MicroNet) {
   }
 }
 
+/**
+ * Segundos sin autos con preferencia que necesita el que cede el paso para entrar al cruce: lo que
+ * demora en despejarlo partiendo detenido, con un mínimo de 3,5 s.
+ */
+export function criticalGap(net: MicroNet, l: number): number {
+  const clear = 2 * net.b[l] + 1.9;
+  return Math.max(3.5, Math.sqrt(clear / 0.9) - 0.7);
+}
+
 /** Autos por hora que puede evacuar cada arco, según cómo se regula el cruce donde termina. */
 function capacityOf(net: MicroNet, flow: Float64Array): Float64Array {
   const cap = new Float64Array(net.nLinks);
@@ -610,12 +619,12 @@ function capacityOf(net: MicroNet, flow: Float64Array): Float64Array {
       const plan = net.signals[net.signal[l]];
       cap[l] = (lanes * SATURATION_VPH * plan.green[net.group[l]]) / plan.cycle;
     } else if (net.ctrl[l] === CTRL_YIELD) {
-      // Brechas que deja el flujo con preferencia: brecha crítica de 3,5 s y 2,5 s entre autos que la aprovechan.
+      // Brechas que deja el flujo con preferencia: la brecha crítica del cruce y 2,5 s entre autos que la aprovechan.
       let major = 0;
       for (const k of net.conflicts[l]) major += flow[k];
       for (const k of net.merges[l]) major += flow[k] / Math.max(net.lanes[k], 1);
       const perSecond = major / 3600;
-      const gaps = perSecond > 1e-6 ? (major * Math.exp(-perSecond * 3.5)) / (1 - Math.exp(-perSecond * 2.5)) : Infinity;
+      const gaps = perSecond > 1e-6 ? (major * Math.exp(-perSecond * criticalGap(net, l))) / (1 - Math.exp(-perSecond * 2.5)) : Infinity;
       cap[l] = Math.max(120, Math.min(lanes * SATURATION_VPH * 0.8, 0.75 * gaps));
     } else {
       cap[l] = lanes * FREE_VPH;
