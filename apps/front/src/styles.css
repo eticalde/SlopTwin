@@ -2060,6 +2060,10 @@ button {
   display: contents;
 }
 
+.evaluation-fields .field-hint {
+  grid-column: 1 / -1;
+}
+
 @keyframes sheet-in {
   from {
     transform: translateY(100%);
