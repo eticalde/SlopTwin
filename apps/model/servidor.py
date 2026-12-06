@@ -1,8 +1,10 @@
 import argparse
 import functools
 import json
+from collections import OrderedDict
 import math
 import multiprocessing
+import os
 import threading
 import sys
 import time
@@ -210,6 +212,42 @@ def validar_accesos(marcados):
             raise ValueError(f"La {lado} marcada necesita lon y lat")
         limpios[lado] = {"lon": p["lon"], "lat": p["lat"]}
     return limpios
+
+
+# Cache en memoria del optimizador: respuestas idénticas no se recalculan.
+CACHE_OPTIMIZAR_MAX = 32
+_CACHE_OPTIMIZAR = OrderedDict()
+_CACHE_OPTIMIZAR_LOCK = threading.Lock()
+
+
+def _canonico_optimizar(valor):
+    if isinstance(valor, float):
+        return round(valor, 6)
+    if isinstance(valor, dict):
+        return {k: _canonico_optimizar(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_canonico_optimizar(v) for v in valor]
+    return valor
+
+
+def _clave_optimizar(pedido):
+    return json.dumps(_canonico_optimizar(pedido), sort_keys=True, separators=(",", ":"))
+
+
+def _optimizar_cacheado(modelo, pedido, pool):
+    clave = _clave_optimizar(pedido)
+    with _CACHE_OPTIMIZAR_LOCK:
+        cacheado = _CACHE_OPTIMIZAR.get(clave)
+        if cacheado is not None:
+            _CACHE_OPTIMIZAR.move_to_end(clave)
+            return {**cacheado, "cache": True}
+    respuesta = modelo.optimizar(pedido, pool)
+    with _CACHE_OPTIMIZAR_LOCK:
+        _CACHE_OPTIMIZAR[clave] = respuesta
+        _CACHE_OPTIMIZAR.move_to_end(clave)
+        while len(_CACHE_OPTIMIZAR) > CACHE_OPTIMIZAR_MAX:
+            _CACHE_OPTIMIZAR.popitem(last=False)
+    return respuesta
 
 
 class Modelo:
@@ -422,18 +460,43 @@ class Modelo:
                 self.redes[clave] = (nueva, Escenario(nueva, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []}))
             return self.redes[clave]
 
-    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), horizonte=ANO_BASE, red=None, base=None, marcados=None):
-        tipo = self.tipos[tipo_id]
-        if red is None:
-            red, base = self.red_en(horizonte)
-        punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
-        spec = {
+    def _spec(self, tipo, sitio, punta):
+        """Arma la especificación del escenario del proyecto."""
+        return {
             "sitio": {"lon": sitio[0], "lat": sitio[1]},
             "periodos": {p: self.catalogo["periodos"][p] for p in tipo["periodos"]},
             "criterios": self.catalogo["criterios"],
             "area_influencia_m": 1500,
             "umbral_veh_h": max(5, min(30, punta * 0.1)),
         }
+
+    def spec_y_area(self, tipo_id, sitio, superficie, factor_auto, acceso):
+        """Arma la especificación y el área de influencia del proyecto sin correr métricas; el escenario se descarta.
+
+        Args:
+            tipo_id: id del tipo de proyecto.
+            sitio: (lon, lat) del terreno.
+            superficie: superficie construida en m².
+            factor_auto: factor de autos frente a referencia.
+            acceso: calle de acceso.
+
+        Returns:
+            `(spec, area)`: la especificación del escenario y los tramos del área de influencia.
+        """
+        tipo = self.tipos[tipo_id]
+        punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
+        spec = self._spec(tipo, sitio, punta)
+        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso)
+        esc = Escenario(self.red, spec, {"intervenciones": intervenciones})
+        area = area_influencia(self.red, spec, [esc])
+        return spec, area
+
+    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), horizonte=ANO_BASE, red=None, base=None, marcados=None):
+        tipo = self.tipos[tipo_id]
+        if red is None:
+            red, base = self.red_en(horizonte)
+        punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
+        spec = self._spec(tipo, sitio, punta)
         intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso, marcados) + list(obras)
         esc = Escenario(red, spec, {"intervenciones": intervenciones})
         area = area_influencia(red, spec, [esc])
@@ -674,14 +737,19 @@ class Modelo:
         metros = sum(self.red.tramos[self.red.por_id[t]].largo for t in medida["tramos"])
         return metros / 100 * costos["pista_100m" if medida["obra"] == "pista" else "ensanche_100m"]
 
-    def candidato(self, tipo_id, sitio, superficie, estacionamientos, referencia, acceso, semaforo_nuevo):
-        """Simula acceso, estacionamientos y semáforo nuevo; si no cumple, le agrega obras con mitigar.py."""
+    def candidato(self, tipo_id, sitio, superficie, estacionamientos, referencia, acceso, semaforo_nuevo, precomputado=None):
+        """Simula acceso, estacionamientos y semáforo nuevo; si no cumple, le agrega obras con mitigar.py.
+
+        Args:
+            precomputado: `(spec, area)` del escenario sin proyecto, compartido entre las variantes de semáforo nuevo.
+                Si no viene, se calcula con `spec_y_area`.
+        """
         tipo = self.tipos[tipo_id]
         factor = factor_estacionamientos(estacionamientos, referencia)
         base = self.intervenciones(tipo, superficie, factor, acceso)
         if semaforo_nuevo:
             base.append({"tipo": "editar_semaforo", "en": "accesos", "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo en el acceso"})
-        spec, _, _, area, _ = self.simular(tipo_id, sitio, superficie, factor, acceso)
+        spec, area = precomputado if precomputado is not None else self.spec_y_area(tipo_id, sitio, superficie, factor, acceso)
         final, _, historia = mitigar(self.red, spec, self.base, {"intervenciones": base}, area, ensanchar=True)
         resumen = historia[-1]["metricas"]
         medidas = final["intervenciones"][2:]
@@ -715,8 +783,19 @@ class Modelo:
         piso = min(minimo, deseado) if minimo else deseado
         niveles = sorted({round(deseado - (deseado - piso) * k / (NIVELES_ESTAC - 1)) for k in range(NIVELES_ESTAC)}, reverse=True)
         accesos = [datos["acceso"]] + [c for c in datos["calles"] if c != datos["acceso"]]
-        tareas = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, s) for e in niveles for a in accesos for s in (False, True)]
-        candidatos = pool.map(_candidato, tareas) if pool else [self.candidato(*t) for t in tareas]
+        # El escenario sin proyecto no cambia con el semáforo nuevo: se calcula una vez por (nivel, acceso) y lo comparten las dos variantes.
+        pares = [(e, a) for e in niveles for a in accesos]
+        tareas_pre = [(tipo["id"], datos["sitio"], datos["superficie"], factor_estacionamientos(e, ref), a) for e, a in pares]
+        pre_list = pool.map(_spec_y_area, tareas_pre, chunksize=1) if pool else [self.spec_y_area(*t) for t in tareas_pre]
+        precomputados = dict(zip(pares, pre_list))
+        # Wave 1: no-signal candidates, the only ones that can beat a free passing option.
+        tareas_w1 = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, False, precomputados[(e, a)]) for e, a in pares]
+        candidatos = pool.map(_candidato, tareas_w1, chunksize=1) if pool else [self.candidato(*t) for t in tareas_w1]
+        # Wave 2: signal variants only for pairs whose no-signal candidate did not pass with 0 UF, and only for niveles that have no 0-UF passing candidate at all.
+        w1 = dict(zip(pares, candidatos))
+        niveles_con_libre = {e for e, a in pares if w1[(e, a)]["cumple"] and w1[(e, a)]["costo_uf"] == 0}
+        tareas_w2 = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, True, precomputados[(e, a)]) for e, a in pares if e not in niveles_con_libre and not (w1[(e, a)]["cumple"] and w1[(e, a)]["costo_uf"] == 0)]
+        candidatos += pool.map(_candidato, tareas_w2, chunksize=1) if pool else [self.candidato(*t) for t in tareas_w2]
         # Primero las que cumplen; si no, las que dejan menos tramos sobre el tope. Luego la más barata.
         orden = lambda c: (not c["cumple"], 0 if c["cumple"] else c["tramos_sobre_tope"], c["costo_uf"], c["costo_social_max"])
         candidatos.sort(key=orden)
@@ -734,6 +813,7 @@ class Modelo:
             "frontera": frontera,
             "recomendada": next((c for c in frontera if c["cumple"]), frontera[-1]),
             "candidatos": len(candidatos),
+            "omitidos": len(pares) * 2 - len(candidatos),
             "segundos": round(time.time() - inicio, 2),
         }
 
@@ -997,6 +1077,14 @@ def _candidato(tarea):
     return MODELO.candidato(*tarea)
 
 
+def _calentamiento(_):
+    return None
+
+
+def _spec_y_area(tarea):
+    return MODELO.spec_y_area(*tarea)
+
+
 def servir(modelo, puerto, pool):
     class Manejador(BaseHTTPRequestHandler):
         def _responder(self, estado, cuerpo):
@@ -1024,7 +1112,7 @@ def servir(modelo, puerto, pool):
             rutas = {
                 "/api/proyecto": lambda pedido: modelo.proyecto(pedido),
                 "/api/barrido": lambda pedido: modelo.barrido(pedido, pool),
-                "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
+                "/api/optimizar": lambda pedido: _optimizar_cacheado(modelo, pedido, pool),
                 "/api/explicar": explicar,
                 "/api/redactar": redactar,
                 "/api/parecidos": parecidos,
@@ -1061,7 +1149,8 @@ def main():
     except ValueError as error:
         sys.exit(f"No se puede simular la zona «{args.area}»: {error}")
     # Los procesos se crean después de cargar la red, así la heredan sin volver a leerla.
-    pool = multiprocessing.get_context("fork").Pool()
+    pool = multiprocessing.get_context("fork").Pool(processes=os.cpu_count())
+    pool.map(_calentamiento, [None])
     servir(MODELO, args.puerto, pool)
 
 

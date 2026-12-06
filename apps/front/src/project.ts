@@ -233,12 +233,46 @@ export async function loadCatalog(): Promise<Catalog | null> {
   }
 }
 
+function canonicalRequest(value: unknown): unknown {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.round(value * 1e6) / 1e6;
+  if (Array.isArray(value)) return value.map(canonicalRequest);
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      out[key] = canonicalRequest((value as Record<string, unknown>)[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+function requestKey(request: ProjectRequest): string {
+  return JSON.stringify(canonicalRequest(request));
+}
+
+// In-flight optimizations shared between the background warm and the button press.
+const inFlightOptimizations = new Map<string, Promise<Optimization>>();
+const prewarmedKeys = new Set<string>();
+
+function prewarmOptimizer(request: ProjectRequest): void {
+  if (import.meta.env.MODE === "recorded") return;
+  const key = requestKey(request);
+  if (prewarmedKeys.has(key)) return;
+  prewarmedKeys.add(key);
+  optimizeProject(request).catch(() => {});
+}
+
 export function simulateProject(request: ProjectRequest, signal?: AbortSignal): Promise<ProjectResult> {
   return api<ProjectResult>("proyecto", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
     signal,
+  }).then((result) => {
+    if (!result.metricas?.cumple) {
+      prewarmOptimizer({ tipo: request.tipo, promotor: request.promotor, poligono: request.poligono, caracteristicas: request.caracteristicas });
+    }
+    return result;
   });
 }
 
@@ -300,11 +334,20 @@ export interface Explanation {
 }
 
 export function optimizeProject(request: ProjectRequest): Promise<Optimization> {
-  return api<Optimization>("optimizar", {
+  const key = requestKey(request);
+  const existing = inFlightOptimizations.get(key);
+  if (existing) return existing;
+  const promise = api<Optimization>("optimizar", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+  inFlightOptimizations.set(key, promise);
+  promise.then(
+    () => inFlightOptimizations.delete(key),
+    () => inFlightOptimizations.delete(key),
+  );
+  return promise;
 }
 
 export function explainOptimization(optimization: Optimization): Promise<Explanation> {
