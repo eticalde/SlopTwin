@@ -54,7 +54,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
 | `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
-| `render` | `engine` | Autos del motor de agentes en vez de los del modelo, como la capa «Autos como agentes» |
+| `render` | `model` | Autos del modelo en vez de los del motor de agentes, como apagar la capa «Autos como agentes» |
 | `tab` | `movilidad` | Nombre anterior de `page`: `imiv` abre el trámite, `movilidad` el barrio y `ajustar` Ajustar |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
@@ -81,7 +81,7 @@ Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con
 
 ### Autos del modelo
 
-Cuando el modelo responde, los autos del mapa siguen sus números. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
+Con la capa «Autos como agentes» apagada, o con `render=model` en la URL, los autos del mapa siguen los números del modelo. Cada tramo se dibuja por separado: un auto no sigue de una calle a la otra. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
 
 - **Llegadas y salidas.** Cada tramo lleva la curva de autos que llegan a su línea de detención y la de los que salen; la diferencia es la cola. Un auto va a velocidad libre hasta su puesto en la cola, a 7,5 m por auto y pista.
 - **Semáforos.** La cola sigue el verde que dibuja la capa de luces: crece en rojo y se descarga en verde a flujo de saturación. Con el verde, la cola parte desde adelante y cada auto sale cuando la onda de partida llega a su puesto, así la cola crece por atrás un rato más. Lo más larga que llega en el ciclo es la cola del modelo; al final del verde queda la que el modelo arrastra al ciclo siguiente.
@@ -89,11 +89,11 @@ Cuando el modelo responde, los autos del mapa siguen sus números. Al abrir una 
 - **Autos del proyecto.** En cada tramo, la parte de autos que agrega el proyecto se pinta en índigo. Con la entrada y la salida marcadas, los que llegan dejan la calle frente a la entrada y los que salen aparecen en ella frente a la salida; el detalle está en «Autos del proyecto».
 - **Colas destacadas.** La tarjeta y la lista de colas, y la capa de colas del mapa, ordenan por cuánto crece la cola con el proyecto; el mapa destaca solo las primeras.
 
-Si el modelo no responde, o simula otra zona, el mapa usa el motor de agentes que sigue. La capa «Autos como agentes» o `render=engine` en la URL lo eligen a mano. Los buses siempre son agentes, y también los autos del proyecto mientras van por dentro de su terreno.
+Si el modelo no responde, o simula otra zona, el mapa sigue con el motor de agentes. Los buses siempre son agentes, y también los autos del proyecto mientras van por dentro de su terreno.
 
 ### Motor de agentes
 
-En el motor de agentes, los autos y los buses son agentes: cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
+El mapa abre con el motor de agentes: los autos y los buses son agentes, y cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
 
 - **Cómo avanza cada vehículo.** Sigue al de adelante con el modelo de conductor inteligente (IDM): una ecuación diferencial por vehículo, que se integra con el método de Euler. El paso es de 0,25 s a ×1, de 0,5 s hasta ×60 y de 1 s a ×300. Al partir y después de un salto de hora se simulan hasta 80 s antes de mostrar los autos, para que las colas de los semáforos ya estén formadas.
 - **Dónde nacen los autos.** Entran por la orilla de la red y salen de las fuentes (capa «Accesos»): estacionamientos y recintos grandes, cada uno con un portón sobre su calle y un ritmo que depende de su tipo y de la hora. Por los mismos lugares terminan su viaje.

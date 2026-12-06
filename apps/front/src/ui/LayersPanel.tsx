@@ -120,7 +120,7 @@ const ROWS: Row[] = [
     group: "transito",
     label: "Autos como agentes",
     icon: <Icon name="car" />,
-    hint: "Cada auto decide solo, mirando al de adelante y al semáforo; sin esto, los autos siguen el flujo y las colas que calcula el modelo",
+    hint: "Cada auto sale de un acceso o de la orilla y recorre sus calles, mirando al de adelante y al semáforo; sin esto, cada calle muestra por separado el flujo y la cola que calcula el modelo",
   },
   {
     key: "buses",

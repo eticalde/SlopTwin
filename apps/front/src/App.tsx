@@ -98,7 +98,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   onlyMeasured: false,
   sensitive: false,
   zones: false,
-  agents: false,
+  agents: true,
 };
 
 const HOME_AREA = "conchali";

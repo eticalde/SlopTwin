@@ -19,8 +19,8 @@ function clockText(t: number) {
   return `${pad(t / SECONDS_PER_HOUR)}:${pad((t % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)}:${pad(t % SECONDS_PER_MINUTE)}`;
 }
 
-test("los autos salen del modelo y la cola del mapa calza con la tarjeta", async ({ page }) => {
-  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&page=barrio`);
+test("con render=model los autos salen del modelo y la cola del mapa calza con la tarjeta", async ({ page }) => {
+  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&page=barrio&render=model`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
 
   const card = page.locator(".barrio-row", { hasText: "La cola que más crece" });
@@ -53,8 +53,8 @@ test("los autos salen del modelo y la cola del mapa calza con la tarjeta", async
   expect(errors).toEqual([]);
 });
 
-test("con render=engine los autos son los agentes del motor", async ({ page }) => {
-  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&render=engine&zoom=17&lon=-70.6952&lat=-33.3670&time=18:00`);
+test("al abrir, los autos son los agentes del motor", async ({ page }) => {
+  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&zoom=17&lon=-70.6952&lat=-33.3670&time=18:00`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.drawn.cars > 0);
   const state = await twinState(page);
   expect(state.cars).toBe("engine");
