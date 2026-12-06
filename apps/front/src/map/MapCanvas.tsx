@@ -233,6 +233,8 @@ export function MapCanvas({
       frame.current = 0;
       const view = viewRef.current;
       const ctx = contexts();
+      // Al desmontar, React suelta los canvas antes de limpiar el efecto y el reloj aún puede pedir un cuadro.
+      if (CANVASES.some((name) => !ctx[name])) return;
       const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks, drawing: isDrawing } = propsRef.current;
       // Si redibujar es barato, se hace en cada cuadro y nunca asoman bordes vacíos; si no, el
       // bitmap se mueve con CSS hasta que queda muy escalado o desplazado.
