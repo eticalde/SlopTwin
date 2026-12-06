@@ -303,7 +303,15 @@ export function EvaluationPane(props: Props) {
               </>
             )}
 
-            {props.tab === "movilidad" && <MovilidadSection result={result} ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} onCapa={props.onCapa} />}
+            {props.tab === "movilidad" &&
+              (result.movilidad ? (
+                <MovilidadSection result={result} ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} onCapa={props.onCapa} />
+              ) : (
+                // Un servidor del modelo anterior a los indicadores no los entrega; mejor avisar que botar la app.
+                <p className="scenario-error" role="alert">
+                  El servidor del modelo no entregó los indicadores de movilidad. Reinícialo y vuelve a simular.
+                </p>
+              ))}
 
             {props.tab === "ajustar" && (
               <>
