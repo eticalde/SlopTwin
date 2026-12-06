@@ -43,7 +43,7 @@ PENALIZACION_RIDGE = 1.0
 # Minutos contados que necesita una hora de reloj para entrar, escalados a 60. Un conteo de 07:30 a 08:30 deja
 # media hora en las 7 y media en las 8; con este mínimo ambas medias horas entran en vez de perderse.
 MIN_MINUTOS_HORA = 30
-# Acceso numérico que su informe no traduce a letra: se lee con la numeración más común de los IMIV.
+# Acceso numérico sin leyenda en su informe ni convención en convenciones_acceso.csv: se lee con la numeración más común de los IMIV.
 ACCESO_NUMERICO_TO_LETRA = {"1": "N", "2": "S", "3": "P", "4": "O"}
 
 
