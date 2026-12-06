@@ -14,6 +14,7 @@ import {
   type Sweep,
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
+import { applyMobility, type CapaMovilidad } from "./movilidad";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
@@ -24,6 +25,7 @@ import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/Proje
 import { EvaluationPane } from "./ui/EvaluationPane";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
+import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
 
@@ -84,6 +86,7 @@ export function App() {
   const [layers, setLayers] = useState(DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
   const [escenario, setEscenario] = useState<Escenario>("proyecto");
+  const [capa, setCapa] = useState<CapaMovilidad | null>(null);
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [polygon, setPolygon] = useState<[number, number][]>([]);
@@ -126,6 +129,7 @@ export function App() {
   useEffect(() => {
     if (!data || !isHome) return;
     applyOverlay(data, escenario === "base" ? null : (result?.overlay ?? null));
+    applyMobility(data, result?.movilidad ?? null);
     setVersion((v) => v + 1);
   }, [data, isHome, result, escenario]);
 
@@ -228,7 +232,13 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
   };
+  const chooseCapa = (next: CapaMovilidad | null) => {
+    setCapa(next);
+    // Las capas de movilidad muestran el resultado con proyecto.
+    if (next && escenario === "base") setEscenario("proyecto");
+  };
   const closeEvaluation = () => {
+    setCapa(null);
     setRequested(false);
     setResult(null);
     setSweep(null);
@@ -338,7 +348,7 @@ export function App() {
         layers={layers}
         selection={selection}
         onSelect={setSelection}
-        mode={diff ? "diff" : "speed"}
+        mode={split && capa ? capa : diff ? "diff" : "speed"}
         marks={marks}
         version={version}
         drawing={drawing}
@@ -401,6 +411,8 @@ export function App() {
           error={simError}
           escenario={escenario}
           onEscenario={setEscenario}
+          capa={capa}
+          onCapa={chooseCapa}
           fields={
             <ProjectFields
               catalog={catalog}
@@ -424,7 +436,7 @@ export function App() {
       )}
       <div className="overlay overlay-bottom">
         <div className="bottom-legends">
-          {diff && <Legend diffLabel="el proyecto" />}
+          {split && capa ? <MobilityLegend capa={capa} /> : diff && <Legend diffLabel="el proyecto" />}
           {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
         </div>
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />

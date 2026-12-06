@@ -1,3 +1,4 @@
+import type { GrupoCalle, Movilidad } from "./movilidad";
 import type { Criteria, Metrics, Overlay } from "./scenarios";
 
 export const SHORT_LABEL: Record<string, string> = {
@@ -71,6 +72,7 @@ export interface ProjectResult {
   kpis: Kpi[];
   supuestos: string[];
   bienestar: Bienestar | null;
+  movilidad: Movilidad;
   overlay: Overlay;
   segundos: number;
 }
@@ -99,6 +101,7 @@ export interface SweepPoint {
   tramos_sobre_tope: number;
   tramos_nuevos: number;
   pct_local_max: number;
+  reparto_pct: Record<GrupoCalle, number>;
   cumple: boolean;
 }
 

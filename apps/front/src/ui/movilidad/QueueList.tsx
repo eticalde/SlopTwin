@@ -1,0 +1,70 @@
+import type { Cola } from "../../movilidad";
+import { CLASES_COLA, colorDeClase } from "../../movilidad";
+import { binClock, decimal, goToBin, integer } from "./format";
+
+const MAX_ROWS = 5;
+const SPARK_W = 160;
+const SPARK_H = 26;
+
+function sparkline(serie: number[], max: number): string {
+  const last = serie.length - 1 || 1;
+  return serie.map((m, b) => `${((b / last) * SPARK_W).toFixed(1)},${(SPARK_H - 1 - (m / max) * (SPARK_H - 3)).toFixed(1)}`).join(" ");
+}
+
+interface Props {
+  colas: Cola[];
+  metrosPorAuto: number;
+  binS: number;
+  onShow: () => void;
+}
+
+/** Colas más largas: largo contra la cuadra, su curva en el día y un botón que lleva el reloj al peor momento. */
+export function QueueList({ colas, metrosPorAuto, binS, onShow }: Props) {
+  if (!colas.length) return null;
+  const rows = colas.slice(0, MAX_ROWS);
+  const scale = Math.max(...rows.map((c) => Math.max(c.cola_max_m, c.cuadra_m)));
+  const pct = (m: number) => `${Math.min(100, (100 * m) / scale)}%`;
+  return (
+    <div className="movilidad-block">
+      <h4>Colas por sobredemanda</h4>
+      <ul className="movilidad-list">
+        {rows.map((c) => (
+          <li key={c.id}>
+            <div className="movilidad-row">
+              <strong>{c.nombre}</strong>
+              <button
+                type="button"
+                className="link mono"
+                onClick={() => {
+                  goToBin(c.bin_max, binS);
+                  onShow();
+                }}
+              >
+                Ir a {binClock(c.bin_max, binS)}
+              </button>
+            </div>
+            <div className="queue-bar" aria-hidden="true">
+              <span className="queue-block" style={{ width: pct(c.cuadra_m) }} />
+              <span className="queue-fill" style={{ width: pct(Math.min(c.cola_max_m, c.cuadra_m)), background: colorDeClase(CLASES_COLA, c.cola_max_m / c.cuadra_m) }} />
+              {c.pasa_al_cruce && <span className="queue-over" style={{ left: pct(c.cuadra_m), width: pct(c.cola_max_m - c.cuadra_m) }} />}
+            </div>
+            <div className="movilidad-row">
+              <svg width={SPARK_W} height={SPARK_H} className="spark" role="img" aria-label="Largo de la cola durante el día">
+                <polyline points={sparkline(c.serie_m, c.cola_max_m)} />
+              </svg>
+              <span className="mono small">
+                {integer.format(c.cola_max_m)} m, cuadra de {integer.format(c.cuadra_m)} m
+                <br />
+                {binClock(c.desde_bin, binS)} a {binClock(c.hasta_bin + 1, binS)}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="movilidad-foot">
+        Autos que llegan cuando el tramo ya no da más y esperan, a {decimal.format(metrosPorAuto)} m por auto y pista. No incluye la cola que forma cada luz roja.
+        {colas.length > MAX_ROWS && ` Hay ${colas.length - MAX_ROWS} colas más en el mapa.`}
+      </p>
+    </div>
+  );
+}

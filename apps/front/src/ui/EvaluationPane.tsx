@@ -5,19 +5,19 @@ import { clock } from "../sim/clock";
 import { decimal, integer, MetricsTable, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
 import { ImivChecklist } from "./ImivChecklist";
+import { Gauge, KpiCard } from "./KpiCard";
+import { MovilidadSection } from "./movilidad/MovilidadSection";
+import { AccessSplit } from "./movilidad/AccessSplit";
+import type { CapaMovilidad } from "../movilidad";
 import { type Escenario, Requirements } from "./ProjectPanel";
 
 type Periodos = Record<string, [number, number]>;
-type Status = "ok" | "fail" | "info";
 
 const ESCENARIOS: { id: Escenario; label: string }[] = [
   { id: "base", label: "Sin proyecto" },
   { id: "proyecto", label: "Con proyecto" },
   { id: "diferencia", label: "Diferencia" },
 ];
-
-const STATUS_LABEL: Record<Status, string> = { ok: "Cumple", fail: "No cumple", info: "" };
-const STATUS_MARK: Record<Status, string> = { ok: "✓", fail: "✕", info: "i" };
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
@@ -36,51 +36,6 @@ function PeriodLink({ label, h0 }: { label: string; h0: number }) {
     <button type="button" className="link" onClick={() => goTo(h0)}>
       {label}
     </button>
-  );
-}
-
-/** Barra del valor contra su límite; el límite queda marcado con una raya. */
-function Gauge({ value, max, limit }: { value: number; max: number; limit?: number }) {
-  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-  const over = limit !== undefined && value > limit;
-  return (
-    <div className="gauge" aria-hidden="true">
-      <span className={over ? "gauge-fill over" : "gauge-fill"} style={{ width: pct(value) }} />
-      {limit !== undefined && <span className="gauge-limit" style={{ left: pct(limit) }} />}
-    </div>
-  );
-}
-
-interface CardProps {
-  title: string;
-  status: Status;
-  value: ReactNode;
-  unit?: string;
-  gauge?: ReactNode;
-  children?: ReactNode;
-}
-
-function KpiCard({ title, status, value, unit, gauge, children }: CardProps) {
-  return (
-    <article className={`kpi kpi-${status}`}>
-      <header>
-        <h3>{title}</h3>
-        {status !== "info" && (
-          <span className="kpi-status">
-            <span className="kpi-mark" aria-hidden="true">
-              {STATUS_MARK[status]}
-            </span>
-            {STATUS_LABEL[status]}
-          </span>
-        )}
-      </header>
-      <p className="kpi-value">
-        {value}
-        {unit && <small>{unit}</small>}
-      </p>
-      {gauge}
-      {children && <p className="kpi-note">{children}</p>}
-    </article>
   );
 }
 
@@ -228,6 +183,8 @@ interface Props {
   error: string | null;
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
+  capa: CapaMovilidad | null;
+  onCapa: (capa: CapaMovilidad | null) => void;
   fields: ReactNode;
   sweep: Sweep | null;
   sweeping: boolean;
@@ -315,6 +272,8 @@ export function EvaluationPane(props: Props) {
             </p>
           )}
 
+          <MovilidadSection result={result} capa={props.capa} onCapa={props.onCapa} />
+
           <ImivChecklist result={result} />
 
           <section className="evaluation-section">
@@ -334,7 +293,10 @@ export function EvaluationPane(props: Props) {
             <section className="evaluation-section">
               <h3>Cuánto proyecto cabe</h3>
               {props.sweep ? (
-                <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
+                <>
+                  <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
+                  <AccessSplit sweep={props.sweep} superficie={result.caracteristicas.superficie_m2} />
+                </>
               ) : (
                 <>
                   <p className="scenario-hint">

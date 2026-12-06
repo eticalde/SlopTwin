@@ -86,6 +86,8 @@ export interface Segment extends Omit<RawSegment, "coords"> {
   baseFlow: number[];
   baseStream: Stream;
   added: number[] | null;
+  /** Metros de cola por bin con el proyecto; null si el tramo no tiene cola. */
+  queueM: number[] | null;
   center: Line;
   band: Line;
   bandWidth: number;
@@ -98,6 +100,8 @@ export interface BusRoute extends Omit<RawBusRoute, "coords"> {
   line: Line;
   stream: Stream;
   phase: number;
+  /** Minutos que pierde cada bus por bin con el proyecto; null si no pierde. */
+  delayMin: number[] | null;
 }
 
 export interface Base {
@@ -252,6 +256,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       baseFlow: raw.flow,
       baseStream: stream,
       added: null,
+      queueM: null,
       center,
       band,
       bandWidth,
@@ -269,6 +274,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       line,
       stream: makeStream(busSpeeds, raw.bph, buses.bin_s),
       phase: hashPhase(raw.id),
+      delayMin: null,
     };
   });
 
