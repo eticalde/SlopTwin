@@ -101,20 +101,21 @@ function fillAll(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], s
   ctx.fill();
 }
 
-/** Autos: carrocería de tinta con parabrisas y luneta claros, y luces de freno si van en taco. */
-export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: number) {
-  if (!poses.length) return;
+/** Autos: carrocería de tinta con parabrisas y luneta claros, y luces de freno si van frenando o detenidos. */
+export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: number, alpha = 1) {
+  if (!poses.length || alpha <= 0) return;
   // Bajo cierto zoom se exagera el tamaño para que el auto siga leyéndose.
   const s = Math.max(ppm, 0.95);
   const detailed = s * CAR_W >= 4.5;
 
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = "rgba(17, 27, 43, 0.16)";
   fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE, 0.8, 1);
 
   ctx.fillStyle = COLORS.tinta;
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = 0.9 * alpha;
   fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = alpha;
 
   ctx.fillStyle = BRAKE;
   ctx.beginPath();
@@ -132,6 +133,7 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
     }
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 }
 
 /** Buses: carrocería del color del recorrido, borde de papel, parabrisas oscuro y equipos en el techo. */

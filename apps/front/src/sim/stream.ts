@@ -84,3 +84,14 @@ export function forEachVehicle(
     }
   }
 }
+
+/** Valor interpolado entre los centros de dos bins vecinos; `tb` es el bin fraccional. */
+export function lerpBins(a: ArrayLike<number>, tb: number): number {
+  const n = a.length;
+  const x = tb - 0.5;
+  const i = Math.floor(x);
+  const f = x - i;
+  const i0 = ((i % n) + n) % n;
+  const i1 = (i0 + 1) % n;
+  return a[i0] + (a[i1] - a[i0]) * f;
+}

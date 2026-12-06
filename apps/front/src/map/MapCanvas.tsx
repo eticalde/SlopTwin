@@ -14,6 +14,7 @@ import type { TwinData } from "../data";
 import type { MapMarks } from "../scenarios";
 import { distanceToLine, latToV, lonToU, scaleFromZoom, uToLon, vToLat, zoomFromScale } from "../geo";
 import { clock } from "../sim/clock";
+import { invalidateSim, simOf } from "../sim/micro";
 import { CLASS_RANK } from "../scale";
 import {
   drawBase,
@@ -22,6 +23,7 @@ import {
   drawVehicles,
   type LayerVisibility,
   type StreetMode,
+  vehiclesVisible,
   type View,
   zoomOf,
 } from "./render";
@@ -276,7 +278,15 @@ export function MapCanvas({
         }
         markDrawn("streets", view);
       }
-      if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
+      // La simulación avanza hasta la hora del reloj justo antes de dibujar los autos.
+      let simBusy = false;
+      if (dirty.current.has("vehicles")) {
+        if (lv.vehicles && vehiclesVisible(view)) {
+          const now = clock.get();
+          simBusy = simOf(data).advance(now.t, now.rate, now.playing);
+        }
+        drawVehicles(ctx.vehicles, view, data, t, lv);
+      }
       if (dirty.current.has("labels")) {
         drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
         drawContextLabels(ctx.labels, sv, data);
@@ -305,6 +315,8 @@ export function MapCanvas({
       }
       dirty.current.clear();
       setZoomLevel(Math.round(zoomFromScale(view.k) * 20) / 20);
+      // Mientras la simulación se pone al día sigue pidiendo cuadros, aunque el reloj esté en pausa.
+      if (simBusy) schedule(["vehicles"]);
     };
 
     const schedule = (names: CanvasName[]) => {
@@ -549,6 +561,11 @@ export function MapCanvas({
   useEffect(() => {
     scheduleRef.current(["streets", "vehicles", "labels"]);
   }, [selection, mode, marks, version, drawing]);
+
+  // Un proyecto cambia flujos y velocidades: la simulación vuelve a leer su demanda.
+  useEffect(() => {
+    invalidateSim(data);
+  }, [data, version]);
 
   const refFns = useMemo(
     () =>

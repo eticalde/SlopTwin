@@ -1,10 +1,12 @@
 import { interpolateLab, scaleLinear } from "d3";
 import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
-import { forEachVehicle } from "../sim/stream";
+import { forEachVehicle, lerpBins } from "../sim/stream";
+import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
 import { drawFit } from "./fit";
+import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
@@ -305,17 +307,6 @@ const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 
 
 export type StreetMode = "speed" | "diff";
 
-/** Valor interpolado entre los centros de dos bins vecinos; `tb` es el bin fraccional. */
-export function lerpBins(a: ArrayLike<number>, tb: number): number {
-  const n = a.length;
-  const x = tb - 0.5;
-  const i = Math.floor(x);
-  const f = x - i;
-  const i0 = ((i % n) + n) % n;
-  const i1 = (i0 + 1) % n;
-  return a[i0] + (a[i1] - a[i0]) * f;
-}
-
 function streetColor(seg: Segment, tb: number, mode: StreetMode): string {
   if (mode === "diff") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
@@ -395,17 +386,24 @@ export function vehiclesVisible(view: View): boolean {
   return pxPerMeter(view) >= VEHICLE_MIN_ZOOM_PX_PER_M;
 }
 
-// Estado compartido de visitCar y visitBus, fijado antes de cada forEachVehicle para no crear un cierre por calle.
-let vLines: Line[];
+// Estado compartido de los visitantes, fijado antes de recorrer para no crear un cierre por calle.
 let vTx = 0;
 let vTy = 0;
 let vK = 0;
-let vSlow = 0;
+let vSim: MicroSim;
 const carPoses: number[] = [];
+// Autos que van apareciendo o desapareciendo, agrupados por opacidad.
+const FADE_STEPS = 4;
+const fading: number[][] = Array.from({ length: FADE_STEPS }, () => []);
 
-function visitCar(lane: number, along: number) {
-  pointAt(vLines[lane], along, scratch);
-  carPoses.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, vSlow);
+function pushCar(alpha: number, brake: number) {
+  const list = alpha >= 1 ? carPoses : fading[Math.min(FADE_STEPS - 1, Math.floor(alpha * FADE_STEPS))];
+  list.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, brake);
+}
+
+function visitCar(i: number) {
+  vSim.pose(i, scratch);
+  pushCar(vSim.fade(i), vSim.brake[i]);
 }
 
 const busPts = new Map<string, number[]>();
@@ -430,17 +428,21 @@ export function drawVehicles(
   vTx = view.tx;
   vTy = view.ty;
   vK = view.k;
+  const sim = simOf(data);
+  const live = layers.vehicles && sim.ready;
 
-  if (layers.vehicles) {
+  // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
+  if (layers.signals) drawLights(ctx, view, sim.net, live ? sim.t : t);
+
+  if (layers.vehicles && sim.alpha > 0) {
     carPoses.length = 0;
-    for (const seg of data.segments) {
-      if (!visible(view, seg.center.bbox)) continue;
-      const bin = Math.floor(t / data.meta.bin_s) % seg.speed.length;
-      vSlow = seg.speed[bin] / seg.vf < 0.45 ? 1 : 0;
-      vLines = seg.laneLines;
-      forEachVehicle(seg.stream, seg.center.length, seg.lanes, seg.phase, t, visitCar);
-    }
-    drawCars(ctx, carPoses, ppm);
+    for (const list of fading) list.length = 0;
+    vSim = sim;
+    const m = 30 / view.k;
+    sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitCar);
+    for (const g of sim.ghosts) pushCar(Math.min(sim.ghostPose(g, scratch), 0.99), 0);
+    drawCars(ctx, carPoses, ppm, sim.alpha);
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
   }
 
   if (layers.buses) {
@@ -573,7 +575,7 @@ function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number,
   drawIcon(ctx, name, x, y, size - 5, ink, bg);
 }
 
-/** Cruces con semáforo: un punto con poco zoom y, al acercarse, la ficha con su ícono. */
+/** Cruces con semáforo vistos de lejos: un punto y, al acercarse, la ficha con su ícono. De cerca se dibujan sus luces. */
 function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
   const z = zoomOf(view);
   if (z < 14) return;
@@ -681,7 +683,7 @@ export function drawLabels(
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
-  if (layers.signals) drawSignals(ctx, view, data, boxes);
+  if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
 
   if (layers.stops && z >= 15) {

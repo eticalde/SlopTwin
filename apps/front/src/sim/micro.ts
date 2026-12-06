@@ -1,0 +1,1252 @@
+import type { TwinData } from "../data";
+import { pointAt, type PointOnLine } from "../geo";
+import {
+  buildNet,
+  CTRL_EQUAL,
+  CTRL_SIGNAL,
+  CTRL_YIELD,
+  demandAt,
+  type Demand,
+  GREEN,
+  type MicroNet,
+  RED,
+  signalState,
+  TURN_LEFT,
+  TURN_RIGHT,
+  TURN_STRAIGHT,
+  YELLOW,
+  yellowLeft,
+} from "./network";
+import { DAY_S, lerpBins } from "./stream";
+
+export const CAR_LEN = 4.4;
+// Modelo de conductor inteligente (IDM): separación detenido, frenado cómodo y tope de frenado.
+const S0 = 2;
+const S0_WALL = 1;
+const B_COMF = 2;
+const B_MAX = 8;
+const LOOK_M = 150;
+// Tiempo simulado antes de mostrar los autos, para que se formen las colas en los semáforos.
+const WARM_S = 80;
+const WARM_STEP_S = 0.5;
+// Tras un salto de hora se espera a que el reloj se quede quieto antes de partir de nuevo.
+const SETTLE_MS = 130;
+const FADE_S = 1.2;
+const DRIFT_M = 2.8;
+const LANE_CHANGE_S = 2.4;
+const NONE = -1;
+const UNPLANNED = -2;
+// Separación mínima entre dos autos de una misma pista: nunca se acercan más que esto.
+const GAP_MIN = 0.3;
+const STUCK_S = 150;
+// Un auto detenido dentro de un cruce lo bloquea: se retira antes.
+const BOX_STUCK_S = 45;
+// Un tramo más corto que esto no da para detenerse: se cruza de una vez junto con el cruce que sigue.
+const SHORT_LINK_M = 16;
+// Velocidad con la que se llega a un ceda el paso y a un cruce entre calles iguales.
+const YIELD_V = 3;
+const EQUAL_V = 4.5;
+// Lo que la velocidad de crucero supera a la media del tramo, que ya incluye las esperas en los cruces.
+export const CRUISE_FACTOR = 1;
+
+export interface Ghost {
+  u: number;
+  v: number;
+  du: number;
+  dv: number;
+  speed: number;
+  t0: number;
+  drift: number;
+}
+
+function mulberry(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function wrapDay(d: number): number {
+  if (d < -DAY_S / 2) return d + DAY_S;
+  if (d > DAY_S / 2) return d - DAY_S;
+  return d;
+}
+
+const poseA: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
+const poseB: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
+
+/**
+ * Microsimulación del tránsito: cada auto es un agente que sigue al de adelante según el IDM,
+ * una ecuación diferencial por vehículo que se integra con el método de Euler.
+ */
+export class MicroSim {
+  readonly net: MicroNet;
+  /** Hora simulada, en segundos del día. */
+  t = 0;
+  /** Falso mientras se calienta la simulación tras partir o saltar de hora. */
+  ready = false;
+  /** Opacidad general de los autos; sube al terminar de calentar. */
+  alpha = 0;
+  count = 0;
+  top = 0;
+  ghosts: Ghost[] = [];
+  stats = { spawned: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+
+  alive = new Uint8Array(0);
+  x = new Float64Array(0);
+  v = new Float64Array(0);
+  len = new Float32Array(0);
+  link = new Int32Array(0);
+  lane = new Int32Array(0);
+  brake = new Uint8Array(0);
+  born = new Float64Array(0);
+  side = new Uint8Array(0);
+  private v0f = new Float32Array(0);
+  private amax = new Float32Array(0);
+  private headway = new Float32Array(0);
+  private next = new Int32Array(0);
+  private nextLane = new Int32Array(0);
+  private next2 = new Int32Array(0);
+  /** Pistas desde las que el auto puede hacer lo que viene al final del arco. */
+  private wantLo = new Int32Array(0);
+  private wantHi = new Int32Array(0);
+  /** Acceso por el que el auto entró al cruce que todavía ocupa; -1 si no ocupa ninguno. */
+  private boxOf = new Int32Array(0);
+  private turnK = new Uint8Array(0);
+  private sinkX = new Float64Array(0);
+  private prevLink = new Int32Array(0);
+  private prevLane = new Int32Array(0);
+  private turnV = new Float32Array(0);
+  private slowV = new Float32Array(0);
+  private slowTo = new Float32Array(0);
+  private wait = new Float32Array(0);
+  private lcFrom = new Int32Array(0);
+  private lcT = new Float32Array(0);
+  private lcNext = new Float64Array(0);
+  // Datos del paso en curso.
+  private lead = new Int32Array(0);
+  private off = new Float64Array(0);
+  private wall = new Float64Array(0);
+  /** Por qué se detiene el auto: 1 rojo, 2 amarillo, 3 ceda el paso, 4 viraje a la izquierda, 5 cruce sin salida, 6 cruce ocupado. */
+  why = new Uint8Array(0);
+  private vmax = new Float64Array(0);
+  private xp = new Float64Array(0);
+  private order = new Int32Array(0);
+  /** Paso en que se movió el auto por última vez: nadie avanza dos veces en un mismo paso. */
+  private movedAt = new Int32Array(0);
+
+  private readonly laneVeh: number[][];
+  private readonly linkCount: Int32Array;
+  private readonly linkV0: Float32Array;
+  private readonly stop: Uint8Array;
+  /** Segundos de amarillo que le quedan a cada acceso con semáforo. */
+  private readonly amber: Float32Array;
+  private readonly gap: Float32Array;
+  private readonly mgap: Float32Array;
+  private readonly gapStep: Int32Array;
+  private readonly facing: Float32Array;
+  private readonly facingStep: Int32Array;
+  private readonly block: Uint8Array;
+  private readonly blockStep: Int32Array;
+  private readonly lineWait: Float32Array;
+  private readonly lineStep: Int32Array;
+  private readonly boxCount: Int32Array;
+  private readonly grantUntil: Float64Array;
+  private readonly grantLink: Int32Array;
+  private readonly due: Float32Array;
+  private readonly need: Float32Array;
+  private readonly signalLinks: number[];
+  private readonly freeIds: number[] = [];
+  private readonly leavers: number[] = [];
+  private readonly rand = mulberry(20261206);
+  private dem: Demand;
+  private demBin = -1;
+  private speedAt = -1e9;
+  private stepNo = 0;
+  private lastReal = 0;
+  private aim = 0;
+  private seeded = false;
+  private stale = false;
+  private staleAt = 0;
+  /** Autos que salieron de cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
+  readonly passes: Uint32Array;
+  readonly occupied: Float64Array;
+  readonly travelled: Float64Array;
+
+  constructor(data: TwinData) {
+    const net = buildNet(data);
+    this.net = net;
+    this.laneVeh = Array.from({ length: net.nLanes }, () => []);
+    this.linkCount = new Int32Array(net.nLinks);
+    this.linkV0 = new Float32Array(net.nLinks);
+    this.stop = new Uint8Array(net.nLinks);
+    this.amber = new Float32Array(net.nLinks);
+    this.gap = new Float32Array(net.nLinks);
+    this.mgap = new Float32Array(net.nLinks);
+    this.gapStep = new Int32Array(net.nLinks).fill(-1);
+    this.facing = new Float32Array(net.nLinks);
+    this.facingStep = new Int32Array(net.nLinks).fill(-1);
+    this.block = new Uint8Array(net.nLinks);
+    this.blockStep = new Int32Array(net.nLinks).fill(-1);
+    this.lineWait = new Float32Array(net.nLinks);
+    this.lineStep = new Int32Array(net.nLinks).fill(-1);
+    this.boxCount = new Int32Array(net.nLinks);
+    this.grantUntil = new Float64Array(net.nNodes);
+    this.grantLink = new Int32Array(net.nNodes).fill(-1);
+    this.due = new Float32Array(net.nLinks);
+    this.need = new Float32Array(net.nLinks);
+    this.passes = new Uint32Array(net.nLinks);
+    this.occupied = new Float64Array(net.nLinks);
+    this.travelled = new Float64Array(net.nLinks);
+    this.signalLinks = [];
+    for (let l = 0; l < net.nLinks; l++) if (net.ctrl[l] === CTRL_SIGNAL) this.signalLinks.push(l);
+    this.dem = demandAt(net, 0);
+    this.grow(4096);
+  }
+
+  private grow(cap: number) {
+    const f64 = (old: Float64Array) => {
+      const next = new Float64Array(cap);
+      next.set(old);
+      return next;
+    };
+    const f32 = (old: Float32Array) => {
+      const next = new Float32Array(cap);
+      next.set(old);
+      return next;
+    };
+    const i32 = (old: Int32Array) => {
+      const next = new Int32Array(cap);
+      next.set(old);
+      return next;
+    };
+    const u8 = (old: Uint8Array) => {
+      const next = new Uint8Array(cap);
+      next.set(old);
+      return next;
+    };
+    this.alive = u8(this.alive);
+    this.brake = u8(this.brake);
+    this.side = u8(this.side);
+    this.turnK = u8(this.turnK);
+    this.why = u8(this.why);
+    this.x = f64(this.x);
+    this.v = f64(this.v);
+    this.born = f64(this.born);
+    this.sinkX = f64(this.sinkX);
+    this.lcNext = f64(this.lcNext);
+    this.off = f64(this.off);
+    this.wall = f64(this.wall);
+    this.vmax = f64(this.vmax);
+    this.xp = f64(this.xp);
+    this.len = f32(this.len);
+    this.v0f = f32(this.v0f);
+    this.amax = f32(this.amax);
+    this.headway = f32(this.headway);
+    this.turnV = f32(this.turnV);
+    this.slowV = f32(this.slowV);
+    this.slowTo = f32(this.slowTo);
+    this.wait = f32(this.wait);
+    this.lcT = f32(this.lcT);
+    this.link = i32(this.link);
+    this.lane = i32(this.lane);
+    this.next = i32(this.next);
+    this.nextLane = i32(this.nextLane);
+    this.next2 = i32(this.next2);
+    this.wantLo = i32(this.wantLo);
+    this.wantHi = i32(this.wantHi);
+    this.boxOf = i32(this.boxOf);
+    this.prevLink = i32(this.prevLink);
+    this.prevLane = i32(this.prevLane);
+    this.lcFrom = i32(this.lcFrom);
+    this.lead = i32(this.lead);
+    this.order = i32(this.order);
+    this.movedAt = i32(this.movedAt);
+  }
+
+  /** Los flujos o velocidades de los tramos cambiaron, por ejemplo al simular un proyecto. */
+  invalidate() {
+    this.net.demand.clear();
+    this.demBin = -1;
+    this.speedAt = -1e9;
+  }
+
+  private refreshSpeeds() {
+    const net = this.net;
+    const segs = net.data.segments;
+    const tb = this.t / net.data.meta.bin_s;
+    for (let l = 0; l < net.nLinks; l++) {
+      const seg = segs[net.seg[l]];
+      const cruise = Math.min(lerpBins(seg.speed, tb) * CRUISE_FACTOR, seg.vf * 1.05);
+      this.linkV0[l] = Math.max(cruise, 6) / 3.6;
+    }
+    this.speedAt = this.t;
+  }
+
+  private useDemand() {
+    const meta = this.net.data.meta;
+    const bin = Math.floor(this.t / meta.bin_s) % meta.bins;
+    if (bin === this.demBin) return;
+    this.dem = demandAt(this.net, bin);
+    this.demBin = bin;
+  }
+
+  private slotOf(l: number, j: number): number {
+    const net = this.net;
+    for (let k = net.turnStart[l]; k < net.turnStart[l + 1]; k++) if (net.turnTo[k] === j) return k;
+    return -1;
+  }
+
+  /** Sortea el arco siguiente a `l`, o NONE si el viaje termina ahí. */
+  private draw(l: number): number {
+    const net = this.net;
+    const k0 = net.turnStart[l];
+    const k1 = net.turnStart[l + 1];
+    if (k0 === k1) return NONE;
+    const r = this.rand();
+    if (r < this.dem.sink[l]) return NONE;
+    let j = net.turnTo[k1 - 1];
+    for (let k = k0; k < k1; k++) {
+      if (this.dem.cum[k] > r) {
+        j = net.turnTo[k];
+        break;
+      }
+    }
+    // Si la calle que sigue está en taco, parte de los autos termina antes su viaje.
+    if (net.len[j] >= 40) {
+      const fill = (this.linkCount[j] * (CAR_LEN + S0)) / (net.len[j] * net.lanes[j]);
+      if (fill > 0.55 && this.rand() < Math.min(0.9, (fill - 0.55) / 0.35)) return NONE;
+    }
+    return j;
+  }
+
+  /** Pista del arco siguiente: cada pista vira a la que le queda al mismo lado. */
+  private laneFor(kind: number, lane: number, ni: number, nj: number, random: boolean): number {
+    if (kind === TURN_RIGHT) return Math.max(0, nj - ni + lane);
+    if (kind === TURN_LEFT) return Math.min(lane, nj - 1);
+    if (ni === nj) return lane;
+    if (ni === 1) return random ? Math.floor(this.rand() * nj) : nj - 1;
+    return Math.round((lane * (nj - 1)) / (ni - 1));
+  }
+
+  private laneInto(l: number, lane: number, j: number, random: boolean): number {
+    const net = this.net;
+    const slot = this.slotOf(l, j);
+    return this.laneFor(slot < 0 ? TURN_STRAIGHT : net.turnKind[slot], lane, net.lanes[l], net.lanes[j], random);
+  }
+
+  private alloc(): number {
+    const id = this.freeIds.length ? this.freeIds.pop()! : this.top++;
+    if (id >= this.alive.length) this.grow(this.alive.length * 2);
+    this.alive[id] = 1;
+    this.count++;
+    return id;
+  }
+
+  private release(i: number) {
+    this.leaveBox(i);
+    this.alive[i] = 0;
+    this.count--;
+    this.freeIds.push(i);
+  }
+
+  private create(lengthM: number): number {
+    const i = this.alloc();
+    this.len[i] = lengthM;
+    this.v0f[i] = 0.92 + 0.16 * this.rand();
+    this.amax[i] = 1.5 + 0.6 * this.rand();
+    this.headway[i] = 1 + 0.5 * this.rand();
+    this.prevLink[i] = NONE;
+    this.prevLane[i] = 0;
+    this.next2[i] = UNPLANNED;
+    this.wantLo[i] = 0;
+    this.wantHi[i] = 99;
+    this.boxOf[i] = -1;
+    this.movedAt[i] = -1;
+    this.turnV[i] = Infinity;
+    this.slowV[i] = Infinity;
+    this.slowTo[i] = 0;
+    this.wait[i] = 0;
+    this.brake[i] = 0;
+    this.side[i] = 0;
+    this.born[i] = -1e9;
+    this.lcT[i] = 1;
+    this.lcFrom[i] = 0;
+    this.lcNext[i] = this.t + 3 * this.rand();
+    return i;
+  }
+
+  private leaveBox(i: number) {
+    const l = this.boxOf[i];
+    if (l < 0) return;
+    this.boxCount[l]--;
+    this.boxOf[i] = -1;
+  }
+
+  /** Fija por dónde sigue el auto al final del arco `l` y desde qué pistas puede hacerlo. */
+  private plan(i: number, l: number, lane: number, n1: number) {
+    const net = this.net;
+    const lanes = net.lanes[l];
+    this.next[i] = n1;
+    this.next2[i] = UNPLANNED;
+    this.wantLo[i] = 0;
+    this.wantHi[i] = lanes - 1;
+    if (n1 < 0) {
+      this.turnK[i] = TURN_STRAIGHT;
+      this.turnV[i] = Infinity;
+      this.nextLane[i] = 0;
+      const span = net.len[l] - net.a[l] - net.b[l];
+      const deadEnd = net.turnStart[l + 1] === net.turnStart[l];
+      this.sinkX[i] = deadEnd ? Infinity : net.a[l] + (0.2 + 0.65 * this.rand()) * span;
+      if (!deadEnd) this.wantLo[i] = lanes - 1;
+      return;
+    }
+    const slot = this.slotOf(l, n1);
+    const kind = net.turnKind[slot];
+    this.turnK[i] = kind;
+    this.turnV[i] = net.turnSpeed[slot];
+    this.sinkX[i] = Infinity;
+    this.wantLo[i] = net.turnLo[slot];
+    this.wantHi[i] = net.turnHi[slot];
+    this.nextLane[i] = this.laneFor(kind, lane, lanes, net.lanes[n1], true);
+    // Si sigue derecho y después vira, se va ubicando desde ya en la pista de ese viraje.
+    const n2 = this.draw(n1);
+    this.next2[i] = n2;
+    if (kind !== TURN_STRAIGHT || n2 < 0 || lanes !== net.lanes[n1] || net.len[n1] > 160) return;
+    const slot2 = this.slotOf(n1, n2);
+    this.wantLo[i] = net.turnLo[slot2];
+    this.wantHi[i] = net.turnHi[slot2];
+  }
+
+  /** Pone el auto en el arco y sortea cómo sigue su viaje. */
+  private enter(i: number, l: number, lane: number) {
+    this.link[i] = l;
+    this.lane[i] = lane;
+    this.lcT[i] = 1;
+    this.xp[i] = this.x[i];
+    const planned = this.next2[i];
+    this.plan(i, l, lane, planned === UNPLANNED ? this.draw(l) : planned);
+    const arr = this.laneVeh[this.net.laneBase[l] + lane];
+    let p = arr.length;
+    while (p > 0 && this.x[arr[p - 1]] < this.x[i]) p--;
+    if (p === arr.length) arr.push(i);
+    else arr.splice(p, 0, i);
+    this.linkCount[l]++;
+  }
+
+  private detach(i: number) {
+    const l = this.link[i];
+    const arr = this.laneVeh[this.net.laneBase[l] + this.lane[i]];
+    const p = arr.indexOf(i);
+    if (p >= 0) arr.splice(p, 1);
+    this.linkCount[l]--;
+  }
+
+  /** Saca el auto del tránsito; sigue un instante a la vista mientras se desvanece. */
+  private retire(i: number, drift: number) {
+    this.pose(i, poseA);
+    this.ghosts.push({ u: poseA.u, v: poseA.v, du: poseA.du, dv: poseA.dv, speed: this.v[i], t0: this.t, drift });
+    this.release(i);
+  }
+
+  private spawn(l: number): boolean {
+    const net = this.net;
+    const lanes = net.lanes[l];
+    const boundary = net.free[net.from[l]] === 1;
+    const span = net.len[l] - net.a[l] - net.b[l] - 4;
+    const tries = boundary ? lanes : 1;
+    const first = boundary ? Math.floor(this.rand() * lanes) : lanes - 1;
+    const xNew = boundary || span < 6 ? Math.min(CAR_LEN / 2 + 0.2, net.len[l] * 0.5) : net.a[l] + 2 + (0.1 + 0.65 * this.rand()) * span;
+    for (let k = 0; k < tries; k++) {
+      const lane = (first + k) % lanes;
+      const arr = this.laneVeh[net.laneBase[l] + lane];
+      let p = 0;
+      while (p < arr.length && this.x[arr[p]] >= xNew) p++;
+      const front = p > 0 ? arr[p - 1] : NONE;
+      const back = p < arr.length ? arr[p] : NONE;
+      const gapF = front >= 0 ? this.x[front] - xNew - (this.len[front] + CAR_LEN) / 2 : Infinity;
+      const gapB = back >= 0 ? xNew - this.x[back] - (this.len[back] + CAR_LEN) / 2 : Infinity;
+      if (gapF < 3 || (back >= 0 && gapB < 5 + 2 * this.v[back])) continue;
+      const i = this.create(CAR_LEN);
+      const cruise = this.linkV0[l] * this.v0f[i] * (boundary ? 0.95 : 0.7);
+      this.x[i] = xNew;
+      this.v[i] = front >= 0 && gapF < 40 ? Math.min(cruise, this.v[front] + gapF / 3) : cruise;
+      this.born[i] = this.t;
+      this.side[i] = boundary ? 0 : 1;
+      this.enter(i, l, lane);
+      this.stats.spawned++;
+      return true;
+    }
+    return false;
+  }
+
+  /** Parte de cero a la hora `t`, con los autos repartidos según la densidad de cada arco. */
+  private seed(t: number) {
+    const net = this.net;
+    for (const arr of this.laneVeh) arr.length = 0;
+    this.linkCount.fill(0);
+    this.alive.fill(0);
+    this.freeIds.length = 0;
+    this.ghosts.length = 0;
+    this.top = 0;
+    this.count = 0;
+    this.boxCount.fill(0);
+    this.grantUntil.fill(0);
+    this.due.fill(0);
+    this.t = ((t % DAY_S) + DAY_S) % DAY_S;
+    this.demBin = -1;
+    this.useDemand();
+    this.refreshSpeeds();
+    for (let l = 0; l < net.nLinks; l++) {
+      this.need[l] = -Math.log(1 - this.rand());
+      const span = net.len[l] - net.a[l] - net.b[l];
+      if (span < 6) continue;
+      const expected = (this.dem.flow[l] * net.len[l]) / (3600 * this.linkV0[l]);
+      const n = Math.floor(expected + this.rand());
+      for (let k = 0; k < n; k++) {
+        const lane = Math.floor(this.rand() * net.lanes[l]);
+        const xNew = net.a[l] + this.rand() * span;
+        const arr = this.laneVeh[net.laneBase[l] + lane];
+        let free = true;
+        for (const j of arr) if (Math.abs(this.x[j] - xNew) < CAR_LEN + 3) free = false;
+        if (!free) continue;
+        const i = this.create(CAR_LEN);
+        this.x[i] = xNew;
+        this.v[i] = this.linkV0[l] * this.v0f[i] * 0.8;
+        this.enter(i, l, lane);
+      }
+    }
+  }
+
+  /** Segundos hasta que el primer auto del acceso `k` llega a su línea de detención; -1 si ya la pasó. */
+  private arrival(k: number): number {
+    const net = this.net;
+    const { x, v, len } = this;
+    const stopK = net.len[k] - net.b[k];
+    let gap = Infinity;
+    if (this.linkCount[k]) {
+      for (let lane = 0; lane < net.lanes[k]; lane++) {
+        const arr = this.laneVeh[net.laneBase[k] + lane];
+        if (!arr.length) continue;
+        const j = arr[0];
+        const d = stopK - (x[j] + len[j] / 2);
+        if (v[j] <= 0.5) continue;
+        if (d < 0) return -1;
+        gap = Math.min(gap, d / v[j]);
+      }
+    }
+    // Si el acceso es corto, el que viene puede estar todavía en la cuadra anterior.
+    const up = net.feeder[k];
+    if (up >= 0 && net.len[k] < 70 && this.linkCount[up]) {
+      for (let lane = 0; lane < net.lanes[up]; lane++) {
+        const arr = this.laneVeh[net.laneBase[up] + lane];
+        if (!arr.length) continue;
+        const j = arr[0];
+        if (this.next[j] !== k || v[j] <= 0.5) continue;
+        gap = Math.min(gap, (net.len[up] - x[j] - len[j] / 2 + stopK) / v[j]);
+      }
+    }
+    return gap;
+  }
+
+  /** Calcula cuánto falta para que llegue al cruce un auto con preferencia, de los que cruzan y de los que se juntan. */
+  private gapAt(l: number) {
+    if (this.gapStep[l] === this.stepNo) return;
+    this.gapStep[l] = this.stepNo;
+    const net = this.net;
+    let gap = Infinity;
+    const conflicts = net.conflicts[l];
+    for (let c = 0; c < conflicts.length && gap >= 0; c++) gap = Math.min(gap, this.arrival(conflicts[c]));
+    let mgap = Infinity;
+    const merges = net.merges[l];
+    for (let c = 0; c < merges.length && mgap >= 0; c++) mgap = Math.min(mgap, this.arrival(merges[c]));
+    this.gap[l] = gap;
+    this.mgap[l] = mgap;
+  }
+
+  /** Cuánto lleva esperando en la línea de detención el primer auto del acceso `k`. */
+  private waitAtLine(k: number): number {
+    if (this.lineStep[k] === this.stepNo) return this.lineWait[k];
+    this.lineStep[k] = this.stepNo;
+    const net = this.net;
+    let w = 0;
+    if (this.linkCount[k]) {
+      const stopK = net.len[k] - net.b[k];
+      for (let lane = 0; lane < net.lanes[k]; lane++) {
+        const arr = this.laneVeh[net.laneBase[k] + lane];
+        if (!arr.length) continue;
+        const j = arr[0];
+        const held = this.why[j] === 4 || this.why[j] === 5;
+        if (!held && this.v[j] < 0.3 && stopK - this.x[j] - this.len[j] / 2 < 3 && this.wait[j] > w) w = this.wait[j];
+      }
+    }
+    this.lineWait[k] = w;
+    return w;
+  }
+
+  /** En un ceda el paso: si el auto puede entrar al cruce con los que vienen con preferencia. */
+  private mayGo(l: number, i: number, atLine: boolean): boolean {
+    this.gapAt(l);
+    const net = this.net;
+    const w = this.wait[i];
+    // La paciencia se acaba: mientras más espera, menos espacio exige.
+    const accept = w < 10 ? 3.5 : w < 25 ? 2.5 : w < 40 ? 1.5 : 0;
+    if (this.gap[l] < accept || this.mgap[l] < accept * 0.5) return false;
+    if (net.ctrl[l] !== CTRL_EQUAL) return true;
+    // Entre calles iguales pasa primero el que lleva más tiempo esperando en la línea.
+    const mine = atLine ? w : 0;
+    const crossers = net.crossers[l];
+    for (let c = 0; c < crossers.length; c++) {
+      const k = crossers[c];
+      if (net.ctrl[k] === CTRL_EQUAL && this.waitAtLine(k) > mine + 1) return false;
+    }
+    return true;
+  }
+
+  /** Hay autos de otra calle dentro del cruce, o uno que ya va a entrar. */
+  private blocked(l: number): boolean {
+    if (this.blockStep[l] === this.stepNo) return this.block[l] === 1;
+    this.blockStep[l] = this.stepNo;
+    const net = this.net;
+    const { x, v, len } = this;
+    const node = net.to[l];
+    const holder = this.t < this.grantUntil[node] ? this.grantLink[node] : -1;
+    const crossers = net.crossers[l];
+    let hit = 0;
+    for (let c = 0; c < crossers.length && !hit; c++) {
+      const k = crossers[c];
+      if (this.boxCount[k] > 0 || k === holder) {
+        hit = 1;
+      } else if (this.linkCount[k]) {
+        // Uno que viene tan cerca y tan rápido que ya no alcanza a frenar.
+        const stopK = net.len[k] - net.b[k];
+        for (let lane = 0; lane < net.lanes[k] && !hit; lane++) {
+          const arr = this.laneVeh[net.laneBase[k] + lane];
+          if (!arr.length) continue;
+          const j = arr[0];
+          const d = stopK - x[j] - len[j] / 2;
+          if (v[j] > 1 && d >= 0 && d < (v[j] * v[j]) / 9) hit = 1;
+        }
+      }
+    }
+    this.block[l] = hit;
+    return hit === 1;
+  }
+
+  /** Tiempo hasta que llega al cruce un auto que viene de frente, para el que vira a la izquierda. */
+  private oncoming(l: number): number {
+    if (this.facingStep[l] === this.stepNo) return this.facing[l];
+    this.facingStep[l] = this.stepNo;
+    const net = this.net;
+    const { x, v, len } = this;
+    const o = net.opposite[l];
+    let gap = Infinity;
+    if (this.linkCount[o]) {
+      const stopO = net.len[o] - net.b[o];
+      const held = net.ctrl[o] === CTRL_SIGNAL && this.stop[o] !== GREEN;
+      for (let lane = 0; lane < net.lanes[o] && gap >= 0; lane++) {
+        const arr = this.laneVeh[net.laneBase[o] + lane];
+        if (!arr.length) continue;
+        const j = arr[0];
+        if (this.turnK[j] === TURN_LEFT) continue;
+        const d = stopO - (x[j] + len[j] / 2);
+        if (d < 0) gap = this.next[j] >= 0 ? -1 : gap;
+        else if (v[j] > 0.5 && !(held && d >= (v[j] * v[j]) / 6)) gap = Math.min(gap, d / v[j]);
+      }
+    }
+    this.facing[l] = gap;
+    return gap;
+  }
+
+  /** Si el auto cabe en la pista de adelante sin quedar atravesado en el cruce. */
+  private room(i: number, nl: number, lane: number): boolean {
+    const net = this.net;
+    const arr = this.laneVeh[net.laneBase[nl] + Math.min(lane, net.lanes[nl] - 1)];
+    if (!arr.length) return true;
+    const need = this.len[i] + S0;
+    const head = arr[0];
+    if (this.v[head] < 1 || this.why[head]) {
+      // La fila de adelante está detenida o por detenerse: hay que caber detrás de todos.
+      let used = need;
+      for (let p = 0; p < arr.length; p++) used += this.len[arr[p]] + S0;
+      return net.len[nl] - net.b[nl] - 1 - net.a[nl] >= used;
+    }
+    const tail = arr[arr.length - 1];
+    return this.x[tail] - this.len[tail] / 2 + (this.v[tail] * this.v[tail]) / 4 - net.a[nl] >= need;
+  }
+
+  /** Si el auto no alcanzó la pista para virar, sigue derecho. */
+  private fixTurn(i: number, l: number, lane: number) {
+    const net = this.net;
+    if (lane >= this.wantLo[i] && lane <= this.wantHi[i]) return;
+    let best = -1;
+    for (let k = net.turnStart[l]; k < net.turnStart[l + 1]; k++) {
+      if (net.turnKind[k] === TURN_STRAIGHT && (best < 0 || this.dem.flow[net.turnTo[k]] > this.dem.flow[net.turnTo[best]])) best = k;
+    }
+    if (best < 0) return;
+    this.plan(i, l, lane, net.turnTo[best]);
+    this.stats.replanned++;
+  }
+
+  private lookAhead(i: number, l: number) {
+    const net = this.net;
+    let acc = net.len[l];
+    let nl = this.next[i];
+    let lane = this.nextLane[i];
+    this.lead[i] = NONE;
+    for (let hop = 0; nl >= 0 && acc - this.x[i] < LOOK_M; hop++) {
+      const arr = this.laneVeh[net.laneBase[nl] + lane];
+      if (arr.length) {
+        const j = arr[arr.length - 1];
+        this.lead[i] = j;
+        this.off[i] = acc - (this.len[j] + this.len[i]) / 2;
+        return;
+      }
+      if (hop > 0) return;
+      acc += net.len[nl];
+      let n2 = this.next2[i];
+      if (n2 === UNPLANNED) n2 = this.next2[i] = this.draw(nl);
+      if (n2 < 0) return;
+      lane = this.laneInto(nl, lane, n2, false);
+      nl = n2;
+    }
+  }
+
+  /** Hay un auto de una calle que cruza dentro de la intersección. */
+  private busy(l: number): boolean {
+    const crossers = this.net.crossers[l];
+    for (let c = 0; c < crossers.length; c++) if (this.boxCount[crossers[c]] > 0) return true;
+    return false;
+  }
+
+  /** Aceleración del modelo IDM para el auto, con su líder y su línea de detención de este paso. */
+  private accel(i: number): number {
+    const { x, v } = this;
+    const vi = v[i];
+    const v0 = this.vmax[i];
+    const a = this.amax[i];
+    let free: number;
+    if (vi <= v0) {
+      const r = vi / v0;
+      free = a * (1 - r * r * r * r);
+    } else {
+      free = -B_COMF * (1 - Math.pow(v0 / vi, (a * 4) / B_COMF));
+    }
+    const sq = 2 * Math.sqrt(a * B_COMF);
+    let ratio = 0;
+    let floor = -B_MAX;
+    const j = this.lead[i];
+    if (j >= 0) {
+      const gap = x[j] - x[i] + this.off[i];
+      const wanted = S0 + Math.max(0, vi * this.headway[i] + (vi * (vi - v[j])) / sq);
+      ratio = gap > 0.05 ? wanted / gap : 100;
+    }
+    const w = this.wall[i];
+    if (w < 1e9) {
+      const gap = w - x[i] - this.len[i] / 2;
+      const wanted = S0_WALL + Math.max(0, vi * this.headway[i] + (vi * vi) / sq);
+      const r = gap > 0.05 ? wanted / gap : 100;
+      if (r > ratio) ratio = r;
+      // Si no basta el freno normal, se frena lo que haga falta para quedar antes de la línea.
+      const need = (vi * vi) / (2 * Math.max(gap - 0.2, 0.05));
+      if (need > B_MAX) floor = -need;
+    }
+    const acc = free - a * ratio * ratio;
+    return acc < floor ? floor : acc;
+  }
+
+  /**
+   * Un paso de Euler explícito. Los autos se mueven de a uno, de adelante hacia atrás en cada pista:
+   * cada uno decide con el de adelante ya movido, y antes de avanzar se revisan sus condiciones
+   * (luz roja, cruce ocupado, auto de adelante), que nunca se pasan por alto.
+   */
+  private step(h: number) {
+    const net = this.net;
+    const { x, v, len, xp } = this;
+    const stepNo = ++this.stepNo;
+    this.useDemand();
+    if (Math.abs(this.t - this.speedAt) > 5) this.refreshSpeeds();
+    for (const l of this.signalLinks) {
+      const plan = net.signals[net.signal[l]];
+      const state = signalState(plan, net.group[l], this.t);
+      this.stop[l] = state;
+      this.amber[l] = state === YELLOW ? yellowLeft(plan, net.group[l], this.t) : 0;
+    }
+
+    this.leavers.length = 0;
+    let n = 0;
+    for (let l = 0; l < net.nLinks; l++) {
+      if (!this.linkCount[l]) continue;
+      const length = net.len[l];
+      const xStop = length - net.b[l];
+      const v0 = this.linkV0[l];
+      const ctrl = net.ctrl[l];
+      const state = this.stop[l];
+      const amber = this.amber[l];
+      const lanes = net.lanes[l];
+      const node = net.to[l];
+      const facing = net.opposite[l] >= 0;
+      const boxed = net.crossers[l].length > 0;
+      const gives = ctrl === CTRL_YIELD || ctrl === CTRL_EQUAL;
+      // A un ceda el paso se llega lento, salvo que solo haya que incorporarse a otra pista.
+      const approachV = !gives || !boxed ? Infinity : ctrl === CTRL_YIELD ? YIELD_V : EQUAL_V;
+      for (let lane = 0; lane < lanes; lane++) {
+        const arr = this.laneVeh[net.laneBase[l] + lane];
+        for (let p = 0; p < arr.length; p++) {
+          const i = arr[p];
+          // Llegó desde otra cuadra en este mismo paso: ya se movió.
+          if (this.movedAt[i] === stepNo) continue;
+          this.movedAt[i] = stepNo;
+          this.order[n++] = i;
+          const xi = x[i];
+          const vi = v[i];
+          const half = len[i] / 2;
+          const toStop = xStop - xi - half;
+          if (lanes > 1 && toStop > 0 && toStop < 14 && this.turnK[i] !== TURN_STRAIGHT) this.fixTurn(i, l, lane);
+          if (p > 0) {
+            const j = arr[p - 1];
+            this.lead[i] = j;
+            this.off[i] = -(len[j] + len[i]) / 2;
+          } else {
+            this.lookAhead(i, l);
+          }
+          const nl = this.next[i];
+          // Los que terminan su viaje en la cuadra no llegan a la línea de detención.
+          const through = nl >= 0 || this.sinkX[i] === Infinity;
+          let vm = v0 * this.v0f[i];
+          const tv = through ? Math.min(this.turnV[i], approachV) : Infinity;
+          if (tv < vm) vm = Math.min(vm, Math.sqrt(tv * tv + 2.4 * Math.max(toStop, 0)));
+          if (xi < this.slowTo[i] && this.slowV[i] < vm) vm = this.slowV[i];
+          this.vmax[i] = vm;
+
+          // Dónde tiene que detenerse, si es que tiene que hacerlo.
+          let wall = Infinity;
+          let why = 0;
+          const v2 = vi * vi;
+          if (through && toStop > -0.5 && (toStop >= 0 || vi < 1.5)) {
+            const near = toStop < Math.max(30, v2 / 3);
+            const can = toStop >= v2 / 9;
+            const left = facing && nl >= 0 && this.turnK[i] === TURN_LEFT;
+            if (ctrl === CTRL_SIGNAL) {
+              if (state === RED) {
+                wall = xStop;
+                why = 1;
+              } else if (state === YELLOW && toStop > vi * amber && !(left && toStop < 3 && this.wait[i] > 2)) {
+                // Con amarillo sigue solo el que alcanza a pasar la línea antes del rojo.
+                wall = xStop;
+                why = 2;
+              }
+            } else if (gives && near && can && !this.mayGo(l, i, p === 0 && toStop < 3)) {
+              wall = xStop;
+              why = 3;
+            }
+            if (wall === Infinity && boxed && near && can && this.blocked(l)) {
+              wall = xStop;
+              why = 6;
+            }
+            if (wall === Infinity && left && near && can) {
+              const accept = this.wait[i] < 20 ? 4 : this.wait[i] < 45 ? 2.5 : 0;
+              if (this.oncoming(l) < accept) {
+                wall = xStop;
+                why = 4;
+              }
+            }
+            if (wall === Infinity && nl >= 0 && toStop < 25 && can) {
+              if (net.len[nl] >= SHORT_LINK_M) {
+                // No se entra al cruce si no hay espacio para salir de él.
+                if (net.b[l] + net.a[nl] > 6 && !this.room(i, nl, this.nextLane[i])) {
+                  wall = xStop;
+                  why = 5;
+                }
+              } else {
+                // El tramo que sigue es parte del mismo cruce: se entra solo si también se puede salir de él.
+                const n2 = this.next2[i];
+                const nc = net.ctrl[nl];
+                if (nc === CTRL_SIGNAL ? this.stop[nl] !== GREEN : (nc === CTRL_YIELD || nc === CTRL_EQUAL) && !this.mayGo(nl, i, false)) {
+                  wall = xStop;
+                  why = 3;
+                } else if (net.crossers[nl].length && this.blocked(nl)) {
+                  wall = xStop;
+                  why = 6;
+                } else if (!this.room(i, nl, this.nextLane[i]) || (n2 >= 0 && !this.room(i, n2, this.laneInto(nl, this.nextLane[i], n2, false)))) {
+                  wall = xStop;
+                  why = 5;
+                }
+              }
+            }
+            if (wall === Infinity && boxed && p === 0 && toStop < 2 + vi) {
+              // El que va a entrar avisa, para que no entren dos a la vez.
+              this.grantUntil[node] = this.t + 1.2;
+              this.grantLink[node] = l;
+            }
+          }
+          if (wall === Infinity && nl >= 0 && net.ctrl[nl] === CTRL_SIGNAL && this.stop[nl] !== GREEN) {
+            // El semáforo de la cuadra que sigue está cerrado: se empieza a frenar desde esta.
+            const far = length + net.len[nl] - net.b[nl];
+            if (this.stop[nl] === RED || far - xi - half > vi * this.amber[nl]) {
+              wall = far;
+              why = this.stop[nl] === RED ? 1 : 2;
+            }
+          }
+          this.wall[i] = wall;
+
+          // Euler: primero la velocidad, después la posición con la velocidad nueva.
+          let vNew = vi + this.accel(i) * h;
+          if (vNew < 0) vNew = 0;
+          let xNew = xi + vNew * h;
+
+          // Condiciones del paso. Nunca pasa al de adelante ni su línea de detención.
+          let limit = wall - half;
+          const j = this.lead[i];
+          if (j >= 0) {
+            const behind = x[j] + this.off[i] - GAP_MIN;
+            if (behind < limit) limit = behind;
+          }
+          // Si en este paso su frente cruzaría la línea, no puede hacerlo con luz roja ni con el cruce ocupado.
+          const lineX = xStop - half;
+          const entering = xi <= lineX && xNew > lineX && limit > lineX;
+          if (entering) {
+            if (ctrl === CTRL_SIGNAL && state === RED) {
+              limit = lineX;
+              why = 1;
+            } else if (boxed && this.busy(l)) {
+              limit = lineX;
+              why = 6;
+            }
+          }
+          if (xNew > limit) {
+            xNew = limit > xi ? limit : xi;
+            vNew = (xNew - xi) / h;
+            if (limit === wall - half || limit === lineX) this.stats.clamped++;
+          }
+          this.why[i] = why;
+          this.brake[i] = vNew < 0.3 || (vNew - vi) / h < -0.6 ? 1 : 0;
+          xp[i] = xi;
+          x[i] = xNew;
+          v[i] = vNew;
+
+          this.wait[i] = vNew < 0.3 ? this.wait[i] + h : 0;
+          if (this.lcT[i] < 1) this.lcT[i] = Math.min(1, this.lcT[i] + h / LANE_CHANGE_S);
+          this.occupied[l] += h;
+          this.travelled[l] += xNew - xi;
+          const box = this.boxOf[i];
+          if (box >= 0 && box !== l && xNew - half >= net.a[l] - 1) this.leaveBox(i);
+          if (boxed && xi <= lineX && xNew > lineX) {
+            this.leaveBox(i);
+            this.boxOf[i] = l;
+            this.boxCount[l]++;
+          }
+          if (xNew >= length) {
+            // Pasa a la cuadra siguiente de inmediato, para que los demás ya lo vean ahí.
+            this.cross(i);
+            p--;
+          } else if (xNew >= this.sinkX[i] || this.wait[i] > (this.boxOf[i] >= 0 ? BOX_STUCK_S : STUCK_S)) {
+            this.leavers.push(i);
+          }
+        }
+      }
+    }
+    for (const i of this.leavers) {
+      if (!this.alive[i]) continue;
+      const stuck = this.x[i] < this.sinkX[i];
+      if (stuck) this.stats.stuck++;
+      else this.stats.arrived++;
+      this.detach(i);
+      this.retire(i, stuck ? 0 : 1);
+    }
+
+    const dem = this.dem;
+    for (let k = 0; k < dem.srcLinks.length; k++) {
+      const l = dem.srcLinks[k];
+      this.due[l] += dem.src[l] * h;
+      while (this.due[l] >= this.need[l]) {
+        if (!this.spawn(l)) {
+          if (this.due[l] > this.need[l] + 2) {
+            this.stats.lost += this.due[l] - this.need[l] - 2;
+            this.due[l] = this.need[l] + 2;
+          }
+          break;
+        }
+        this.due[l] -= this.need[l];
+        this.need[l] = -Math.log(1 - this.rand());
+      }
+    }
+
+    const { order } = this;
+    for (let q = 0; q < n; q++) {
+      const i = order[q];
+      if (this.alive[i] && this.lcNext[i] <= this.t) this.considerLaneChange(i);
+    }
+
+    while (this.ghosts.length && this.t - this.ghosts[0].t0 > FADE_S) this.ghosts.shift();
+    this.t += h;
+    if (this.t >= DAY_S) {
+      this.t -= DAY_S;
+      this.grantUntil.fill(0);
+      for (let i = 0; i < this.top; i++) {
+        this.born[i] -= DAY_S;
+        this.lcNext[i] -= DAY_S;
+      }
+      for (const g of this.ghosts) g.t0 -= DAY_S;
+    }
+  }
+
+  /** El auto llegó al final de su arco: pasa al siguiente o termina su viaje. */
+  private cross(i: number) {
+    const net = this.net;
+    while (this.alive[i] && this.x[i] >= net.len[this.link[i]]) {
+      const l = this.link[i];
+      const nl = this.next[i];
+      this.detach(i);
+      this.passes[l]++;
+      if (nl < 0) {
+        this.stats.arrived++;
+        this.retire(i, 0);
+        return;
+      }
+      const lane = Math.min(this.nextLane[i], net.lanes[nl] - 1);
+      let xNew = this.x[i] - net.len[l];
+      const tail = this.laneVeh[net.laneBase[nl] + lane];
+      if (tail.length) {
+        const j = tail[tail.length - 1];
+        xNew = Math.max(0, Math.min(xNew, this.x[j] - (this.len[j] + this.len[i]) / 2 - 0.3));
+      }
+      this.x[i] = xNew;
+      this.prevLink[i] = l;
+      this.prevLane[i] = this.lane[i];
+      this.slowV[i] = this.turnV[i];
+      this.slowTo[i] = net.a[nl] + this.len[i] / 2;
+      this.enter(i, nl, lane);
+    }
+  }
+
+  private considerLaneChange(i: number) {
+    const net = this.net;
+    const { x, v, len } = this;
+    const l = this.link[i];
+    const lanes = net.lanes[l];
+    if (lanes < 2) {
+      this.lcNext[i] = this.t + 5;
+      return;
+    }
+    this.lcNext[i] = this.t + 1.2 + 0.8 * this.rand();
+    const xi = x[i];
+    const xStop = net.len[l] - net.b[l];
+    if (this.lcT[i] < 1 || xi < net.a[l] + 1 || xi > xStop - 6) return;
+    const cur = this.lane[i];
+    const base = net.laneBase[l];
+    const nl = this.next[i];
+    // Lejos del cruce todavía da lo mismo la pista.
+    const bound = nl < 0 || xStop - xi < 160;
+    const lo = bound ? this.wantLo[i] : 0;
+    const hi = bound ? Math.min(this.wantHi[i], lanes - 1) : lanes - 1;
+    const mandatory = cur < lo || cur > hi;
+    const j = this.lead[i];
+    const gapCur = j >= 0 && this.alive[j] && this.link[j] === l ? x[j] - xi - (len[j] + len[i]) / 2 : Infinity;
+    if (!mandatory && (v[i] > 0.8 * this.vmax[i] || gapCur > 25 + 2 * v[i])) return;
+    // El que tiene que cambiarse para virar insiste y acepta espacios más justos.
+    if (mandatory) this.lcNext[i] = this.t + 0.4;
+    const room = mandatory ? 1.5 : 2;
+
+    let best = -1;
+    let bestGap = mandatory ? -Infinity : gapCur + 8;
+    let bestAt = 0;
+    for (const c of mandatory ? [cur < lo ? cur + 1 : cur - 1] : [cur - 1, cur + 1]) {
+      if (c < 0 || c >= lanes || (!mandatory && (c < lo || c > hi))) continue;
+      const arr = this.laneVeh[base + c];
+      let p = 0;
+      while (p < arr.length && x[arr[p]] >= xi) p++;
+      const front = p > 0 ? arr[p - 1] : NONE;
+      const back = p < arr.length ? arr[p] : NONE;
+      const gapF = front >= 0 ? x[front] - xi - (len[front] + len[i]) / 2 : 200;
+      const gapB = back >= 0 ? xi - x[back] - (len[back] + len[i]) / 2 : Infinity;
+      if (front >= 0 && gapF < room + (mandatory ? 1 : 1.5) * Math.max(0, v[i] - v[front])) continue;
+      if (back >= 0 && gapB < room + (mandatory ? 0.3 : 0.4) * v[back] + (mandatory ? 1.5 : 2) * Math.max(0, v[back] - v[i])) continue;
+      if (gapF > bestGap) {
+        best = c;
+        bestGap = gapF;
+        bestAt = p;
+      }
+    }
+    if (best < 0) return;
+    const from = this.laneVeh[base + cur];
+    from.splice(from.indexOf(i), 1);
+    this.laneVeh[base + best].splice(bestAt, 0, i);
+    this.lane[i] = best;
+    this.lcFrom[i] = cur;
+    this.lcT[i] = 0;
+    this.lcNext[i] = this.t + (best >= lo && best <= hi ? 6 : 2.5);
+    if (nl >= 0) this.nextLane[i] = this.laneFor(this.turnK[i], best, lanes, net.lanes[nl], false);
+  }
+
+  /**
+   * Lleva la simulación a la hora del reloj. Tras un salto de hora parte de nuevo y calienta
+   * unos cuadros antes de mostrarse. Devuelve true mientras necesita más cuadros.
+   */
+  advance(tClock: number, rate: number, playing: boolean, budgetMs = 9): boolean {
+    const now = performance.now();
+    const realDt = this.lastReal ? Math.min(now - this.lastReal, 100) : 16;
+    this.lastReal = now;
+    const moved = wrapDay(tClock - this.aim);
+    this.aim = tClock;
+    if (!this.seeded || moved < -0.01 || moved > Math.max(5, rate * 0.15)) {
+      this.stale = true;
+      this.staleAt = this.seeded ? now : -Infinity;
+      this.ready = false;
+    }
+    if (this.stale) {
+      this.alpha = Math.max(0, this.alpha - realDt / 120);
+      if (now - this.staleAt < SETTLE_MS) return true;
+      this.seed(tClock - (playing && rate > 60 ? 0 : WARM_S));
+      this.stale = false;
+      this.seeded = true;
+      this.alpha = 0;
+    }
+    let lag = wrapDay(tClock - this.t);
+    if (this.ready && lag > Math.max(20, rate * 0.5)) {
+      // No alcanza a simular tan rápido: se salta el tiempo que falta.
+      this.t = (((tClock - 1) % DAY_S) + DAY_S) % DAY_S;
+      lag = 1;
+    }
+    if (lag > 1e-9) {
+      const hMax = !this.ready ? WARM_STEP_S : rate <= 1 ? 0.25 : rate <= 60 ? 0.5 : 1;
+      let steps = Math.ceil(lag / hMax - 1e-9);
+      const h = lag / steps;
+      while (steps-- > 0) {
+        this.step(h);
+        if (performance.now() - now > budgetMs) break;
+      }
+    }
+    if (!this.ready) {
+      if (wrapDay(tClock - this.t) <= 0.26) this.ready = true;
+    } else if (this.alpha < 1) {
+      this.alpha = Math.min(1, this.alpha + realDt / 350);
+    }
+    return !this.ready || this.alpha < 1;
+  }
+
+  /** Opacidad de un auto: sube al entrar al tránsito. */
+  fade(i: number): number {
+    const age = this.t - this.born[i];
+    return age >= FADE_S ? 1 : Math.max(0, age / FADE_S);
+  }
+
+  /** Dónde va un auto que ya salió del tránsito mientras se desvanece; devuelve su opacidad. */
+  ghostPose(g: Ghost, out: PointOnLine): number {
+    const age = Math.min(Math.max(this.t - g.t0, 0), FADE_S);
+    const f = age / FADE_S;
+    // Sigue un poco más, frenando, y el que llegó a su destino se arrima a la vereda.
+    const along = (g.speed * age * (1 - f / 2)) / this.net.data.mpu;
+    const side = (g.drift * DRIFT_M * f) / this.net.data.mpu;
+    out.u = g.u + g.du * along - g.dv * side;
+    out.v = g.v + g.dv * along + g.du * side;
+    out.du = g.du;
+    out.dv = g.dv;
+    return 1 - f;
+  }
+
+  /** Posición y rumbo del auto en el mapa: sobre su pista, o sobre la curva que cruza la intersección. */
+  pose(i: number, out: PointOnLine): PointOnLine {
+    const net = this.net;
+    const segs = net.data.segments;
+    const l = this.link[i];
+    const xi = this.x[i];
+    const lane = this.lane[i];
+    const nl = this.next[i];
+    const b = net.b[l];
+    const pl = this.prevLink[i];
+    if (nl >= 0 && xi > net.len[l] - b) {
+      this.connector(l, lane, nl, this.nextLane[i], (xi - (net.len[l] - b)) / (b + net.a[nl]), out);
+    } else if (pl >= 0 && xi < net.a[l]) {
+      this.connector(pl, this.prevLane[i], l, lane, (net.b[pl] + xi) / (net.b[pl] + net.a[l]), out);
+    } else {
+      const lines = segs[net.seg[l]].laneLines;
+      pointAt(lines[Math.min(lane, lines.length - 1)], net.s0[l] + xi, out);
+      if (this.lcT[i] < 1) {
+        pointAt(lines[Math.min(this.lcFrom[i], lines.length - 1)], net.s0[l] + xi, poseB);
+        const f = this.lcT[i];
+        const w = f * f * (3 - 2 * f);
+        out.u = poseB.u + (out.u - poseB.u) * w;
+        out.v = poseB.v + (out.v - poseB.v) * w;
+      }
+    }
+    if (this.side[i]) {
+      const age = this.t - this.born[i];
+      if (age < FADE_S) {
+        const d = ((1 - age / FADE_S) * DRIFT_M) / net.data.mpu;
+        out.u -= out.dv * d;
+        out.v += out.du * d;
+      }
+    }
+    return out;
+  }
+
+  private connector(l1: number, lane1: number, l2: number, lane2: number, f: number, out: PointOnLine) {
+    const net = this.net;
+    const segs = net.data.segments;
+    const lines1 = segs[net.seg[l1]].laneLines;
+    const lines2 = segs[net.seg[l2]].laneLines;
+    pointAt(lines1[Math.min(lane1, lines1.length - 1)], net.s0[l1] + net.len[l1] - net.b[l1], poseA);
+    pointAt(lines2[Math.min(lane2, lines2.length - 1)], net.s0[l2] + net.a[l2], poseB);
+    const t = f < 0 ? 0 : f > 1 ? 1 : f;
+    const k = 0.4 * Math.hypot(poseB.u - poseA.u, poseB.v - poseA.v);
+    const c1u = poseA.u + k * poseA.du;
+    const c1v = poseA.v + k * poseA.dv;
+    const c2u = poseB.u - k * poseB.du;
+    const c2v = poseB.v - k * poseB.dv;
+    const s = 1 - t;
+    out.u = s * s * s * poseA.u + 3 * s * s * t * c1u + 3 * s * t * t * c2u + t * t * t * poseB.u;
+    out.v = s * s * s * poseA.v + 3 * s * s * t * c1v + 3 * s * t * t * c2v + t * t * t * poseB.v;
+    const du = 3 * s * s * (c1u - poseA.u) + 6 * s * t * (c2u - c1u) + 3 * t * t * (poseB.u - c2u);
+    const dv = 3 * s * s * (c1v - poseA.v) + 6 * s * t * (c2v - c1v) + 3 * t * t * (poseB.v - c2v);
+    const norm = Math.hypot(du, dv);
+    if (norm > 0) {
+      out.du = du / norm;
+      out.dv = dv / norm;
+    } else {
+      out.du = poseA.du;
+      out.dv = poseA.dv;
+    }
+  }
+
+  /** Recorre los autos de los arcos que tocan el rectángulo dado. */
+  forEachIn(u0: number, v0: number, u1: number, v1: number, visit: (i: number) => void) {
+    const net = this.net;
+    const { bbox } = net;
+    for (let l = 0; l < net.nLinks; l++) {
+      if (!this.linkCount[l]) continue;
+      const k = l * 4;
+      if (bbox[k + 2] < u0 || bbox[k] > u1 || bbox[k + 3] < v0 || bbox[k + 1] > v1) continue;
+      for (let lane = 0; lane < net.lanes[l]; lane++) {
+        const arr = this.laneVeh[net.laneBase[l] + lane];
+        for (let p = 0; p < arr.length; p++) visit(arr[p]);
+      }
+    }
+  }
+
+  resetStats() {
+    this.passes.fill(0);
+    this.occupied.fill(0);
+    this.travelled.fill(0);
+    this.stats = { spawned: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+  }
+}
+
+const sims = new WeakMap<TwinData, MicroSim>();
+
+export function simOf(data: TwinData): MicroSim {
+  let sim = sims.get(data);
+  if (!sim) {
+    sim = new MicroSim(data);
+    sims.set(data, sim);
+  }
+  return sim;
+}
+
+export function invalidateSim(data: TwinData) {
+  sims.get(data)?.invalidate();
+}
