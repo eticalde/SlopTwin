@@ -48,6 +48,8 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 
 **Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199, abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
 
+**Agentes.** En la raíz del repo, `.claude/agents/` trae los agentes de Playwright que planifican, escriben y reparan pruebas (usan el servidor MCP `playwright-test` de `.mcp.json` y parten de `e2e/seed.spec.ts`), y `.claude/skills/playwright-cli/` enseña a manejar un navegador desde la terminal con `npx playwright-cli`, ejecutado dentro de `apps/front`.
+
 Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con `--force-prefers-reduced-motion` el reloj no parte solo y las capturas salen iguales.
 
 ## Datos
