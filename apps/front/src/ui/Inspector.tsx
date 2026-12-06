@@ -192,6 +192,13 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           Lo más lento es de {formatClock(worst * binS)} a {formatClock((worst + 1) * binS)}, a{" "}
           {segment.speed[worst].toFixed(0)} km/h.
         </p>
+        {data.measured.length > 0 && (
+          <p className="inspector-note">
+            {segment.measured
+              ? "Tránsito contado en un IMIV aprobado"
+              : `Tránsito estimado: esta calle no tiene conteo${data.quality ? ` (error típico ±${data.quality.typical_error_pct} %)` : ""}`}
+          </p>
+        )}
       </aside>
     );
   }

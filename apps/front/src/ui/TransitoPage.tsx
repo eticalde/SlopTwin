@@ -3,7 +3,7 @@ import type { ProjectResult } from "../project";
 import { clock } from "../sim/clock";
 import { Gauge, KpiCard } from "./KpiCard";
 import { integer, PERIOD_LABEL, signed } from "./ResultsPanel";
-import { periodLabel, worstCostPeriod } from "./verdict";
+import { NEAR_LIMIT_SHARE, nearLimit, periodLabel, worstCostPeriod } from "./verdict";
 
 const SECONDS_PER_HOUR = 3600;
 // La escala de la barra de demora deja aire sobre el máximo, para que el límite no quede al borde.
@@ -71,6 +71,13 @@ export function TransitoPage({ result, onTramite }: Props) {
   const satScore = (n: string) => m.periodos[n].arcos_sobre_85.length * PERCENT + m.periodos[n].saturacion_max;
   const satWorst = names.reduce((a, b) => (satScore(b) > satScore(a) ? b : a), names[0]);
   const streets = [...new Set(p.arcos_sobre_85.map((f) => f.nombre).filter(Boolean))];
+  const costNear = nearLimit(p.costo_social_delta_pct, costMax);
+  const satNear = nearLimit(p.saturacion_max, criterios.saturacion_max);
+  const nearLimitLine = (
+    <span className="near-limit">
+      Al borde: queda a menos del {Math.round(NEAR_LIMIT_SHARE * 100)} % del límite; el resultado puede cambiar con mejores datos.
+    </span>
+  );
   const choose = (name: string) => {
     setPeriod(name);
     clock.jump((periodos[name][0] + PERIOD_MIDPOINT_H) * SECONDS_PER_HOUR, periodLabel(name));
@@ -103,7 +110,8 @@ export function TransitoPage({ result, onTramite }: Props) {
             />
           }
         >
-          El tiempo extra que suman todos los viajes de la zona con el proyecto, en la {periodLabel(shown)}. El máximo es {costMax} %.
+          El tiempo extra que suman todos los viajes de la zona con el proyecto, en la {periodLabel(shown)}. El máximo es {costMax} %.{" "}
+          {costNear && nearLimitLine}
         </KpiCard>
         <KpiCard
           title="Cuadras al límite"
@@ -131,7 +139,8 @@ export function TransitoPage({ result, onTramite }: Props) {
           {streets.length
             ? `${streets.slice(0, 2).join(" y ")}${streets.length > 2 ? ` y ${streets.length - 2} más` : ""}. `
             : "Ninguna en este período. "}
-          La más cargada queda al {integer.format(p.saturacion_max * PERCENT)} %.
+          La más cargada queda al {integer.format(p.saturacion_max * PERCENT)} %.{" "}
+          {satNear && nearLimitLine}
         </KpiCard>
       </div>
       <div className="kpi-grid kpi-criteria">
