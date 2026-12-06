@@ -484,15 +484,6 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
               <ImivDraft result={result} opcion={props.opcion} />
             </div>
           )}
-          {requiresImiv(result) && props.imiv && props.imivParts && (
-            <button type="button" className="more-detalle-row" data-opens="aprobados" onClick={() => props.onPush("aprobados")}>
-              <span className="more-detalle-row-title">Proyectos aprobados cerca</span>
-              <span className="more-detalle-row-value">{props.imivParts.join(" · ")}</span>
-              <span className="verdict-row-chevron" aria-hidden="true">
-                ›
-              </span>
-            </button>
-          )}
         </>
       );
     case "aprobados":
