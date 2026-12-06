@@ -7,12 +7,14 @@ import {
   type ImivGroup,
   type ImivStudy,
   insideBbox,
+  isAssisted,
   SEARCH_RADII,
   type SearchRadius,
   useImivDetails,
   versionSummary,
 } from "../imiv";
 import type { ComparisonMetrics, ProjectResult, SituacionBase } from "../project";
+import { AssistedMark } from "./AssistedMark";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 
 interface Props {
@@ -60,6 +62,7 @@ function GroupRow({
   const { latest } = group;
   const earlier = group.versions.slice(0, -1);
   const tags = (Object.keys(AVAILABILITY_LABEL) as (keyof ImivAvailability)[]).filter((k) => latest.tiene[k]);
+  const shownAssisted = [...tags.map((k) => `tiene.${k}`), "resolucion", ...(latest.veh_h_pt !== null ? ["veh_h_pt"] : [])];
   return (
     <li className={open ? "imiv-row open" : "imiv-row"}>
       <span className={`imiv-pin ${latest.resolucion ?? "sin-resolucion"}`} aria-hidden="true" />
@@ -90,6 +93,11 @@ function GroupRow({
               <li key={k}>{AVAILABILITY_LABEL[k]}</li>
             ))}
             {latest.veh_h_pt !== null && <li>{integer.format(latest.veh_h_pt)} autos/h PT</li>}
+            {isAssisted(latest.origen, ...shownAssisted) && (
+              <li className="assisted-tag">
+                <AssistedMark />
+              </li>
+            )}
           </ul>
         )}
       </div>
@@ -117,9 +125,12 @@ function Cell({ m, max }: { m: ComparisonMetrics; max: number }) {
   );
 }
 
-function Comparison({ result, base }: { result: ProjectResult; base: SituacionBase }) {
+function Comparison({ result, base, studies }: { result: ProjectResult; base: SituacionBase; studies: ImivStudy[] }) {
   const periods = Object.keys(result.periodos).filter((p) => base.periodos[p]);
   const max = result.criterios.costo_social_max_pct;
+  const assisted = base.proyectos.filter((p) =>
+    studies.some((s) => s.id === p.id && isAssisted(s.origen, "veh_h_pt", "tipologia")),
+  );
   return (
     <div className="scenario-metrics imiv-comparison">
       <table>
@@ -147,6 +158,11 @@ function Comparison({ result, base }: { result: ProjectResult; base: SituacionBa
       <p className="sweep-note">
         Suma {base.proyectos.map((p) => `${p.nombre} (${integer.format(p.veh_h_punta)} autos/h, acceso por ${p.acceso})`).join("; ")}.
       </p>
+      {assisted.length > 0 && (
+        <p className="sweep-note">
+          Incluye cifras de lectura asistida: {assisted.map((p) => p.nombre).join("; ")}. <AssistedMark />
+        </p>
+      )}
     </div>
   );
 }
@@ -156,20 +172,28 @@ function RateBars({ result, groups }: { result: ProjectResult | null; groups: Im
   const similar = groups.map((g) => g.latest).filter((s) => s.veh_h_pt !== null && s.superficie_m2);
   if (!result || superficie <= 0 || !similar.length) return null;
   const rows = [
-    { id: "propio", label: "Tu proyecto", rate: (result.metricas.viajes_auto_punta / superficie) * 100, own: true },
-    ...similar.map((s) => ({ id: s.id, label: s.nombre, rate: (s.veh_h_pt! / s.superficie_m2!) * 100, own: false })),
+    { id: "propio", label: "Tu proyecto", rate: (result.metricas.viajes_auto_punta / superficie) * 100, own: true, assisted: false },
+    ...similar.map((s) => ({
+      id: s.id,
+      label: s.nombre,
+      rate: (s.veh_h_pt! / s.superficie_m2!) * 100,
+      own: false,
+      assisted: isAssisted(s.origen, "veh_h_pt", "superficie_m2"),
+    })),
   ];
   const top = Math.max(...rows.map((r) => r.rate)) || 1;
+  const anyAssisted = rows.some((r) => r.assisted);
   return (
     <div className="imiv-block">
       <h3 className="imiv-subhead">Tu tasa frente a proyectos parecidos</h3>
       <p className="scenario-hint">Autos por hora por cada 100 m² construidos. Los informes usan la punta tarde; tu proyecto, su hora punta.</p>
-      <ul className="imiv-rates">
+      <ul className={anyAssisted ? "imiv-rates with-assisted" : "imiv-rates"}>
         {rows.map((r) => (
           <li key={r.id} className={r.own ? "own" : undefined}>
             <span className="imiv-rate-label">{r.label}</span>
             <span className="imiv-rate-bar" style={{ width: `${(r.rate / top) * 100}%` }} aria-hidden="true" />
             <span className="imiv-rate-value">{decimal.format(r.rate)}</span>
+            {r.assisted && <AssistedMark label="asistida" alignEnd />}
           </li>
         ))}
       </ul>
@@ -204,6 +228,7 @@ function Observations({ rejected }: { rejected: ImivStudy[] }) {
           <legend>
             {d.nombre}
             {d.resolucion_numero && <small> Resolución {d.resolucion_numero}</small>}
+            {isAssisted(d.origen, "razones") && <AssistedMark />}
           </legend>
           {d.razones.map((r) => {
             const key = `${d.id}-${r.n}`;
@@ -267,7 +292,7 @@ export function ImivSection({ groups, radius, onRadius, summed, onToggleSum, ope
           <h3 className="imiv-subhead">Con la situación base</h3>
           {error && <p className="scenario-error">{error}</p>}
           {loading && !current && <p className="scenario-hint">Simulando con los proyectos aprobados…</p>}
-          {result && base && <Comparison result={result} base={base} />}
+          {result && base && <Comparison result={result} base={base} studies={groups.flatMap((g) => g.versions)} />}
         </div>
       )}
       <RateBars result={result} groups={groups} />

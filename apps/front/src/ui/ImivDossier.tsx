@@ -5,10 +5,12 @@ import {
   type ImivDetail,
   type ImivModelPeriod,
   type ImivStudy,
+  isAssisted,
   safeFolderUrl,
   versionLabel,
   versionSummary,
 } from "../imiv";
+import { AssistedMark } from "./AssistedMark";
 import { Icon } from "./icons";
 import { decimal, integer, signed } from "./ResultsPanel";
 import { SERIES } from "./SweepChart";
@@ -57,6 +59,13 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
   const others = versions.filter((v) => v.id !== study.id && v.superficie_m2 !== null);
   const pt = detail?.veh_h_pt ?? study.veh_h_pt;
   const arcos = detail ? (detail.arcos_no_cumplen ?? (detail.saturacion.length || null)) : null;
+  const origen = detail?.origen ?? study.origen;
+  const mark = (...keys: string[]) =>
+    isAssisted(origen, ...keys) && (
+      <dd className="stats-mark">
+        <AssistedMark />
+      </dd>
+    );
   return (
     <dl className="stats">
       {superficie !== null && (
@@ -65,9 +74,11 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
           <dd>
             {integer.format(superficie)} <small>m²</small>
           </dd>
+          {mark("superficie_m2")}
           {others.map((v) => (
             <dd key={v.id} className="stats-compare">
               {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
+              {isAssisted(v.origen, "superficie_m2") && <AssistedMark label="asistida" />}
             </dd>
           ))}
         </div>
@@ -82,6 +93,7 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
             {detail.impacto_max_periodo}
             {detail.impacto_max_corte && `, corte ${detail.impacto_max_corte}`}
           </dd>
+          {mark("impacto_max_pct")}
         </div>
       )}
       {pt !== null && (
@@ -91,12 +103,14 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
             {integer.format(pt)} <small>veh/h</small>
           </dd>
           {detail?.veh_h_pm != null && <dd className="stats-compare">Punta mañana: {integer.format(detail.veh_h_pm)}</dd>}
+          {mark("veh_h_pt", "veh_h_pm")}
         </div>
       )}
       {arcos !== null && (
         <div>
           <dt>Arcos sobre 85 %</dt>
           <dd>{integer.format(arcos)}</dd>
+          {mark("arcos_no_cumplen", "saturacion")}
         </div>
       )}
     </dl>
@@ -108,6 +122,11 @@ function Forecast({ detail }: { detail: ImivDetail }) {
     <>
       {detail.impacto.length > 0 && (
         <table className="imiv-table">
+          {isAssisted(detail.origen, "impacto") && (
+            <caption className="assisted-caption">
+              Tabla de impacto <AssistedMark />
+            </caption>
+          )}
           <thead>
             <tr>
               <th scope="col">Corte</th>
@@ -130,7 +149,9 @@ function Forecast({ detail }: { detail: ImivDetail }) {
       )}
       {detail.saturacion.length > 0 && (
         <>
-          <h3 className="imiv-subhead">Arcos que no cumplen el 85 %</h3>
+          <h3 className="imiv-subhead">
+            Arcos que no cumplen el 85 % {isAssisted(detail.origen, "saturacion") && <AssistedMark />}
+          </h3>
           <ul className="imiv-list">
             {detail.saturacion.map((a) => (
               <li key={a.arco}>
@@ -245,8 +266,14 @@ function Resolution({ detail }: { detail: ImivDetail }) {
       <p className="inspector-note">
         {detail.resolucion ? `Dictamen: ${detail.resolucion}` : "Dictamen sin leer"}
         {detail.resolucion_numero && `, resolución ${detail.resolucion_numero}`}
-        {detail.resolucion_fecha && ` del ${detail.resolucion_fecha.split("-").reverse().join("-")}`}.
+        {detail.resolucion_fecha && ` del ${detail.resolucion_fecha.split("-").reverse().join("-")}`}.{" "}
+        {isAssisted(detail.origen, "resolucion", "resolucion_numero", "resolucion_fecha") && <AssistedMark />}
       </p>
+      {detail.razones.length > 0 && isAssisted(detail.origen, "razones") && (
+        <p className="assisted-caption">
+          Razones del rechazo <AssistedMark />
+        </p>
+      )}
       {detail.razones.length > 0 && (
         <ol className="imiv-reasons">
           {detail.razones.map((r) => (
@@ -293,7 +320,12 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
           {distanceM !== null && `. A ${formatDistance(distanceM)} de tu terreno`}
           {study.resolucion === "desistido" && ". Desistido"}
         </p>
-        {stamp && <span className={`verdict big imiv-${study.resolucion}`}>{stamp}</span>}
+        {stamp && (
+          <span className="dossier-stamp">
+            <span className={`verdict big imiv-${study.resolucion}`}>{stamp}</span>
+            {isAssisted(study.origen, "resolucion") && <AssistedMark alignEnd />}
+          </span>
+        )}
       </div>
       {others.length > 0 && (
         <p className="imiv-meta dossier-versions">

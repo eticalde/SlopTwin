@@ -112,12 +112,20 @@ El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conte
 npm run data:imiv
 ```
 
-`scripts/build_imiv.py` lee `data/imiv/catalogo.csv` y los CSV de cada zona descargada (`informes_`, `impacto_`, `razones_`, `saturacion_`, `modelo_vs_observado_`, `conteos_` y `cruces_<zona>.csv`, ver `apps/imiv`). Escribe en `public/data/imiv/`:
+`scripts/build_imiv.py` lee `data/imiv/catalogo.csv` y los CSV de cada zona descargada (`informes_`, `impacto_`, `razones_`, `saturacion_`, `modelo_vs_observado_`, `conteos_` y `cruces_<zona>.csv`, ver `apps/imiv`). Completa lo que esos CSV dejan vacío con la lectura asistida de `data/imiv/asistido/` (ver «Lectura asistida» en `apps/imiv/README.md`). Escribe en `public/data/imiv/`:
 
-- `index.json`: todos los estudios del catálogo con su ubicación, dictamen, autos en punta tarde, superficie, qué datos se leyeron y el grupo que junta las versiones de un mismo proyecto. El mapa lo carga al partir.
-- `<id>.json`: el detalle de cada estudio con datos leídos (impacto, razones de rechazo, arcos saturados, calibración del modelo y cruces con su hora punta). Se carga al abrir su ficha.
+- `index.json`: todos los estudios del catálogo con su ubicación, dictamen, autos en punta tarde, superficie, qué datos se leyeron, el grupo que junta las versiones de un mismo proyecto y `origen`. El mapa lo carga al partir.
+- `<id>.json`: el detalle de cada estudio con datos leídos (impacto, razones de rechazo, arcos saturados, calibración del modelo, cruces con su hora punta y `origen`). Se carga al abrir su ficha.
 
 Un dato que el informe no trae queda en `null`. La capa IMIV del mapa y la sección «Situación base de tu IMIV» necesitan estos archivos; sin `index.json` no aparecen.
+
+`origen` lista lo que vino de la lectura asistida, con el valor `"asistido"`; lo que no aparece viene de la lectura determinista, y un objeto vacío indica que todo es determinista:
+
+- En el detalle, las claves son campos (`superficie_m2`, `usos`, `veh_h_pm`, `veh_h_md`, `veh_h_pt`, `veh_h_sab`, `impacto_max_pct`, `impacto_max_periodo`, `impacto_max_corte`, `arcos_no_cumplen`, `resolucion`, `resolucion_numero`, `resolucion_fecha`) o tablas (`impacto`, `razones`, `saturacion`). La lectura asistida solo llena tablas vacías, así que todas las filas de una tabla asistida son asistidas.
+- En el índice, las claves son `veh_h_pt`, `superficie_m2`, `resolucion`, `tipologia` (cuando sale de los usos asistidos) y `tiene.<dato>`, para una disponibilidad que existe solo gracias a la lectura asistida.
+- `fuentes` suma al final los PDF que citan las verificaciones de los datos asistidos. `estado` sigue siendo el de la lectura determinista.
+
+La interfaz marca con «Lectura asistida» cada cifra, tabla o fila cuyo `origen` es `"asistido"`.
 
 ### Contrato para el modelo
 
@@ -182,6 +190,7 @@ src/
   ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
   ui/ImivSection.tsx  situación base de tu IMIV: informes cercanos, «Sumar», tasas y observaciones de la SEREMITT
   ui/ImivDossier.tsx  ficha de un informe: cifras, pronóstico, conteos, modelo y resolución
+  ui/AssistedMark.tsx  marca «Lectura asistida» con su explicación, para los datos asistidos
 ```
 
 El mapa usa cuatro canvas superpuestos para no redibujar todo en cada cuadro: el mapa base cambia solo con el zoom, la velocidad por calle cada 15 minutos simulados y los vehículos en cada cuadro.
