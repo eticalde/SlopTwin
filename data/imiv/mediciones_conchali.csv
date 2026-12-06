@@ -1,0 +1,201 @@
+zona,informe,archivo,hoja,fila,variable,unidad,periodo,arco,ubicacion,observado,modelado
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,3,demora,s,punta_manana,712,eje=Av. Pedro Fontova,53.5,65.3
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,3,demora,s,punta_tarde,712,eje=Av. Pedro Fontova,36.5,57.0
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,4,demora,s,punta_manana,111,eje=Caciques Chilenos Norte,67.5,61.5
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,4,demora,s,punta_tarde,111,eje=Caciques Chilenos Norte,66.5,61.5
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,5,demora,s,punta_manana,241,eje=Remura,39.5,31.1
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,5,demora,s,punta_tarde,241,eje=Remura,21.5,27.2
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,7,demora,s,punta_manana,211,eje=Av. Sta. Rosa de Huechuraba,14.0,12.0
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,7,demora,s,punta_tarde,211,eje=Av. Sta. Rosa de Huechuraba,10.5,11.7
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,8,demora,s,punta_manana,331,eje=Quilahueque,7.5,7.3
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,8,demora,s,punta_tarde,331,eje=Quilahueque,8.0,7.1
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,9,demora,s,punta_manana,131,eje=Caciques Chilenos Sur,25.0,24.3
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,9,demora,s,punta_tarde,131,eje=Caciques Chilenos Sur,20.0,24.2
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,10,demora,s,punta_manana,521,eje=Caciques Chilenos Norte,54.0,60.6
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,10,demora,s,punta_tarde,521,eje=Caciques Chilenos Norte,58.0,60.6
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,11,demora,s,punta_manana,731,eje=Av. Pedro Fontova,28.5,39.7
+conchali,2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,6_Modelacion/1_Actual/CalibraVC.xlsx,Resumen,11,demora,s,punta_tarde,731,eje=Av. Pedro Fontova,43.5,47.6
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,4,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,76.1,73.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,5,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,54.32,60.7
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,6,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,33.0,36.3
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,7,tiempo_viaje,s,punta_manana,,eje=La Hacienda; sentido=Norte-Sur,18.0,19.5
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,8,tiempo_viaje,s,punta_manana,,eje=El Montijo; sentido=Norte-Sur,19.52,18.8
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,9,tiempo_viaje,s,punta_manana,,eje=Av. Miraflores; sentido=Oriente-Poniente,29.36,31.9
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,10,tiempo_viaje,s,punta_manana,,eje=Av. Miraflores; sentido=Oriente-Poniente,37.24,33.7
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,11,tiempo_viaje,s,punta_manana,,eje=Av. Miraflores; sentido=Oriente-Poniente,120.46,103.9
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,12,tiempo_viaje,s,punta_manana,,eje=La Hacienda; sentido=Sur-Norte,43.08,40.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,13,tiempo_viaje,s,punta_manana,,eje=El Montijo; sentido=Sur-Norte,18.86,19.7
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,21,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,77.72,81.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,22,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,79.52,75.1
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,23,tiempo_viaje,s,,,eje=Av. Miraflores; sentido=Poriente-Oriente,39.16,34.5
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,24,tiempo_viaje,s,punta_tarde,,eje=La Hacienda; sentido=Norte-Sur,18.52,19.5
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,25,tiempo_viaje,s,punta_tarde,,eje=El Montijo; sentido=Norte-Sur,20.308,17.5
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,26,tiempo_viaje,s,punta_tarde,,eje=Av. Miraflores; sentido=Oriente-Poniente,35.52,32.3
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,27,tiempo_viaje,s,punta_tarde,,eje=Av. Miraflores; sentido=Oriente-Poniente,38.36,39.6
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,28,tiempo_viaje,s,punta_tarde,,eje=Av. Miraflores; sentido=Oriente-Poniente,98.46,105.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,29,tiempo_viaje,s,punta_tarde,,eje=La Hacienda; sentido=Sur-Norte,43.48,38.5
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Cal._TViaje_MIRAF.xlsm,Resultados,30,tiempo_viaje,s,punta_tarde,,eje=El Montijo; sentido=Sur-Norte,17.975,19.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,4,cola,veq,punta_manana,130,pc=1; interseccion=Av. Miraflores-Av. El Retiro; acceso=Sur,0.233,0.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,4,cola,veq,punta_tarde,130,pc=1; interseccion=Av. Miraflores-Av. El Retiro; acceso=Sur,0.2,0.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,5,cola,veq,punta_manana,211,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Norte,2.517,2.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,5,cola,veq,punta_tarde,211,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Norte,2.783,2.9
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,6,cola,veq,punta_manana,221,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Oriente,5.133,6.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,6,cola,veq,punta_tarde,221,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Oriente,4.033,3.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,7,cola,veq,punta_manana,222,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Oriente,17.317,20.3
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,7,cola,veq,punta_tarde,222,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Oriente,1.267,1.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,8,cola,veq,punta_manana,231,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Sur,13.917,16.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,8,cola,veq,punta_tarde,231,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Sur,14.85,17.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,9,cola,veq,punta_manana,241,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Poniente,5.933,6.9
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,9,cola,veq,punta_tarde,241,pc=2; interseccion=Av. Miraflores-Dos Oriente/El Ventisquero; acceso=Poniente,14.4,16.7
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,10,cola,veq,punta_manana,311,pc=3; interseccion=Av. Miraflores-La Hacienda/La Rambla; acceso=Norte,0.1,0.1
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,10,cola,veq,punta_tarde,311,pc=3; interseccion=Av. Miraflores-La Hacienda/La Rambla; acceso=Norte,0.067,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,11,cola,veq,punta_manana,330,pc=3; interseccion=Av. Miraflores-La Hacienda/La Rambla; acceso=Sur,0.067,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,11,cola,veq,punta_tarde,330,pc=3; interseccion=Av. Miraflores-La Hacienda/La Rambla; acceso=Sur,0.2,0.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,12,cola,veq,punta_manana,410,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Norte,10.058,11.8
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,12,cola,veq,punta_tarde,410,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Norte,3.725,3.8
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,13,cola,veq,punta_manana,412,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Norte,1.233,1.3
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,13,cola,veq,punta_tarde,412,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Norte,0.367,0.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,14,cola,veq,punta_manana,421,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Oriente,4.062,4.7
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,14,cola,veq,punta_tarde,421,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Oriente,4.028,4.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,15,cola,veq,punta_manana,441,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Poniente,5.267,6.1
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,15,cola,veq,punta_tarde,441,pc=4; interseccion=Av. Miraflores-El Montijo; acceso=Poniente,17.6,20.4
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,16,cola,veq,punta_manana,511,pc=5; interseccion=Av. Miraflores-Combate Naval; acceso=Norte,0.067,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,16,cola,veq,punta_tarde,511,pc=5; interseccion=Av. Miraflores-Combate Naval; acceso=Norte,0.067,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,17,cola,veq,punta_manana,611,pc=6; interseccion=El Montijo-Av. Brasil/Figueras; acceso=Norte,0.067,0.1
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,17,cola,veq,punta_tarde,611,pc=6; interseccion=El Montijo-Av. Brasil/Figueras; acceso=Norte,0.133,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,18,cola,veq,punta_manana,631,pc=6; interseccion=El Montijo-Av. Brasil/Figueras; acceso=Sur,0.2,0.2
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,18,cola,veq,punta_tarde,631,pc=6; interseccion=El Montijo-Av. Brasil/Figueras; acceso=Sur,0.333,0.3
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,19,cola,veq,punta_manana,711,pc=7; interseccion=Av. Miraflores -Pdte. Aníbal Pinto; acceso=Norte,0.1,0.1
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,19,cola,veq,punta_tarde,711,pc=7; interseccion=Av. Miraflores -Pdte. Aníbal Pinto; acceso=Norte,0.167,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,20,cola,veq,punta_manana,841,pc=8; interseccion=El Montijo -Los Tulipanes; acceso=Poniente,0.067,0.0
+conchali,2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Anexo_N4_Modelacion_TRANSYT/Reporte_Ajuste_de_Colas_MIRAF.xlsx,Calibración,20,cola,veq,punta_tarde,841,pc=8; interseccion=El Montijo -Los Tulipanes; acceso=Poniente,0.133,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,4,cola,,punta_manana,,movimiento=11,8.0,9.7
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,4,cola,,punta_tarde,,movimiento=11,15.0,16.67
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,5,cola,,punta_manana,,movimiento=12,12.0,11.67
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,5,cola,,punta_tarde,,movimiento=12,8.0,7.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,6,cola,,punta_manana,,movimiento=22,25.0,24.47
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,6,cola,,punta_tarde,,movimiento=22,15.0,16.22
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,7,cola,,punta_manana,,movimiento=23,30.0,34.98
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,7,cola,,punta_tarde,,movimiento=23,15.0,15.8
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,8,cola,,punta_manana,,movimiento=31,15.0,17.46
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,8,cola,,punta_tarde,,movimiento=31,0.0,0.24
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,9,cola,,punta_manana,,movimiento=51,8.0,5.11
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,9,cola,,punta_tarde,,movimiento=51,10.0,18.23
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,10,cola,,punta_manana,,movimiento=54,15.0,15.91
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,10,cola,,punta_tarde,,movimiento=54,10.0,10.99
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,11,cola,,punta_manana,,movimiento=63,8.0,6.3
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,11,cola,,punta_tarde,,movimiento=63,10.0,10.33
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,12,cola,,punta_manana,,movimiento=64,13.0,25.38
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,12,cola,,punta_tarde,,movimiento=64,13.0,19.9
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,13,cola,,punta_manana,,movimiento=71,0.0,0.06
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,13,cola,,punta_tarde,,movimiento=71,0.0,0.07
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,14,cola,,punta_manana,,movimiento=74,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,14,cola,,punta_tarde,,movimiento=74,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,15,cola,,punta_manana,,movimiento=81,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,15,cola,,punta_tarde,,movimiento=81,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,16,cola,,punta_manana,,movimiento=91,0.0,0.03
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,16,cola,,punta_tarde,,movimiento=91,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,17,cola,,punta_manana,,movimiento=94,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,17,cola,,punta_tarde,,movimiento=94,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,18,cola,,punta_manana,,movimiento=101,1.0,0.44
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,18,cola,,punta_tarde,,movimiento=101,1.0,1.72
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,19,cola,,punta_manana,,movimiento=102,15.0,13.63
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,19,cola,,punta_tarde,,movimiento=102,10.0,11.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,20,cola,,punta_manana,,movimiento=104,5.0,6.13
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,20,cola,,punta_tarde,,movimiento=104,5.0,5.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,22,cola,,punta_manana,,movimiento=111,0.0,0.01
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,22,cola,,punta_tarde,,movimiento=111,0.0,0.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,23,cola,,punta_manana,,movimiento=112,0.0,0.01
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,23,cola,,punta_tarde,,movimiento=112,0.0,0.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,24,cola,,punta_manana,,movimiento=113,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,24,cola,,punta_tarde,,movimiento=113,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,26,cola,,punta_manana,,movimiento=121,5.0,6.29
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,26,cola,,punta_tarde,,movimiento=121,10.0,11.25
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,27,cola,,punta_manana,,movimiento=122,15.0,20.26
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,27,cola,,punta_tarde,,movimiento=122,10.0,10.74
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,28,cola,,punta_manana,,movimiento=132,15.0,14.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,28,cola,,punta_tarde,,movimiento=132,15.0,14.48
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,29,cola,,punta_manana,,movimiento=133,8.0,5.21
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,29,cola,,punta_tarde,,movimiento=133,5.0,4.43
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,30,cola,,punta_manana,,movimiento=151,15.0,16.43
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,30,cola,,punta_tarde,,movimiento=151,10.0,7.07
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,31,cola,,punta_manana,,movimiento=154,12.0,8.99
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,31,cola,,punta_tarde,,movimiento=154,10.0,8.56
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,32,cola,,punta_manana,,movimiento=163,12.0,13.74
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,32,cola,,punta_tarde,,movimiento=163,15.0,16.19
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,33,cola,,punta_manana,,movimiento=164,12.0,10.53
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,33,cola,,punta_tarde,,movimiento=164,8.0,7.96
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,35,cola,,punta_manana,,movimiento=221,5.0,1.14
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,3.-_Mediciones_de_Flujo/BBDD_Renca_.xlsx,Colas vehiculares,35,cola,,punta_tarde,,movimiento=221,5.0,0.22
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,4,cola,,punta_manana,,movimiento=11,8.0,9.7
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,4,cola,,punta_tarde,,movimiento=11,15.0,16.67
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,5,cola,,punta_manana,,movimiento=12,12.0,11.67
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,5,cola,,punta_tarde,,movimiento=12,8.0,7.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,6,cola,,punta_manana,,movimiento=22,25.0,24.47
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,6,cola,,punta_tarde,,movimiento=22,15.0,16.22
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,7,cola,,punta_manana,,movimiento=23,30.0,34.98
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,7,cola,,punta_tarde,,movimiento=23,15.0,15.8
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,8,cola,,punta_manana,,movimiento=31,15.0,17.46
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,8,cola,,punta_tarde,,movimiento=31,0.0,0.24
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,9,cola,,punta_manana,,movimiento=41,0.0,0.01
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,10,cola,,punta_manana,,movimiento=42,0.0,0.03
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,11,cola,,punta_manana,,movimiento=43,0.0,0.05
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,12,cola,,punta_manana,,movimiento=44,0.0,0.12
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,13,cola,,punta_manana,,movimiento=51,8.0,5.11
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,13,cola,,punta_tarde,,movimiento=51,10.0,18.23
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,14,cola,,punta_manana,,movimiento=54,15.0,15.91
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,14,cola,,punta_tarde,,movimiento=54,10.0,10.99
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,15,cola,,punta_manana,,movimiento=63,8.0,6.3
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,15,cola,,punta_tarde,,movimiento=63,10.0,10.33
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,16,cola,,punta_manana,,movimiento=64,13.0,25.38
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,16,cola,,punta_tarde,,movimiento=64,13.0,19.9
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,17,cola,,punta_manana,,movimiento=71,0.0,0.06
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,17,cola,,punta_tarde,,movimiento=71,0.0,0.07
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,18,cola,,punta_manana,,movimiento=74,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,18,cola,,punta_tarde,,movimiento=74,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,19,cola,,punta_manana,,movimiento=81,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,19,cola,,punta_tarde,,movimiento=81,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,20,cola,,punta_manana,,movimiento=91,0.0,0.03
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,20,cola,,punta_tarde,,movimiento=91,0.0,0.04
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,21,cola,,punta_manana,,movimiento=94,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,21,cola,,punta_tarde,,movimiento=94,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,22,cola,,punta_manana,,movimiento=101,1.0,0.44
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,22,cola,,punta_tarde,,movimiento=101,1.0,1.72
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,23,cola,,punta_manana,,movimiento=102,15.0,13.63
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,23,cola,,punta_tarde,,movimiento=102,10.0,11.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,24,cola,,punta_manana,,movimiento=104,5.0,6.13
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,24,cola,,punta_tarde,,movimiento=104,5.0,5.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,26,cola,,punta_manana,,movimiento=111,0.0,0.01
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,26,cola,,punta_tarde,,movimiento=111,0.0,0.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,27,cola,,punta_manana,,movimiento=112,0.0,0.01
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,27,cola,,punta_tarde,,movimiento=112,0.0,0.02
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,28,cola,,punta_manana,,movimiento=113,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,28,cola,,punta_tarde,,movimiento=113,0.0,0.0
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,30,cola,,punta_manana,,movimiento=121,5.0,6.29
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,30,cola,,punta_tarde,,movimiento=121,10.0,11.25
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,31,cola,,punta_manana,,movimiento=122,15.0,20.26
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,31,cola,,punta_tarde,,movimiento=122,10.0,10.74
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,32,cola,,punta_manana,,movimiento=132,15.0,14.61
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,32,cola,,punta_tarde,,movimiento=132,15.0,14.48
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,33,cola,,punta_manana,,movimiento=133,8.0,5.21
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,33,cola,,punta_tarde,,movimiento=133,5.0,4.43
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,34,cola,,punta_manana,,movimiento=151,15.0,16.43
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,34,cola,,punta_tarde,,movimiento=151,10.0,7.07
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,35,cola,,punta_manana,,movimiento=154,12.0,8.99
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,35,cola,,punta_tarde,,movimiento=154,10.0,8.56
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,36,cola,,punta_manana,,movimiento=163,12.0,13.74
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,36,cola,,punta_tarde,,movimiento=163,15.0,16.19
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,37,cola,,punta_manana,,movimiento=164,12.0,10.53
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,37,cola,,punta_tarde,,movimiento=164,8.0,7.96
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,39,cola,,punta_manana,,movimiento=221,5.0,1.14
+conchali,2024-10-23_IMIV_Condominio_Don_Francisco,4.-_Modelaciones/BBDD_Renca_.xlsx,Colas vehiculares,39,cola,,punta_tarde,,movimiento=221,5.0,0.22
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,343,cola,,punta_manana,,interseccion=Panamericana / Lautaro; movimiento=121,3.25,2.3
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,344,cola,,punta_manana,,interseccion=Panamericana / Lautaro; movimiento=141,3.469,2.2
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,345,cola,,punta_manana,,interseccion=Panamericana / Lautaro; movimiento=131,29.375,21.4
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,346,cola,,punta_manana,,interseccion=Panamericana / Las Esteras Sur; movimiento=241,2.094,0.9
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,347,cola,,punta_manana,,interseccion=Panamericana / Las Esteras Sur; movimiento=231,36.688,45.5
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,349,cola,,punta_tarde,,interseccion=Panamericana / Lautaro; movimiento=121,2.0,2.0
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,350,cola,,punta_tarde,,interseccion=Panamericana / Lautaro; movimiento=141,1.469,1.0
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,351,cola,,punta_tarde,,interseccion=Panamericana / Lautaro; movimiento=131,5.25,2.0
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,352,cola,,punta_tarde,,interseccion=Panamericana / Las Esteras Sur; movimiento=241,0.938,0.4
+conchali,2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Modelacion_2/calibracion_colas.xlsx,Hoja1,353,cola,,punta_tarde,,interseccion=Panamericana / Las Esteras Sur; movimiento=231,11.312,13.2
