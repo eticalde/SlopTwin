@@ -550,7 +550,10 @@ export function App() {
       const meters = SEARCH_RADII.find((r) => r.id === imivRadius)?.meters ?? 0;
       if (!plotCentroid || !meters) return;
       const [lon, lat] = plotCentroid;
-      setFocus({ lon, lat, zoom: PLOT_ZOOM, key, box: boxAround(lon, lat, meters) });
+      const box = boxAround(lon, lat, meters);
+      // Si el mapa libre es muy bajo para encuadrar el círculo, como en el teléfono, se encuadra su ancho.
+      const widthZoom = zoomFromScale(((window.innerWidth - inset.left) * ROUTE_FILL) / (lonToU(box[2]) - lonToU(box[0])));
+      setFocus({ lon, lat, zoom: Math.min(PLOT_ZOOM, widthZoom), key, box });
       return;
     }
     if (result) setEscenario(step === "veredicto" ? "diferencia" : "proyecto");
@@ -1093,7 +1096,7 @@ export function App() {
           </Sheet>
         </SheetMapContext.Provider>
       </div>
-      <div className="overlay overlay-top">
+      <div className="overlay overlay-top" data-covers="top">
         <MapCaption
           escenario={showScenario ? escenario : null}
           layer={shownLayer}
