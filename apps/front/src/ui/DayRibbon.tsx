@@ -45,7 +45,7 @@ export function DayRibbon({ values, t, height, axis = false, onScrub, label }: P
         <g key={h} transform={`translate(${Math.min(Math.max(x(h * 3600), 0.5), width - 0.5)},0)`}>
           <line y1={height} y2={height + 4} className="ribbon-tick" />
           <text y={height + 14} textAnchor={h === 0 ? "start" : h === 24 ? "end" : "middle"} className="ribbon-hour">
-            {h === 24 ? "24 h" : `${h}`}
+            {h === 24 ? "24 h" : h === 21 && width < 360 ? "" : `${h}`}
           </text>
         </g>
       )),
