@@ -17,6 +17,7 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   catalog: Catalog | null;
   closed: boolean;
   onStartDraw: () => void;
+  onExample: () => void;
   onSimulate: () => void;
   loading: boolean;
   error: string | null;
@@ -59,14 +60,22 @@ export function NumberField({
   );
 }
 
-function Terrain({ closed, areaM2, onStartDraw }: Pick<Props, "closed" | "areaM2" | "onStartDraw">) {
+function Terrain({ closed, areaM2, onStartDraw, onExample }: Pick<Props, "closed" | "areaM2" | "onStartDraw" | "onExample">) {
+  const example = (
+    <button type="button" className="example-link" onClick={onExample}>
+      O mira un ejemplo: mall en Av. La Palmilla
+    </button>
+  );
   if (closed) {
     return (
-      <div className="terrain terrain-actions">
-        <span>Terreno de {integer.format(areaM2)} m²</span>
-        <button type="button" onClick={onStartDraw}>
-          Dibujarlo de nuevo
-        </button>
+      <div className="terrain">
+        <div className="terrain-actions">
+          <span>Terreno de {integer.format(areaM2)} m²</span>
+          <button type="button" onClick={onStartDraw}>
+            Dibujarlo de nuevo
+          </button>
+        </div>
+        {example}
       </div>
     );
   }
@@ -75,6 +84,7 @@ function Terrain({ closed, areaM2, onStartDraw }: Pick<Props, "closed" | "areaM2
       <button type="button" className="primary wide" onClick={onStartDraw}>
         Dibujar el terreno
       </button>
+      {example}
     </div>
   );
 }
@@ -242,7 +252,7 @@ export function ProjectPanel(props: Props) {
   return (
     <section className="scenarios panel" aria-labelledby="project-title">
       <h2 id="project-title">Proyecto nuevo</h2>
-      <Terrain closed={closed} areaM2={props.areaM2} onStartDraw={props.onStartDraw} />
+      <Terrain closed={closed} areaM2={props.areaM2} onStartDraw={props.onStartDraw} onExample={props.onExample} />
       <ProjectFields {...props} catalog={catalog} />
       <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
         {loading ? "Simulando…" : "Simular"}

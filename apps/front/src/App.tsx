@@ -48,6 +48,19 @@ const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 const SPLIT_MIN_W = 901;
 const paneWidth = () => (window.innerWidth >= SPLIT_MIN_W ? Math.max(520, Math.round(window.innerWidth / 2)) : 0);
 
+// Mall que no cumple por un tramo de Av. La Palmilla; con 40.000 m² ya cumple.
+const EXAMPLE = {
+  poligono: [
+    [-70.667447, -33.395063],
+    [-70.665544, -33.395063],
+    [-70.665544, -33.396285],
+    [-70.667447, -33.396285],
+  ] as [number, number][],
+  tipo: "mall",
+  promotor: "privado" as Promotor,
+  caracteristicas: { superficie_m2: 60_000 },
+};
+
 function centroid(points: [number, number][]) {
   const n = points.length || 1;
   const sum = points.reduce((acc, [lon, lat]) => [acc[0] + lon, acc[1] + lat], [0, 0]);
@@ -200,6 +213,21 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(polygon), zoom: 16.4, key: `open:${Date.now()}` });
   };
+  const loadExample = () => {
+    setSelection(null);
+    setDrawing(false);
+    setPolygon(EXAMPLE.poligono);
+    setClosed(true);
+    setPromotor(EXAMPLE.promotor);
+    setTipo(EXAMPLE.tipo);
+    setFeatures(EXAMPLE.caracteristicas);
+    setResult(null);
+    setSweep(null);
+    setSimError(null);
+    setRequested(true);
+    setEscenario("diferencia");
+    setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
+  };
   const closeEvaluation = () => {
     setRequested(false);
     setResult(null);
@@ -335,6 +363,7 @@ export function App() {
             areaM2={areaM2}
             closed={closed}
             onStartDraw={startDraw}
+            onExample={loadExample}
             promotor={promotor}
             onPromotor={choosePromotor}
             tipo={tipo}
