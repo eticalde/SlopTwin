@@ -23,7 +23,7 @@ import {
 } from "./network";
 import { DAY_S } from "./stream";
 import { type BusRun, matchRoutes, stopsByLink } from "./transit";
-import { type AccessLane, type Driveway, planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
+import { type AccessLane, type Driveway, parkedAt, parkingLoad, type ParkingLoad, planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
 
 export const CAR_LEN = 4.4;
 export const BUS_LEN = 12;
@@ -57,10 +57,6 @@ const PARK_FADE_S = 1.5;
 const PARK_TURN_M = 2.5;
 const DRIVE_GAP_M = 6.5;
 const DRIVE_QUEUE = 6;
-// Autos que se ven estacionados a la vez por cada sentido, y lo menos y lo más que espera el que va a salir.
-const PARK_STOCK = 7;
-const PARK_MIN_S = 12;
-const PARK_MAX_S = 240;
 const PARKER_GONE = -2;
 // Los viajes del proyecto tardan en la simulación cerca del doble que a velocidad libre más la espera media de cada cruce.
 const TRIP_SLOW = 2;
@@ -77,7 +73,7 @@ const LEFT_IN_GAP_S = 4;
 const LEFT_IN_NEAR_M = 40;
 const LEFT_IN_V = 5;
 // Con los autos de la calle dibujados desde el modelo: salidas a la calle que se guardan a lo más mientras ningún auto
-// espera en el portón, autos que el patio mantiene de más camino a él y cuánto más seguido que las salidas los prepara.
+// espera en el portón, autos que van camino a él a la vez y cuánto más seguido que las salidas parten de la boca.
 const PLOT_OUT_MAX = 2;
 const PLOT_READY = 4;
 const PLOT_AT_GATE_M = 3;
@@ -119,7 +115,7 @@ export interface ProjectWay {
   way: "in" | "out" | "both";
 }
 
-/** Auto del proyecto por dentro del terreno, entre el portón de la calle y su estacionamiento. */
+/** Auto del proyecto por dentro del terreno, entre el portón de la calle y la boca del estacionamiento. */
 export interface Parker {
   /** Puntos (u, v) de su camino, uno tras otro, y los metros acumulados hasta cada uno. */
   path: number[];
@@ -128,10 +124,7 @@ export interface Parker {
   s: number;
   /** Salida de la red a la que va, si está saliendo; -1 si viene llegando. */
   dest: number;
-  /** Patio y estacionamiento que tiene tomado; -1 si no tiene. */
-  lot: Driveway | null;
-  bay: number;
-  /** Segundos que le quedan detenido en su lugar: al que sale, antes de partir; al que llegó, a la vista, sin plazo mientras no le toque irse. */
+  /** Segundos que le quedan a la vista al que llegó a la boca, mientras se pierde dentro del edificio. */
   rest: number;
   /** Segundos que lleva a la vista. */
   age: number;
@@ -279,8 +272,9 @@ export class MicroSim {
   private doorDue = 0;
   // Última vez que un auto esperó para virar a la izquierda hacia el portón.
   private leftHeldAt = -Infinity;
-  // Autos del proyecto que el modelo ya puso en la calle frente al portón de salida y que todavía no dejan el patio.
+  // Autos del proyecto que el modelo ya puso en la calle frente al portón de salida y que todavía no dejan el terreno.
   private plotOut = 0;
+  private parking: ParkingLoad | null = null;
   private stepNo = 0;
   private lastReal = 0;
   private aim = 0;
@@ -364,6 +358,7 @@ export class MicroSim {
   setProject(trips: ProjectTrips | null) {
     this.dest.fill(-1);
     this.project = trips ? planTrips(this.net, trips, this.linkV0) : null;
+    this.parking = trips ? parkingLoad(trips) : null;
     this.parkers.length = 0;
     this.tripDueIn = 0;
     this.tripDueOut = 0;
@@ -373,15 +368,29 @@ export class MicroSim {
     if (this.seeded) this.seedProject();
   }
 
-  /** Si el proyecto tiene un patio por donde sus autos entran al terreno o salen de él. */
+  /** Si el proyecto tiene un paso por donde sus autos entran al terreno o salen de él. */
   get hasPlot(): boolean {
     return Boolean(this.project?.driveIn || this.project?.driveOut);
   }
 
   /**
+   * Carga del estacionamiento del proyecto a una hora del día.
+   *
+   * Args:
+   *   t: segundos del día.
+   *
+   * Returns:
+   *   Los autos adentro y los que caben; null si el proyecto no tiene estacionamiento a la vista.
+   */
+  parked(t: number): { cars: number; capacity: number } | null {
+    if (!this.parking || !this.hasPlot) return null;
+    return { cars: parkedAt(this.parking, t), capacity: this.parking.capacity };
+  }
+
+  /**
    * Dónde quedan los portones del proyecto a lo largo de sus tramos, en metros desde el inicio del tramo: con los
    * autos dibujados desde el modelo, ahí dejan la calle los que llegan y vuelven a ella los que salen. Cada lado es
-   * null si no tiene patio.
+   * null si no tiene paso hacia adentro.
    */
   get plotGates(): { in: { seg: number; s: number } | null; out: { seg: number; s: number } | null; trips: ProjectTrips } | null {
     const plan = this.project;
@@ -409,7 +418,7 @@ export class MicroSim {
 
   /**
    * Con los autos de la calle dibujados desde el modelo, un auto del proyecto apareció en la calle frente al portón de
-   * salida: deja el patio el que esperaba en el portón o, si no hay ninguno, el próximo que llegue a él.
+   * salida: deja el terreno el que esperaba en el portón o, si no hay ninguno, el próximo que llegue a él.
    */
   leavePlot() {
     if (!this.project?.laneOut || this.carsOn || !this.plotOn || !this.ready) return;
@@ -418,7 +427,7 @@ export class MicroSim {
     for (let k = 0; k < this.parkers.length; k++) {
       const p = this.parkers[k];
       const togo = p.cum[p.cum.length - 1] - p.s;
-      if (p.dest >= 0 && p.rest <= 0 && togo < left) {
+      if (p.dest >= 0 && togo < left) {
         first = k;
         left = togo;
       }
@@ -450,7 +459,7 @@ export class MicroSim {
     return plan?.trips.gates ? { in: plan.gate, out: plan.gateOut, trips: plan.trips } : null;
   }
 
-  /** Accesos del proyecto por los que sus autos entran al terreno y salen de él, para dibujar su paso y su patio. */
+  /** Accesos del proyecto por los que sus autos entran al terreno y salen de él, para dibujar su paso hasta el edificio. */
   get projectDrives(): ProjectWay[] {
     const plan = this.project;
     if (!plan) return [];
@@ -1001,100 +1010,47 @@ export class MicroSim {
     const mpu = this.net.data.mpu;
     const cum = [0];
     for (let k = 2; k < path.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]) * mpu);
-    return { path, cum, s, dest, lot: null, bay: -1, rest: 0, age: 0 };
+    return { path, cum, s, dest, rest: 0, age: 0 };
   }
 
-  /** Segundos que espera estacionado el auto que va a salir, para que el patio muestre unos pocos a la vez. */
-  private parkedFor(perSecond: number): number {
-    const mean = Math.min(Math.max(PARK_STOCK / Math.max(perSecond, 1e-6), PARK_MIN_S), PARK_MAX_S);
-    return mean * (0.5 + this.rand());
-  }
-
-  /**
-   * Toma un estacionamiento libre del patio o, si no queda, el del auto que lleva más rato estacionado, que se va.
-   * Con `spare`, además se va el más antiguo cuando ya hay tantos de los que llegaron como se muestran a la vez.
-   * Devuelve -1 si no hay dónde.
-   */
-  private takeBay(drive: Driveway, spare = false): number {
-    const n = drive.bays.length;
-    if (!n) return -1;
-    const used = new Uint8Array(n);
-    let free = n;
-    let came = 0;
-    let oldest: Parker | null = null;
-    for (const p of this.parkers) {
-      if (p.lot !== drive || p.bay < 0) continue;
-      if (!used[p.bay]) free--;
-      used[p.bay] = 1;
-      if (p.dest >= 0) continue;
-      came++;
-      if (p.s >= p.cum[p.cum.length - 1] && (!oldest || p.age > oldest.age)) oldest = p;
-    }
-    let bay = -1;
-    if (free > 0) {
-      let k = Math.floor(this.rand() * free);
-      for (let b = 0; b < n && bay < 0; b++) if (!used[b] && k-- === 0) bay = b;
-    }
-    if (oldest && (bay < 0 || (spare && came >= PARK_STOCK))) {
-      if (bay < 0) bay = oldest.bay;
-      oldest.bay = -1;
-      oldest.rest = PARK_FADE_S;
-    }
-    return bay;
-  }
-
-  /** Camino por dentro del terreno entre el portón y un estacionamiento, o el fondo del patio si no hay; `out` lo da de vuelta. */
-  private drivePath(drive: Driveway, lane: AccessLane, bay: number, out: boolean): number[] {
-    const b = bay >= 0 ? drive.bays[bay] : null;
-    const inside = b ? [b.au + lane.offU, b.av + lane.offV, b.u, b.v] : [drive.park.u, drive.park.v];
-    if (!out) return [lane.gate.u, lane.gate.v, lane.door.u, lane.door.v, ...inside];
+  /** Camino por dentro del terreno entre el portón y la boca del estacionamiento; `out` lo da de vuelta. */
+  private drivePath(drive: Driveway, lane: AccessLane, out: boolean): number[] {
+    const path = [lane.gate.u, lane.gate.v, lane.door.u, lane.door.v, drive.park.u + lane.offU, drive.park.v + lane.offV];
+    if (!out) return path;
     const back: number[] = [];
-    for (let k = inside.length - 2; k >= 0; k -= 2) back.push(inside[k], inside[k + 1]);
-    back.push(lane.door.u, lane.door.v, lane.gate.u, lane.gate.v);
+    for (let k = path.length - 2; k >= 0; k -= 2) back.push(path[k], path[k + 1]);
     return back;
   }
 
-  /** El auto que llegó a su portón deja la calle y sigue por dentro del terreno hasta estacionar. */
+  /** El auto que llegó a su portón deja la calle y sigue por dentro del terreno hasta la boca del estacionamiento. */
   private park(i: number, drive: Driveway, lane: AccessLane) {
     this.pose(i, poseA);
     this.parkFrom(poseA, drive, lane);
     this.release(i);
   }
 
-  /** Un auto que iba por la calle en `from` sigue por dentro del terreno hasta estacionar. */
+  /** Un auto que iba por la calle en `from` sigue por dentro del terreno hasta la boca del estacionamiento, donde se pierde de vista. */
   private parkFrom(from: PointOnLine, drive: Driveway, lane: AccessLane) {
     const lead = PARK_TURN_M / this.net.data.mpu;
-    const bay = this.takeBay(drive, true);
     // Parte un poco antes de donde iba, para que doble hacia el portón de a poco.
-    const path = [from.u - from.du * lead, from.v - from.dv * lead, from.u, from.v, ...this.drivePath(drive, lane, bay, false)];
+    const path = [from.u - from.du * lead, from.v - from.dv * lead, from.u, from.v, ...this.drivePath(drive, lane, false)];
     const p = this.parker(path, -1, PARK_TURN_M);
-    p.lot = drive;
-    p.bay = bay;
-    // Se queda estacionado hasta que otro que llega ocupe su lugar a la vista.
-    p.rest = bay >= 0 ? Infinity : PARK_FADE_S;
+    p.rest = PARK_FADE_S;
     this.parkers.push(p);
   }
 
-  /** Aparece un auto estacionado que espera un rato y parte hacia el portón de salida; false si no tiene dónde. */
+  /** Sale un auto de la boca del estacionamiento hacia el portón de salida; false si la fila para salir está llena. */
   private unpark(plan: TripPlan, drive: Driveway, lane: AccessLane): boolean {
-    const bay = this.takeBay(drive);
-    if (bay < 0) {
-      // Un patio sin estacionamientos los deja partir de su fondo, mientras la fila para salir no esté llena.
-      let queued = 0;
-      for (const p of this.parkers) if (p.dest >= 0) queued++;
-      if (drive.bays.length || queued >= DRIVE_QUEUE) return false;
-    }
-    const p = this.parker(this.drivePath(drive, lane, bay, true), this.pick(plan.exitCum) + 1, 0);
-    p.lot = drive;
-    p.bay = bay;
-    p.rest = bay >= 0 ? this.parkedFor(plan.trips.leave[Math.floor(this.t / 3600) % 24] / 3600) : 0;
-    this.parkers.push(p);
+    let queued = 0;
+    for (const p of this.parkers) if (p.dest >= 0) queued++;
+    if (queued >= DRIVE_QUEUE) return false;
+    this.parkers.push(this.parker(this.drivePath(drive, lane, true), this.pick(plan.exitCum) + 1, 0));
     return true;
   }
 
   /**
-   * Mueve los autos que van por dentro del terreno: los que llegan estacionan y se quedan un rato a la vista; los que
-   * salen esperan en su lugar y después hacen fila hasta el portón, donde entran a la calle cuando les da espacio.
+   * Mueve los autos que van por dentro del terreno: los que llegan siguen hasta la boca del estacionamiento y ahí se
+   * pierden de vista; los que salen hacen fila desde la boca hasta el portón, donde entran a la calle cuando les da espacio.
    */
   private stepParkers(h: number) {
     const plan = this.project;
@@ -1107,8 +1063,6 @@ export class MicroSim {
       if (p.dest < 0) {
         if (p.s < total) p.s = Math.min(p.s + DRIVE_V * h, total);
         else if ((p.rest -= h) <= 0) continue;
-      } else if (p.rest > 0) {
-        p.rest -= h;
       } else {
         leaving.push(p);
       }
@@ -1148,8 +1102,8 @@ export class MicroSim {
   }
 
   /**
-   * Con los autos de la calle dibujados desde el modelo, dentro del terreno se preparan los que van a salir: los que
-   * alcanzan a esperar estacionados a ese ritmo y unos pocos más, para que siempre haya uno camino al portón.
+   * Con los autos de la calle dibujados desde el modelo, de la boca del estacionamiento parten los que van a salir, unos
+   * pocos a la vez, para que siempre haya uno camino al portón.
    */
   private spawnPlot(h: number) {
     const plan = this.project;
@@ -1158,8 +1112,7 @@ export class MicroSim {
     if (leave <= 0) return;
     let waiting = 0;
     for (const p of this.parkers) if (p.dest >= 0) waiting++;
-    const mean = Math.min(Math.max(PARK_STOCK / leave, PARK_MIN_S), PARK_MAX_S);
-    if (waiting >= leave * mean + PLOT_READY) return;
+    if (waiting >= PLOT_READY) return;
     this.tripDueOut += leave * PLOT_LEAVE_AHEAD * h;
     if (this.tripDueOut < this.tripNeedOut) return;
     if (this.unpark(plan, plan.driveOut, plan.laneOut)) {
@@ -1170,34 +1123,13 @@ export class MicroSim {
     }
   }
 
-  /** Deja los autos del proyecto como si llevaran rato llegando y saliendo: por sus rutas, si van por la calle, y estacionados en su patio. */
+  /** Deja los autos del proyecto que van por la calle como si llevaran rato llegando y saliendo por sus rutas. */
   private seedProject() {
     const plan = this.project;
     if (!plan || !this.plotOn) return;
     const hour = Math.floor(this.t / 3600) % 24;
-    const arrive = plan.trips.arrive[hour] / 3600;
-    const leave = plan.trips.leave[hour] / 3600;
     this.plotOut = 0;
-    if (this.carsOn) this.seedTrips(plan, arrive, leave);
-    // En el patio ya hay autos estacionados: los que llegaron hace poco y los que están por salir.
-    const settle = (drive: Driveway | null, lane: AccessLane | null, rate: number, out: boolean) => {
-      if (!drive || !lane || rate <= 0) return;
-      const mean = Math.min(Math.max(PARK_STOCK / rate, PARK_MIN_S), PARK_MAX_S);
-      const n = out ? Math.floor(rate * mean + this.rand()) : PARK_STOCK;
-      for (let k = 0; k < n; k++) {
-        const bay = this.takeBay(drive);
-        if (bay < 0) return;
-        const p = this.parker(this.drivePath(drive, lane, bay, out), out ? this.pick(plan.exitCum) + 1 : -1, 0);
-        if (!out) p.s = p.cum[p.cum.length - 1];
-        p.lot = drive;
-        p.bay = bay;
-        p.rest = out ? PARK_FADE_S + this.rand() * mean : Infinity;
-        p.age = PARK_FADE_S + this.rand() * mean;
-        this.parkers.push(p);
-      }
-    };
-    settle(plan.driveIn, plan.laneIn, arrive, false);
-    settle(plan.driveOut, plan.laneOut, leave, true);
+    if (this.carsOn) this.seedTrips(plan, plan.trips.arrive[hour] / 3600, plan.trips.leave[hour] / 3600);
   }
 
   /** Reparte por sus rutas los autos del proyecto que van por la calle. */
@@ -2134,7 +2066,7 @@ export class MicroSim {
     out.v = path[a + 1] + (path[a + 3] - path[a + 1]) * f;
   }
 
-  /** Dónde va un auto por dentro del terreno; devuelve su opacidad: el estacionado se pierde de vista al rato y el que va a salir aparece en su lugar. */
+  /** Dónde va un auto por dentro del terreno; devuelve su opacidad: el que llegó al edificio se pierde de vista y el que va a salir aparece desde ahí. */
   parkerPose(p: Parker, out: PointOnLine): number {
     const total = p.cum[p.cum.length - 1];
     const s = Math.min(Math.max(p.s, 0), total);

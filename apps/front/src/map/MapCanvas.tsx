@@ -20,6 +20,7 @@ import { CLASS_RANK } from "../scale";
 import {
   drawBase,
   drawDriveways,
+  drawParkingLevel,
   drawLabels,
   drawnCounts,
   drawStreets,
@@ -384,6 +385,7 @@ export function MapCanvas({
           if (sim.ready && (engineCars || lv.buses)) trainT = sim.t;
         }
         drawVehicles(ctx.vehicles, view, data, t, lv);
+        drawParkingLevel(ctx.vehicles, view, data, t, lv);
         drawnCounts.trains = 0;
         if (lv.metro && data.metro) drawTrains(ctx.vehicles, view, data.metro, trainT);
       }

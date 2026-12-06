@@ -23,6 +23,8 @@ export interface ProjectTrips {
   near: { u: number; v: number } | null;
   /** Entrada y salida marcadas en el terreno: los autos llegan a una y parten de la otra. */
   gates: { in: GateSpot; out: GateSpot } | null;
+  /** Estacionamientos del proyecto; null si no se sabe. */
+  parking: number | null;
   /** Autos por hora que llegan y que salen, en cada hora del día. */
   arrive: number[];
   leave: number[];
@@ -39,22 +41,12 @@ export interface TripGate {
   dv: number;
 }
 
-/** Estacionamiento del patio: dónde queda el auto y el punto del pasillo que tiene al frente. */
-export interface Bay {
-  u: number;
-  v: number;
-  au: number;
-  av: number;
-}
-
-/** Camino de los autos por dentro del terreno, entre el portón de la calle y donde estacionan. */
+/** Camino de los autos por dentro del terreno, entre el portón de la calle y el edificio del proyecto. */
 export interface Driveway {
   /** Por dónde cruzan el borde del terreno. */
   door: { u: number; v: number };
-  /** Hasta dónde llega el pasillo del patio. */
+  /** El edificio, con su estacionamiento: ahí dejan de verse los que llegan y aparecen los que salen. */
   park: { u: number; v: number };
-  /** Estacionamientos a los dos lados del pasillo. */
-  bays: Bay[];
 }
 
 /** Por dónde pasan los autos de un sentido en su acceso. */
@@ -111,16 +103,6 @@ const FACING_REACH_M = 30;
 // Calle que recorren antes del portón los autos que llegan de cerca, y lo mínimo para que partan de su misma cuadra.
 const APPROACH_M = 130;
 const APPROACH_MIN_M = 35;
-// Cuánto se internan los autos en el terreno antes de estacionar.
-const PARK_DEPTH_M = 32;
-// Estacionamientos del patio: el ancho de cada uno, medio largo de un auto, lo que distan del eje del pasillo,
-// desde dónde parten junto al borde del terreno y cuánto siguen pasado el fondo.
-export const BAY_PITCH_M = 3;
-export const BAY_HALF_M = 2.4;
-const BAY_SIDE_M = 7;
-const BAY_FIRST_M = 9;
-const BAY_PAST_M = 6;
-// Cuando la entrada y la salida comparten acceso, cada sentido va a esta distancia del eje, por su derecha.
 const LANE_HALF_M = 1.75;
 
 const p: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
@@ -170,41 +152,6 @@ function nearestOnPlot(plot: ProjectTrips["plot"], u: number, v: number): { u: n
   return best;
 }
 
-function distToSegment(u: number, v: number, a: { u: number; v: number }, b: { u: number; v: number }): number {
-  const du = b.u - a.u;
-  const dv = b.v - a.v;
-  const len2 = du * du + dv * dv || 1;
-  const f = Math.min(Math.max(((u - a.u) * du + (v - a.v) * dv) / len2, 0), 1);
-  return Math.hypot(u - (a.u + f * du), v - (a.v + f * dv));
-}
-
-/** Estacionamientos a los dos lados del pasillo que va de `door` a `park`: solo los que caben enteros en el terreno. */
-function baysOf(plot: ProjectTrips["plot"], door: { u: number; v: number }, park: { u: number; v: number }, mpu: number): Bay[] {
-  const bays: Bay[] = [];
-  const len = Math.hypot(park.u - door.u, park.v - door.v);
-  if (len * mpu < 1) return bays;
-  const xu = (park.u - door.u) / len / mpu;
-  const xv = (park.v - door.v) / len / mpu;
-  for (let t = BAY_FIRST_M; t <= len * mpu + BAY_PAST_M; t += BAY_PITCH_M) {
-    const au = door.u + xu * t;
-    const av = door.v + xv * t;
-    if (!insidePlot(plot, au, av)) continue;
-    for (const side of [1, -1]) {
-      const fits = [BAY_SIDE_M - BAY_HALF_M, BAY_SIDE_M + BAY_HALF_M].every((r) => insidePlot(plot, au - xv * side * r, av + xu * side * r));
-      if (fits) bays.push({ u: au - xv * side * BAY_SIDE_M, v: av + xu * side * BAY_SIDE_M, au, av });
-    }
-  }
-  return bays;
-}
-
-/** Saca de dos patios distintos los estacionamientos que quedarían sobre el pasillo o los autos del otro. */
-function keepApart(first: Driveway, second: Driveway, mpu: number) {
-  const mine = first.bays.filter((bay) => distToSegment(bay.u, bay.v, second.door, second.park) * mpu >= BAY_SIDE_M);
-  const theirs = second.bays.filter((bay) => distToSegment(bay.u, bay.v, first.door, first.park) * mpu >= 2 * BAY_SIDE_M);
-  first.bays = mine;
-  second.bays = theirs;
-}
-
 /** Pista de un sentido en su acceso; `keep` vale 1 o -1 si comparte el acceso con el otro sentido y va por su derecha, y 0 si va solo. */
 function accessLane(gate: TripGate, drive: Driveway, keep: number, mpu: number): AccessLane {
   const k = (keep * LANE_HALF_M) / mpu;
@@ -224,7 +171,7 @@ function accessLane(gate: TripGate, drive: Driveway, keep: number, mpu: number):
 
 /**
  * Camino de un portón hacia adentro del terreno: cruza el borde por el punto marcado o, sin marca,
- * por el punto del borde más cercano al portón, y sigue hacia el centro hasta donde estacionan los autos.
+ * por el punto del borde más cercano al portón, y sigue hacia el centro hasta la boca del estacionamiento.
  */
 function driveway(net: MicroNet, trips: ProjectTrips, gate: TripGate, marked: { u: number; v: number } | null): Driveway | null {
   const mpu = net.data.mpu;
@@ -235,12 +182,33 @@ function driveway(net: MicroNet, trips: ProjectTrips, gate: TripGate, marked: { 
   const inward = marked && (marked.u - gate.u) * (cu - gate.u) + (marked.v - gate.v) * (cv - gate.v) > 0;
   const door = marked && inward ? marked : insidePlot(plot, gate.u, gate.v) ? { u: gate.u, v: gate.v } : nearestOnPlot(plot, gate.u, gate.v);
   if (Math.hypot(door.u - gate.u, door.v - gate.v) * mpu > DRIVE_REACH_M) return null;
-  const from = insidePlot(plot, door.u, door.v) ? door : nearestOnPlot(plot, door.u, door.v);
-  const far = Math.hypot(cu - from.u, cv - from.v);
-  if (far <= 0) return { door, park: from, bays: [] };
-  const depth = Math.min(PARK_DEPTH_M / mpu, far * 0.7);
-  const park = { u: from.u + ((cu - from.u) / far) * depth, v: from.v + ((cv - from.v) / far) * depth };
-  return { door, park, bays: baysOf(plot, door, park, mpu) };
+  return { door, park: buildingAt(plot) };
+}
+
+// Partes del camino entre el centro del terreno y cada vértice donde se busca un punto de adentro.
+const BUILDING_STEPS = [0.25, 0.5, 0.75];
+
+/**
+ * Dónde queda el edificio del proyecto, al que llegan todos sus accesos.
+ *
+ * Args:
+ *   plot: el terreno.
+ *
+ * Returns:
+ *   El centro del terreno o, si cae fuera de él, el punto de adentro más cercano entre el centro y sus vértices.
+ */
+function buildingAt(plot: ProjectTrips["plot"]): { u: number; v: number } {
+  const cu = plot.reduce((sum, q) => sum + q.u, 0) / plot.length;
+  const cv = plot.reduce((sum, q) => sum + q.v, 0) / plot.length;
+  if (insidePlot(plot, cu, cv)) return { u: cu, v: cv };
+  for (const step of BUILDING_STEPS) {
+    for (const q of plot) {
+      const u = cu + (q.u - cu) * step;
+      const v = cv + (q.v - cv) * step;
+      if (insidePlot(plot, u, v)) return { u, v };
+    }
+  }
+  return { u: plot[0].u, v: plot[0].v };
 }
 
 /**
@@ -449,10 +417,9 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
   const mpu = net.data.mpu;
   const driveIn = driveway(net, trips, gate, marked?.in.door ?? null);
   const other = driveway(net, trips, gateOut, marked?.out.door ?? null);
-  // Con la entrada y la salida en el mismo punto, los dos sentidos comparten el paso y el patio, cada uno por su derecha.
+  // Con la entrada y la salida en el mismo punto, los dos sentidos comparten el paso, cada uno por su derecha.
   const shared = !!driveIn && !!other && gateOut === gate && other.door.u === driveIn.door.u && other.door.v === driveIn.door.v;
   const driveOut = shared ? driveIn : other;
-  if (driveIn && driveOut && !shared) keepApart(driveIn, driveOut, mpu);
   const laneIn = driveIn ? accessLane(gate, driveIn, shared ? 1 : 0, mpu) : null;
   return {
     trips,
@@ -492,6 +459,7 @@ export function tripsOf(
   plot: ProjectTrips["plot"],
   near: ProjectTrips["near"] = null,
   gates: ProjectTrips["gates"] = null,
+  parking: ProjectTrips["parking"] = null,
 ): ProjectTrips | null {
   const profile = type?.perfil;
   if (!profile || peak <= 0 || plot.length < 3) return null;
@@ -505,5 +473,69 @@ export function tripsOf(
     arrive[hour] = cars * share;
     leave[hour] = cars * (1 - share);
   }
-  return { plot, street, near, gates, arrive, leave };
+  return { plot, street, near, gates, parking, arrive, leave };
+}
+
+const HOURS = 24;
+const SECONDS_PER_HOUR = 3600;
+// Parte de su estacionamiento que tiene ocupada de noche un proyecto que guarda sus autos, y la que ocupa cualquiera en su
+// momento de más autos cuando no se sabe cuántos caben.
+const FULL_SHARE = 0.9;
+// Hora en que un edificio de viviendas tiene sus autos adentro y un comercio está vacío.
+const NIGHT_HOUR = 4;
+
+/** Autos dentro del estacionamiento del proyecto a lo largo del día. */
+export interface ParkingLoad {
+  /** Autos adentro al empezar cada hora; el último valor repite el primero. */
+  atHour: Float64Array;
+  /** Autos que caben. */
+  capacity: number;
+}
+
+/**
+ * Carga del estacionamiento del proyecto según la hora: lo que llevan acumulado los autos que llegan menos los que salen.
+ * Un proyecto que de noche guarda sus autos, como un edificio de viviendas, amanece casi lleno; uno que de noche se vacía, vacío.
+ *
+ * Args:
+ *   trips: los viajes del proyecto por hora y sus estacionamientos.
+ *
+ * Returns:
+ *   La carga por hora, o null si el proyecto no mueve autos.
+ */
+export function parkingLoad(trips: ProjectTrips): ParkingLoad | null {
+  let net = 0;
+  for (let h = 0; h < HOURS; h++) net += trips.arrive[h] - trips.leave[h];
+  // En el día entran tantos autos como salen: lo que sobra o falta se reparte parejo, para que la carga cierre a la medianoche.
+  const drift = net / HOURS;
+  const atHour = new Float64Array(HOURS + 1);
+  let low = 0;
+  let high = 0;
+  for (let h = 0; h < HOURS; h++) {
+    atHour[h + 1] = atHour[h] + trips.arrive[h] - trips.leave[h] - drift;
+    low = Math.min(low, atHour[h + 1]);
+    high = Math.max(high, atHour[h + 1]);
+  }
+  const swing = high - low;
+  if (swing <= 0) return null;
+  const capacity = trips.parking && trips.parking > 0 ? trips.parking : swing / FULL_SHARE;
+  const keepsCarsAtNight = atHour[NIGHT_HOUR] - low > swing / 2;
+  const base = keepsCarsAtNight ? Math.max(capacity * FULL_SHARE - high, -low) : -low;
+  for (let h = 0; h <= HOURS; h++) atHour[h] += base;
+  return { atHour, capacity };
+}
+
+/**
+ * Autos dentro del estacionamiento a una hora del día.
+ *
+ * Args:
+ *   load: la carga por hora.
+ *   t: segundos del día.
+ *
+ * Returns:
+ *   Los autos adentro.
+ */
+export function parkedAt(load: ParkingLoad, t: number): number {
+  const hours = (((t / SECONDS_PER_HOUR) % HOURS) + HOURS) % HOURS;
+  const h = Math.floor(hours);
+  return load.atHour[h] + (load.atHour[h + 1] - load.atHour[h]) * (hours - h);
 }

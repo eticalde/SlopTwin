@@ -478,7 +478,7 @@ export function App() {
     const type = catalog?.tipos.find((t) => t.id === shown?.tipo);
     const plot = polygon.map(([lon, lat]) => toMap({ lon, lat }));
     const near = shown?.accesos[0] ? toMap(shown.accesos[0]) : null;
-    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near, spots) : null);
+    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near, spots, shown.caracteristicas.estacionamientos) : null);
   }, [data, isHome, result, escenario, catalog, polygon, obras.works, spots]);
 
   useEffect(() => {
