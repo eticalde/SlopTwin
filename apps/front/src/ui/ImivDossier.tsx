@@ -1,0 +1,347 @@
+import { useState } from "react";
+import { scaleLinear } from "d3";
+import {
+  formatDistance,
+  type ImivDetail,
+  type ImivModelPeriod,
+  type ImivStudy,
+  safeFolderUrl,
+  versionLabel,
+  versionSummary,
+} from "../imiv";
+import { Icon } from "./icons";
+import { decimal, integer, signed } from "./ResultsPanel";
+import { SERIES } from "./SweepChart";
+
+interface Props {
+  study: ImivStudy;
+  versions: ImivStudy[];
+  detail: ImivDetail | null;
+  loading: boolean;
+  failed: boolean;
+  distanceM: number | null;
+  onOpenVersion: (id: string) => void;
+  onClose: () => void;
+}
+
+type Tab = "pronostico" | "conteos" | "modelo" | "resolucion";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "pronostico", label: "Pronóstico" },
+  { id: "conteos", label: "Conteos" },
+  { id: "modelo", label: "Modelo" },
+  { id: "resolucion", label: "Resolución" },
+];
+
+const STAMP_LABEL: Record<string, string> = { aprobado: "Aprobado", rechazado: "Rechazado" };
+
+const MODEL_PERIOD_LABEL: Record<string, string> = {
+  punta_manana: "Punta mañana",
+  mediodia: "Mediodía",
+  punta_tarde: "Punta tarde",
+  sabado: "Sábado",
+};
+
+function tabsWithData(detail: ImivDetail): Tab[] {
+  const tabToHasData: Record<Tab, boolean> = {
+    pronostico: detail.impacto.length > 0 || detail.saturacion.length > 0,
+    conteos: detail.cruces.length > 0,
+    modelo: Object.keys(detail.modelo).length > 0,
+    resolucion: detail.resolucion !== null || detail.razones.length > 0,
+  };
+  return TABS.map((t) => t.id).filter((id) => tabToHasData[id]);
+}
+
+function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: ImivStudy[]; detail: ImivDetail | null }) {
+  const superficie = detail?.superficie_m2 ?? study.superficie_m2;
+  const others = versions.filter((v) => v.id !== study.id && v.superficie_m2 !== null);
+  const pt = detail?.veh_h_pt ?? study.veh_h_pt;
+  const arcos = detail ? (detail.arcos_no_cumplen ?? (detail.saturacion.length || null)) : null;
+  return (
+    <dl className="stats">
+      {superficie !== null && (
+        <div>
+          <dt>Superficie edificada</dt>
+          <dd>
+            {integer.format(superficie)} <small>m²</small>
+          </dd>
+          {others.map((v) => (
+            <dd key={v.id} className="stats-compare">
+              {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
+            </dd>
+          ))}
+        </div>
+      )}
+      {detail?.impacto_max_pct != null && (
+        <div>
+          <dt>Peor impacto en costo social</dt>
+          <dd>
+            {signed.format(detail.impacto_max_pct)} <small>%</small>
+          </dd>
+          <dd className="stats-compare">
+            {detail.impacto_max_periodo}
+            {detail.impacto_max_corte && `, corte ${detail.impacto_max_corte}`}
+          </dd>
+        </div>
+      )}
+      {pt !== null && (
+        <div>
+          <dt>Autos en punta tarde</dt>
+          <dd>
+            {integer.format(pt)} <small>veh/h</small>
+          </dd>
+          {detail?.veh_h_pm != null && <dd className="stats-compare">Punta mañana: {integer.format(detail.veh_h_pm)}</dd>}
+        </div>
+      )}
+      {arcos !== null && (
+        <div>
+          <dt>Arcos sobre 85 %</dt>
+          <dd>{integer.format(arcos)}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+function Forecast({ detail }: { detail: ImivDetail }) {
+  return (
+    <>
+      {detail.impacto.length > 0 && (
+        <table className="imiv-table">
+          <thead>
+            <tr>
+              <th scope="col">Corte</th>
+              <th scope="col">Período</th>
+              <th scope="col">Impacto</th>
+              <th scope="col">Cumple</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detail.impacto.map((r) => (
+              <tr key={`${r.corte}-${r.periodo}`}>
+                <td>{r.corte ?? "—"}</td>
+                <td>{r.periodo}</td>
+                <td className={r.cumple === false ? "bad" : undefined}>{signed.format(r.impacto_pct)} %</td>
+                <td>{r.cumple === null ? "—" : r.cumple ? "Sí" : "No"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {detail.saturacion.length > 0 && (
+        <>
+          <h3 className="imiv-subhead">Arcos que no cumplen el 85 %</h3>
+          <ul className="imiv-list">
+            {detail.saturacion.map((a) => (
+              <li key={a.arco}>
+                <span className="mono">{a.arco}</span> {a.interseccion}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function Counts({ detail }: { detail: ImivDetail }) {
+  return (
+    <ul className="imiv-list">
+      {detail.cruces.map((c) => (
+        <li key={c.cruce} className="imiv-count">
+          <span>
+            {c.cruce}
+            {c.lon === null && <small> Sin ubicar en el mapa</small>}
+          </span>
+          <span className="mono">
+            {c.veh_h_punta === null ? "—" : `${integer.format(c.veh_h_punta)} veh/h`}
+            {c.hora && <small> {c.hora}</small>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const W = 300;
+const H = 150;
+const M = { top: 8, right: 8, bottom: 24, left: 40 };
+
+function Scatter({ periods }: { periods: [string, ImivModelPeriod][] }) {
+  const max = Math.max(1, ...periods.flatMap(([, p]) => p.filas.flatMap((r) => [r.observado, r.modelado])));
+  const x = scaleLinear().domain([0, max]).nice().range([M.left, W - M.right]);
+  const y = scaleLinear().domain(x.domain()).range([H - M.bottom, M.top]);
+  const [d0, d1] = x.domain();
+  return (
+    <figure className="sweep imiv-scatter">
+      <figcaption>Flujo modelado contra observado por giro, veh/h</figcaption>
+      <ul className="sweep-legend">
+        {periods.map(([name], k) => (
+          <li key={name}>
+            <span className="key" style={{ background: SERIES[k % SERIES.length] }} aria-hidden="true" />
+            {MODEL_PERIOD_LABEL[name] ?? name}
+          </li>
+        ))}
+      </ul>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Flujo modelado contra flujo observado en cada giro de la calibración">
+        {y.ticks(3).map((t) => (
+          <g key={t}>
+            <line className="grid" x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)} />
+            <text className="tick" x={M.left - 5} y={y(t)} textAnchor="end" dominantBaseline="middle">
+              {integer.format(t)}
+            </text>
+          </g>
+        ))}
+        {x.ticks(3).map((t) => (
+          <text key={t} className="tick" x={x(t)} y={H - M.bottom + 14} textAnchor="middle">
+            {integer.format(t)}
+          </text>
+        ))}
+        <line className="limit" x1={x(d0)} y1={y(d0)} x2={x(d1)} y2={y(d1)} />
+        {periods.map(([name, p], k) =>
+          p.filas.map((r, i) => (
+            <circle key={`${name}-${i}`} cx={x(r.observado)} cy={y(r.modelado)} r={2} fill={SERIES[k % SERIES.length]} opacity={0.7} />
+          )),
+        )}
+      </svg>
+    </figure>
+  );
+}
+
+function Model({ detail }: { detail: ImivDetail }) {
+  const periods = Object.entries(detail.modelo);
+  return (
+    <>
+      <table className="imiv-table">
+        <thead>
+          <tr>
+            <th scope="col">Período</th>
+            <th scope="col">Giros</th>
+            <th scope="col">GEH &lt; 5</th>
+            <th scope="col">Observado</th>
+            <th scope="col">Modelado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {periods.map(([name, p]) => (
+            <tr key={name}>
+              <td>{MODEL_PERIOD_LABEL[name] ?? name}</td>
+              <td>{integer.format(p.movimientos)}</td>
+              <td>{decimal.format(p.pct_geh_bajo_5)} %</td>
+              <td>{integer.format(p.observado_total)}</td>
+              <td>{integer.format(p.modelado_total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Scatter periods={periods} />
+    </>
+  );
+}
+
+function Resolution({ detail }: { detail: ImivDetail }) {
+  return (
+    <>
+      <p className="inspector-note">
+        {detail.resolucion ? `Dictamen: ${detail.resolucion}` : "Dictamen sin leer"}
+        {detail.resolucion_numero && `, resolución ${detail.resolucion_numero}`}
+        {detail.resolucion_fecha && ` del ${detail.resolucion_fecha.split("-").reverse().join("-")}`}.
+      </p>
+      {detail.razones.length > 0 && (
+        <ol className="imiv-reasons">
+          {detail.razones.map((r) => (
+            <li key={r.n}>{r.texto}</li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+const TAB_TO_VIEW: Record<Tab, (props: { detail: ImivDetail }) => React.ReactNode> = {
+  pronostico: Forecast,
+  conteos: Counts,
+  modelo: Model,
+  resolucion: Resolution,
+};
+
+export function ImivDossier({ study, versions, detail, loading, failed, distanceM, onOpenVersion, onClose }: Props) {
+  const others = versions.filter((v) => v.id !== study.id);
+  const tabs = detail ? tabsWithData(detail) : [];
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const tab = picked && tabs.includes(picked) ? picked : tabs[0];
+  const folder = safeFolderUrl(study.carpeta);
+  const place = detail?.direccion ? `${detail.direccion}, ${study.comuna ?? ""}`.replace(/, $/, "") : study.comuna;
+  const stamp = study.resolucion ? STAMP_LABEL[study.resolucion] : undefined;
+  const TabView = tab ? TAB_TO_VIEW[tab] : null;
+  return (
+    <aside className="inspector dossier panel" aria-labelledby="dossier-title">
+      <header>
+        <h2 id="dossier-title" className="with-icon">
+          <Icon name="imiv" className="inspector-icon" />
+          {study.nombre}
+        </h2>
+        <button type="button" className="close" onClick={onClose} aria-label="Cerrar ficha">
+          ×
+        </button>
+      </header>
+      <div className="dossier-head">
+        <p className="inspector-sub">
+          {study.tipo}, {study.fecha.slice(0, 4)}
+          {study.consultora && `. ${study.consultora}`}
+          {place && `. ${place}`}
+          {distanceM !== null && `. A ${formatDistance(distanceM)} de tu terreno`}
+          {study.resolucion === "desistido" && ". Desistido"}
+        </p>
+        {stamp && <span className={`verdict big imiv-${study.resolucion}`}>{stamp}</span>}
+      </div>
+      {others.length > 0 && (
+        <p className="imiv-meta dossier-versions">
+          Otras versiones:{" "}
+          {others.map((v, i) => (
+            <span key={v.id}>
+              {i > 0 && ", "}
+              <button type="button" className="link" onClick={() => onOpenVersion(v.id)}>
+                {versionSummary(v)}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
+      <KeyFigures study={study} versions={versions} detail={detail} />
+      {loading && <p className="inspector-note">Cargando la ficha…</p>}
+      {failed && <p className="scenario-error">No se pudo cargar la ficha de este informe.</p>}
+      {!loading && !failed && !tabs.length && <p className="inspector-note">No se leyeron datos de este informe.</p>}
+      {tabs.length > 0 && (
+        <>
+          <div className="segmented dossier-tabs" role="tablist" aria-label="Secciones del informe">
+            {TABS.filter((t) => tabs.includes(t.id)).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`dossier-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="dossier-panel"
+                onClick={() => setPicked(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div id="dossier-panel" className="dossier-panel" role="tabpanel" aria-labelledby={`dossier-tab-${tab}`}>
+            {TabView && detail && <TabView detail={detail} />}
+          </div>
+        </>
+      )}
+      {folder && (
+        <p className="inspector-note">
+          <a className="link" href={folder} target="_blank" rel="noopener noreferrer">
+            Abrir carpeta en la Biblioteca del MTT
+          </a>
+        </p>
+      )}
+      {detail && detail.fuentes.length > 0 && <p className="dossier-source">Fuente: {detail.fuentes.join("; ")}</p>}
+    </aside>
+  );
+}

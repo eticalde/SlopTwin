@@ -41,6 +41,7 @@ const NEUTRAL = [
   ["--tinta", "Texto, bordes de panel, botón seleccionado"],
   ["--grafito", "Texto secundario y etiquetas"],
   ["--linea-fuerte", "Bordes de campos"],
+  ["--gris", "Marcas inactivas en el mapa, como un IMIV desistido"],
   ["--linea", "Separadores"],
   ["--plano", "Fondo del mapa"],
   ["--papel-fondo", "Fondo de la página"],

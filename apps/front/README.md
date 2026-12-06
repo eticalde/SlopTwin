@@ -67,7 +67,20 @@ Las líneas de Metro de Santiago (número, color oficial, trazado y estaciones c
 
 Los cruces con semáforo salen de OSM (`highway=traffic_signals`, descargados por `fetch_raw.sh`). OSM marca un semáforo por acceso, así que `python3 -I scripts/build_signals.py --raw ../../data/raw --out public/data` junta los que están a menos de 35 m en un cruce y escribe `signals.json`.
 
-El tránsito de autos es **sintético** (`scripts/build_demo_data.py`): una demanda por hora con punta mañana hacia el polo de empleo de cada zona y punta tarde de vuelta, y velocidad con una curva BPR. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
+El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conteos de los IMIV aprobados (`data/imiv/`, ver `apps/imiv`). Suma los vehículos contados en día laboral por hora y por acceso, deja las horas casi completas y promedia entre días; `accesos_<zona>.csv` dice a qué tramo de la red entra cada acceso. En un tramo medido, el flujo de las horas contadas es el conteo y el resto del día sigue la demanda estimada, escalada a la misma proporción. Los tramos sin conteo usan la demanda estimada (punta mañana hacia el polo de empleo de la zona y punta tarde de vuelta) multiplicada por la mediana de la razón entre conteo y estimación de su tipo de calle, con un tope arriba y abajo. La velocidad sale de una curva BPR. Una zona sin conteos, como la Av. Caracas, queda solo con la demanda estimada. `meta.json` describe la fuente en `sources.traffic` y lista los cruces medidos en `measured_points`. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
+
+### Informes de mitigación (IMIV)
+
+```bash
+npm run data:imiv
+```
+
+`scripts/build_imiv.py` lee `data/imiv/catalogo.csv` y los CSV de cada zona descargada (`informes_`, `impacto_`, `razones_`, `saturacion_`, `modelo_vs_observado_`, `conteos_` y `cruces_<zona>.csv`, ver `apps/imiv`). Escribe en `public/data/imiv/`:
+
+- `index.json`: todos los estudios del catálogo con su ubicación, dictamen, autos en punta tarde, superficie, qué datos se leyeron y el grupo que junta las versiones de un mismo proyecto. El mapa lo carga al partir.
+- `<id>.json`: el detalle de cada estudio con datos leídos (impacto, razones de rechazo, arcos saturados, calibración del modelo y cruces con su hora punta). Se carga al abrir su ficha.
+
+Un dato que el informe no trae queda en `null`. La capa IMIV del mapa y la sección «Situación base de tu IMIV» necesitan estos archivos; sin `index.json` no aparecen.
 
 ### Contrato para el modelo
 
@@ -112,13 +125,18 @@ src/
   data.ts          carga y prepara los datos (proyección, pistas, flujos)
   geo.ts           Mercator, líneas desplazadas y búsqueda sobre polilíneas
   scale.ts         paleta y escala de velocidad
+  project.ts       pedido y respuesta del modelo para el proyecto dibujado
+  imiv.ts          índice y fichas de los IMIV, búsqueda por radio y situación base
   sim/stream.ts    posición de cada vehículo a partir de velocidad y flujo
   sim/clock.ts     reloj del día (reproducir, pausar, velocidad)
   map/render.ts    dibujo en canvas: mapa base, velocidad, vehículos, etiquetas
   map/MapCanvas.tsx  zoom con d3-zoom, capas y selección
   movilidad.ts     tipos de los indicadores de movilidad y su paso al mapa (colas por tramo, demora por recorrido)
+  map/imiv.ts      pines de los IMIV, radio de búsqueda y cruces del estudio abierto
   ui/              paneles: capas, cinta del día, inspector y leyenda
   ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
+  ui/ImivSection.tsx  situación base de tu IMIV: informes cercanos, «Sumar», tasas y observaciones de la SEREMITT
+  ui/ImivDossier.tsx  ficha de un informe: cifras, pronóstico, conteos, modelo y resolución
 ```
 
 El mapa usa cuatro canvas superpuestos para no redibujar todo en cada cuadro: el mapa base cambia solo con el zoom, la velocidad por calle cada 15 minutos simulados y los vehículos en cada cuadro.

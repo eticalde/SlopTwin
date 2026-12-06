@@ -1,4 +1,5 @@
 import type { GrupoCalle, Movilidad } from "./movilidad";
+import type { AprobadoBase } from "./imiv";
 import type { Criteria, Metrics, Overlay } from "./scenarios";
 
 export const SHORT_LABEL: Record<string, string> = {
@@ -58,6 +59,17 @@ export interface ProjectRequest {
   promotor: Promotor;
   poligono: [number, number][];
   caracteristicas: Features;
+  situacion_base?: AprobadoBase[];
+}
+
+export interface ComparisonMetrics {
+  costo_social_delta_pct: number;
+  tramos_sobre_85: number;
+}
+
+export interface SituacionBase {
+  proyectos: { id: string; nombre: string; veh_h_punta: number; acceso: string }[];
+  periodos: Record<string, { solo_proyecto: ComparisonMetrics; sobre_base: ComparisonMetrics; acumulado: ComparisonMetrics }>;
 }
 
 export interface ProjectResult {
@@ -79,6 +91,7 @@ export interface ProjectResult {
   bienestar: Bienestar | null;
   movilidad: Movilidad;
   overlay: Overlay;
+  situacion_base?: SituacionBase;
   segundos: number;
 }
 

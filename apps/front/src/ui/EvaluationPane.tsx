@@ -190,6 +190,7 @@ interface Props {
   tab: EvaluationTab;
   onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;
+  imiv?: ReactNode;
   sweep: Sweep | null;
   sweeping: boolean;
   onSweep: () => void;
@@ -283,6 +284,8 @@ export function EvaluationPane(props: Props) {
                 )}
 
                 <ImivChecklist result={result} />
+
+                {props.imiv}
 
                 <section className="evaluation-section">
                   <h3>Por período</h3>
