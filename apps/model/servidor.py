@@ -11,6 +11,7 @@ from pathlib import Path
 
 from bienestar import Bienestar
 from accesos import cola_por_grupo, peor_cola, veredicto
+from concesion import libro_concesion
 from indicadores import Contexto, calcular_movilidad, emparejar_recorridos, colas
 from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
@@ -601,7 +602,7 @@ class Modelo:
         return respuesta
 
     def comparar_un_acceso(self, tipo_id, sitio, superficie, factor_auto, acceso):
-        """Simula el proyecto con un acceso y resume costo social, tramos sobre el tope y colas."""
+        """Simula el proyecto con un acceso y resume costo social, tramos sobre el tope, colas y, si es autopista, el libro de concesion."""
         spec, _, esc, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
         contexto = Contexto(
             red=self.red,
@@ -614,9 +615,11 @@ class Modelo:
         )
         tramos_cola = colas.calcular(contexto)["tramos"]
         periodos = resumen["periodos"].values()
+        es_autopista_acceso = es_autopista(self.red, acceso)
         return {
             "calle": acceso,
-            "es_autopista": es_autopista(self.red, acceso),
+            "es_autopista": es_autopista_acceso,
+            "concesion": libro_concesion(self.red, esc, acceso) if es_autopista_acceso else None,
             "cumple": resumen["cumple"],
             "costo_social_max": max(p["costo_social_delta_pct"] for p in periodos),
             "tramos_sobre_tope": max(len(p["arcos_sobre_85"]) for p in periodos),
@@ -648,7 +651,6 @@ class Modelo:
                 item["veredicto"] = {"clase": "referencia", "texto": "Acceso actual del proyecto."}
             else:
                 item["veredicto"] = veredicto(items[0]["cola_m"], item["cola_m"])
-            item["concesion"] = None
         return {
             "superficie_m2": datos["superficie"],
             "viajes_auto_punta": viajes,
