@@ -194,6 +194,7 @@ interface Props {
   sweeping: boolean;
   onSweep: () => void;
   onPickCombination: (superficie: number, acceso: string) => void;
+  optimizer: ReactNode;
   onRedraw: () => void;
   onClose: () => void;
 }
@@ -339,6 +340,13 @@ export function EvaluationPane(props: Props) {
                         </button>
                       </>
                     )}
+                  </section>
+                )}
+
+                {result.tipo !== "parque" && (
+                  <section className="evaluation-section">
+                    <h3>Cómo hacer que cumpla</h3>
+                    {props.optimizer}
                   </section>
                 )}
               </>

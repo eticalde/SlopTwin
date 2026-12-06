@@ -12,7 +12,7 @@ apps/
   croma/     recolector de buses en vivo (Croma) y cálculo de su velocidad
   model/     modelo rápido: simula escenarios y proyectos dibujados, y calcula los indicadores del IMIV
   imiv/      catálogo de IMIV aprobados en Chile y descarga de sus documentos
-  agent/     (por venir) agentes que verifican permisos y redactan el borrador del IMIV
+  agent/     agentes: hoy el de permisos, que verifica cada exigencia con la normativa
 data/
   croma/     lecturas en vivo de buses desde Croma
   imiv/      catálogo de IMIV aprobados

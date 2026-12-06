@@ -100,6 +100,7 @@
   "tipos": [
     {
       "id": "mall",
+      "m2_util_por_estacionamiento_minimo": 75,
       "nombre": "Mall o centro comercial",
       "constructibilidad": 1.2,
       "estacionamientos_por_100m2": 4,

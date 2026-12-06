@@ -29,6 +29,7 @@ import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/Proje
 import { EvaluationPane } from "./ui/EvaluationPane";
 import type { EvaluationTab } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
+import { Optimizer } from "./ui/Optimizer";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
@@ -239,7 +240,9 @@ export function App() {
       .finally(() => setSweeping(false));
   };
   const pickCombination = (superficie: number, acceso: string) =>
-    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso }));
+    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso, obras: undefined }));
+  // Las obras del optimizador valen para su acceso y estacionamientos; un cambio a mano las descarta.
+  const editFeatures = (f: Features) => setFeatures({ ...f, obras: undefined });
 
   const startDraw = () => {
     setSelection(null);
@@ -568,7 +571,7 @@ export function App() {
             tipo={tipo}
             onTipo={chooseTipo}
             features={features}
-            onFeatures={setFeatures}
+            onFeatures={editFeatures}
             onSimulate={simulate}
             result={result}
             loading={loading}
@@ -618,7 +621,7 @@ export function App() {
               tipo={tipo}
               onTipo={chooseTipo}
               features={features}
-              onFeatures={setFeatures}
+              onFeatures={editFeatures}
               result={result}
             />
           }
@@ -626,6 +629,13 @@ export function App() {
           sweeping={sweeping}
           onSweep={runSweep}
           onPickCombination={pickCombination}
+          optimizer={
+            <Optimizer
+              key={JSON.stringify([polygon, tipo, features.superficie_m2])}
+              request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
+              onApply={(c) => setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }))}
+            />
+          }
           onRedraw={redraw}
           onClose={closeEvaluation}
         />

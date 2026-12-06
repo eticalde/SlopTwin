@@ -17,8 +17,11 @@ export interface Permiso {
   organismo: string;
   norma: string;
   cuando: string;
-  estado: "verificado" | "por_verificar";
+  estado: "verificado" | "por_verificar" | "corregido" | "sin_fuente";
   resultado?: string;
+  cita?: string;
+  fuente?: string;
+  nota?: string;
 }
 
 export interface Kpi {
@@ -42,6 +45,8 @@ export interface Catalog {
 }
 
 export interface Features {
+  /** Obras que propuso el optimizador para esta combinación de acceso y estacionamientos. */
+  obras?: unknown[];
   superficie_m2?: number;
   estacionamientos?: number;
   acceso?: string;
@@ -185,4 +190,55 @@ export function polygonArea(points: [number, number][]): number {
     area += x0 * y1 - x1 * y0;
   });
   return Math.abs(area) / 2;
+}
+
+export interface Candidate {
+  acceso: string;
+  estacionamientos: number;
+  semaforo_nuevo: boolean;
+  cumple: boolean;
+  cumple_sin_obras: boolean;
+  costo_uf: number;
+  requiere_uoct: boolean;
+  costo_social_max: number;
+  tramos_sobre_tope: number;
+  medidas: { motivo: string; calles: string[]; uf: number }[];
+  sin_medida: string[];
+  obras: unknown[];
+}
+
+export interface Optimization {
+  tipo: string;
+  superficie_m2: number;
+  estacionamientos_deseados: number;
+  estacionamientos_minimo: number | null;
+  criterios: Criteria;
+  costos_uf: Record<string, number>;
+  actual: Candidate;
+  frontera: Candidate[];
+  recomendada: Candidate;
+  candidatos: number;
+  segundos: number;
+}
+
+export interface Explanation {
+  texto: string;
+  pasos: { herramienta: string; norma: string; consulta: string; encontrado: string[] }[];
+  citas_descartadas: number;
+}
+
+export function optimizeProject(request: ProjectRequest): Promise<Optimization> {
+  return api<Optimization>("optimizar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+}
+
+export function explainOptimization(optimization: Optimization): Promise<Explanation> {
+  return api<Explanation>("explicar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(optimization),
+  });
 }

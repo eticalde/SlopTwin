@@ -1,8 +1,10 @@
 import argparse
+import functools
 import json
 import math
 import multiprocessing
 import threading
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,6 +13,7 @@ from bienestar import Bienestar
 from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas
+from mitigar import mitigar
 from red import Red, distancia_m
 from simular import Escenario
 
@@ -25,6 +28,13 @@ ACCESOS_BARRIDO = 3
 CELDA_M = 250
 # Autos en la hora punta que se prueban en cada celda; se pasan a m² con la tasa de cada tipo.
 NIVELES_VEH_H = (100, 200, 400, 600, 800, 1000, 1500, 2000, 3000)
+# Optimizador. Fuentes en docs/NORMATIVA_ESTACIONAMIENTOS.md.
+NIVELES_ESTAC = 4  # niveles entre lo que se quiere construir y el mínimo legal
+UTIL_SOBRE_CONSTRUIDA = 0.8  # supuesto: el mínimo del PRMS se calcula sobre superficie útil
+ELASTICIDAD_ESTAC = 0.2  # viajes en auto frente a cupos; literatura 0,1 a 0,3 (Litman, Shoup)
+PCT_SEMAFORO_NUEVO = 15
+# Punto medio de los rangos referenciales en UF, con ingeniería, obra y recepción.
+COSTO_UF = {"semaforo_nuevo": 2650, "reprogramacion_tramo": 300, "pista_100m": 2250, "ensanche_100m": 4000}
 MODELO = None
 
 
@@ -109,6 +119,8 @@ class Modelo:
         self.transito_sintetico = meta.get("synthetic_traffic", True)
         self.catalogo = json.loads(Path(ruta_tipologias).read_text())
         self.tipos = {t["id"]: t for t in self.catalogo["tipos"]}
+        ruta_agente = Path(__file__).resolve().parents[1] / "agent" / "permisos.json"
+        self.permisos_agente = json.loads(ruta_agente.read_text()) if ruta_agente.exists() else {}
         centro = self.red.nodos[0]
         self.base = Escenario(self.red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
         self.bienestar = Bienestar(
@@ -143,8 +155,7 @@ class Modelo:
         if not calles:
             raise ValueError("No hay calles cerca del terreno")
         acceso = pedidas.get("acceso") if pedidas.get("acceso") in calles else calles[0]
-        # Supuesto: con menos estacionamientos que la referencia, parte de los viajes en auto se pasa a otros modos.
-        factor_auto = min(max(estacionamientos / referencia, 0.5), 1.2) ** 0.5 if referencia else 1.0
+        factor_auto = factor_estacionamientos(estacionamientos, referencia)
         return {
             "tipo": tipo,
             "promotor": promotor,
@@ -158,18 +169,10 @@ class Modelo:
             "calles": calles,
             "acceso": acceso,
             "factor_auto": factor_auto,
+            "obras": self.validar_obras(pedidas.get("obras", [])),
         }
 
-    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso):
-        tipo = self.tipos[tipo_id]
-        punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
-        spec = {
-            "sitio": {"lon": sitio[0], "lat": sitio[1]},
-            "periodos": {p: self.catalogo["periodos"][p] for p in tipo["periodos"]},
-            "criterios": self.catalogo["criterios"],
-            "area_influencia_m": 1500,
-            "umbral_veh_h": max(5, min(30, punta * 0.1)),
-        }
+    def intervenciones(self, tipo, superficie, factor_auto, acceso):
         generador = {
             "tipo": "generador",
             "superficie_m2": superficie,
@@ -179,8 +182,30 @@ class Modelo:
         }
         if "cuota_entrada" in tipo:
             generador["cuota_entrada"] = tipo["cuota_entrada"]
-        intervenciones = [generador, {"tipo": "reparto_modal", "factor_auto": round(factor_auto, 3)}]
-        esc = Escenario(self.red, spec, {"intervenciones": intervenciones})
+        return [generador, {"tipo": "reparto_modal", "factor_auto": round(factor_auto, 3)}]
+
+    def validar_obras(self, obras):
+        """Las obras vienen del front (las propuso el optimizador): solo semáforos y pistas sobre tramos que existen."""
+        for obra in obras:
+            if obra.get("tipo") not in ("editar_semaforo", "editar_tramo"):
+                raise ValueError(f"Obra no permitida: {obra.get('tipo')}")
+            if any(t not in self.red.por_id for t in obra.get("tramos", [])):
+                raise ValueError("Una obra apunta a un tramo que no existe")
+            if not -50 <= obra.get("capacidad_pct", 0) <= 50 or obra.get("pistas", 0) not in (0, 1):
+                raise ValueError("Obra fuera de rango")
+        return obras
+
+    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=()):
+        tipo = self.tipos[tipo_id]
+        punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
+        spec = {
+            "sitio": {"lon": sitio[0], "lat": sitio[1]},
+            "periodos": {p: self.catalogo["periodos"][p] for p in tipo["periodos"]},
+            "criterios": self.catalogo["criterios"],
+            "area_influencia_m": 1500,
+            "umbral_veh_h": max(5, min(30, punta * 0.1)),
+        }
+        esc = Escenario(self.red, spec, {"intervenciones": self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)})
         area = area_influencia(self.red, spec, [esc])
         resumen = metricas(self.red, spec, self.base, esc, area)
         return spec, esc, area, resumen
@@ -206,11 +231,12 @@ class Modelo:
         inicio = time.time()
         datos = self.preparar(pedido)
         tipo = datos["tipo"]
-        spec, esc, area, resumen = self.simular(tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"])
+        spec, esc, area, resumen = self.simular(tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], datos["obras"])
         kpis = [{"id": k, **self.catalogo["kpis"][k]} for k in tipo["kpis"]]
         permisos = []
-        for permiso in self.catalogo["permisos_comunes"] + tipo["permisos"]:
-            permiso = dict(permiso)
+        dueños = [("comun", p) for p in self.catalogo["permisos_comunes"]] + [(tipo["id"], p) for p in tipo["permisos"]]
+        for dueño, permiso in dueños:
+            permiso = {**permiso, **self.permisos_agente.get(f"{dueño}|{permiso['nombre']}", {})}
             if permiso["nombre"] == "IMIV":
                 permiso["resultado"] = f"IMIV {resumen['categoria_imiv']}" if resumen["viajes_auto_punta"] >= 20 else "No requiere IMIV"
             permisos.append(permiso)
@@ -237,6 +263,8 @@ class Modelo:
             recorridos=self.recorridos,
         )
         movilidad = calcular_movilidad(contexto)
+        if datos["obras"]:
+            supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o["motivo"] for o in datos["obras"]) + ".")
         bienestar = None
         if datos["promotor"] == "publico":
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -350,12 +378,115 @@ class Modelo:
         return respuesta
 
 
+    def minimo_estacionamientos(self, tipo, superficie):
+        m2 = tipo.get("m2_util_por_estacionamiento_minimo")
+        return max(3, round(superficie * UTIL_SOBRE_CONSTRUIDA / m2)) if m2 else None
+
+    def costo_uf(self, medida):
+        if medida.get("en") == "accesos":
+            return COSTO_UF["semaforo_nuevo"]
+        if medida["obra"] == "reprogramacion":
+            return COSTO_UF["reprogramacion_tramo"] * len(medida["tramos"])
+        metros = sum(self.red.tramos[self.red.por_id[t]].largo for t in medida["tramos"])
+        return metros / 100 * COSTO_UF["pista_100m" if medida["obra"] == "pista" else "ensanche_100m"]
+
+    def candidato(self, tipo_id, sitio, superficie, estacionamientos, referencia, acceso, semaforo_nuevo):
+        """Simula acceso, estacionamientos y semáforo nuevo; si no cumple, le agrega obras con mitigar.py."""
+        tipo = self.tipos[tipo_id]
+        factor = factor_estacionamientos(estacionamientos, referencia)
+        base = self.intervenciones(tipo, superficie, factor, acceso)
+        if semaforo_nuevo:
+            base.append({"tipo": "editar_semaforo", "en": "accesos", "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo en el acceso"})
+        spec, _, area, _ = self.simular(tipo_id, sitio, superficie, factor, acceso)
+        final, _, historia = mitigar(self.red, spec, self.base, {"intervenciones": base}, area, ensanchar=True)
+        resumen = historia[-1]["metricas"]
+        medidas = final["intervenciones"][2:]
+        periodos = resumen["periodos"].values()
+        nombres = lambda ids: sorted({self.red.tramos[self.red.por_id[i]].nombre or "calle sin nombre" for i in ids})
+        return {
+            "acceso": acceso,
+            "estacionamientos": estacionamientos,
+            "semaforo_nuevo": semaforo_nuevo,
+            "cumple": resumen["cumple"],
+            "cumple_sin_obras": historia[0]["cumple"],
+            "costo_uf": round(sum(self.costo_uf(m) for m in medidas)),
+            "requiere_uoct": any(m["tipo"] == "editar_semaforo" for m in medidas),
+            "costo_social_max": max(p["costo_social_delta_pct"] for p in periodos),
+            "tramos_sobre_tope": max(len(p["arcos_sobre_85"]) for p in periodos),
+            "medidas": [
+                {"motivo": m["motivo"], "calles": [acceso] if m.get("en") == "accesos" else nombres(m["tramos"]), "uf": round(self.costo_uf(m))}
+                for m in medidas
+            ],
+            "sin_medida": sorted({f["nombre"] or "calle sin nombre" for f in historia[-1].get("sin_medida", [])}),
+            "obras": medidas,
+        }
+
+    def optimizar(self, pedido, pool):
+        """Para cada nivel de estacionamientos, entre lo pedido y el mínimo legal, busca el acceso y las obras más baratas que cumplen."""
+        inicio = time.time()
+        datos = self.preparar(pedido)
+        tipo, ref = datos["tipo"], datos["referencia"]
+        minimo = self.minimo_estacionamientos(tipo, datos["superficie"])
+        deseado = datos["estacionamientos"]
+        piso = min(minimo, deseado) if minimo else deseado
+        niveles = sorted({round(deseado - (deseado - piso) * k / (NIVELES_ESTAC - 1)) for k in range(NIVELES_ESTAC)}, reverse=True)
+        accesos = [datos["acceso"]] + [c for c in datos["calles"] if c != datos["acceso"]]
+        tareas = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, s) for e in niveles for a in accesos for s in (False, True)]
+        candidatos = pool.map(_candidato, tareas) if pool else [self.candidato(*t) for t in tareas]
+        # Primero las que cumplen; si no, las que dejan menos tramos sobre el tope. Luego la más barata.
+        orden = lambda c: (not c["cumple"], 0 if c["cumple"] else c["tramos_sobre_tope"], c["costo_uf"], c["costo_social_max"])
+        candidatos.sort(key=orden)
+        # Frontera: la opción más barata de cada nivel; el desarrollador elige cuántos estacionamientos cambia por UF.
+        frontera = [next(c for c in candidatos if c["estacionamientos"] == e) for e in niveles]
+        actual = next(c for c in candidatos if c["acceso"] == datos["acceso"] and c["estacionamientos"] == deseado and not c["semaforo_nuevo"])
+        return {
+            "tipo": tipo["nombre"],
+            "superficie_m2": datos["superficie"],
+            "estacionamientos_deseados": deseado,
+            "estacionamientos_minimo": minimo,
+            "criterios": self.catalogo["criterios"],
+            "costos_uf": COSTO_UF,
+            "actual": actual,
+            "frontera": frontera,
+            "recomendada": next((c for c in frontera if c["cumple"]), frontera[-1]),
+            "candidatos": len(candidatos),
+            "segundos": round(time.time() - inicio, 2),
+        }
+
+
+def factor_estacionamientos(estacionamientos, referencia):
+    # Supuesto: con menos estacionamientos que la referencia, parte de los viajes en auto se pasa a otros modos.
+    return min(max(estacionamientos / referencia, 0.25), 1.2) ** ELASTICIDAD_ESTAC if referencia else 1.0
+
+
+@functools.cache
+def _agente():
+    sys.path.insert(0, str(AQUI.parent / "agent"))
+    import mitigacion
+
+    mitigacion.cargar_env()
+    return mitigacion, mitigacion.cargar_corpus()
+
+
+def explicar(resultado):
+    """Le pide al agente (apps/agent/mitigacion.py) que explique y justifique la solución del optimizador."""
+    mitigacion, corpus = _agente()
+    try:
+        return mitigacion.explicar(resultado, corpus)
+    except OSError as error:
+        raise ValueError(f"No se pudo consultar al agente: {error}") from error
+
+
 def _celda(tarea):
     return MODELO.celda(*tarea)
 
 
 def _punto(tarea):
     return MODELO.punto(*tarea)
+
+
+def _candidato(tarea):
+    return MODELO.candidato(*tarea)
 
 
 def servir(modelo, puerto, pool):
@@ -379,6 +510,8 @@ def servir(modelo, puerto, pool):
                 "/api/proyecto": lambda pedido: modelo.proyecto(pedido),
                 "/api/barrido": lambda pedido: modelo.barrido(pedido, pool),
                 "/api/donde-cabe": lambda pedido: modelo.donde_cabe(pedido, pool),
+                "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
+                "/api/explicar": explicar,
             }
             if self.path not in rutas:
                 self._responder(404, {"error": "No existe"})

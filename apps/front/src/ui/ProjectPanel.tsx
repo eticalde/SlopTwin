@@ -126,11 +126,19 @@ export function Requirements({ result }: { result: ProjectResult }) {
               <dt>
                 {p.resultado ?? p.nombre}
                 {p.estado === "por_verificar" && <span className="verdict pending">Por verificar</span>}
+                {p.estado === "corregido" && <span className="verdict ok">Corregido por el agente</span>}
+                {p.estado === "sin_fuente" && <span className="verdict pending">Sin fuente</span>}
               </dt>
               <dd>
                 {p.organismo}. {p.cuando}
               </dd>
               <dd className="norma">{p.norma}</dd>
+              {p.cita && (
+                <dd className="norma">
+                  «{p.cita}» ({p.fuente})
+                </dd>
+              )}
+              {p.nota && <dd className="norma">{p.nota}</dd>}
             </div>
           ))}
         </dl>

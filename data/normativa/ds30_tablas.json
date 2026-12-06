@@ -1,0 +1,121 @@
+{
+  "fuente": "DS 30/2017 MTT, reglamento del IMIV, copia de Ley Chile generada el 02-11-2026. Transcrito a mano de las imágenes de los cuadros el 06-12-2026.",
+  "formato": "Cada período trae [transporte privado veh/h, transporte público viajes/h, peatones viajes/h, ciclos viajes/h] por unidad de referencia. Períodos: PM-L punta mañana laboral, PMd-L punta mediodía laboral, PT-L punta tarde laboral, PMd-F punta mediodía fin de semana o festivo, PT-F punta tarde fin de semana o festivo (art. 1.2.2).",
+  "categorias": {
+    "articulo": "1.2.6",
+    "pagina_pdf": 45,
+    "regla": "Se usa la temporada y el período más crítico, sumando entrada y salida. Sin IMIV si privado < 20 veh/h Y otros modos < 40 viajes/h (copulativo). Si se piden dos categorías distintas, la mitigación obligatoria (art. 1.3.2) y el órgano evaluador (art. 4.1.2) siguen a la mayor.",
+    "transporte_privado_veh_h": {"exento_bajo": 20, "Básico": [20, 80], "Intermedio": [80, 250], "Mayor": ">250"},
+    "otros_modos_viajes_h": {"exento_bajo": 40, "Básico": [40, 160], "Intermedio": [160, 500], "Mayor": ">500"}
+  },
+  "tasas": {
+    "articulo": "1.2.3",
+    "comercio": {
+      "letra": "e",
+      "paginas_pdf": [24, 27],
+      "nota": "La escala es la del art. 2.1.36 de la OGUC. Las tablas de salida repiten las de entrada salvo restaurant.",
+      "unidad": "100 m² de superficie edificada, salvo estación de servicio (por dispensador)",
+      "centro_comercial_tienda_departamentos": {
+        "Mayor": {
+          "entrada": {"PM-L": [0.10, 0.15, 0.06, 0.02], "PMd-L": [0.70, 0.44, 0.40, 0.06], "PT-L": [1.40, 0.68, 0.48, 0.08], "PMd-F": [1.10, 0.52, 0.30, 0.06], "PT-F": [1.10, 0.52, 0.30, 0.06]},
+          "salida": {"PM-L": [0.10, 0.15, 0.06, 0.02], "PMd-L": [0.70, 0.44, 0.40, 0.06], "PT-L": [1.40, 0.68, 0.48, 0.08], "PMd-F": [1.10, 0.52, 0.30, 0.06], "PT-F": [1.10, 0.52, 0.30, 0.06]}
+        },
+        "Mediano": {
+          "entrada": {"PM-L": [0.12, 0.19, 0.07, 0.02], "PMd-L": [0.84, 0.52, 0.48, 0.07], "PT-L": [1.68, 0.80, 0.60, 0.10], "PMd-F": [1.32, 0.64, 0.34, 0.07], "PT-F": [1.32, 0.64, 0.34, 0.07]},
+          "salida": {"PM-L": [0.12, 0.19, 0.07, 0.02], "PMd-L": [0.84, 0.52, 0.48, 0.07], "PT-L": [1.68, 0.80, 0.60, 0.10], "PMd-F": [1.32, 0.64, 0.34, 0.07], "PT-F": [1.32, 0.64, 0.34, 0.07]}
+        }
+      },
+      "supermercado_local_comercial": {
+        "Mayor": {
+          "entrada": {"PM-L": [0.38, 0.06, 0.31, 0.03], "PMd-L": [1.50, 0.23, 1.24, 0.11], "PT-L": [2.50, 0.59, 2.26, 0.09], "PMd-F": [2.50, 0.38, 2.07, 0.18], "PT-F": [2.30, 0.42, 2.13, 0.03]},
+          "salida": {"PM-L": [0.38, 0.06, 0.31, 0.03], "PMd-L": [1.50, 0.23, 1.24, 0.11], "PT-L": [2.50, 0.59, 2.26, 0.09], "PMd-F": [2.50, 0.38, 2.07, 0.18], "PT-F": [2.30, 0.42, 2.13, 0.03]}
+        },
+        "Mediano": {
+          "entrada": {"PM-L": [0.45, 0.07, 0.37, 0.03], "PMd-L": [1.80, 0.28, 1.49, 0.13], "PT-L": [3.00, 0.70, 2.71, 0.11], "PMd-F": [3.00, 0.46, 2.49, 0.21], "PT-F": [2.80, 0.51, 2.59, 0.04]},
+          "salida": {"PM-L": [0.45, 0.07, 0.37, 0.03], "PMd-L": [1.80, 0.28, 1.49, 0.13], "PT-L": [3.00, 0.70, 2.71, 0.11], "PMd-F": [3.00, 0.46, 2.49, 0.21], "PT-F": [2.80, 0.51, 2.59, 0.04]}
+        }
+      },
+      "local_comercial_menor_o_basico": {
+        "entrada": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [1.80, 0.28, 1.49, 0.13], "PT-L": [3.00, 0.70, 2.71, 0.11], "PMd-F": [3.00, 0.46, 2.49, 0.21], "PT-F": [2.80, 0.51, 2.59, 0.04]},
+        "salida": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [1.80, 0.28, 1.49, 0.13], "PT-L": [3.00, 0.70, 2.71, 0.11], "PMd-F": [3.00, 0.46, 2.49, 0.21], "PT-F": [2.80, 0.51, 2.59, 0.04]}
+      },
+      "restaurant_fuente_soda_bar_discoteca": {
+        "entrada": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [0.17, 0.43, 0.50, 0.05], "PT-L": [0.33, 0.85, 1.00, 0.10], "PMd-F": [0.25, 0.64, 0.75, 0.08], "PT-F": [0.17, 0.43, 0.50, 0.05]},
+        "salida": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [0.59, 0.28, 0.97, 0.03], "PT-L": [1.19, 0.29, 2.79, 0.12], "PMd-F": [0.59, 0.28, 0.97, 0.03], "PT-F": [0.80, 0.42, 1.29, 0.03]}
+      },
+      "estacion_de_servicio": {
+        "unidad": "dispensador",
+        "entrada": {"PM-L": [2.60, 0, 0, 0], "PMd-L": [1.74, 0, 0, 0], "PT-L": [3.47, 0, 0, 0], "PMd-F": [1.74, 0, 0, 0], "PT-F": [1.74, 0, 0, 0]},
+        "salida": {"PM-L": [2.60, 0, 0, 0], "PMd-L": [1.74, 0, 0, 0], "PT-L": [3.47, 0, 0, 0], "PMd-F": [1.74, 0, 0, 0], "PT-F": [1.74, 0, 0, 0]}
+      },
+      "centro_servicio_automotor": {
+        "entrada": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [0.63, 0.48, 0.16, 0.02], "PT-L": [0.85, 0.64, 0.21, 0.02], "PMd-F": [0.43, 0.32, 0.11, 0.01], "PT-F": [0.00, 0.00, 0.00, 0.00]},
+        "salida": {"PM-L": [0.00, 0.00, 0.00, 0.00], "PMd-L": [0.63, 0.48, 0.16, 0.02], "PT-L": [0.85, 0.64, 0.21, 0.02], "PMd-F": [0.43, 0.32, 0.11, 0.01], "PT-F": [0.00, 0.00, 0.00, 0.00]}
+      },
+      "otro_comercio": {
+        "nota": "Mayor igual a supermercado Mayor; Mediano igual a supermercado Mediano; Menor y Básico iguales a local comercial menor o básico."
+      }
+    },
+    "educacion": {
+      "letra": "h",
+      "paginas_pdf": [31, 32],
+      "unidad": "estudiante",
+      "nota": "Solo temporada normal; no hay tasas para la temporada estival.",
+      "parvularia_sala_cuna_jardin_prebasica": {
+        "entrada": {"PM-L": [0.78, 0.11, 0.53, 0.02], "PMd-L": [0.29, 0.05, 0.20, 0.02], "PT-L": [0.23, 0.03, 0.16, 0.02], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]},
+        "salida": {"PM-L": [0.39, 0.06, 0.26, 0.01], "PMd-L": [0.58, 0.10, 0.40, 0.02], "PT-L": [0.28, 0.04, 0.20, 0.02], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]}
+      },
+      "basica_media_especial_tecnico_profesional": {
+        "entrada": {"PM-L": [0.67, 0.20, 0.38, 0.02], "PMd-L": [0.20, 0.06, 0.12, 0.02], "PT-L": [0.08, 0.02, 0.05, 0.01], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]},
+        "salida": {"PM-L": [0.20, 0.06, 0.11, 0.01], "PMd-L": [0.29, 0.09, 0.16, 0.02], "PT-L": [0.48, 0.15, 0.26, 0.03], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]}
+      },
+      "superior": {
+        "entrada": {"PM-L": [0.14, 0.21, 0.06, 0.05], "PMd-L": [0.02, 0.05, 0.02, 0.01], "PT-L": [0.05, 0.13, 0.04, 0.03], "PMd-F": [0.03, 0.08, 0.02, 0.02], "PT-F": [0.03, 0.08, 0.02, 0.02]},
+        "salida": {"PM-L": [0.01, 0.02, 0.01, 0.00], "PMd-L": [0.02, 0.03, 0.01, 0.01], "PT-L": [0.04, 0.09, 0.03, 0.02], "PMd-F": [0.03, 0.08, 0.02, 0.02], "PT-F": [0, 0, 0, 0]}
+      },
+      "otro_educacional": {
+        "entrada": {"PM-L": [0.02, 0.04, 0.01, 0.01], "PMd-L": [0.02, 0.05, 0.02, 0.01], "PT-L": [0.01, 0.04, 0.01, 0.01], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]},
+        "salida": {"PM-L": [0.01, 0.04, 0.01, 0.01], "PMd-L": [0.02, 0.05, 0.02, 0.01], "PT-L": [0.02, 0.04, 0.02, 0.01], "PMd-F": [0, 0, 0, 0], "PT-F": [0, 0, 0, 0]}
+      }
+    },
+    "salud": {
+      "letra": "j",
+      "paginas_pdf": [34, 35],
+      "unidad": "100 m² de superficie edificada; cementerio por 100 m² de terreno",
+      "nota": "Atención primaria, secundaria y terciaria (hospital, clínica privada) tienen las mismas tasas.",
+      "atencion_primaria_secundaria_terciaria": {
+        "entrada": {"PM-L": [1.57, 1.15, 0.83, 0.06], "PMd-L": [0.68, 0.63, 0.50, 0.04], "PT-L": [0.68, 0.63, 0.50, 0.04], "PMd-F": [0.34, 0.32, 0.25, 0.02], "PT-F": [0.34, 0.32, 0.25, 0.02]},
+        "salida": {"PM-L": [0.59, 1.00, 0.71, 0.04], "PMd-L": [1.10, 0.60, 0.48, 0.01], "PT-L": [1.10, 0.60, 0.48, 0.01], "PMd-F": [0.55, 0.30, 0.24, 0.01], "PT-F": [0.55, 0.30, 0.24, 0.01]}
+      },
+      "cementerio_crematorio": {
+        "entrada": {"PM-L": [0.01, 0.04, 0.04, 0.01], "PMd-L": [0.03, 0.07, 0.08, 0.01], "PT-L": [0.01, 0.04, 0.04, 0.01], "PMd-F": [0.02, 0.05, 0.06, 0.01], "PT-F": [0.01, 0.04, 0.04, 0.01]},
+        "salida": {"PM-L": [0.01, 0.04, 0.04, 0.01], "PMd-L": [0.03, 0.07, 0.08, 0.01], "PT-L": [0.01, 0.04, 0.04, 0.01], "PMd-F": [0.02, 0.05, 0.06, 0.01], "PT-F": [0.01, 0.04, 0.04, 0.01]}
+      }
+    },
+    "vivienda_departamentos": {
+      "letra": "a.ii",
+      "paginas_pdf": [19, 20],
+      "unidad": "vivienda",
+      "nota": "SP = superficie útil construida / número de viviendas. Para cada tramo: el total de viajes/h por vivienda sale de 'total' (fórmula en el período base, y en los otros períodos 0,2 × el total del período base: PT-L en entrada, PM-L en salida). Luego cada modo = total × su reparto. Los veh/h ya vienen divididos por la ocupación de 1,2 viajes/veh: en el tramo SP ≤ 50, 0,30×1,2 + 0,40 + 0,18 + 0,06 = 1,00.",
+      "entrada": {
+        "SP<=50": {"PM-L": [0.06, 0.08, 0.04, 0.01], "PMd-L": [0.06, 0.08, 0.04, 0.01], "PT-L": [0.30, 0.40, 0.18, 0.06], "PMd-F": [0.06, 0.08, 0.04, 0.01], "PT-F": [0.06, 0.08, 0.04, 0.01]},
+        "50<SP<=60": {"base": "PT-L", "total_base": "1.0 + 0.02*(SP-50)", "otros_periodos": "0.2*total_base", "reparto": [0.35, 0.35, 0.18, 0.05]},
+        "60<SP<=140": {"base": "PT-L", "total_base": "1.2 + 0.01*(SP-60)", "otros_periodos": "0.2*total_base", "reparto": [0.40, 0.32, 0.16, 0.04]},
+        "140<SP<=280": {"base": "PT-L", "total_base": "2.00 + 0.005*(SP-140)", "otros_periodos": "0.2*total_base", "reparto": [0.50, 0.24, 0.13, 0.03]},
+        "SP>280": {"PM-L": [0.32, 0.08, 0.07, 0.01], "PMd-L": [0.32, 0.08, 0.07, 0.01], "PT-L": [1.62, 0.38, 0.32, 0.05], "PMd-F": [0.32, 0.08, 0.07, 0.01], "PT-F": [0.32, 0.08, 0.07, 0.01]}
+      },
+      "salida": {
+        "SP<=50": {"PM-L": [0.30, 0.40, 0.18, 0.06], "PMd-L": [0.06, 0.08, 0.04, 0.01], "PT-L": [0.06, 0.08, 0.04, 0.01], "PMd-F": [0.06, 0.08, 0.04, 0.01], "PT-F": [0.06, 0.08, 0.04, 0.01]},
+        "50<SP<=60": {"base": "PM-L", "total_base": "1.0 + 0.02*(SP-50)", "otros_periodos": "0.2*total_base", "reparto": [0.35, 0.35, 0.18, 0.05]},
+        "60<SP<=140": {"base": "PM-L", "total_base": "1.2 + 0.01*(SP-60)", "otros_periodos": "0.2*total_base", "reparto": [0.40, 0.32, 0.16, 0.04]},
+        "140<SP<=280": {"base": "PM-L", "total_base": "2.00 + 0.005*(SP-140)", "otros_periodos": "0.2*total_base", "reparto": [0.50, 0.24, 0.13, 0.03]},
+        "SP>280": {"PM-L": [1.62, 0.38, 0.32, 0.05], "PMd-L": [0.32, 0.08, 0.07, 0.01], "PT-L": [0.32, 0.08, 0.07, 0.01], "PMd-F": [0.32, 0.08, 0.07, 0.01], "PT-F": [0.32, 0.08, 0.07, 0.01]}
+      }
+    },
+    "area_verde_espacio_publico": {
+      "letra": "p",
+      "nota": "Sin cuadro propio: las edificaciones complementarias usan la tasa de su destino (comercio, deporte, etc.)."
+    },
+    "pendiente": "No transcrito: casas (págs. 16-18), hogares de acogida, hospedaje, científico, culto y cultura, deporte, esparcimiento, servicios, social, actividades productivas e infraestructura (págs. 21-42)."
+  }
+}

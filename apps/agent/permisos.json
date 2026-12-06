@@ -1,0 +1,42 @@
+{
+  "comun|Permiso de edificación": {
+    "estado": "corregido",
+    "norma": "DFL 458/1975, Ley General de Urbanismo y Construcciones, artículo 116",
+    "cuando": "Se exige para la construcción, reconstrucción, reparación, alteración, ampliación y demolición de edificios y obras de urbanización de cualquier naturaleza, sean urbanas o rurales, a solicitud del propietario, salvo las excepciones previstas (p. ej., obras de infraestructura de transporte, sanitaria y energética del Estado y obras urbanas o rurales de carácter ligero o provisorio).",
+    "cita": "La construcción, reconstrucción, reparación, alteración, ampliación y demolición de edificios y obras de urbanización de cualquier naturaleza, sean urbanas o rurales, requerirán permiso de la Dirección de Obras Municipales a solicitud del propietario.",
+    "fuente": "DFL-458-1975_LGUC.pdf, artículo 116"
+  },
+  "mall|DIA o EIA en el SEIA": {
+    "estado": "corregido",
+    "norma": "Ley 19.300, art. 10 letra h; DS 40/2012 MMA, art. 3 letra h",
+    "cuando": "Proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas y que presenten alguna de las características de los incisos h.1 o h.2 del art. 3 (p. ej., superficie igual o superior a 7 ha o 300 o más viviendas; edificios de uso público con capacidad para 5.000 o más personas o 1.000 o más estacionamientos; loteos industriales igual o superiores a 20 ha o instalaciones que generen emisiones igual o superiores al 5%). La distinción DIA/EIA según el art. 11 de la Ley 19.300 no se encuentra en los textos entregados.",
+    "cita": "h) Proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas;",
+    "fuente": "Ley-19300_bases-medio-ambiente.pdf, artículo 10"
+  },
+  "clinica|Autorización sanitaria de funcionamiento": {
+    "estado": "sin_fuente",
+    "nota": "La norma citada no está en data/normativa/."
+  },
+  "clinica|DIA o EIA en el SEIA": {
+    "estado": "corregido",
+    "norma": "Ley 19.300, art. 10 letra h; DS 40/2012 MMA, art. 3 letra h",
+    "cuando": "Se exige para proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas; no es una exigencia por superar umbrales de equipamiento. El reglamento define los proyectos inmobiliarios (h.1: loteos o conjuntos de viviendas y equipamiento con características como sistemas propios de agua/alcantarillado, incorporación de vías expresas o troncales, superficie igual o superior a 7 ha o 300 o más viviendas, o edificios de uso público con 5.000 o más personas o 1.000 o más estacionamientos) y los proyectos industriales (h.2: urbanizaciones/loteos industriales de 20 ha o más o instalaciones industriales que generen emisiones iguales o superiores al 5% de la emisión diaria total estimada de ese contaminante en la zona).",
+    "cita": "Proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas",
+    "fuente": "Ley-19300_bases-medio-ambiente.pdf, artículo 10"
+  },
+  "jardin|Autorización de funcionamiento": {
+    "estado": "sin_fuente",
+    "nota": "La norma citada no está en data/normativa/."
+  },
+  "colegio|Reconocimiento oficial": {
+    "estado": "sin_fuente",
+    "nota": "La norma citada no está en data/normativa/."
+  },
+  "residencial|DIA o EIA en el SEIA": {
+    "estado": "corregido",
+    "norma": "Ley 19.300, artículo 10 letra h; DS 40/2012 MMA, artículo 3 letra h",
+    "cuando": "Se exige para proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas (no solo saturadas). Para los inmobiliarios, basta que presenten alguna de las características del literal h.1: sistemas propios de producción/distribución de agua potable y/o recolección/tratamiento/disposición de aguas servidas (h.1.1); incorporación al dominio nacional de uso público de vías expresas o troncales (h.1.2); superficie igual o superior a 7 hectáreas o construcción de 300 o más viviendas (h.1.3); o edificios de uso público con capacidad para 5.000 o más personas o 1.000 o más estacionamientos (h.1.4).",
+    "cita": "Proyectos industriales o inmobiliarios que se ejecuten en zonas declaradas latentes o saturadas;",
+    "fuente": "Ley-19300_bases-medio-ambiente.pdf, artículo 10 letra h"
+  }
+}
