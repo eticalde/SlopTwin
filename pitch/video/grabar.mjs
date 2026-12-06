@@ -20,8 +20,6 @@ const ALTO = 1080;
 const V45 = { ancho: 1080, alto: 1350, franja: 200 };
 V45.contenido = V45.alto - V45.franja;
 const CALIDAD_JPEG = 92;
-// Borde superior del recuadro de subtítulo 16:9 con dos líneas (bottom 64 px + 190 px de alto).
-const TOPE_SUBTITULO_16x9 = ALTO - 64 - 190;
 const ESPERA_ELEMENTO = 15_000;
 const ESPERA_SIMULACION = 60_000;
 const ESPERA_BORRADOR = 180_000;
@@ -52,7 +50,9 @@ function primeraLinea(error) {
 /** Corre un paso; si falla, el error dice la toma y qué buscaba, para saber qué actualizar. */
 async function paso(toma, que, fn) {
   try {
-    return await fn();
+    const r = await fn();
+    if (process.env.TRAZA) console.log(`    ${(Date.now() / 1000 % 1000).toFixed(2)} ${que.slice(0, 110)}`);
+    return r;
   } catch (error) {
     if (error instanceof FallaToma) throw error;
     throw new FallaToma(`[${toma}] Falló: ${que}\n    ${primeraLinea(error)}`);
@@ -105,8 +105,25 @@ async function mapaQuieto(t) {
 }
 
 const sello = (page) => page.locator(".verdict-hero .verdict");
-const panelEvaluacion = (page) => page.getByRole("complementary");
-const pestana = (page, nombre) => page.getByRole("tab", { name: nombre, exact: true });
+const resultado = (page) => page.getByRole("region", { name: "Resultado por categoría" });
+const hoja = (page) => page.getByRole("region", { name: "Flujo del proyecto" });
+// La evaluación es el único artículo con título h2; sus tarjetas llevan h3.
+const evaluacion = (page) => page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2 }) });
+const filaCategoria = (page, nombre) => resultado(page).getByRole("button", { name: new RegExp(`^${nombre}`) });
+const tarjeta = (page, titulo) =>
+  page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: titulo, level: 3 }) })
+    .filter({ hasNot: page.getByRole("heading", { level: 2 }) });
+const volver = (page) => page.getByRole("button", { name: "Resumen", exact: true });
+const tituloOpciones = (page) => page.getByRole("heading", { name: /^(Cómo hacer que cumpla|Opciones con menos obras)$/ });
+
+/** Abre una página de la evaluación con su fila o botón y espera su título y que el mapa se acomode. */
+async function abrirPagina(t, boton, titulo) {
+  await clic(t, boton);
+  await visible(t, evaluacion(t.page).getByRole("heading", { name: titulo, exact: true, level: 2 }));
+  await mapaQuieto(t);
+}
 
 async function evaluacionLista(t) {
   await estado(t, "que termine la simulación (evaluation.loading false y carTripsPeak)", () => {
@@ -115,7 +132,7 @@ async function evaluacionLista(t) {
   });
   await visible(t, sello(t.page));
   await paso(t.id, "que la evaluación deje de estar ocupada (aria-busy)", () =>
-    expect(panelEvaluacion(t.page)).toHaveAttribute("aria-busy", "false", { timeout: ESPERA_SIMULACION }),
+    expect(evaluacion(t.page)).toHaveAttribute("aria-busy", "false", { timeout: ESPERA_SIMULACION }),
   );
 }
 
@@ -124,15 +141,6 @@ async function cargarEjemplo(t) {
   await evaluacionLista(t);
   const texto = (await sello(t.page).textContent())?.trim();
   if (texto !== "No cumple") aviso(t.id, `el ejemplo da «${texto}» y el guion espera «No cumple»; revisa los subtítulos.`);
-}
-
-/** Lleva al comienzo los contenedores con barra de desplazamiento que envuelven al elemento. */
-async function alInicio(t, loc) {
-  await paso(t.id, `desplazar al inicio lo que contiene ${loc}`, () =>
-    loc.evaluate((el) => {
-      for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1) n.scrollTop = 0;
-    }),
-  );
 }
 
 async function enPantalla(t, loc) {
@@ -144,52 +152,108 @@ async function buscarComoCumplir(t) {
   await visible(t, t.page.getByRole("button", { name: "Usar esta opción" }).first(), ESPERA_SIMULACION);
 }
 
-function primeraOpcion(page) {
-  return page.getByRole("button", { name: "Usar esta opción" }).first();
+/**
+ * La primera opción de «Cómo hacer que cumpla» marcada «Cumple» (la lista parte por la que conserva los
+ * estacionamientos pedidos, que puede no cumplir). Es la fila completa: su botón pasa a «En uso en el mapa».
+ */
+function opcionQueCumple(page) {
+  return page
+    .locator("dl > div")
+    .filter({ has: page.getByRole("button", { name: "Usar esta opción" }).or(page.getByText("En uso en el mapa", { exact: true })) })
+    .filter({ has: page.getByRole("term").getByText("Cumple", { exact: true }) })
+    .first();
 }
 
-async function revisarPrimeraOpcion(t) {
-  const texto = await paso(t.id, "leer la primera opción de «Cómo hacer que cumpla»", () =>
-    primeraOpcion(t.page).evaluate((b) => b.closest("div")?.textContent ?? ""),
-  );
-  if (/Filibusteros/.test(texto)) throw new FallaToma(`[${t.id}] La primera opción entra por Filibusteros y el guion prohíbe usarla: «${texto.slice(0, 120)}…»`);
+const botonOpcion = (page) => opcionQueCumple(page).getByRole("button", { name: "Usar esta opción" });
+
+async function revisarOpcion(t) {
+  const texto = await paso(t.id, "leer la primera opción que cumple en «Cómo hacer que cumpla»", () => opcionQueCumple(t.page).textContent());
+  if (/Filibusteros/.test(texto)) throw new FallaToma(`[${t.id}] La opción que cumple entra por Filibusteros y el guion prohíbe usarla: «${texto.slice(0, 120)}…»`);
 }
 
-/** Ejemplo cargado, pestaña Ajustar con las opciones a la vista y el sello «No cumple» arriba. */
-async function prepararOpciones(t) {
+const botonAjustar = (page) => page.getByRole("button", { name: /^Ajustar proyecto/ });
+
+/** Ejemplo cargado, página «Ajustar proyecto» abierta. */
+async function prepararAjustar(t) {
   await abrir(t, "?time=18:30");
   await cargarEjemplo(t);
-  await clic(t, pestana(t.page, "Ajustar"));
-  await buscarComoCumplir(t);
-  await alInicio(t, sello(t.page));
-  await enPantalla(t, sello(t.page));
-  await enPantalla(t, primeraOpcion(t.page));
-  await revisarPrimeraOpcion(t);
-  await sobreElSubtitulo(t, primeraOpcion(t.page));
-  await enPantalla(t, sello(t.page));
-  await mapaQuieto(t);
-  t.botonOpcion = await caja(t, primeraOpcion(t.page));
+  await abrirPagina(t, botonAjustar(t.page), "Ajustar proyecto");
 }
 
-/** Desplaza el panel lo justo para que el elemento quede sobre el recuadro del subtítulo 16:9. */
+/** Página «Ajustar proyecto» con la búsqueda de «Cómo hacer que cumpla» terminada. */
+async function prepararOpciones(t) {
+  await prepararAjustar(t);
+  await buscarComoCumplir(t);
+  await revisarOpcion(t);
+}
+
+const resumenBusqueda = (page) => page.getByText(/^Probó \d+ combinaciones/);
+
+/**
+ * Desplaza el contenedor con barra que envuelve al elemento hasta que su borde de arriba (o de abajo) quede
+ * en esa altura de la página. Con `segundos` > 0 lo hace suave, como una persona con la rueda del mouse.
+ */
+async function deslizar(t, loc, { arriba, abajo }, segundos) {
+  await paso(t.id, `desplazar la hoja hasta ${loc}`, () =>
+    loc.evaluate(
+      (el, { arriba, abajo, ms }) =>
+        new Promise((listo) => {
+          let caja = el.parentElement;
+          while (caja && !(caja.scrollHeight > caja.clientHeight + 1)) caja = caja.parentElement;
+          if (!caja) return listo();
+          const r = el.getBoundingClientRect();
+          const desde = caja.scrollTop;
+          const delta = arriba !== undefined ? r.top - arriba : r.bottom - abajo;
+          const hasta = Math.min(Math.max(desde + delta, 0), caja.scrollHeight - caja.clientHeight);
+          if (ms <= 0) {
+            caja.scrollTop = hasta;
+            return listo();
+          }
+          const t0 = performance.now();
+          const suave = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+          const cuadro = (ahora) => {
+            const x = Math.min(1, (ahora - t0) / ms);
+            caja.scrollTop = desde + (hasta - desde) * suave(x);
+            if (x < 1) requestAnimationFrame(cuadro);
+            else listo();
+          };
+          requestAnimationFrame(cuadro);
+        }),
+      { arriba, abajo, ms: segundos * 1000 },
+    ),
+  );
+}
+
+const cruzan = (a, b, margen = 0) =>
+  a.x < b.x + b.w + margen && a.x + a.width > b.x - margen && a.y < b.y + b.h + margen && a.y + a.height > b.y - margen;
+
+/** Desplaza la hoja lo justo para que el elemento no quede bajo el recuadro del subtítulo 16:9 de esta toma. */
 async function sobreElSubtitulo(t, loc) {
   const b = await caja(t, loc);
-  const sobra = b.y + b.height + 16 - TOPE_SUBTITULO_16x9;
-  if (sobra <= 0) return;
-  await paso(t.id, `subir ${loc} sobre el subtítulo`, () =>
-    loc.evaluate((el, d) => {
-      for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1) return n.scrollBy(0, d);
-    }, sobra),
-  );
+  if (!cruzan(b, t.sub16, 16)) return;
+  await deslizar(t, loc, { abajo: t.sub16.y - 16 }, 0);
   const despues = await caja(t, loc);
-  if (despues.y + despues.height > TOPE_SUBTITULO_16x9)
-    throw new FallaToma(`[${t.id}] ${loc} queda bajo el subtítulo 16:9 aun después de desplazar el panel`);
+  if (cruzan(despues, t.sub16))
+    throw new FallaToma(`[${t.id}] ${loc} queda bajo el subtítulo 16:9 aun después de desplazar la hoja; acorta el subtítulo o cambia el encuadre.`);
 }
 
-async function aplicarPrimeraOpcion(t) {
-  await revisarPrimeraOpcion(t);
-  await clic(t, primeraOpcion(t.page));
+const enUso = (page) => opcionQueCumple(page).getByText("En uso en el mapa", { exact: true });
+
+/** Espera que la opción usada vuelva a simularse y cumpla. */
+async function opcionAplicada(t) {
   await estado(t, "evaluation.meetsCriteria true", () => window.__inercia.state().evaluation?.meetsCriteria === true);
+  await visible(t, enUso(t.page), ESPERA_SIMULACION);
+}
+
+async function aplicarOpcion(t) {
+  await revisarOpcion(t);
+  await clic(t, botonOpcion(t.page));
+  await opcionAplicada(t);
+}
+
+/** Vuelve de la página al resumen y espera que el tránsito diga «Cumple». */
+async function resumenCumple(t) {
+  await clic(t, volver(t.page));
   await paso(t.id, `que ${sello(t.page)} diga «Cumple»`, () => expect(sello(t.page)).toHaveText("Cumple", { timeout: ESPERA_SIMULACION }));
 }
 
@@ -298,23 +362,26 @@ async function centroTerreno(t) {
 const limitar = (v, min, max) => Math.min(Math.max(v, min), Math.max(min, max));
 
 /**
- * Bandas apiladas del mismo ancho: el mapa alrededor del terreno arriba y trozos del panel debajo.
- * `trozos` son rangos verticales del panel [y0, y1]; el mapa se queda con el alto que sobra.
+ * Bandas apiladas del ancho de la hoja: el mapa alrededor del terreno arriba y trozos de la hoja debajo.
+ * `trozos` son rangos verticales de la hoja [y0, y1]; el mapa se queda con el alto que sobra y se toma a la
+ * derecha de la hoja, entre la barra de arriba y la de la hora (la hoja mide ese mismo alto).
  */
 async function apilado(t, trozos) {
-  const heroe = await caja(t, t.page.locator(".verdict-hero"));
-  const panel = await caja(t, panelEvaluacion(t.page));
-  const x = Math.round(heroe.x - 16);
-  const w = Math.round(heroe.width + 32);
+  const h = await caja(t, hoja(t.page));
+  const x = Math.round(h.x + 4);
+  const w = Math.round(h.width - 8);
   const escala = V45.ancho / w;
   const altoTotal = V45.contenido / escala;
-  const bandas = trozos.map(([y0, y1]) => ({ x, y: Math.round(limitar(y0, 0, ALTO)), w, h: Math.round(limitar(y1, 0, ALTO) - limitar(y0, 0, ALTO)) }));
+  const bandas = trozos.map(([y0, y1]) => {
+    const arriba = limitar(y0, h.y, h.y + h.height);
+    return { x, y: Math.round(arriba), w, h: Math.round(limitar(y1, h.y, h.y + h.height) - arriba) };
+  });
   const altoMapa = Math.round(altoTotal - bandas.reduce((a, b) => a + b.h, 0));
-  if (altoMapa < 120) throw new FallaToma(`[${t.id}] El panel no deja alto para el mapa en 4:5 (${altoMapa} px); acorta los trozos del encuadre.`);
+  if (altoMapa < 120) throw new FallaToma(`[${t.id}] La hoja no deja alto para el mapa en 4:5 (${altoMapa} px); acorta los trozos del encuadre.`);
   const c = await centroTerreno(t);
   const mapa = {
-    x: Math.round(limitar(c.x - w / 2, 0, panel.x - w)),
-    y: Math.round(limitar(c.y - altoMapa / 2, 0, ALTO - altoMapa)),
+    x: Math.round(limitar(c.x - w / 2, h.x + h.width + 8, ANCHO - MARGEN_CONTROLES - w)),
+    y: Math.round(limitar(c.y - altoMapa / 2, h.y, h.y + h.height - altoMapa)),
     w,
     h: altoMapa,
   };
@@ -322,6 +389,10 @@ async function apilado(t, trozos) {
 }
 
 const ESCALA_FRANJA_PANEL = 2.2;
+// En la toma 07, distancia del borde de arriba del contenido de la hoja a la opción que se usa.
+const ALTO_SOBRE_OPCION = 260;
+// Ancho a la derecha del mapa con los botones de zoom, que no van en el encuadre 4:5.
+const MARGEN_CONTROLES = 72;
 const redondear = (b) => ({ ...b, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) });
 
 /**
@@ -372,39 +443,47 @@ const ENCUADRES = {
     const panel = await caja(t, region);
     const etiqueta = await caja(t, region.getByText("Superficie construida", { exact: true }));
     const leyenda = await caja(t, region.getByRole("list"));
-    const franja = { x: panel.x, y: etiqueta.y - 12, w: panel.width, h: leyenda.y + leyenda.height + 14 - (etiqueta.y - 12) };
+    const franja = { x: panel.x - 16, y: etiqueta.y - 12, w: panel.width + 32, h: leyenda.y + leyenda.height + 14 - (etiqueta.y - 12) };
     franja.escala = Math.min(ESCALA_FRANJA_PANEL, (V45.ancho - 96) / franja.w);
     const altoMapa = V45.contenido - Math.round(franja.h * franja.escala);
     const marco = await marcoZona(t);
-    const mapa = encuadrarMapa(marco, altoMapa, panel.x + panel.width + 8);
+    const mapa = encuadrarMapa(marco, altoMapa, franja.x + franja.w + 8);
     return [franja, mapa].map(redondear);
   },
   veredicto: async (t) => {
-    const cab = await caja(t, panelEvaluacion(t.page).locator("header").first());
-    const tarjetas = await caja(t, t.page.getByRole("tabpanel").first().locator(":scope > *").first());
-    return apilado(t, [[cab.y - 4, tarjetas.y + tarjetas.height + 14]]);
+    // La tarjeta de las cuadras al límite, con la calle más cargada al 100 %.
+    const c = await caja(t, tarjeta(t.page, "Cuadras al límite"));
+    return apilado(t, [[c.y - 10, c.y + c.height + 10]]);
+  },
+  ejemplo: async (t) => {
+    // El título con los 60.000 m² y la frase con la respuesta.
+    const cab = await caja(t, evaluacion(t.page).locator("header").first());
+    const respuesta = await caja(t, evaluacion(t.page).locator(".answer"));
+    return apilado(t, [[cab.y - 10, respuesta.y + respuesta.height + 10]]);
   },
   movilidad: async (t) => {
-    const pestanas = await caja(t, t.page.getByRole("tablist", { name: "Partes de la evaluación" }));
+    // La fila de tarjetas con la del tiempo perdido; el resto, el mapa con las horas por calle.
     const boton = await caja(t, t.page.getByRole("button", { name: /^Ver tiempo perdido/ }));
-    const tarjeta = await paso(t.id, "medir la tarjeta del tiempo perdido", () =>
-      t.page.getByRole("button", { name: /^Ver tiempo perdido/ }).evaluate((b) => b.parentElement.getBoundingClientRect().toJSON()),
-    );
-    return apilado(t, [[pestanas.y - 8, Math.max(boton.y + boton.height, tarjeta.bottom) + 14]]);
+    return apilado(t, [[boton.y - 12, boton.y + boton.height + 14]]);
   },
-  ajustar: async (t) => {
-    const cab = await caja(t, panelEvaluacion(t.page).locator("header").first());
-    const heroe = await caja(t, t.page.locator(".verdict-hero"));
-    const titulo = await caja(t, t.page.getByRole("heading", { name: "Cómo hacer que cumpla" }));
-    const usar = t.page.getByRole("button", { name: "Usar esta opción" }).first();
-    const enUso = t.page.getByText("En uso en el mapa").first();
-    const fin = (await enUso.isVisible()) ? await caja(t, enUso) : await caja(t, usar);
-    // Si la toma partió con el botón «Usar esta opción», que quepa entero aunque al final ya no esté.
-    const abajo = Math.max(fin.y + fin.height, t.botonOpcion ? t.botonOpcion.y + t.botonOpcion.height : 0);
-    return apilado(t, [
-      [cab.y - 4, heroe.y + heroe.height + 12],
-      [titulo.y - 12, abajo + 14],
-    ]);
+  buscar: async (t) => {
+    // «Cómo hacer que cumpla» al pie de la hoja: antes, el botón de búsqueda; después, cuántas combinaciones probó.
+    const titulo = await caja(t, tituloOpciones(t.page));
+    const r = await caja(t, resumenBusqueda(t.page));
+    return apilado(t, [[titulo.y - 14, Math.max(r.y + r.height, t.finBoton ?? 0) + 12]]);
+  },
+  cumple: async (t) => {
+    // La opción usada, medida antes del clic (después su botón pasa a «En uso en el mapa» y la fila se acorta).
+    const o = t.opcion;
+    return apilado(t, [[o.y - 12, o.y + o.height + 12]]);
+  },
+  gancho: async (t) => {
+    // Una banda fija de la hoja: al comienzo muestra la opción que cumple y al final, de vuelta en el
+    // resumen, la respuesta y la fila del tránsito con «Cumple».
+    const respuesta = await caja(t, evaluacion(t.page).locator(".answer"));
+    const fila = await caja(t, filaCategoria(t.page, "Tránsito"));
+    const o = t.opcion;
+    return apilado(t, [[Math.min(o.y, respuesta.y) - 8, Math.max(o.y + o.height, fila.y + fila.height) + 10]]);
   },
   borrador: async (t) => {
     const d = await caja(t, t.page.getByRole("dialog"));
@@ -468,12 +547,32 @@ async function sostenerHastaElFinal(t, minimo = 0) {
 
 const TOMAS = {
   "01-gancho": {
-    encuadre: ENCUADRES.ajustar,
-    preparar: prepararOpciones,
+    encuadre: ENCUADRES.gancho,
+    async preparar(t) {
+      await abrir(t, "?time=18:30");
+      await cargarEjemplo(t);
+      // La toma termina en el resumen: la opción se deja a la altura de la fila del tránsito, para que una
+      // sola banda del 4:5 muestre las dos.
+      const transito = await caja(t, filaCategoria(t.page, "Tránsito"));
+      await abrirPagina(t, botonAjustar(t.page), "Ajustar proyecto");
+      await buscarComoCumplir(t);
+      await revisarOpcion(t);
+      await deslizar(t, opcionQueCumple(t.page), { abajo: transito.y + transito.height + 14 }, 0);
+      await enPantalla(t, botonOpcion(t.page));
+      await sobreElSubtitulo(t, botonOpcion(t.page));
+      t.opcion = await caja(t, opcionQueCumple(t.page));
+      await mapaQuieto(t);
+    },
     async filmar(t) {
-      await esperar(t.p.antes ?? 0.4);
-      await aplicarPrimeraOpcion(t);
-      await sostenerHastaElFinal(t);
+      // El botón se resuelve antes, para que la toma no espere al localizador.
+      const boton = await paso(t.id, `ubicar ${botonOpcion(t.page)}`, () => botonOpcion(t.page).elementHandle());
+      await esperar(t.p.antes ?? 0.6);
+      await paso(t.id, `clic en ${botonOpcion(t.page)}`, () => boton.click({ timeout: ESPERA_ELEMENTO }));
+      await opcionAplicada(t);
+      await esperar(t.p.antes_de_volver ?? 0.4);
+      await resumenCumple(t);
+      await sostenerHastaElFinal(t, t.p.final_minimo ?? 1);
+      await enPantalla(t, sello(t.page));
     },
   },
 
@@ -481,7 +580,7 @@ const TOMAS = {
     encuadre: ENCUADRES.dondeCabe,
     async preparar(t) {
       await abrir(t, "?time=18:30");
-      await clic(t, t.page.getByRole("button", { name: "Buscar dónde cabe" }));
+      await clic(t, t.page.getByRole("button", { name: "¿Dónde cabe?" }));
       const panel = t.page.getByRole("region", { name: "¿Dónde cabe?" });
       await visible(t, panel);
       await paso(t.id, `que ${panel} termine de calcular (aria-busy)`, () =>
@@ -499,18 +598,19 @@ const TOMAS = {
     },
     async filmar(t) {
       await esperar(t.p.antes ?? 1);
-      const max = await t.deslizador.getAttribute("max");
-      for (let i = 0; i < 50 && (await t.deslizador.inputValue()) !== max; i++) {
+      const valor = () => paso(t.id, `leer ${t.deslizador}`, () => t.deslizador.inputValue({ timeout: ESPERA_ELEMENTO }));
+      const max = await paso(t.id, `leer el máximo de ${t.deslizador}`, () => t.deslizador.getAttribute("max", { timeout: ESPERA_ELEMENTO }));
+      for (let i = 0; i < 50 && (await valor()) !== max; i++) {
         await t.page.keyboard.press("ArrowRight");
         await esperar(t.p.entre_teclas ?? 0.5);
       }
-      if ((await t.deslizador.inputValue()) !== max) throw new FallaToma(`[${t.id}] ${t.deslizador} no llegó al máximo con ArrowRight`);
+      if ((await valor()) !== max) throw new FallaToma(`[${t.id}] ${t.deslizador} no llegó al máximo con ArrowRight`);
       await sostenerHastaElFinal(t);
     },
   },
 
   "03-ejemplo": {
-    encuadre: ENCUADRES.veredicto,
+    encuadre: ENCUADRES.ejemplo,
     async preparar(t) {
       await abrir(t, "?time=18:30");
       await visible(t, t.page.getByRole("button", { name: "Ver un ejemplo" }));
@@ -530,12 +630,15 @@ const TOMAS = {
     async preparar(t) {
       await abrir(t, "?time=18:30");
       await cargarEjemplo(t);
-      const imiv = pestana(t.page, "IMIV");
-      await paso(t.id, `que ${imiv} esté abierta`, () => expect(imiv).toHaveAttribute("aria-selected", "true"));
-      await alInicio(t, sello(t.page));
       await mapaQuieto(t);
     },
     async filmar(t) {
+      await esperar(t.p.antes ?? 0.3);
+      await clic(t, filaCategoria(t.page, "Tránsito"));
+      await visible(t, evaluacion(t.page).getByRole("heading", { name: "Tránsito", exact: true, level: 2 }));
+      const c = tarjeta(t.page, "Cuadras al límite");
+      await enPantalla(t, c);
+      await sobreElSubtitulo(t, c);
       await sostenerHastaElFinal(t);
     },
   },
@@ -545,30 +648,33 @@ const TOMAS = {
     async preparar(t) {
       await abrir(t, "?time=18:30");
       await cargarEjemplo(t);
-      await alInicio(t, sello(t.page));
-      await mapaQuieto(t);
+      await abrirPagina(t, filaCategoria(t.page, "Barrio"), "Barrio");
     },
     async filmar(t) {
-      const inicio = Date.now() / 1000;
-      await clic(t, pestana(t.page, "Movilidad"));
       const boton = t.page.getByRole("button", { name: "Ver tiempo perdido en el mapa y en detalle" });
-      await visible(t, boton);
-      await esperar(Math.max(0, (t.p.tarjetas ?? 1.5) - (Date.now() / 1000 - inicio)));
+      await enPantalla(t, boton);
+      await sobreElSubtitulo(t, boton);
+      await esperar(t.p.tarjetas ?? 1.5);
       await clic(t, boton);
       await paso(t.id, `que ${boton} quede presionado`, () => expect(boton).toHaveAttribute("aria-pressed", "true"));
+      await enPantalla(t, boton);
       await sostenerHastaElFinal(t);
     },
   },
 
   "06-buscar": {
-    encuadre: ENCUADRES.ajustar,
+    encuadre: ENCUADRES.buscar,
     async preparar(t) {
-      await abrir(t, "?time=18:30");
-      await cargarEjemplo(t);
-      await clic(t, pestana(t.page, "Ajustar"));
-      await alInicio(t, sello(t.page));
-      await enPantalla(t, sello(t.page));
-      await enPantalla(t, t.page.getByRole("button", { name: "Buscar cómo cumplir" }));
+      await prepararAjustar(t);
+      // La sección es la última de la página: queda al pie de la hoja y la hoja no se mueve en la toma, así
+      // el resumen de la búsqueda aparece bajo el título, en la misma banda del 4:5 que el botón.
+      const h = await caja(t, hoja(t.page));
+      await deslizar(t, tituloOpciones(t.page), { arriba: h.y }, 0);
+      const boton = t.page.getByRole("button", { name: "Buscar cómo cumplir" });
+      await enPantalla(t, boton);
+      await sobreElSubtitulo(t, boton);
+      const b = await caja(t, boton);
+      t.finBoton = b.y + b.height;
       await mapaQuieto(t);
     },
     async filmar(t) {
@@ -576,16 +682,28 @@ const TOMAS = {
       t.cam.marcar("esperaDesde");
       await buscarComoCumplir(t);
       t.cam.marcar("esperaHasta");
+      await enPantalla(t, resumenBusqueda(t.page));
+      await sobreElSubtitulo(t, resumenBusqueda(t.page));
       await sostenerHastaElFinal(t, t.p.final_minimo ?? 1);
     },
   },
 
   "07-cumple": {
-    encuadre: ENCUADRES.ajustar,
-    preparar: prepararOpciones,
+    encuadre: ENCUADRES.cumple,
+    async preparar(t) {
+      await prepararOpciones(t);
+      // La opción queda bajo la que no cumple, a media hoja y lejos del subtítulo.
+      const cuerpo = await caja(t, t.page.locator(".sheet-body"));
+      await deslizar(t, opcionQueCumple(t.page), { arriba: cuerpo.y + ALTO_SOBRE_OPCION }, 0);
+      await enPantalla(t, opcionQueCumple(t.page));
+      await sobreElSubtitulo(t, opcionQueCumple(t.page));
+      t.opcion = await caja(t, opcionQueCumple(t.page));
+      await mapaQuieto(t);
+    },
     async filmar(t) {
       await esperar(t.p.antes ?? 0.5);
-      await aplicarPrimeraOpcion(t);
+      await aplicarOpcion(t);
+      await enPantalla(t, enUso(t.page));
       await sostenerHastaElFinal(t);
     },
   },
@@ -593,15 +711,10 @@ const TOMAS = {
   "08-borrador": {
     encuadre: ENCUADRES.borrador,
     async preparar(t) {
-      await abrir(t, "?time=18:30");
-      await cargarEjemplo(t);
-      await clic(t, pestana(t.page, "Ajustar"));
-      await buscarComoCumplir(t);
-      await aplicarPrimeraOpcion(t);
-      await clic(t, pestana(t.page, "IMIV"));
-      const generar = t.page.getByRole("button", { name: "Generar borrador IMIV" });
-      await paso(t.id, `desplazar hasta ${generar}`, () => generar.scrollIntoViewIfNeeded({ timeout: ESPERA_ELEMENTO }));
-      await clic(t, generar);
+      await prepararOpciones(t);
+      await aplicarOpcion(t);
+      await resumenCumple(t);
+      await clic(t, t.page.getByRole("button", { name: "Generar borrador IMIV" }));
       const dialogo = t.page.getByRole("dialog", { name: /en Conchalí/ });
       await visible(t, dialogo);
       // El aviso del agente aparece tras el clic; si el agente ya terminó, no alcanza a verse.
@@ -658,14 +771,14 @@ const TOMAS = {
 // ---------------------------------------------------------------------------------------------
 // Grabación de una toma
 
-async function grabarToma(browser, toma) {
+async function grabarToma(browser, toma, sub16) {
   const def = TOMAS[toma.id];
   const dir = path.join(BUILD, "cuadros", toma.id);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const context = await browser.newContext({ viewport: { width: ANCHO, height: ALTO }, deviceScaleFactor: 1, reducedMotion: "no-preference", locale: "es-CL" });
   const page = await context.newPage();
-  const t = { id: toma.id, toma, page, p: toma.pausas ?? {} };
+  const t = { id: toma.id, toma, page, p: toma.pausas ?? {}, sub16 };
   page.on("pageerror", (e) => aviso(toma.id, `error en la página: ${e.message}`));
   page.on("response", async (r) => {
     if (!new URL(r.url()).pathname.endsWith("/meta.json")) return;
@@ -755,11 +868,46 @@ function css() {
     .cierre p { font-family: Inter; font-weight: 400; color: ${COLORES.grafito}; text-wrap: balance; }`;
 }
 
-async function dibujar(page, ancho, alto, cuerpo, archivo, transparente) {
+/** Pone el HTML en la página y angosta los recuadros `.a-medida` al ancho de sus líneas (balance no los angosta solo). */
+async function componer(page, ancho, alto, cuerpo) {
   await page.setViewportSize({ width: ancho, height: alto });
   await page.setContent(`<!doctype html><html lang="es"><head><meta charset="utf-8"><style>${css()}</style></head><body>${cuerpo}</body></html>`);
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (const el of document.querySelectorAll(".a-medida")) {
+      const rango = document.createRange();
+      rango.selectNodeContents(el);
+      const lineas = [...rango.getClientRects()];
+      const estilo = getComputedStyle(el);
+      const texto = Math.max(...lineas.map((r) => r.right)) - Math.min(...lineas.map((r) => r.left));
+      el.style.width = `${Math.ceil(texto + parseFloat(estilo.paddingLeft) + parseFloat(estilo.paddingRight)) + 2}px`;
+    }
+  });
+}
+
+async function dibujar(page, ancho, alto, cuerpo, archivo, transparente) {
+  await componer(page, ancho, alto, cuerpo);
   await page.screenshot({ path: archivo, omitBackground: transparente });
+}
+
+/** 16:9: recuadro tinta abajo al centro, dentro del margen seguro. */
+function subtitulo16x9(toma) {
+  return `<div style="position:absolute;left:0;right:0;bottom:64px;display:flex;justify-content:center">
+     <div class="sub a-medida" style="max-width:1320px;background:${COLORES.tinta};padding:22px 44px 26px;border-radius:14px;font-size:58px;line-height:1.18">${escapar(toma.caption)}</div>
+   </div>`;
+}
+
+/** Recuadro del subtítulo 16:9 de cada toma en la página, para no dejar debajo lo que la toma muestra. */
+async function medirSubtitulos(browser) {
+  const page = await browser.newPage();
+  const cajas = {};
+  for (const toma of guion.shots) {
+    await componer(page, ANCHO, ALTO, subtitulo16x9(toma));
+    const b = await page.locator(".sub").boundingBox();
+    cajas[toma.id] = { x: b.x, y: b.y, w: b.width, h: b.height };
+  }
+  await page.close();
+  return cajas;
 }
 
 async function dibujarGraficas(browser) {
@@ -768,17 +916,7 @@ async function dibujarGraficas(browser) {
   const page = await browser.newPage();
   for (const toma of guion.shots) {
     const texto = escapar(toma.caption);
-    // 16:9: recuadro tinta abajo al centro, dentro del margen seguro.
-    await dibujar(
-      page,
-      ANCHO,
-      ALTO,
-      `<div style="position:absolute;left:0;right:0;bottom:64px;display:flex;justify-content:center">
-         <div class="sub" style="max-width:1320px;background:${COLORES.tinta};padding:22px 44px 26px;border-radius:14px;font-size:58px;line-height:1.18">${texto}</div>
-       </div>`,
-      path.join(dir, `sub-16x9-${toma.id}.png`),
-      true,
-    );
+    await dibujar(page, ANCHO, ALTO, subtitulo16x9(toma), path.join(dir, `sub-16x9-${toma.id}.png`), true);
     // 4:5: franja tinta a todo el ancho bajo el contenido.
     await dibujar(
       page,
@@ -903,22 +1041,25 @@ async function main() {
 
   const browser = await chromium.launch({ channel: "chrome" });
   try {
+    const subtitulos = await medirSubtitulos(browser);
     for (const toma of guion.shots) {
-      if (TOMAS[toma.id].cierre) continue;
-      if (soloTomas && !soloTomas.has(toma.id)) {
-        if (!grabadas[toma.id]) throw new FallaToma(`[${toma.id}] no hay grabación previa en build/; graba sin TOMAS.`);
-        continue;
-      }
+      if (TOMAS[toma.id].cierre || (soloTomas && !soloTomas.has(toma.id))) continue;
       console.log(`Toma ${toma.id} (${toma.seconds} s)`);
-      const g = await grabarToma(browser, toma);
+      const g = await grabarToma(browser, toma, subtitulos[toma.id]);
       const s = secuencia(toma, g);
       grabadas[toma.id] = { secuencia: s.dir, bandas: g.bandas };
       fs.writeFileSync(registro, JSON.stringify(grabadas, null, 1));
     }
     console.log("Subtítulos y cierre");
     const graficas = await dibujarGraficas(browser);
-    const archivo = montaje(grabadas, graficas);
-    console.log(`Listo: ${path.relative(AQUI, archivo)}`);
+    const faltan = guion.shots.filter((t) => !TOMAS[t.id].cierre && !grabadas[t.id]).map((t) => t.id);
+    if (faltan.length) {
+      fs.rmSync(path.join(BUILD, "montaje.sh"), { force: true });
+      console.log(`Grabadas. No armo build/montaje.sh porque faltan grabaciones previas de ${faltan.join(", ")}: corre ./grabar.sh completo.`);
+    } else {
+      const archivo = montaje(grabadas, graficas);
+      console.log(`Listo: ${path.relative(AQUI, archivo)}`);
+    }
   } finally {
     await browser.close();
   }

@@ -19,6 +19,7 @@ import { invalidateSim, simOf } from "../sim/micro";
 import { CLASS_RANK } from "../scale";
 import {
   drawBase,
+  drawDriveways,
   drawLabels,
   drawnCounts,
   drawStreets,
@@ -364,6 +365,7 @@ export function MapCanvas({
           drawStreets(ctx.streets, sv, data, tb, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
           ctx.streets.restore();
         }
+        drawDriveways(ctx.streets, sv, data, mapMarks);
         markDrawn("streets", view);
       }
       // La simulación avanza hasta la hora del reloj justo antes de dibujar los autos.

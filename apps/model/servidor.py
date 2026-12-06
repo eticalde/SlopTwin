@@ -29,7 +29,7 @@ from normativa import cargar_perfil
 from red import ANO_BASE, PERDIDO_CICLO_S, Red, distancia_m, factor_horizonte
 from simular import CICLO_SEMAFORO_NUEVO_S, SATURACION_MAX_DESVIO, Escenario
 from tasas_ds30 import tasa_critica
-from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
+from zona import BIENESTAR, ZONA_POR_DEFECTO, cargar_zona
 
 AQUI = Path(__file__).parent
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
@@ -38,9 +38,6 @@ CLASES_ACCESO_PRINCIPAL = {"trunk", "primary", "secondary", "tertiary"}
 RADIO_ACCESO_M = 350
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
-CELDA_M = 250
-# Autos en la hora punta que se prueban en cada celda; se pasan a m² con la tasa de cada tipo.
-NIVELES_VEH_H = (100, 200, 400, 600, 800, 1000, 1500, 2000, 3000)
 # Optimizador. Fuentes en docs/NORMATIVA_ESTACIONAMIENTOS.md.
 NIVELES_ESTAC = 4  # niveles entre lo que se quiere construir y el mínimo legal
 UTIL_SOBRE_CONSTRUIDA = 0.8  # supuesto: el mínimo del PRMS se calcula sobre superficie útil
@@ -112,40 +109,6 @@ def calles_cercanas(red, sitio, radio_m=RADIO_ACCESO_M, maximo=6):
         principal = min(distancia_principal, key=distancia_principal.get)
         calles = [principal] + [c for c in calles if c != principal]
     return calles[:maximo]
-
-
-def dentro(punto, segmentos):
-    """Par o impar de cruces con el borde; sirve aunque los tramos del límite vengan desordenados."""
-    x, y = punto
-    cruces = 0
-    for (x0, y0), (x1, y1) in segmentos:
-        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-            cruces += 1
-    return cruces % 2 == 1
-
-
-def grilla_comuna(ruta_limite, celda_m):
-    limite = json.loads(Path(ruta_limite).read_text())
-    segmentos = []
-    for feature in limite["features"]:
-        geometria = feature["geometry"]
-        lineas = geometria["coordinates"] if geometria["type"] == "MultiLineString" else [geometria["coordinates"]]
-        for linea in lineas:
-            segmentos.extend(zip(linea, linea[1:]))
-    lons = [p[0] for s in segmentos for p in s]
-    lats = [p[1] for s in segmentos for p in s]
-    dlat = celda_m / 110_540
-    dlon = celda_m / (111_320 * math.cos(math.radians(sum(lats) / len(lats))))
-    celdas = []
-    lat = min(lats) + dlat / 2
-    while lat < max(lats):
-        lon = min(lons) + dlon / 2
-        while lon < max(lons):
-            if dentro((lon, lat), segmentos):
-                celdas.append((lon, lat))
-            lon += dlon
-        lat += dlat
-    return celdas, dlon, dlat
 
 
 def indicadores_situacion(metricas_de_periodo):
@@ -292,17 +255,12 @@ class Modelo:
             )
         self.recorridos = emparejar_recorridos(self.red, zona.buses)
         self.factor_bus = cargar_factor_bus(zona.factor_bus)
-        self.sin_grilla = zona.faltan(GRILLA)
-        self.celdas, self.dlon, self.dlat = ([], None, None) if self.sin_grilla else grilla_comuna(zona.limite, CELDA_M)
-        self.cabe = {}
-        self.cabe_lock = threading.Lock()
         self.redes = {}
         self.redes_lock = threading.Lock()
         usadas = ", ".join(entrada.ARCHIVO for entrada, _ in self.entradas) or "ninguna"
         print(f"Modelo listo en {time.time() - inicio:.1f} s: {zona.nombre} ({zona.pais}), {len(self.red.tramos)} tramos; entradas opcionales: {usadas}")
-        for funcion, faltan in ((BIENESTAR, self.sin_bienestar), (GRILLA, self.sin_grilla)):
-            if faltan:
-                print(f"Sin {funcion}: falta {', '.join(faltan)}")
+        if self.sin_bienestar:
+            print(f"Sin {BIENESTAR}: falta {', '.join(self.sin_bienestar)}")
 
     def preparar(self, pedido):
         """Lee el pedido y completa con valores del terreno y del tipo lo que no venga."""
@@ -675,65 +633,6 @@ class Modelo:
             respuesta["segundos"] = round(time.time() - inicio, 2)
         return respuesta
 
-    def niveles(self, tipo_id):
-        tasa = self.tipos[tipo_id]["tasa_veh_h_100m2"]
-        paso = 1000 if tasa < 3 else 100
-        niveles = sorted({max(paso, round(v / tasa * 100 / paso) * paso) for v in NIVELES_VEH_H})
-        return niveles
-
-    def celda(self, tipo_id, sitio, niveles):
-        """Mayor superficie que cumple en la celda, buscando entre los niveles; supone que más grande nunca cumple mejor."""
-        calles = calles_cercanas(self.red, sitio, radio_m=CELDA_M)
-        if not calles:
-            return None
-        bajo, alto, mejor = 0, len(niveles) - 1, None
-        tramo = None
-        while bajo <= alto:
-            medio = (bajo + alto) // 2
-            *_, resumen = self.simular(tipo_id, sitio, niveles[medio], 1.0, calles[0])
-            if resumen["cumple"]:
-                mejor = medio
-                bajo = medio + 1
-            else:
-                alto = medio - 1
-                fallas = [f for p in resumen["periodos"].values() for f in p["arcos_sobre_85"]]
-                if fallas:
-                    tramo = max(fallas, key=lambda f: f["con_proyecto"])["nombre"]
-        resultado = {
-            "lon": round(sitio[0], 6),
-            "lat": round(sitio[1], 6),
-            "max_m2": niveles[mejor] if mejor is not None else 0,
-            "acceso": calles[0],
-            "tope": tramo,
-        }
-        return resultado
-
-    def donde_cabe(self, pedido, pool):
-        """Para cada celda de la comuna, hasta qué tamaño cumple el DS 30 un proyecto del tipo pedido."""
-        tipo_id = pedido["tipo"]
-        if tipo_id not in self.tipos or not self.tipos[tipo_id]["constructibilidad"]:
-            raise ValueError("Ese tipo de proyecto no se mide por superficie construida")
-        if self.sin_grilla:
-            raise ValueError(f"El mapa de dónde cabe no está disponible en {self.zona.nombre}: falta {', '.join(self.sin_grilla)}")
-        with self.cabe_lock:
-            if tipo_id not in self.cabe:
-                self.cabe[tipo_id] = self.calcular_cabe(tipo_id, pool)
-        return self.cabe[tipo_id]
-
-    def calcular_cabe(self, tipo_id, pool):
-        inicio = time.time()
-        niveles = self.niveles(tipo_id)
-        tareas = [(tipo_id, c, niveles) for c in self.celdas]
-        celdas = pool.map(_celda, tareas) if pool else [self.celda(*t) for t in tareas]
-        resultado = {
-            "tipo": tipo_id,
-            "niveles": niveles,
-            "celda": {"lon": self.dlon, "lat": self.dlat, "m": CELDA_M},
-            "celdas": [c for c in celdas if c],
-            "segundos": round(time.time() - inicio, 1),
-        }
-        return resultado
-
     def barrido(self, pedido, pool):
         """Simula el proyecto con varios tamaños y accesos, con la misma proporción de estacionamientos."""
         inicio = time.time()
@@ -1042,10 +941,6 @@ def redactar(datos):
         raise ValueError(f"No se pudo consultar al agente: {error}") from error
 
 
-def _celda(tarea):
-    return MODELO.celda(*tarea)
-
-
 def _punto(tarea):
     return MODELO.punto(*tarea)
 
@@ -1081,7 +976,6 @@ def servir(modelo, puerto, pool):
             rutas = {
                 "/api/proyecto": lambda pedido: modelo.proyecto(pedido),
                 "/api/barrido": lambda pedido: modelo.barrido(pedido, pool),
-                "/api/donde-cabe": lambda pedido: modelo.donde_cabe(pedido, pool),
                 "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
                 "/api/explicar": explicar,
                 "/api/redactar": redactar,
@@ -1119,9 +1013,6 @@ def main():
         sys.exit(f"No se puede simular la zona «{args.area}»: {error}")
     # Los procesos se crean después de cargar la red, así la heredan sin volver a leerla.
     pool = multiprocessing.get_context("fork").Pool()
-    # El mapa de dónde cabe un mall se usa en la demo; queda listo antes del primer clic.
-    if not MODELO.sin_grilla:
-        threading.Thread(target=MODELO.donde_cabe, args=({"tipo": "mall"}, pool), daemon=True).start()
     servir(MODELO, args.puerto, pool)
 
 

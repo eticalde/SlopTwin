@@ -75,7 +75,7 @@ Si cambian la red o los conteos, hay que volver a escribir `signal_plan.json`, p
 7. **Métricas y veredicto.** El costo social compara el tiempo de los autos de hoy con y sin proyecto en el área de influencia. La regla de arcos cuenta un tramo contra el proyecto solo si el proyecto pone una parte mínima de su flujo, sube su saturación más que la tolerancia del país y lo deja sobre el tope; los tramos muy cerca del tope quedan «en el límite» y se informan. El veredicto es `cumple`, `en el límite` o `no cumple`.
 8. **Indicadores de movilidad.** Calles locales, colas, demora de autos y buses y duración de la congestión, calculados sobre las series del paso 3 ([INDICADORES.md](INDICADORES.md)).
 
-Los mismos pasos atienden `/api/barrido` (tamaños y accesos), `/api/donde-cabe` y `/api/optimizar` (medidas de mitigación con su costo).
+Los mismos pasos atienden `/api/barrido` (tamaños y accesos) y `/api/optimizar` (medidas de mitigación con su costo).
 
 ### Entradas opcionales
 

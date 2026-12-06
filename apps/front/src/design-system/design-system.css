@@ -262,10 +262,6 @@ body.ds {
   gap: 0;
 }
 
-.ds-demo .fit-open {
-  margin-top: 0;
-}
-
 .ds-panel-demo {
   padding: var(--s-4);
   font-size: var(--t-sm);
