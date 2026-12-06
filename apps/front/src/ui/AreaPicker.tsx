@@ -8,6 +8,8 @@ interface Props {
   onSelect: (id: string) => void;
   /** Zona donde se pueden simular proyectos; las demás quedan solo para explorar. */
   projectArea: string;
+  /** Línea punteada del mapa; aparece al pie de la lista cuando no es la zona principal. */
+  boundaryLabel?: string;
 }
 
 /**
@@ -19,11 +21,12 @@ interface Props {
  *   pending: zona que se está cargando, o null.
  *   onSelect: pide cambiar de zona.
  *   projectArea: zona donde se pueden simular proyectos.
+ *   boundaryLabel: línea punteada del mapa, o nada si no hay.
  *
  * Returns:
  *   El botón y su lista, o nada si hay una sola zona.
  */
-export function AreaPicker({ areas, selected, pending, onSelect, projectArea }: Props) {
+export function AreaPicker({ areas, selected, pending, onSelect, projectArea, boundaryLabel }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -125,6 +128,11 @@ export function AreaPicker({ areas, selected, pending, onSelect, projectArea }: 
               </span>
             </li>
           ))}
+          {boundaryLabel ? (
+            <li className="area-list-footer" role="presentation">
+              Línea punteada: {boundaryLabel}
+            </li>
+          ) : null}
         </ul>
       )}
     </div>
