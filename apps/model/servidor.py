@@ -14,15 +14,13 @@ from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
 from mitigar import mitigar
+from normativa import cargar_perfil
 from red import Red, distancia_m
 from simular import Escenario
 from tasas_ds30 import tasa_critica
+from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
 
 AQUI = Path(__file__).parent
-DATA_FRONT = AQUI.parent / "front" / "public" / "data"
-DATA_RAW = AQUI.parent.parent / "data"
-POBLACION = 121_587
-FUENTE_POBLACION = "Censo 2024 (121.587 personas)"
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
@@ -39,8 +37,6 @@ MAX_SEMAFOROS_DIBUJADOS = 12
 MAX_CALLES_DIBUJADAS = 6
 MAX_PUNTOS_CALLE = 60
 REDES_EN_MEMORIA = 8
-# Punto medio de los rangos referenciales en UF, con ingeniería, obra y recepción.
-COSTO_UF = {"semaforo_nuevo": 2650, "reprogramacion_tramo": 300, "pista_100m": 2250, "ensanche_100m": 4000}
 TIPO_APROBADO_POR_DEFECTO = "mall"
 CAMPOS_NUMERICOS_APROBADO = ("lon", "lat", "veh_h_punta")
 MODELO = None
@@ -154,35 +150,52 @@ def validar_situacion_base(aprobados):
 
 
 class Modelo:
-    def __init__(self, ruta_red, ruta_tipologias):
+    def __init__(self, zona, ruta_tipologias, ruta_red=None):
+        """Carga la red de la zona, las reglas de su país y los datos opcionales que traiga.
+
+        Args:
+            zona: la `Zona` que se simula.
+            ruta_tipologias: catálogo de tipos de proyecto.
+            ruta_red: network.json que reemplaza al de la zona, o None.
+
+        Returns:
+            Nada. Lanza ValueError si el país de la zona no tiene un perfil de normativa completo.
+        """
         inicio = time.time()
+        self.zona = zona
+        self.perfil = cargar_perfil(zona.pais)
+        ruta_red = Path(ruta_red or zona.red)
         self.red = Red(ruta_red)
-        meta_path = Path(ruta_red).with_name("meta.json")
+        meta_path = ruta_red.with_name("meta.json")
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
         self.transito_sintetico = meta.get("synthetic_traffic", True)
-        self.catalogo = json.loads(Path(ruta_tipologias).read_text())
+        tipologias = json.loads(Path(ruta_tipologias).read_text())
+        self.catalogo = {**tipologias, "criterios": self.perfil.criterios, "periodos": self.perfil.periodos}
         for tipo in self.catalogo["tipos"]:
             if "ds30" in tipo:
-                tipo["tasa_veh_h_100m2"], tipo["ds30"]["periodo_critico"] = tasa_critica(tipo["ds30"])
+                tipo["tasa_veh_h_100m2"], tipo["ds30"]["periodo_critico"] = tasa_critica(tipo["ds30"], self.perfil.tablas_tasas)
         self.tipos = {t["id"]: t for t in self.catalogo["tipos"]}
         ruta_agente = Path(__file__).resolve().parents[1] / "agent" / "permisos.json"
         self.permisos_agente = json.loads(ruta_agente.read_text()) if ruta_agente.exists() else {}
         centro = self.red.nodos[0]
         self.base = Escenario(self.red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
-        self.bienestar = Bienestar(
-            DATA_RAW / "raw" / "conchali" / "osm_base.json",
-            DATA_RAW / "conchali_limite.geojson",
-            DATA_FRONT / "stops.json",
-            POBLACION,
-            FUENTE_POBLACION,
-        )
-        self.recorridos = emparejar_recorridos(self.red, DATA_FRONT / "buses.json")
-        self.celdas, self.dlon, self.dlat = grilla_comuna(DATA_RAW / "conchali_limite.geojson", CELDA_M)
+        self.sin_bienestar = zona.faltan(BIENESTAR)
+        self.bienestar = None
+        if not self.sin_bienestar:
+            self.bienestar = Bienestar(
+                zona.mapa_base, zona.limite, zona.paraderos, zona.poblacion, zona.fuente_poblacion, self.perfil.valor_tiempo
+            )
+        self.recorridos = emparejar_recorridos(self.red, zona.buses)
+        self.sin_grilla = zona.faltan(GRILLA)
+        self.celdas, self.dlon, self.dlat = ([], None, None) if self.sin_grilla else grilla_comuna(zona.limite, CELDA_M)
         self.cabe = {}
         self.cabe_lock = threading.Lock()
         self.redes = {}
         self.redes_lock = threading.Lock()
-        print(f"Modelo listo en {time.time() - inicio:.1f} s: {len(self.red.tramos)} tramos")
+        print(f"Modelo listo en {time.time() - inicio:.1f} s: {zona.nombre} ({zona.pais}), {len(self.red.tramos)} tramos")
+        for funcion, faltan in ((BIENESTAR, self.sin_bienestar), (GRILLA, self.sin_grilla)):
+            if faltan:
+                print(f"Sin {funcion}: falta {', '.join(faltan)}")
 
     def preparar(self, pedido):
         """Lee el pedido y completa con valores del terreno y del tipo lo que no venga."""
@@ -407,11 +420,12 @@ class Modelo:
         dueños = [("comun", p) for p in self.catalogo["permisos_comunes"]] + [(tipo["id"], p) for p in tipo["permisos"]]
         for dueño, permiso in dueños:
             permiso = {**permiso, **self.permisos_agente.get(f"{dueño}|{permiso['nombre']}", {})}
-            if permiso["nombre"] == "IMIV":
-                permiso["resultado"] = f"IMIV {resumen['categoria_imiv']}" if resumen["viajes_auto_punta"] >= 20 else "No requiere IMIV"
+            estudio = self.perfil.estudio
+            if permiso["nombre"] == estudio:
+                permiso["resultado"] = f"{estudio} {resumen['categoria_imiv']}" if resumen["viajes_auto_punta"] >= 20 else f"No requiere {estudio}"
             permisos.append(permiso)
         supuestos = [
-            nota_viajes(tipo),
+            nota_viajes(tipo, self.perfil.norma_tasas),
             "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde."
             if self.transito_sintetico
             else "El tránsito de hoy sale de conteos de estudios de impacto vial aprobados; las calles sin conteo, calibradas con ellos por tipo de calle.",
@@ -430,16 +444,19 @@ class Modelo:
             periodos=spec["periodos"],
             criterios=spec["criterios"],
             recorridos=self.recorridos,
+            valor_tiempo=self.perfil.valor_tiempo,
         )
         movilidad = calcular_movilidad(contexto)
         if datos["obras"]:
             supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o["motivo"] for o in datos["obras"]) + ".")
         supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"])))
         bienestar = None
-        if datos["promotor"] == "publico":
+        if datos["promotor"] == "publico" and self.bienestar:
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
             bienestar = self.bienestar.medir(datos["poligono"], datos["area_verde"], veh_h)
-            supuestos.append(f"La población comunal sale del {FUENTE_POBLACION}; las áreas verdes y los edificios, de OpenStreetMap.")
+            supuestos.append(f"La población comunal sale del {self.zona.fuente_poblacion}; las áreas verdes y los edificios, de OpenStreetMap.")
+        elif datos["promotor"] == "publico":
+            supuestos.append(f"Sin indicadores de bienestar en {self.zona.nombre}: falta {', '.join(self.sin_bienestar)}.")
         respuesta = {
             "tipo": tipo["id"],
             "nombre": tipo["nombre"],
@@ -513,6 +530,8 @@ class Modelo:
         tipo_id = pedido["tipo"]
         if tipo_id not in self.tipos or not self.tipos[tipo_id]["constructibilidad"]:
             raise ValueError("Ese tipo de proyecto no se mide por superficie construida")
+        if self.sin_grilla:
+            raise ValueError(f"El mapa de dónde cabe no está disponible en {self.zona.nombre}: falta {', '.join(self.sin_grilla)}")
         with self.cabe_lock:
             if tipo_id not in self.cabe:
                 self.cabe[tipo_id] = self.calcular_cabe(tipo_id, pool)
@@ -558,12 +577,13 @@ class Modelo:
         return max(3, round(superficie * UTIL_SOBRE_CONSTRUIDA / m2)) if m2 else None
 
     def costo_uf(self, medida):
+        costos = self.perfil.costos_obras
         if medida.get("en") == "accesos":
-            return COSTO_UF["semaforo_nuevo"]
+            return costos["semaforo_nuevo"]
         if medida["obra"] == "reprogramacion":
-            return COSTO_UF["reprogramacion_tramo"] * len(medida["tramos"])
+            return costos["reprogramacion_tramo"] * len(medida["tramos"])
         metros = sum(self.red.tramos[self.red.por_id[t]].largo for t in medida["tramos"])
-        return metros / 100 * COSTO_UF["pista_100m" if medida["obra"] == "pista" else "ensanche_100m"]
+        return metros / 100 * costos["pista_100m" if medida["obra"] == "pista" else "ensanche_100m"]
 
     def candidato(self, tipo_id, sitio, superficie, estacionamientos, referencia, acceso, semaforo_nuevo):
         """Simula acceso, estacionamientos y semáforo nuevo; si no cumple, le agrega obras con mitigar.py."""
@@ -620,7 +640,7 @@ class Modelo:
             "estacionamientos_deseados": deseado,
             "estacionamientos_minimo": minimo,
             "criterios": self.catalogo["criterios"],
-            "costos_uf": COSTO_UF,
+            "costos_uf": self.perfil.costos_obras,
             "actual": actual,
             "frontera": frontera,
             "recomendada": next((c for c in frontera if c["cumple"]), frontera[-1]),
@@ -655,18 +675,19 @@ def supuestos_dibujadas(semaforos, calles):
         )
     return frases
 
-def nota_viajes(tipo):
+def nota_viajes(tipo, norma_tasas):
     """Explica de dónde sale la tasa de viajes en auto del tipo, para la lista de supuestos.
 
     Args:
         tipo: un tipo del catálogo, con `tasa_veh_h_100m2` ya calculada.
+        norma_tasas: la norma de donde salen las tasas, por ejemplo "DS 30 (art. 1.2.3)".
 
     Returns:
         Una frase.
     """
     if "ds30" in tipo:
         ds30 = tipo["ds30"]
-        return f"Tasa del DS 30 (art. 1.2.3): {tipo['tasa_veh_h_100m2']:g} autos por hora cada 100 m² en {ds30['periodo_critico']}, entrada más salida. {ds30['supuesto']}"
+        return f"Tasa del {norma_tasas}: {tipo['tasa_veh_h_100m2']:g} autos por hora cada 100 m² en {ds30['periodo_critico']}, entrada más salida. {ds30['supuesto']}"
     return tipo.get("nota_viajes") or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT."
 
 
@@ -760,16 +781,21 @@ def servir(modelo, puerto, pool):
 
 def main():
     parser = argparse.ArgumentParser(description="Simula en vivo un proyecto dibujado en el mapa.")
-    parser.add_argument("--red", type=Path, default=DATA_FRONT / "network.json")
+    parser.add_argument("--area", default=ZONA_POR_DEFECTO, help="id de la zona en apps/front/public/data/areas.json")
+    parser.add_argument("--red", type=Path, help="network.json que reemplaza al de la zona")
     parser.add_argument("--tipologias", type=Path, default=AQUI / "tipologias.json")
     parser.add_argument("--puerto", type=int, default=8765)
     args = parser.parse_args()
     global MODELO
-    MODELO = Modelo(args.red, args.tipologias)
+    try:
+        MODELO = Modelo(cargar_zona(args.area), args.tipologias, args.red)
+    except ValueError as error:
+        sys.exit(f"No se puede simular la zona «{args.area}»: {error}")
     # Los procesos se crean después de cargar la red, así la heredan sin volver a leerla.
     pool = multiprocessing.get_context("fork").Pool()
     # El mapa de dónde cabe un mall se usa en la demo; queda listo antes del primer clic.
-    threading.Thread(target=MODELO.donde_cabe, args=({"tipo": "mall"}, pool), daemon=True).start()
+    if not MODELO.sin_grilla:
+        threading.Thread(target=MODELO.donde_cabe, args=({"tipo": "mall"}, pool), daemon=True).start()
     servir(MODELO, args.puerto, pool)
 
 

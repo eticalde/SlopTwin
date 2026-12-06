@@ -5,7 +5,7 @@ import { COLORS } from "../scale";
 import type { View } from "./render";
 
 // Verde, amarillo y rojo, en el orden de los estados del semáforo.
-const LIGHT = ["#2FB36B", "#F5A300", "#E0342B"];
+const LIGHT = [COLORS.fluido, COLORS.medio, COLORS.lento];
 const STRIDE = 6;
 
 interface Heads {

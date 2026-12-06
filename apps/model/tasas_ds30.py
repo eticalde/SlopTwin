@@ -1,11 +1,9 @@
-"""Autos por hora que induce un proyecto según las tasas del DS 30 (art. 1.2.3), transcritas en data/normativa/ds30_tablas.json."""
+"""Autos por hora que induce un proyecto según las tasas del DS 30 (art. 1.2.3), transcritas en las tablas que nombra el perfil de Chile."""
 
 import json
 import re
 from functools import reduce
-from pathlib import Path
 
-RUTA_TABLAS = Path(__file__).resolve().parents[2] / "data" / "normativa" / "ds30_tablas.json"
 PERIODOS = ("PM-L", "PMd-L", "PT-L", "PMd-F", "PT-F")
 SENTIDOS = ("entrada", "salida")
 # Cada tasa es un vector [transporte privado veh/h, transporte público, peatones, ciclos].
@@ -45,7 +43,7 @@ def _vivienda_por_unidad(cuadro, sp):
     return por_periodo
 
 
-def veh_h_por_periodo(ds30, superficie_m2):
+def veh_h_por_periodo(ds30, superficie_m2, ruta_tablas):
     """Autos por hora, entrada más salida, que induce el proyecto en cada período del art. 1.2.2.
 
     Args:
@@ -53,11 +51,12 @@ def veh_h_por_periodo(ds30, superficie_m2):
             (por ejemplo ["salud", "atencion_primaria_secundaria_terciaria"]), y `m2_por_unidad`, los m²
             del proyecto que equivalen a una unidad del cuadro (100 m², un estudiante o una vivienda).
         superficie_m2: superficie construida del proyecto.
+        ruta_tablas: archivo con las tablas transcritas del DS 30.
 
     Returns:
         Diccionario del período a los autos por hora.
     """
-    tasas = json.loads(RUTA_TABLAS.read_text())["tasas"]
+    tasas = json.loads(ruta_tablas.read_text())["tasas"]
     cuadro = reduce(lambda nodo, clave: nodo[clave], ds30["cuadro"], tasas)
     if ds30["cuadro"][0] == CUADRO_VIVIENDA:
         por_unidad = _vivienda_por_unidad(cuadro, ds30["m2_por_unidad"])
@@ -67,15 +66,16 @@ def veh_h_por_periodo(ds30, superficie_m2):
     return {p: v * unidades for p, v in por_unidad.items()}
 
 
-def tasa_critica(ds30):
+def tasa_critica(ds30, ruta_tablas):
     """La tasa del período más crítico, que es la que fija la categoría del IMIV (art. 1.2.6).
 
     Args:
         ds30: bloque `ds30` de un tipo en tipologias.json.
+        ruta_tablas: archivo con las tablas transcritas del DS 30.
 
     Returns:
         Tupla con los autos por hora cada 100 m² construidos y el período en que se dan.
     """
-    por_periodo = veh_h_por_periodo(ds30, 100)
+    por_periodo = veh_h_por_periodo(ds30, 100, ruta_tablas)
     periodo = max(por_periodo, key=por_periodo.get)
     return round(por_periodo[periodo], 3), periodo

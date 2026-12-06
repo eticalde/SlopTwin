@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Rule } from "../regulations";
 import type { Bienestar, Candidate, ProjectResult, Sweep } from "../project";
 import type { Criteria, Metrics } from "../scenarios";
 import { clock } from "../sim/clock";
@@ -9,33 +10,63 @@ import { ImivDraft } from "./ImivDraft";
 import { Gauge, KpiCard } from "./KpiCard";
 import { MovilidadSection } from "./movilidad/MovilidadSection";
 import { AccessSplit } from "./movilidad/AccessSplit";
-import { type EvaluationTab, EvaluationTabs, panelId, tabId } from "./EvaluationTabs";
+import { type EvaluationTab, EvaluationTabs, panelId, TAB_TO_MAP_STEP, tabId } from "./EvaluationTabs";
+import { type MapStep, mapStep, MapStepButton, useSheetMap } from "./sheetMap";
 import type { CapaMovilidad, Ocupacion } from "../movilidad";
-import { type Escenario, Requirements } from "./ProjectPanel";
+import { Requirements } from "./ProjectPanel";
+import { RegulationsPanel } from "./RegulationsPanel";
 
 type Periodos = Record<string, [number, number]>;
 
-const ESCENARIOS: { id: Escenario; label: string }[] = [
-  { id: "base", label: "Sin proyecto" },
-  { id: "proyecto", label: "Con proyecto" },
-  { id: "diferencia", label: "Diferencia" },
-];
-
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
-function goTo(h0: number) {
-  clock.setTime((h0 + 0.5) * 3600);
+// Secciones de la pestaña IMIV a las que salta su índice, con el estado del mapa de cada una.
+const IMIV_INDEX: { id: string; label: string; step: MapStep }[] = [
+  { id: "ev-criterios", label: "Criterios", step: "veredicto" },
+  { id: "ev-normas", label: "Normas", step: "keep" },
+  { id: "ev-checklist", label: "Checklist", step: "keep" },
+  { id: "ev-borrador", label: "Borrador", step: "keep" },
+  { id: "ev-base", label: "Situación base", step: "base" },
+  { id: "ev-periodos", label: "Períodos", step: "keep" },
+  { id: "ev-supuestos", label: "Supuestos", step: "keep" },
+];
+
+/** Lleva la hoja a una sección y le pasa el foco, para que el teclado siga desde ahí. */
+function jumpTo(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (target instanceof HTMLDetailsElement) target.open = true;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  target.focus({ preventScroll: true });
+}
+
+function goTo(h0: number, reason: string) {
+  clock.jump((h0 + 0.5) * 3600, reason);
 }
 
 function worst(periodos: Periodos, score: (name: string) => number) {
   const names = Object.keys(periodos);
   const name = names.reduce((a, b) => (score(b) > score(a) ? b : a), names[0]);
-  return { name, label: (PERIOD_LABEL[name] ?? name).toLowerCase(), h0: periodos[name][0] };
+  return { name, label: (PERIOD_LABEL[name] ?? name).toLowerCase(), h0: periodos[name][0], h1: periodos[name][1] };
+}
+
+/**
+ * Período en que el proyecto más sube el costo social de la red, el que decide el veredicto.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   El nombre del período en minúsculas y sus horas de inicio y fin.
+ */
+export function worstCostPeriod(result: ProjectResult) {
+  return worst(result.periodos, (n) => result.metricas.periodos[n].costo_social_delta_pct);
 }
 
 function PeriodLink({ label, h0 }: { label: string; h0: number }) {
   return (
-    <button type="button" className="link" onClick={() => goTo(h0)}>
+    <button type="button" className="link" onClick={() => goTo(h0, label)}>
       {label}
     </button>
   );
@@ -177,14 +208,21 @@ function verdictReason(result: ProjectResult) {
   return text[0].toUpperCase() + text.slice(1);
 }
 
+/** Normas que no cumple el proyecto, en una línea que nombra las primeras. */
+function failingLine(rules: Rule[]) {
+  const failing = rules.filter((r) => r.estado === "falla");
+  if (!failing.length) return null;
+  const names = failing.slice(0, 2).map((r) => r.nombre);
+  const more = failing.length > 2 ? ` y ${failing.length - 2} más` : "";
+  return `${failing.length === 1 ? "1 norma no cumple" : `${failing.length} normas no cumplen`}: ${names.join(", ")}${more}`;
+}
+
 interface Props {
   title: string;
   subtitle: string;
   result: ProjectResult | null;
   loading: boolean;
   error: string | null;
-  escenario: Escenario;
-  onEscenario: (escenario: Escenario) => void;
   capa: CapaMovilidad | null;
   onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
   ocupacion: Ocupacion;
@@ -193,7 +231,11 @@ interface Props {
   onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;
   imiv?: ReactNode;
-  regulations?: ReactNode;
+  /** Normas evaluadas con el resultado. */
+  rules: Rule[] | null;
+  /** Si la hoja está ancha; el botón «Ampliar» la cambia. */
+  wide: boolean;
+  onWide: () => void;
   sweep: Sweep | null;
   sweeping: boolean;
   onSweep: () => void;
@@ -205,34 +247,81 @@ interface Props {
   onClose: () => void;
 }
 
+/**
+ * Evaluación del proyecto simulado: veredicto, pestañas IMIV, Movilidad y Ajustar.
+ *
+ * Args:
+ *   props: resultado de la simulación, estado de la vista y acciones de la evaluación.
+ *
+ * Returns:
+ *   La evaluación, que vive dentro de la hoja.
+ */
 export function EvaluationPane(props: Props) {
   const { result, loading, error } = props;
+  const { reach } = useSheetMap();
+  const tabStep = TAB_TO_MAP_STEP[props.tab];
   const publico = result?.promotor === "publico";
   const verdict = result && (publico ? (result.metricas.cumple ? "Suma" : "Resta") : result.metricas.cumple ? "Cumple" : "No cumple");
+  const failing = props.rules ? failingLine(props.rules) : null;
+  const showRules = () => {
+    props.onTab("imiv");
+    window.requestAnimationFrame(() => jumpTo("ev-normas"));
+  };
 
   return (
-    <aside className="evaluation" aria-labelledby="evaluation-title" aria-busy={loading}>
-      <header className="evaluation-head">
-        <div>
-          <p className="evaluation-kicker">Evaluación del proyecto</p>
-          <h2 id="evaluation-title">{props.title}</h2>
-          <p className="evaluation-sub">{props.subtitle}</p>
-        </div>
-        <div className="evaluation-actions">
-          <button type="button" className="ghost" onClick={props.onRedraw}>
-            Otro terreno
-          </button>
+    <article className="evaluation" aria-labelledby="evaluation-title" aria-busy={loading}>
+      <div className="evaluation-summary" {...mapStep(tabStep)}>
+        <header className="evaluation-head">
+          <div>
+            <p className="evaluation-kicker">Evaluación del proyecto</p>
+            <h2 id="evaluation-title" tabIndex={-1}>
+              {props.title}
+            </h2>
+            <p className="evaluation-sub">{props.subtitle}</p>
+          </div>
           <button type="button" className="close" onClick={props.onClose} aria-label="Cerrar la evaluación">
             ×
           </button>
+        </header>
+        <div className="evaluation-actions">
+          <button type="button" className="secondary" onClick={props.onRedraw}>
+            Otro terreno
+          </button>
+          <button type="button" className="secondary sheet-widen" aria-pressed={props.wide} onClick={props.onWide}>
+            {props.wide ? "Reducir" : "Ampliar"}
+          </button>
+          {result && <MapStepButton step={tabStep} label="la evaluación" />}
         </div>
-      </header>
 
-      {error && (
-        <p className="scenario-error" role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className="scenario-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {result && (
+          <section className={result.metricas.cumple ? "verdict-hero ok" : "verdict-hero fail"} aria-label="Veredicto">
+            <div className="verdict-line">
+              <span key={verdict} className={result.metricas.cumple ? "verdict big ok" : "verdict big fail"}>
+                {verdict}
+              </span>
+              <span className="verdict-scope">Criterios de tránsito DS 30</span>
+            </div>
+            <p>{verdictReason(result)}</p>
+            {failing && (
+              <p className="verdict-rules">
+                <span className="verdict-rules-mark" aria-hidden="true">
+                  ✕
+                </span>
+                {failing}
+                <button type="button" className="link" onClick={showRules}>
+                  Ver normas
+                </button>
+              </p>
+            )}
+          </section>
+        )}
+      </div>
 
       {!result ? (
         <div className="evaluation-loading" role="status">
@@ -245,36 +334,32 @@ export function EvaluationPane(props: Props) {
         </div>
       ) : (
         <>
-          <section className={result.metricas.cumple ? "verdict-hero ok" : "verdict-hero fail"}>
-            <span key={verdict} className={result.metricas.cumple ? "verdict big ok" : "verdict big fail"}>
-              {verdict}
-            </span>
-            <p>{verdictReason(result)}</p>
-          </section>
-
-          <div className="map-view">
-            <span id="map-view-label">En el mapa</span>
-            <div className="segmented" role="radiogroup" aria-labelledby="map-view-label">
-              {ESCENARIOS.map((e) => (
-                <button
-                  key={e.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={props.escenario === e.id}
-                  onClick={() => props.onEscenario(e.id)}
-                >
-                  {e.label}
-                </button>
-              ))}
-            </div>
+          <div className="evaluation-nav">
+            <EvaluationTabs tab={props.tab} onTab={props.onTab} />
+            {props.tab === "imiv" && (
+              <nav className="evaluation-index" aria-label="Secciones de IMIV">
+                {IMIV_INDEX.filter((item) => item.id !== "ev-borrador" || result.metricas.viajes_auto_punta >= 20)
+                  .filter((item) => item.id !== "ev-base" || props.imiv)
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        reach(item.step);
+                        jumpTo(item.id);
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+              </nav>
+            )}
           </div>
-
-          <EvaluationTabs tab={props.tab} onTab={props.onTab} />
 
           <div id={panelId(props.tab)} role="tabpanel" aria-labelledby={tabId(props.tab)} className="evaluation-panel">
             {props.tab === "imiv" && (
               <>
-                <div className="kpi-grid kpi-criteria">
+                <div id="ev-criterios" className="kpi-grid kpi-criteria ev-anchor" tabIndex={-1} {...mapStep("veredicto")}>
                   <TrafficCards group="criteria" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
                 </div>
                 <div className="kpi-grid kpi-reference">
@@ -288,14 +373,28 @@ export function EvaluationPane(props: Props) {
                   </p>
                 )}
 
-                {props.regulations}
+                {props.rules && (
+                  <div id="ev-normas" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
+                    <RegulationsPanel rules={props.rules} />
+                  </div>
+                )}
 
-                <ImivChecklist result={result} />
-                {result.metricas.viajes_auto_punta >= 20 && <ImivDraft result={result} opcion={props.opcion} />}
+                <div id="ev-checklist" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
+                  <ImivChecklist result={result} />
+                </div>
+                {result.metricas.viajes_auto_punta >= 20 && (
+                  <div id="ev-borrador" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
+                    <ImivDraft result={result} opcion={props.opcion} />
+                  </div>
+                )}
 
-                {props.imiv}
+                {props.imiv && (
+                  <div id="ev-base" className="ev-anchor" tabIndex={-1}>
+                    {props.imiv}
+                  </div>
+                )}
 
-                <section className="evaluation-section">
+                <section id="ev-periodos" className="evaluation-section ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                   <h3>Por período</h3>
                   <div className="scenario-metrics">
                     <MetricsTable periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
@@ -304,7 +403,7 @@ export function EvaluationPane(props: Props) {
 
                 <Requirements result={result} />
 
-                <details className="results-section">
+                <details id="ev-supuestos" className="results-section ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                   <summary>Supuestos</summary>
                   <ul className="assumptions">
                     {result.supuestos.map((s) => (
@@ -371,6 +470,6 @@ export function EvaluationPane(props: Props) {
           </div>
         </>
       )}
-    </aside>
+    </article>
   );
 }

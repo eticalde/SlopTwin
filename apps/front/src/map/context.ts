@@ -13,10 +13,10 @@ const ROAD = [
   { meters: 7, minPx: 0.6 },
 ];
 
-const CASING = "#B4B4C8";
-const FILL = "#FAFAFD";
-const GREEN = "#DCE0CB";
-const WATER = "#CDD1F0";
+const CASING = "#D0D1DC";
+const FILL = "#FBFBFD";
+const GREEN = "#E2EBDF";
+const WATER = "#D6DCEC";
 const HATCH = "rgba(21, 24, 51, 0.07)";
 
 let hatch: CanvasPattern | null | undefined;
@@ -156,7 +156,7 @@ const CORNER_PX = 26;
 /** Contorno de la zona elegida: marco de tinta con sombra dura y escuadras azules en las esquinas. */
 function drawAreaOutline(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
   ctx.lineJoin = "miter";
-  ctx.strokeStyle = "rgba(17, 27, 43, 0.14)";
+  ctx.strokeStyle = "rgba(21, 24, 51, 0.14)";
   ctx.lineWidth = 3;
   ctx.strokeRect(x0 + 4, y0 + 4, x1 - x0, y1 - y0);
   ctx.strokeStyle = COLORS.tinta;
