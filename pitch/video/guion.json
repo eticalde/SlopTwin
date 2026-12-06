@@ -1,0 +1,115 @@
+{
+  "total_seconds": 41.0,
+  "shots": [
+    {
+      "id": "01-gancho",
+      "seconds": 3.5,
+      "caption": "¿Cabe un mall aquí? Inercia lo responde en un segundo",
+      "pausas": {
+        "antes": 0.4
+      },
+      "setup": "Abre con el resultado, en Conchalí. Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until the stamp «No cumple» is visible ; click tab «Ajustar» ; click button «Buscar cómo cumplir» ; wait until the first button «Usar esta opción» is visible ; keep the pane scrolled to the top (stamp «No cumple» and the first option «… acceso por Avenida La Palmilla» both on screen). ON CAMERA: the stamp «No cumple» is on screen from frame 1 ; hold 0.4 s ; click the FIRST button «Usar esta opción» ; wait until the stamp reads «Cumple» (about 1 s) ; hold to the end. The caption is the hook and names Inercia from frame 1."
+    },
+    {
+      "id": "02-donde-cabe",
+      "seconds": 6,
+      "caption": "Inercia simula el tránsito y muestra dónde cabe un mall",
+      "debe_mostrar": [
+        "120.000 m²",
+        "2 %"
+      ],
+      "pausas": {
+        "antes": 1,
+        "entre_teclas": 0.5
+      },
+      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Buscar dónde cabe» ; wait until the panel «¿Dónde cabe?» is visible and 2.5 s more for the map to finish zooming out to the whole commune ; focus slider «Superficie construida» and press Home (it reads «4.000 m²» and «99 % de la comuna aguanta este tamaño», grid almost all green). ON CAMERA: hold 1 s ; press ArrowRight 8 times, one press every 0.5 s, until the slider reads «120.000 m²» and the panel says «2 %» (grid almost all red) ; hold 1 s. Do not hover or click any grid square."
+    },
+    {
+      "id": "03-ejemplo",
+      "seconds": 3.5,
+      "caption": "Un mall de 60.000 m² en Conchalí, simulado en un segundo",
+      "debe_mostrar": [
+        "60.000 m²"
+      ],
+      "pausas": {
+        "antes": 0
+      },
+      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; wait 0.5 s. ON CAMERA: click button «Ver un ejemplo» right away (do not linger on the empty form) ; the map pans to the plot and the pane on the right shows «Simulando el tránsito con el proyecto…» with empty cards ; wait until window.__inercia.state().evaluation.loading is false and carTripsPeak is not null (about 1 s) and the verdict stamp «No cumple» is visible in the evaluation pane ; hold until the shot ends. The map stays on «Diferencia» (radio checked by default)."
+    },
+    {
+      "id": "04-veredicto",
+      "seconds": 2.5,
+      "caption": "No cumple: Av. La Palmilla queda al 93 % de su capacidad",
+      "debe_mostrar": [
+        "93 %"
+      ],
+      "setup": "Short on purpose (same image as the end of 03-ejemplo; only the caption changes). fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until evaluation.loading is false and the stamp «No cumple» is visible ; wait 1 s. ON CAMERA: hold on the stamp and the red corridors of the «Diferencia» map, tab «IMIV» open and the pane scrolled to the top. Do not scroll the pane and do not toggle «Sin proyecto» / «Con proyecto»."
+    },
+    {
+      "id": "05-movilidad",
+      "seconds": 5.5,
+      "caption": "Sumados, los viajes de la zona perderían 18,8 horas al día",
+      "debe_mostrar": [
+        "18,8"
+      ],
+      "pausas": {
+        "tarjetas": 1.5
+      },
+      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until evaluation.loading is false and the stamp «No cumple» is visible. ON CAMERA: click tab «Movilidad» ; wait 1.5 s on the four cards ; click button «Ver tiempo perdido en el mapa y en detalle» (card «Tiempo que pierden quienes ya circulan») ; the map redraws the streets as thick red lines with hour labels next to the mall ; hold 2.5 s. Do not scroll the pane. Never click the cards «La cola más larga» or «Hora punta más larga»."
+    },
+    {
+      "id": "06-buscar",
+      "seconds": 3.5,
+      "caption": "«Cómo hacer que cumpla» prueba 48 combinaciones en segundos",
+      "debe_mostrar": [
+        "48 combinaciones"
+      ],
+      "pausas": {
+        "antes": 0,
+        "final_minimo": 1
+      },
+      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until evaluation.loading is false and the stamp «No cumple» is visible ; click tab «Ajustar» ; make sure the evaluation pane is scrolled to the top, so the stamp «No cumple» and button «Buscar cómo cumplir» are both on screen. ON CAMERA: click button «Buscar cómo cumplir» (it turns into «Buscando…» for about 4 to 5 s) ; wait until the first button «Usar esta opción» is visible ; hold 1 s. Do not scroll. The search lasts longer than the shot: the edit trims the middle of the wait, never the end."
+    },
+    {
+      "id": "07-cumple",
+      "seconds": 4.5,
+      "caption": "Reprogramar semáforos por 300 UF y el mall cumple el DS 30",
+      "debe_mostrar": [
+        "300 UF"
+      ],
+      "pausas": {
+        "antes": 0.5
+      },
+      "setup": "Same take as 06-buscar can continue here. Self-contained version: fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until the stamp «No cumple» is visible ; click tab «Ajustar» ; click button «Buscar cómo cumplir» ; wait until the first button «Usar esta opción» is visible ; keep the pane scrolled to the top (stamp «No cumple» and the first option «2.400 estacionamientos, acceso por Avenida La Palmilla … 300 UF» both on screen). ON CAMERA: hold 0.5 s ; click the FIRST button «Usar esta opción» (the one under «2.400 estacionamientos, acceso por Avenida La Palmilla»; never an option «acceso por Filibusteros») ; wait until window.__inercia.state().evaluation.meetsCriteria is true and the stamp reads «Cumple» (about 1 s) ; hold 2.5 s. Stay in tab «Ajustar» and do not scroll: tab «IMIV» shows «Normas que aplican» with «No cumple» rows next to the green stamp."
+    },
+    {
+      "id": "08-borrador",
+      "seconds": 7,
+      "caption": "Redacta el borrador del IMIV con los 13 capítulos del DS 30",
+      "debe_contar": [
+        {
+          "que": "capítulos del borrador (cada uno con su estado)",
+          "rol": "heading",
+          "nombre": "(Lo cubre Inercia|En parte|Lo aporta el titular|No cumple|Por hacer)$",
+          "cantidad": 13
+        }
+      ],
+      "pausas": {
+        "antes": 2.5,
+        "desplazamiento": 1
+      },
+      "setup": "Fresh page, 1920x1080. PREP (off camera): open http://localhost:5180/?time=18:30 ; wait until window.__inercia.isReady() ; click button «Ver un ejemplo» ; wait until the stamp «No cumple» is visible ; click tab «Ajustar» ; click button «Buscar cómo cumplir» ; click the first button «Usar esta opción» when it appears ; wait until evaluation.meetsCriteria is true ; click tab «IMIV» ; click button «Generar borrador IMIV» (scroll it into view first) ; wait until dialog «Mall o centro comercial en Conchalí» is visible AND its status region is empty (the agent finished; about 10 to 45 s; the notice «El agente está redactando…» must never be filmed) ; the dialog is scrolled to its top. ON CAMERA: hold 2.5 s on «Borrador de IMIV mayor», «Resumen» and the map figure ; smooth-scroll the dialog until heading «Declaración del tipo de informe» (chapter a) sits right under the dialog's top bar with «Guardar PDF» (about 1 s) ; hold 3 s on chapters a to h with their chips «Lo cubre Inercia», «En parte», «Lo aporta el titular». Never scroll down to «Supuestos y límites»."
+    },
+    {
+      "id": "09-cierre",
+      "seconds": 5,
+      "caption": "Del terreno al borrador del IMIV en minutos, no en meses",
+      "pausas": {
+        "fundido": 0.3
+      },
+      "setup": "Closing card made by the recorder, not the app. Full frame 1920x1080, background #F4F4F9 (app token --papel-fondo); the word «Inercia» centred, ink #151833 (--tinta), Space Grotesk Bold (apps/front/src/assets/fonts/SpaceGrotesk-Bold.ttf) about 180 px, with a short underline in indigo #4338CA (--marca); below it, Inter Regular about 48 px in #4B4F66 (--grafito): «Gemelo digital del tránsito para municipios de Chile». No app UI, no URL, no third-party logos. Fade in 0.3 s from the previous shot; hold to the end. The caption is the one-line promise.",
+      "titulo": "Inercia",
+      "bajada": "Gemelo digital del tránsito para municipios de Chile"
+    }
+  ]
+}
