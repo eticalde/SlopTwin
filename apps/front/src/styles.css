@@ -860,6 +860,83 @@ button {
   cursor: default;
 }
 
+.select {
+  position: relative;
+}
+
+.select-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s-2);
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--s-3) 0 var(--s-2);
+  font: inherit;
+  text-align: left;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 1px solid var(--marca);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.select-button:hover,
+.select-button[aria-expanded="true"] {
+  background: var(--marca-suave);
+}
+
+.select-button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+
+.select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-button .area-chevron {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.select-button[aria-expanded="true"] .area-chevron {
+  transform: translateY(4px) rotate(-135deg);
+}
+
+.select-list {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--s-1);
+  list-style: none;
+  outline: none;
+  animation: enter var(--dur-fast) var(--ease) backwards;
+}
+
+.select-list li {
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.select-list li.active {
+  background: var(--marca-suave);
+}
+
+.select-list li[aria-selected="true"] {
+  border-left-color: var(--marca);
+  font-weight: 600;
+}
+
 .field-input {
   position: relative;
   display: block;

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import type { Applicable } from "../regulations";
 import { integer } from "./ResultsPanel";
+import { Select } from "./Select";
 
 interface FieldsProps {
   catalog: Catalog;
@@ -208,16 +209,10 @@ export function ProjectFields(props: FieldsProps) {
           ))}
         </div>
       </div>
-      <label className="field">
-        <span>Qué es</span>
-        <select value={tipo} onChange={(e) => onTipo(e.target.value)}>
-          {tipos.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field">
+        <span id="tipo-label">Qué es</span>
+        <Select value={tipo} options={tipos.map((t) => ({ value: t.id, label: t.nombre }))} onChange={onTipo} labelledBy="tipo-label" />
+      </div>
       {parque ? (
         <div className="field-row">
           <NumberField

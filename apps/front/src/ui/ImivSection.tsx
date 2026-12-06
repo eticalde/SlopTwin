@@ -16,6 +16,7 @@ import {
 import type { ComparisonMetrics, ProjectResult, SituacionBase } from "../project";
 import { AssistedMark } from "./AssistedMark";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
+import { Select } from "./Select";
 
 interface Props {
   groups: ImivGroup[];
@@ -260,16 +261,15 @@ export function ImivSection({ groups, radius, onRadius, summed, onToggleSum, ope
       <p className="scenario-hint">
         El DS 30, art. 3.4.1, pide que la situación base del IMIV incluya los proyectos aprobados cercanos.
       </p>
-      <label className="field">
-        <span>Buscar informes</span>
-        <select value={radius} onChange={(e) => onRadius(e.target.value as SearchRadius)}>
-          {SEARCH_RADII.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field">
+        <span id="imiv-radius-label">Buscar informes</span>
+        <Select<SearchRadius>
+          value={radius}
+          options={SEARCH_RADII.map((r) => ({ value: r.id, label: r.label }))}
+          onChange={onRadius}
+          labelledBy="imiv-radius-label"
+        />
+      </div>
       {groups.length ? (
         <ul className="imiv-groups">
           {groups.map((g) => (
