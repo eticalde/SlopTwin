@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { clock, formatClock, useClockJump, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 
@@ -114,21 +114,24 @@ interface Props {
   traffic: number[];
   meanSpeed: number[];
   binS: number;
+  /** Selector de escenario, junto al reloj, cuando hay resultado. */
+  scenario?: ReactNode;
 }
 
 /**
- * Línea de tiempo del día: reproducir, reloj, cinta del día, velocidad y atajos.
+ * Línea de tiempo del día: reproducir, reloj, escenario, cinta del día, velocidad y atajos.
  *
  * Args:
  *   profile: velocidad de la red en cada bin, respecto del flujo libre.
  *   traffic: autos circulando en cada bin respecto del máximo del día.
  *   meanSpeed: velocidad media en vías principales por bin.
  *   binS: duración de cada bin en segundos.
+ *   scenario: selector de escenario que va tras el reloj; se omite antes de simular.
  *
  * Returns:
  *   La barra de tiempo.
  */
-export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
+export function Timeline({ profile, traffic, meanSpeed, binS, scenario }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
   // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
@@ -136,7 +139,7 @@ export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
   const bin = Math.floor(t / binS);
 
   return (
-    <section className="timeline panel" aria-label="Hora del día">
+    <section className="timeline" aria-label="Hora del día">
       <button
         type="button"
         className="play"
@@ -158,6 +161,7 @@ export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
       <span className="clock-time" title={`${meanSpeed[bin].toFixed(0)} km/h en vías principales`}>
         {formatClock(t, rate === 1)}
       </span>
+      {scenario}
       <div className="timeline-ribbon" title="Alto: autos circulando. Color: velocidad en las vías principales.">
         <DayRibbon
           values={profile}
