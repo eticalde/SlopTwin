@@ -6,9 +6,24 @@ interface Props {
   selected: string;
   pending: string | null;
   onSelect: (id: string) => void;
+  /** Zona donde se pueden simular proyectos; las demás quedan solo para explorar. */
+  projectArea: string;
 }
 
-export function AreaPicker({ areas, selected, pending, onSelect }: Props) {
+/**
+ * Selector de zona con su carga pendiente; cada opción dice si admite proyectos.
+ *
+ * Args:
+ *   areas: zonas disponibles.
+ *   selected: zona del mapa.
+ *   pending: zona que se está cargando, o null.
+ *   onSelect: pide cambiar de zona.
+ *   projectArea: zona donde se pueden simular proyectos.
+ *
+ * Returns:
+ *   El botón y su lista, o nada si hay una sola zona.
+ */
+export function AreaPicker({ areas, selected, pending, onSelect, projectArea }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -105,6 +120,9 @@ export function AreaPicker({ areas, selected, pending, onSelect }: Props) {
             >
               <span className="area-name">{area.name}</span>
               <span className="area-place">{area.place}</span>
+              <span className={area.id === projectArea ? "area-tag projects" : "area-tag"}>
+                {area.id === projectArea ? "Proyectos" : "Solo exploración"}
+              </span>
             </li>
           ))}
         </ul>

@@ -24,9 +24,13 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
 | Reproducir o pausar | Botón o barra espaciadora |
 | Cambiar la hora | Arrastrar la cinta del día, o flechas izquierda y derecha (15 min) |
 | Ver el detalle | Clic en una calle o en un paradero; Escape cierra |
-| Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda: el mapa lo encuadra entero |
-| Volver al inicio | Lleva al terreno dibujado o, sin terreno, al centro de la zona |
-| Sumar obras al proyecto | Con el terreno marcado, en el paso «Proyecto»: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
+| Prender o apagar capas | Las fichas de arriba prenden o apagan su grupo; su flecha abre la lista del grupo y «Capas» las muestra todas |
+| Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda (abajo a la izquierda): el mapa lo encuadra entero |
+| Seguir el proyecto | La hoja de la izquierda (abajo en el teléfono) lleva los pasos Terreno, Proyecto, Simular y Evaluar. Su asa cambia la altura con un clic o con las flechas arriba y abajo |
+| Comparar escenarios | Sin proyecto, Con proyecto y Diferencia, sobre la línea de tiempo; un aviso arriba del mapa dice qué escenario se ve |
+| Centrar el mapa | El botón redondo bajo el zoom, a la derecha: lleva al terreno dibujado o, sin terreno, al centro de la zona |
+| Sumar obras al proyecto | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en la barra de obras arriba del mapa: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
+| Ver los atajos | El botón «?» de la línea de tiempo |
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
 
@@ -80,7 +84,7 @@ Al simular un proyecto, sus viajes en auto también son agentes. El modelo entre
 
 ### Obras del proyecto
 
-Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
+Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado; después de simular, desde la barra de obras arriba del mapa. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
 
 Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras. Si el modelo que responde es anterior a las obras y no devuelve `obras_dibujadas`, como las respuestas grabadas, la lista avisa que hay que reiniciarlo.
 

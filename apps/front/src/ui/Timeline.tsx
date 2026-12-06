@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { clock, formatClock, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 
@@ -8,6 +9,59 @@ const RATES = [
   { value: 300, label: "×300" },
 ];
 
+const SHORTCUTS = [
+  { keys: "Espacio", action: "Reproduce o pausa el día" },
+  { keys: "Flecha izquierda o derecha", action: "Mueve la hora 15 minutos" },
+  { keys: "Flecha arriba o abajo, en el asa de la hoja", action: "Cambia la altura de la hoja" },
+  { keys: "Escape", action: "Cierra el detalle o cancela lo que se marca en el mapa" },
+];
+
+/** Botón «?» que muestra los atajos de teclado del mapa. */
+function ShortcutsHelp() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div className="shortcuts" ref={ref}>
+      <button
+        type="button"
+        className="shortcuts-open"
+        aria-expanded={open}
+        aria-controls="shortcuts-list"
+        aria-label="Atajos de teclado"
+        title="Atajos de teclado"
+        onClick={() => setOpen(!open)}
+      >
+        ?
+      </button>
+      {open && (
+        <div id="shortcuts-list" className="shortcuts-list panel">
+          <h2>Atajos de teclado</h2>
+          <dl>
+            {SHORTCUTS.map((s) => (
+              <div key={s.keys}>
+                <dt>{s.keys}</dt>
+                <dd>{s.action}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface Props {
   profile: number[];
   /** Autos circulando en cada bin respecto del máximo del día. */
@@ -16,6 +70,18 @@ interface Props {
   binS: number;
 }
 
+/**
+ * Línea de tiempo del día: reproducir, reloj, cinta del día, velocidad y atajos.
+ *
+ * Args:
+ *   profile: velocidad de la red en cada bin, respecto del flujo libre.
+ *   traffic: autos circulando en cada bin respecto del máximo del día.
+ *   meanSpeed: velocidad media en vías principales por bin.
+ *   binS: duración de cada bin en segundos.
+ *
+ * Returns:
+ *   La barra de tiempo.
+ */
 export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
@@ -71,6 +137,7 @@ export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
           </button>
         ))}
       </div>
+      <ShortcutsHelp />
     </section>
   );
 }
