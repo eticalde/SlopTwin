@@ -50,6 +50,15 @@ const CAR_BRAKES: Shape[] = [
     [-CAR_L / 2 - 0.45, -CAR_W / 2 + 0.65],
   ],
 ];
+// Con poco zoom no se ve el espacio entre las dos luces: una franja dibuja ambas.
+const CAR_BRAKE_STRIP: Shape[] = [
+  [
+    [-CAR_L / 2 + 0.2, CAR_W / 2 - 0.15],
+    [-CAR_L / 2 + 0.2, -CAR_W / 2 + 0.15],
+    [-CAR_L / 2 - 0.45, -CAR_W / 2 + 0.15],
+    [-CAR_L / 2 - 0.45, CAR_W / 2 - 0.15],
+  ],
+];
 export const CAR_STRIDE = 5;
 const BRAKE = COLORS.lento;
 
@@ -122,6 +131,7 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   const s = Math.max(ppm, 0.95);
   const detailed = s * CAR_W >= 4.5;
   const outline = detailed ? CAR_BODY : CAR_BOX;
+  const brakes = detailed ? CAR_BRAKES : CAR_BRAKE_STRIP;
 
   ctx.globalAlpha = alpha;
   ctx.fillStyle = "rgba(21, 24, 51, 0.16)";
@@ -143,7 +153,7 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   ctx.fillStyle = BRAKE;
   ctx.beginPath();
   for (let i = 0; i < poses.length; i += CAR_STRIDE) {
-    if (poses[i + 4]) for (const light of CAR_BRAKES) addShape(ctx, light, poses, i, s);
+    if (poses[i + 4]) for (const light of brakes) addShape(ctx, light, poses, i, s);
   }
   ctx.fill();
 
