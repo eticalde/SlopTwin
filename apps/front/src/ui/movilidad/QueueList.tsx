@@ -49,9 +49,19 @@ export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
               {c.pasa_al_cruce && <span className="queue-over" style={{ left: pct(c.cuadra_m), width: pct(c.cola_max_m - c.cuadra_m) }} />}
             </div>
             <div className="movilidad-row">
-              <svg width={SPARK_W} height={SPARK_H} className="spark" role="img" aria-label="Largo de la cola durante el día">
-                <polyline points={sparkline(c.serie_m, c.cola_max_m)} />
-              </svg>
+              <button
+                type="button"
+                className="spark"
+                aria-label={`Ir al peor momento, ${binClock(c.bin_max, binS)}`}
+                onClick={() => {
+                  goToBin(c.bin_max, binS, `cola en ${c.nombre}`);
+                  onFocus(c.id);
+                }}
+              >
+                <svg width={SPARK_W} height={SPARK_H} aria-hidden="true">
+                  <polyline points={sparkline(c.serie_m, c.cola_max_m)} />
+                </svg>
+              </button>
               <span className="mono small">
                 {integer.format(c.cola_max_m)} m, cuadra de {integer.format(c.cuadra_m)} m
                 <br />
