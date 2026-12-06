@@ -13,11 +13,11 @@ const ROAD = [
   { meters: 7, minPx: 0.6 },
 ];
 
-const CASING = "#BDB4A1";
-const FILL = "#F7F4EE";
+const CASING = "#B4B4C8";
+const FILL = "#FAFAFD";
 const GREEN = "#DCE0CB";
-const WATER = "#CBD4EA";
-const HATCH = "rgba(17, 27, 43, 0.07)";
+const WATER = "#CDD1F0";
+const HATCH = "rgba(21, 24, 51, 0.07)";
 
 let hatch: CanvasPattern | null | undefined;
 

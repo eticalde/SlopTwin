@@ -3,7 +3,7 @@ import { scaleLinear } from "d3";
 import type { Sweep, SweepPoint } from "../project";
 import { decimal, integer, signed } from "./ResultsPanel";
 
-const SERIES = ["#2449C9", "#B9450E", "#1E7A4E"];
+const SERIES = ["#4338CA", "#0E7490", "#64748B"];
 const W = 312;
 const H = 160;
 const M = { top: 10, right: 10, bottom: 26, left: 34 };
