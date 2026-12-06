@@ -10,7 +10,7 @@ interface Props {
 }
 
 /** Marca de un valor de lectura asistida; al pasar el puntero o enfocarla explica de dónde viene. */
-export function AssistedMark({ label = "Lectura asistida", alignEnd = false }: Props) {
+export function AssistedMark({ label = "Leído por el asistente, revisar", alignEnd = false }: Props) {
   const tipId = useId();
   const dismiss = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "Escape") return;

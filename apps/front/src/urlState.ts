@@ -1,6 +1,6 @@
 import type { LayerVisibility } from "./map/render";
 import type { Promotor } from "./project";
-import { EVALUATION_TABS, type EvaluationTab } from "./ui/EvaluationTabs";
+import { type PageId, stackFromUrl } from "./ui/pages";
 
 /** Estado inicial que se puede pedir en la URL, para abrir el gemelo directo en una vista. */
 export interface UrlState {
@@ -16,7 +16,8 @@ export interface UrlState {
   tipo: string | null;
   promotor: Promotor | null;
   simulate: boolean;
-  tab: EvaluationTab | null;
+  /** Páginas de la evaluación abiertas sobre el resumen, por `page` o por la `tab` de antes. */
+  pages: PageId[];
 }
 
 const LAYER_KEYS: (keyof LayerVisibility)[] = [
@@ -83,7 +84,6 @@ export function readUrlState(search: string = window.location.search): UrlState 
   const params = new URLSearchParams(search);
   const tipo = params.get("tipo");
   const promotor = params.get("promotor") as Promotor | null;
-  const tab = params.get("tab") as EvaluationTab | null;
   return {
     area: params.get("area"),
     zoom: parseNumber(params.get("zoom")),
@@ -96,6 +96,6 @@ export function readUrlState(search: string = window.location.search): UrlState 
     tipo: tipo || null,
     promotor: promotor && PROMOTORES.includes(promotor) ? promotor : null,
     simulate: params.has("simulate"),
-    tab: tab && EVALUATION_TABS.includes(tab) ? tab : null,
+    pages: stackFromUrl(params.get("page"), params.get("tab")),
   };
 }

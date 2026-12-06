@@ -22,9 +22,12 @@ export function goToBin(bin: number, binS: number, reason: string): void {
   clock.jump((bin + 0.5) * binS, reason);
 }
 
-/** Pesos en miles o millones, como se leen en una tarjeta. */
-export function formatClp(clp: number): { value: string; unit: string } {
-  if (Math.abs(clp) >= 1_000_000) return { value: decimal.format(clp / 1_000_000), unit: "M CLP" };
-  if (Math.abs(clp) >= 1_000) return { value: integer.format(clp / 1_000), unit: "mil CLP" };
-  return { value: integer.format(clp), unit: "CLP" };
+const PESOS_ROUNDING = 1_000;
+const MILLION = 1_000_000;
+
+/** Pesos como se leen en una tarjeta: «$19.000», o «$1,2 millones» desde el millón. */
+export function formatPesos(clp: number): string {
+  if (Math.abs(clp) >= MILLION) return `$${decimal.format(clp / MILLION)} millones`;
+  const rounded = Math.abs(clp) >= PESOS_ROUNDING ? Math.round(clp / PESOS_ROUNDING) * PESOS_ROUNDING : Math.round(clp);
+  return `$${integer.format(rounded)}`;
 }

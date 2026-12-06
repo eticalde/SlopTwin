@@ -1,6 +1,6 @@
 import { type Demora, focosDeDemora, type Ocupacion, PARTE_FOCOS } from "../../movilidad";
 import { COLORS } from "../../scale";
-import { decimal, formatClp, integer } from "./format";
+import { decimal, formatPesos, integer } from "./format";
 
 const MAX_ROUTES = 5;
 const MAX_FOCOS = 5;
@@ -24,7 +24,8 @@ export function personasHora(demora: Demora, ocupacion: Ocupacion) {
 interface Props {
   demora: Demora;
   ocupacion: Ocupacion;
-  onOcupacion: (ocupacion: Ocupacion) => void;
+  /** Lleva a donde se cambia la ocupación. */
+  onChangeOcupacion: () => void;
 }
 
 function NumberField({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
@@ -45,14 +46,41 @@ function NumberField({ label, value, step, onChange }: { label: string; value: n
   );
 }
 
+/**
+ * Ocupación de autos y buses con que se pasa la demora a horas de personas; no tiene fuente oficial urbana.
+ *
+ * Args:
+ *   ocupacion: personas por auto y pasajeros por bus.
+ *   onOcupacion: cambia la ocupación.
+ *
+ * Returns:
+ *   Los dos campos.
+ */
+export function OcupacionFields({ ocupacion, onOcupacion }: { ocupacion: Ocupacion; onOcupacion: (ocupacion: Ocupacion) => void }) {
+  return (
+    <fieldset className="movilidad-assumptions">
+      <legend>Ocupación</legend>
+      <NumberField
+        label="Personas por auto"
+        value={ocupacion.personasPorAuto}
+        step={0.1}
+        onChange={(v) => onOcupacion({ ...ocupacion, personasPorAuto: v })}
+      />
+      <NumberField
+        label="Pasajeros por bus"
+        value={ocupacion.pasajerosPorBus}
+        step={5}
+        onChange={(v) => onOcupacion({ ...ocupacion, pasajerosPorBus: v })}
+      />
+    </fieldset>
+  );
+}
+
 /** Quién paga la demora: personas en auto contra pasajeros de buses, en horas y en pesos, y los recorridos más afectados. */
-export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
+export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) {
   const ph = personasHora(demora, ocupacion);
   const shareBus = ph.total > 0 ? ph.buses / ph.total : 0;
-  const clp = (h: number) => {
-    const { value, unit } = formatClp(h * demora.valor_tiempo_clp_h);
-    return `${value} ${unit}`;
-  };
+  const clp = (h: number) => formatPesos(h * demora.valor_tiempo_clp_h);
   const routes = demora.recorridos
     .map((r) => ({ ...r, segundos: Math.max(...r.min_por_bus) * SEGUNDOS_POR_MINUTO }))
     .filter((r) => r.segundos >= 1)
@@ -128,24 +156,16 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
           </tbody>
         </table>
       )}
-      <fieldset className="movilidad-assumptions">
-        <legend>Ocupación</legend>
-        <NumberField
-          label="Personas por auto"
-          value={ocupacion.personasPorAuto}
-          step={0.1}
-          onChange={(v) => onOcupacion({ ...ocupacion, personasPorAuto: v })}
-        />
-        <NumberField
-          label="Pasajeros por bus"
-          value={ocupacion.pasajerosPorBus}
-          step={5}
-          onChange={(v) => onOcupacion({ ...ocupacion, pasajerosPorBus: v })}
-        />
-      </fieldset>
+      <p className="movilidad-foot">
+        Con {decimal.format(ocupacion.personasPorAuto)} {ocupacion.personasPorAuto === 1 ? "persona" : "personas"} por auto y{" "}
+        {integer.format(ocupacion.pasajerosPorBus)} pasajeros por bus.{" "}
+        <button type="button" className="link" onClick={onChangeOcupacion}>
+          Cambiar ›
+        </button>
+      </p>
       <p className="movilidad-foot">
         Demora del tránsito que ya circula, en el día: su flujo de hoy a las velocidades con proyecto. Los buses van a la velocidad de
-        los autos en cada tramo. {integer.format(demora.valor_tiempo_clp_h)} CLP por hora de cada persona ({demora.fuente_valor_tiempo}). La
+        los autos en cada tramo. {formatPesos(demora.valor_tiempo_clp_h)} por hora de cada persona ({demora.fuente_valor_tiempo}). La
         ocupación no tiene fuente oficial urbana: ajústala.
       </p>
     </div>

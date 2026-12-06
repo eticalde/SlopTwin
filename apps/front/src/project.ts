@@ -104,6 +104,8 @@ export interface ProjectResult {
   metricas: Metrics;
   base_viajes?: { tasa_veh_h_100m2: number; factor_auto: number };
   accesos: { lon: number; lat: number }[];
+  /** Tramos de la zona estudiada. */
+  area_influencia?: string[];
   permisos: Permiso[];
   kpis: Kpi[];
   supuestos: string[];

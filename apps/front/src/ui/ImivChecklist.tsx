@@ -1,4 +1,5 @@
 import type { ProjectResult } from "../project";
+import { ITEM_TO_TASK, type Task, TaskTag, TASKS } from "./status";
 
 export type ItemStatus = "listo" | "parcial" | "falla" | "pendiente" | "titular";
 
@@ -17,11 +18,17 @@ export const STATUS: Record<ItemStatus, { label: string; mark: string }> = {
   titular: { label: "Lo aporta el titular", mark: "○" },
 };
 
-/** Períodos que exige analizar el art. 3.2.5 según la categoría. */
-const PERIODOS_EXIGIDOS: Record<string, number> = { Intermedio: 2, Mayor: 3 };
+/** Autos por hora en la punta desde los que el proyecto requiere IMIV. */
+export const IMIV_MIN_TRIPS = 20;
 
-const MEDICIONES =
-  "Los conteos de terreno son obligatorios: martes, miércoles o jueves con clases, entre marzo y noviembre (art. 3.2.4).";
+/** Períodos que exige analizar el art. 3.2.5 según la categoría. */
+export const PERIODOS_EXIGIDOS: Record<string, number> = { Intermedio: 2, Mayor: 3 };
+
+/** Ancla de quién hace y quién revisa el informe, y de la lista de lo que debe traer, dentro de la página del trámite. */
+export const IMIV_FACTS_ID = "imiv-facts";
+export const IMIV_CHECKLIST_ID = "imiv-title";
+
+const MEDICIONES = "Los conteos de terreno son obligatorios: martes, miércoles o jueves con clases, entre marzo y noviembre.";
 
 function intermedioMayor(result: ProjectResult, categoria: string): Item[] {
   const { metricas: m, caracteristicas: c } = result;
@@ -57,8 +64,8 @@ function intermedioMayor(result: ProjectResult, categoria: string): Item[] {
       letra: "e",
       nombre: "Definiciones iniciales",
       nota: faltanPeriodos
-        ? `Área de influencia de ${m.tramos_area} tramos y corte temporal listos. El IMIV ${categoria.toLowerCase()} analiza ${exigidos} períodos y Inercia simuló ${simulados}.`
-        : `Área de influencia de ${m.tramos_area} tramos y ${simulados} períodos críticos.`,
+        ? `Zona estudiada de ${m.tramos_area} cuadras y año de referencia listos. El IMIV ${categoria.toLowerCase()} analiza ${exigidos} períodos y Inercia simuló ${simulados}.`
+        : `Zona estudiada de ${m.tramos_area} cuadras y ${simulados} períodos críticos.`,
       estado: faltanPeriodos ? "parcial" : "listo",
     },
     {
@@ -83,8 +90,8 @@ function intermedioMayor(result: ProjectResult, categoria: string): Item[] {
       letra: "i",
       nombre: "Cuantificación de impactos",
       nota: m.cumple
-        ? "Autos: cumple el costo social y la saturación (art. 3.6.11). Peatones, ciclistas y buses los revisa el consultor."
-        : "Autos: no cumple el costo social o la saturación (art. 3.6.11). Peatones, ciclistas y buses los revisa el consultor.",
+        ? "Autos: cumple la demora total en la zona y las cuadras al límite. Peatones, ciclistas y buses los revisa el consultor."
+        : "Autos: no cumple la demora total en la zona o las cuadras al límite. Peatones, ciclistas y buses los revisa el consultor.",
       estado: m.cumple ? "parcial" : "falla",
     },
     {
@@ -133,12 +140,12 @@ function basico(result: ProjectResult): Item[] {
       estado: "parcial",
     },
     { letra: "d", nombre: "Certificado de informaciones previas", nota: "Lo emite la Dirección de Obras Municipales.", estado: "titular" },
-    { letra: "e", nombre: "Área de influencia", nota: `${result.metricas.tramos_area} tramos alrededor del proyecto.`, estado: "listo" },
+    { letra: "e", nombre: "Área de influencia", nota: `Zona estudiada: ${result.metricas.tramos_area} cuadras alrededor del proyecto.`, estado: "listo" },
     { letra: "f", nombre: "Situación actual", nota: "Calles, paraderos y tránsito del entorno, desde el modelo.", estado: "parcial" },
     {
       letra: "g",
       nombre: "Situación con proyecto mitigado",
-      nota: "Con las medidas obligatorias que le aplican (art. 1.3.2), dibujadas en planta.",
+      nota: "Con las medidas obligatorias que le aplican, dibujadas en planta.",
       estado: "titular",
     },
     { letra: "h", nombre: "Etapas con mitigaciones parciales", nota: "Solo si el proyecto se construye por etapas.", estado: "titular" },
@@ -147,88 +154,149 @@ function basico(result: ProjectResult): Item[] {
   ];
 }
 
+/**
+ * Si el proyecto atrae suficientes autos en su punta para requerir IMIV.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   true si requiere IMIV.
+ */
+export function requiresImiv(result: ProjectResult): boolean {
+  return result.metricas.viajes_auto_punta >= IMIV_MIN_TRIPS;
+}
+
 /** Los puntos del contenido mínimo (art. 3.1.2 o 2.1.2) con lo que aporta Inercia en cada uno. */
 export function imivItems(result: ProjectResult): Item[] {
   const categoria = result.metricas.categoria_imiv;
   return categoria === "Básico" ? basico(result) : intermedioMayor(result, categoria);
 }
 
-function Summary({ items }: { items: Item[] }) {
-  const count = (estados: ItemStatus[]) => items.filter((i) => estados.includes(i.estado)).length;
-  const groups = [
-    { key: "listo", n: count(["listo"]), label: "los cubre Inercia" },
-    { key: "parcial", n: count(["parcial"]), label: "en parte" },
-    { key: "resto", n: count(["falla", "pendiente", "titular"]), label: "faltan" },
-  ];
+/**
+ * Quién hace y quién revisa el IMIV de una categoría.
+ *
+ * Args:
+ *   categoria: categoría del IMIV que entrega el modelo.
+ *
+ * Returns:
+ *   Quién lo elabora, quién lo evalúa, su plazo en palabras y en días, y dónde se ingresa.
+ */
+export function imivFacts(categoria: string) {
+  const basic = categoria === "Básico";
+  return {
+    elabora: basic ? "El arquitecto del proyecto o un consultor inscrito" : "Un consultor inscrito en la Subsecretaría de Transportes",
+    revisa: basic ? "el Director de Tránsito municipal" : "la SEREMI de Transportes",
+    plazo: basic ? "45 días" : "60 días corridos",
+    dias: basic ? 45 : 60,
+    ingreso: "El sistema de ingreso del IMIV, con los flujos del proyecto",
+  };
+}
+
+/**
+ * Cuántos puntos del contenido mínimo hay en cada estado.
+ *
+ * Args:
+ *   items: puntos del contenido mínimo.
+ *
+ * Returns:
+ *   La cantidad por estado del trámite.
+ */
+export function taskCounts(items: Item[]): Record<Task, number> {
+  const counts: Record<Task, number> = { falta: 0, parte: 0, listo: 0 };
+  for (const item of items) counts[ITEM_TO_TASK[item.estado]]++;
+  return counts;
+}
+
+function ItemRow({ item }: { item: Item }) {
   return (
-    <div className="imiv-summary">
-      <div className="imiv-bar" aria-hidden="true">
-        {groups.map((g) => g.n > 0 && <span key={g.key} className={`imiv-bar-${g.key}`} style={{ flexGrow: g.n }} />)}
+    <li className={`imiv-item imiv-${item.estado}`}>
+      <span className="imiv-letter" aria-hidden="true">
+        {item.letra}
+      </span>
+      <div>
+        <p className="imiv-name">{item.nombre}</p>
+        <p className="imiv-note">
+          {item.estado === "titular" && "Lo aporta el titular. "}
+          {item.nota}
+        </p>
       </div>
-      <p>
-        De los {items.length} puntos que exige el reglamento, <strong>{groups[0].n} los cubre Inercia</strong>, {groups[1].n} en
-        parte y {groups[2].n} faltan.
-      </p>
-    </div>
+      <TaskTag task={ITEM_TO_TASK[item.estado]} />
+    </li>
   );
 }
 
+/**
+ * Lo que debe traer el IMIV: quién lo hace, lo que falta y lo que está en parte; lo listo queda plegado.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   El trámite, o una línea si el proyecto no requiere IMIV.
+ */
 export function ImivChecklist({ result }: { result: ProjectResult }) {
   const m = result.metricas;
-  if (m.viajes_auto_punta < 20) {
+  if (!requiresImiv(result)) {
     return (
-      <section className="evaluation-section imiv">
-        <h3>No requiere IMIV</h3>
-        <p className="scenario-hint">
-          Genera menos de 20 autos por hora en su punta. Tampoco debe pasar los 40 viajes por hora en otros modos, que Inercia no
-          simula (art. 1.2.6).
-        </p>
-      </section>
+      <p className="scenario-hint">
+        No requiere IMIV: genera menos de {IMIV_MIN_TRIPS} autos por hora en su punta. Tampoco debe pasar los 40 viajes por hora en otros modos, que
+        Inercia no simula.
+      </p>
     );
   }
   const categoria = m.categoria_imiv;
-  const esBasico = categoria === "Básico";
+  const facts = imivFacts(categoria);
   const items = imivItems(result);
+  const counts = taskCounts(items);
+  const ofTask = (task: Task) => items.filter((i) => ITEM_TO_TASK[i.estado] === task);
   return (
-    <section className="evaluation-section imiv" aria-labelledby="imiv-title">
-      <h3 id="imiv-title">Qué debe traer el IMIV {categoria.toLowerCase()}</h3>
-      <dl className="imiv-facts">
+    <section className="imiv" aria-labelledby={IMIV_CHECKLIST_ID}>
+      <dl className="imiv-facts" id={IMIV_FACTS_ID} tabIndex={-1}>
         <div>
           <dt>Lo elabora</dt>
-          <dd>{esBasico ? "El arquitecto del proyecto o un consultor inscrito" : "Un consultor inscrito en la Subsecretaría de Transportes"}</dd>
+          <dd>{facts.elabora}</dd>
         </div>
         <div>
           <dt>Lo evalúa</dt>
-          <dd>{esBasico ? "El Director de Tránsito municipal, en 45 días" : "La SEREMITT, en 60 días corridos"}</dd>
+          <dd>
+            {facts.revisa[0].toUpperCase() + facts.revisa.slice(1)}, en {facts.plazo}
+          </dd>
         </div>
         <div>
           <dt>Se ingresa en</dt>
-          <dd>El SEIM, con los flujos del proyecto</dd>
+          <dd>{facts.ingreso}</dd>
         </div>
       </dl>
-      <Summary items={items} />
+      <h3 id={IMIV_CHECKLIST_ID} className="page-subhead" tabIndex={-1}>
+        Qué debe traer el IMIV {categoria.toLowerCase()}
+      </h3>
+      <div className="imiv-summary">
+        <div className="imiv-bar" aria-hidden="true">
+          {TASKS.map((t) => counts[t] > 0 && <span key={t} className={`imiv-bar-${t}`} style={{ flexGrow: counts[t] }} />)}
+        </div>
+        <p>
+          De {items.length} puntos: <strong>{counts.listo} listos</strong>, {counts.parte} en parte y {counts.falta} faltan.
+        </p>
+      </div>
       <ol className="imiv-list">
-        {items.map((item) => (
-          <li key={item.letra} className={`imiv-item imiv-${item.estado}`}>
-            <span className="imiv-letter" aria-hidden="true">
-              {item.letra}
-            </span>
-            <div>
-              <p className="imiv-name">{item.nombre}</p>
-              <p className="imiv-note">{item.nota}</p>
-            </div>
-            <span className="imiv-status">
-              <span className="imiv-mark" aria-hidden="true">
-                {STATUS[item.estado].mark}
-              </span>
-              {STATUS[item.estado].label}
-            </span>
-          </li>
+        {[...ofTask("falta"), ...ofTask("parte")].map((item) => (
+          <ItemRow key={item.letra} item={item} />
         ))}
       </ol>
-      <p className="imiv-source">
-        Contenido mínimo del DS 30/2017 MTT, art. {esBasico ? "2.1.2" : "3.1.2"}.
-      </p>
+      {counts.listo > 0 && (
+        <details className="rule-group">
+          <summary>
+            <TaskTag task="listo" /> <span className="rule-group-plain">({counts.listo})</span>
+          </summary>
+          <ol className="imiv-list">
+            {ofTask("listo").map((item) => (
+              <ItemRow key={item.letra} item={item} />
+            ))}
+          </ol>
+        </details>
+      )}
+      <p className="rule-source">Fuente: contenido mínimo del DS 30/2017 MTT, art. {categoria === "Básico" ? "2.1.2" : "3.1.2"}.</p>
     </section>
   );
 }
