@@ -1154,9 +1154,7 @@ def _calles_de_zona(zona: str) -> list:
     if not ruta or not ruta.exists():
         return []
     segmentos = json.loads(ruta.read_text(encoding="utf-8"))["segments"]
-    # Sin una palabra propia («Calle G», «Pasaje 1»), ubicar.same_street calza cualquier nombre con estas calles.
-    propio = lambda nombre: any(len(t) > 1 and not t.isdigit() for t in ubicar.tokens(nombre))
-    return [{"name": s["name"], "pts": list(zip(s["coords"][0::2], s["coords"][1::2]))} for s in segmentos if s.get("name") and propio(s["name"])]
+    return [{"name": s["name"], "pts": list(zip(s["coords"][0::2], s["coords"][1::2]))} for s in segmentos if s.get("name")]
 
 
 def _ubicar_medida(medida: dict, zona: str, ancla) -> tuple:
