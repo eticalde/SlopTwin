@@ -11,6 +11,8 @@ interface Props {
   metroLines?: MetroLine[];
   hasSignals?: boolean;
   hasImiv?: boolean;
+  hasSensitive?: boolean;
+  hasZones?: boolean;
 }
 
 type GroupId = "transito" | "publico" | "contexto" | "datos";
@@ -32,6 +34,8 @@ interface Row {
   metroOnly?: boolean;
   signalsOnly?: boolean;
   imivOnly?: boolean;
+  sensitiveOnly?: boolean;
+  zonesOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -115,6 +119,22 @@ const ROWS: Row[] = [
     hint: "Informes de mitigación del MTT: índigo aprobado, rojo rechazado, gris desistido y blanco sin resolución leída",
     imivOnly: true,
   },
+  {
+    key: "sensitive",
+    group: "contexto",
+    label: "Sensibles",
+    icon: <Icon name="school" />,
+    hint: "Colegios, jardines infantiles y centros de salud, según OpenStreetMap",
+    sensitiveOnly: true,
+  },
+  {
+    key: "zones",
+    group: "contexto",
+    label: "Zonas",
+    icon: <Icon name="zones" />,
+    hint: "Zonas del plan regulador comunal: qué se puede construir en cada una",
+    zonesOnly: true,
+  },
 ];
 
 export function LayersPanel({
@@ -125,13 +145,17 @@ export function LayersPanel({
   metroLines = [],
   hasSignals = false,
   hasImiv = false,
+  hasSensitive = false,
+  hasZones = false,
 }: Props) {
   const rows = ROWS.filter(
     (row) =>
       (hasMeasured || !row.measuredOnly) &&
       (metroLines.length > 0 || !row.metroOnly) &&
       (hasSignals || !row.signalsOnly) &&
-      (hasImiv || !row.imivOnly),
+      (hasImiv || !row.imivOnly) &&
+      (hasSensitive || !row.sensitiveOnly) &&
+      (hasZones || !row.zonesOnly),
   );
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLElement>(null);

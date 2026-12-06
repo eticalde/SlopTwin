@@ -23,7 +23,8 @@ export type IconName =
   | "health"
   | "fuel"
   | "sport"
-  | "house";
+  | "house"
+  | "zones";
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
@@ -106,6 +107,7 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
   ],
   sport: [{ d: circle(9, 9, 6.2) }, { d: "M9 2.8v12.4" }, { d: "M4.2 5a7 7 0 0 1 0 8M13.8 5a7 7 0 0 0 0 8" }],
   house: [{ d: "M2.5 9.2L9 3.2l6.5 6" }, { d: "M4.3 8v7.3h9.4V8" }, { d: "M7.6 15.3v-3.8h2.8v3.8" }],
+  zones: [{ d: rect(2.5, 2.5, 5.5, 5.5, 1) + rect(10, 2.5, 5.5, 5.5, 1) + rect(2.5, 10, 5.5, 5.5, 1) + rect(10, 10, 5.5, 5.5, 1) }],
 };
 
 const cache = new Map<string, Path2D>();

@@ -1,0 +1,2929 @@
+{
+ "commune": "Santiago",
+ "instrument": {
+  "name": "Plan Regulador Comunal de Santiago (PRCS) - Ordenanza Local, Texto Refundido Junio 2026",
+  "approved_by": "Resolucion N° 26 SEREMI MINVU (V. y U.) de 07.12.1989",
+  "published": "1990-01-27",
+  "last_modification": "M55: Decreto Secc. 2da N° 6847 de 24.11.2021, D.O. 02.12.2021 (Ajuste de normas urbanisticas Poblacion Centenario); ultima listada en el Texto Refundido Junio 2026 (pp. 2-4). La pagina municipal indica que los procedimientos 'Correccion de la Zonificacion Especial' y 'Enmienda Barrios Republica y Corte Suprema' terminaron por Decretos Secc. 2da N° 5073 y 5074 de 02.07.2025 (sin fecha D.O.; no leidos).",
+  "ordinance_url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+  "ordinance_landing_url": "https://documentos.munistgo.cl/texto-refundido-ordenanza-local-plan-regulador-comunal/",
+  "plan_url": "https://transparencia.munistgo.cl/web2/file/tei/PORTAL/PLAN%20REGULADOR/2019/Plano%20PRS%2001%20DE%20ZONIFICACION%20GENERAL_(JUNIO%202019).pdf",
+  "other_plans": {
+   "PRS-02H zonificacion especial (archivo rotulado 'no oficial', abril 2026)": "https://documentos.munistgo.cl/wp-content/uploads/2024/05/Plano-PRS-02_H-ZONIFICACION-ESPECIAL_no-oficial-ABRIL-2026-04-05-2026.pdf",
+   "PRS-04B vialidad estructurante (junio 2019)": "https://transparencia.munistgo.cl/web2/file/tei/PORTAL/PLAN%20REGULADOR/2019/Plano%20PRS-04B%20DE%20VIALIDAD_(JUNIO%202019).pdf",
+   "index": "https://www.munistgo.cl/plan-regulador/"
+  },
+  "note": "El texto vigente refiere a planos PRS-01I, PRS-02H y PRS-04B. Existe en munistgo.cl un 'Texto refundido Febrero 2021' (con PRS-01J y cuadros CUS distintos) que corresponde a una modificacion que no figura en el listado vigente; NO usar. Los planos (transparencia.munistgo.cl) no se abrieron: el servidor entrega cadena de certificados incompleta."
+ },
+ "geometry": {
+  "available": true,
+  "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/31",
+  "format": "ArcGIS REST MapServer (Query; salida JSON, geoJSON, PBF); EPSG:32719; maxRecordCount 2000",
+  "layer": "PRC_Santiago (id 31) en IPT/PRC_RM_Norte",
+  "licence": null,
+  "note": "Fuente: IDE MINVU (geoide.minvu.cl). 192 poligonos; campos ZONA, NOM, UPERM, UPROH, P_DO, N_DOC, T_DO. Solo zonificacion general (A, B, D, E, F, G, H y variantes -EI, F-PqI/PqM/PqC): NO incluye sectores especiales/ZCH del plano PRS-02H (A1, A4, A5, A6, A7, etc.). Atributos citan Res. 26 D.O. 27/01/1990; sin fecha de actualizacion ni licencia declarada (copyrightText vacio). Ejemplo: https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/31/query?where=1%3D1&outFields=*&outSR=4326&f=geojson . Zonas que intersectan el bbox de estudio segun esta capa: A, A-EI, B, E, F, F-PqI, F-PqM, G.",
+  "bbox_zones": [
+   "A",
+   "A-EI",
+   "B",
+   "E",
+   "F",
+   "F-PqI",
+   "F-PqM",
+   "G"
+  ]
+ },
+ "zones": [
+  {
+   "id": "A",
+   "name": "Zona A",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 8.1,
+   "constructibility_other_uses": 11,
+   "constructibility_notes": "Vivienda 8.1 (con fusion predial 6.23); otros usos 11 (con fusion predial 8.4).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 41.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona A, pp. 66-69",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "notes": "Altura maxima edificacion continua 41,5 m; sobre ella se permite construccion aislada segun rasantes art. 2.6.3 OGUC. Subdivision predial minima 150 m2. Incentivos letras h) e i): +0,9 constructibilidad (no aplican en ZT/ZCH)."
+  },
+  {
+   "id": "ZCH A1",
+   "name": "Zona de Conservacion Historica A1 - Micro Centro",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 6.3,
+   "constructibility_other_uses": 9.6,
+   "constructibility_notes": "Vivienda 6.3 (con fusion predial 4.84); otros usos 9.6 (con fusion predial 7.38).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 35.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, ZCH A1, pp. 70-71",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "uses_note": "Usos: en Zonas Tipicas/ZCH rige ademas art. 27 (cuadro CUS 1) de la Ordenanza; usos genericos listados son los de Zona A. Verificar CUS 1 para usos prohibidos adicionales (p.ej. discotecas).",
+   "notes": "No se permite edificacion aislada sobre la continua. Con galerias/pasajes de uso publico: +1 piso y constructibilidad 6,8 vivienda / 10,2 otros usos. Zona Tipica Plaza de Armas, Congreso Nacional y su entorno."
+  },
+  {
+   "id": "ZCH A2",
+   "name": "Zona de Conservacion Historica A2 - Teatro Municipal",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 3.2,
+   "constructibility_other_uses": 5.4,
+   "constructibility_notes": "Vivienda 3.2 (con fusion predial 2.46); otros usos 5.4 (con fusion predial 4.15).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 18,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, ZCH A2, p. 71",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "uses_note": "Usos: en Zonas Tipicas/ZCH rige ademas art. 27 (cuadro CUS 1) de la Ordenanza; usos genericos listados son los de Zona A. Verificar CUS 1 para usos prohibidos adicionales (p.ej. discotecas).",
+   "notes": "No se permite edificacion aislada sobre la continua."
+  },
+  {
+   "id": "ZCH A4",
+   "name": "Zona de Conservacion Historica A4 - Santa Lucia",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 3.2,
+   "constructibility_other_uses": 5.4,
+   "constructibility_notes": "Vivienda 3.2 (con fusion predial 2.46); otros usos 5.4 (con fusion predial 4.15).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 18,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, ZCH A4, pp. 73-74",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "uses_note": "Usos: en Zonas Tipicas/ZCH rige ademas art. 27 (cuadro CUS 1) de la Ordenanza; usos genericos listados son los de Zona A. Verificar CUS 1 para usos prohibidos adicionales (p.ej. discotecas).",
+   "notes": "No se permite edificacion aislada sobre la continua. Zona Tipica Barrio Santa Lucia - Mulato Gil de Castro - Parque Forestal."
+  },
+  {
+   "id": "SE A5",
+   "name": "Sector Especial A5 - Borde Micro Centro",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 7.2,
+   "constructibility_other_uses": 10.3,
+   "constructibility_notes": "Vivienda 7.2 (con fusion predial 5.53); otros usos 10.3 (con fusion predial 7.92).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 41.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, SE A5, p. 74",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "notes": "No se permite edificacion aislada sobre la continua. Contiene Subzona A5R (altura condicionada por ICH colindante)."
+  },
+  {
+   "id": "SE A6",
+   "name": "Sector Especial A6 - Alameda Libertador Bernardo O'Higgins - Oriente",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 5.6,
+   "constructibility_other_uses": 7.9,
+   "constructibility_notes": "Vivienda 5.6 (con fusion predial 4.31); otros usos 7.9 (con fusion predial 6.07).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 25.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, SE A6, p. 75",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "notes": "No se permite edificacion aislada sobre la continua. Contiene Subzona A6R."
+  },
+  {
+   "id": "ZCH A7",
+   "name": "Zona de Conservacion Historica A7 - Borde sur Parque Forestal",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 5.1,
+   "constructibility_other_uses": 7.2,
+   "constructibility_notes": "Vivienda 5.1 (con fusion predial 3.92); otros usos 7.2 (con fusion predial 5.53).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Zona A letra c): 0,7 vivienda y/o educacion superior; 1,0 otros usos hasta 9 m de altura y 0,7 sobre 9 m. Rige para sectores de Zona A en lo no indicado por el sector.",
+   "max_height_m": 26,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Permite residencial + equipamiento + taller artesanal + infraestructura.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, ZCH A7, pp. 75-76",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "uses_note": "Usos: en Zonas Tipicas/ZCH rige ademas art. 27 (cuadro CUS 1) de la Ordenanza; usos genericos listados son los de Zona A. Verificar CUS 1 para usos prohibidos adicionales (p.ej. discotecas).",
+   "notes": "Altura 26 m = volumen continuo de 23 m + ultimo piso de 3 m inscrito en rasante 45°. En la manzana Ismael Valdes Vergara / Jose Miguel de la Barra / Monjitas todos los usos estan prohibidos salvo vivienda, servicios profesionales o privados, comercio en locales con permiso de ese destino e infraestructura del art. 2.1.29 OGUC."
+  },
+  {
+   "id": "ZCH A3",
+   "name": "Zona de Conservacion Historica A3 - Barrio Civico (subsectores A3a, A3b, A3c)",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Area verde"
+   ],
+   "prohibited_uses": [
+    "Comercio: ferias libres; venta minorista de combustibles liquidos y/o centros de servicio automotriz (excepto en subterraneos); reciclaje (ver texto)",
+    "Deporte: estadios, canchas, centros deportivos, medialunas y/o coliseos",
+    "Esparcimiento: zoologicos, hipodromos, circos y/o parques de entretenciones, entre otros (ver texto)",
+    "Salud: cementerios",
+    "Seguridad: bases militares y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal, terminales externos, terminales y/o estaciones ferroviarias",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "uses_note": "Usos: en Zonas Tipicas/ZCH rige ademas art. 27 (cuadro CUS 1) de la Ordenanza; usos genericos listados son los de Zona A. Verificar CUS 1 para usos prohibidos adicionales (p.ej. discotecas).",
+   "constructibility": null,
+   "constructibility_notes": "Coeficiente maximo de constructibilidad para otros usos distintos a vivienda: libre.",
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "Alturas por subsector: A3a mantiene altura existente; A3b 39,35 m en linea oficial, hasta 45,75 m total con pisos 10 y 11 retirados; A3c 51,4 m (12 pisos) en linea oficial, cuerpos salientes 38,7 m (9 pisos), hasta piso 14 retirado. No reducible a un unico valor.",
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Zona A, ZCH A3, pp. 72-73",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "B",
+   "name": "Zona B",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con excepciones)",
+    "Actividades productivas: taller artesanal segun art. 9 y TAP N°2 (TAP N°3.1 al norte de Alameda y poniente de Av. Pdte. J. Alessandri R.; reglas especiales SE B2a1 y B16)",
+    "Infraestructura de transporte: helipuertos (con excepciones); infraestructura sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Areas verdes"
+   ],
+   "prohibited_uses": [
+    "Comercio: venta de vehiculos motorizados y repuestos, desarmaduria (excepto SE B2a1 y B16); ferias libres",
+    "Deportes: medialunas",
+    "Esparcimiento: hipodromos y zoologicos",
+    "Salud: cementerios; morgue salvo complementarias a hospitales",
+    "Seguridad: bases militares, cuarteles y/o carceles",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, vulcanizacion, pintura y desabolladura y todas las no permitidas",
+    "Infraestructura de transporte: terminales rodoviarios interprovinciales, ferroviarios, terminales de locomocion colectiva urbana (ver texto), estaciones de intercambio modal y terminales externos",
+    "Infraestructura sanitaria: plantas y/o botaderos de basura"
+   ],
+   "constructibility": 3.6,
+   "constructibility_other_uses": 5.5,
+   "constructibility_notes": "Vivienda 3,6; otros usos 5,5. Incentivo letra g) en ciertos sectores: +0,7 y +5 m (o +1,4 y +10 m en SE B2a/B2a1 segun cuadro).",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "0,7 vivienda y/o educacion superior; 1,0 otros usos. Pisos superiores: 0,7 vivienda; otros usos 1,0 en 2° piso y 0,7 en los demas.",
+   "max_height_m": 22.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "Subdivision predial minima 150 m2. Agrupamiento continuo (ademas aislado y pareado al oriente de Av. Pdte. Jorge Alessandri R.). Contiene Sectores Especiales y ZCH (B1...B16) graficados en plano PRS-02H con normas propias no cargadas aqui.",
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona B, pp. 77-80",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "D",
+   "name": "Zona D",
+   "permitted_uses": [
+    "Residencial: vivienda (ver texto)",
+    "Equipamiento (con excepciones a.2.1)",
+    "Actividades productivas (ver a.1.3; excepciones para industrias y talleres segun texto)",
+    "Infraestructura de transporte y sanitaria (con excepciones)",
+    "Espacio publico (con excepciones)",
+    "Areas verdes"
+   ],
+   "prohibited_uses": [
+    "Ver letras a.2.1 a a.2.4 de Zona D (no transcritas integramente)"
+   ],
+   "constructibility": null,
+   "ground_occupancy": 0.6,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Vivienda y/o establecimiento de educacion superior 0,6; otros usos 1,0.",
+   "max_height_m": 12.5,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "Altura maxima 12,5 m para los tres sistemas de agrupamiento, salvo sector al poniente de Av. Jorge Alessandri Rodriguez donde es 15 m. Subdivision predial minima 150 m2. Zona D no intersecta el bbox de estudio segun capa MINVU; lectura parcial.",
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Lectura parcial de usos.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona D, pp. 102-104",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "E",
+   "name": "Zona E",
+   "permitted_uses": [
+    "Residencial: vivienda; edificaciones y locales destinados al hospedaje",
+    "Equipamiento: cientifico, comercio, culto, cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios, social (con prohibiciones del cuadro CUS 3)",
+    "Actividades productivas: taller de la TAP N°4a (Zona E y SE E14); industria y taller TAP 5a/6a solo en sectores especiales indicados",
+    "Infraestructura (con prohibiciones del cuadro CUS 3)",
+    "Espacio publico",
+    "Areas verdes"
+   ],
+   "prohibited_uses": [
+    "Comercio: discoteca, salon de baile o similar; bares y pubs; venta de vehiculos y repuestos (salvo SE E10a1, E10c1, E15); supermercados salvo condiciones; reciclaje; venta minorista de combustibles liquidos / servicentros (excepto lavado de vehiculos)",
+    "Cultura y Deporte: equipamiento mediano y mayor",
+    "Educacion: educacion superior",
+    "Esparcimiento: apuestas hipicas, juegos de azar, casinos, maquinas de juego, parques y recintos cerrados de entretenciones",
+    "Salud: cementerios, morgues (salvo asociadas a hospitales), crematorios",
+    "Seguridad: bases militares, cuarteles, carceles y/o centros de detencion",
+    "Servicios: estacionamiento comercial no edificado",
+    "Actividades productivas: imprentas, taller mecanico, industrias y similares no permitidos",
+    "Infraestructura: plantas de revision tecnica, terminales interprovinciales, estaciones de intercambio modal, vertederos, plantas de agua, centrales/subestaciones (ver texto)"
+   ],
+   "uses_note": "La atribucion permitido/prohibido del cuadro CUS 3 se leyo de texto extraido (columnas); verificar contra el PDF. En Zona Tipica rige CUS 1 del art. 27.",
+   "constructibility": 2.0,
+   "constructibility_other_uses": 3.1,
+   "constructibility_notes": "Vivienda 2,0; otros usos 3,1.",
+   "ground_occupancy": 0.7,
+   "ground_occupancy_other_uses": 1.0,
+   "ground_occupancy_notes": "Vivienda y/o educacion superior 0,7; otros usos 1,0.",
+   "max_height_m": 14,
+   "max_floors": null,
+   "density_hab_ha": 1140,
+   "notes": "Subdivision predial minima 150 m2. Agrupamiento aislado, pareado o continuo.",
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona E, cuadro CUS 3 y condicionantes, pp. 122-123",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "F",
+   "name": "Zona F (parques: incluye F-PqM Parque Metropolitano Forestal, F-PqI, F-PqC segun capa MINVU)",
+   "permitted_uses": [
+    "Equipamiento: cultura, deportes",
+    "Espacio publico",
+    "Areas verdes"
+   ],
+   "prohibited_uses": [
+    "Todos los no indicados"
+   ],
+   "constructibility": null,
+   "ground_occupancy": 0.01,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "No se permite subdivision predial. Solo construcciones complementarias a los usos permitidos. La capa MINVU resume el uso como 'Equipamiento de culto y cultura' (difiere del texto 2026: cultura y deportes); prevalece la Ordenanza.",
+   "noise_zone_derived": "II",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Area verde/espacio publico + equipamiento.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona F, p. 148",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "G",
+   "name": "Zona G",
+   "permitted_uses": [
+    "Espacio publico",
+    "Areas verdes"
+   ],
+   "prohibited_uses": [
+    "Todos los no indicados"
+   ],
+   "constructibility": null,
+   "ground_occupancy": 0.05,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "No se permite subdivision predial. Solo construcciones complementarias.",
+   "noise_zone_derived": "I",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona G, p. 149",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "id": "H",
+   "name": "Zona H Club Hipico",
+   "permitted_uses": [
+    "Segun art. 5.2.4.1 del PRMS (Equipamiento Recreacional y Deportivo) o el texto que lo reemplace"
+   ],
+   "prohibited_uses": [
+    "Todos los no indicados en a.1)"
+   ],
+   "constructibility": null,
+   "ground_occupancy": 0.2,
+   "max_height_m": 10,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "notes": "Subdivision predial minima 34 ha. Usos remitidos al PRMS (PRMS prevalece). Fuera del bbox de estudio.",
+   "noise_zone_derived": "II",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular. Asumido equipamiento por remision a PRMS 5.2.4.1 (articulo PRMS no leido).",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 30 (Cap. IV), Zona H, p. 150",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  }
+ ],
+ "parking": [
+  {
+   "use": "Vivienda social",
+   "requirement": "Zona A: No se exige; Zonas B, D y E: No se exige",
+   "requirement_zone_A": "No se exige",
+   "requirement_zones_B_D_E": "No se exige",
+   "unit": "estac./vivienda",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Condominio de vivienda social",
+   "requirement": "Zona A: 1/2 viv; Zonas B, D y E: 1/2 viv",
+   "requirement_zone_A": "1/2 viv",
+   "requirement_zones_B_D_E": "1/2 viv",
+   "unit": "estac./vivienda",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Vivienda de 0 a 100 m2",
+   "requirement": "Zona A: 1/2 viv; Zonas B, D y E: 1/2 viv",
+   "requirement_zone_A": "1/2 viv",
+   "requirement_zones_B_D_E": "1/2 viv",
+   "unit": "estac./vivienda",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Vivienda de 100 a 150 m2",
+   "requirement": "Zona A: 1/1 viv; Zonas B, D y E: 1/1 viv",
+   "requirement_zone_A": "1/1 viv",
+   "requirement_zones_B_D_E": "1/1 viv",
+   "unit": "estac./vivienda",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Vivienda de mas de 150 m2",
+   "requirement": "Zona A: 2/1 viv; Zonas B, D y E: 2/1 viv",
+   "requirement_zone_A": "2/1 viv",
+   "requirement_zones_B_D_E": "2/1 viv",
+   "unit": "estac./vivienda",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Hospedaje sin servicios comerciales adjuntos",
+   "requirement": "Zona A: 1/8 cama; Zonas B, D y E: 1/8 cama",
+   "requirement_zone_A": "1/8 cama",
+   "requirement_zones_B_D_E": "1/8 cama",
+   "unit": "estac./cama",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Moteles sin servicios comerciales adjuntos",
+   "requirement": "Zona A: 1/2 cama; Zonas B, D y E: 1/2 cama",
+   "requirement_zone_A": "1/2 cama",
+   "requirement_zones_B_D_E": "1/2 cama",
+   "unit": "estac./cama",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Salud: unidades de hospitalizacion",
+   "requirement": "Zona A: 0,2/cama; Zonas B, D y E: 0,2/cama",
+   "requirement_zone_A": "0,2/cama",
+   "requirement_zones_B_D_E": "0,2/cama",
+   "unit": "estac./cama",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Salud: unidades de tratamiento",
+   "requirement": "Zona A: 1/120 m2; Zonas B, D y E: 1/120 m2",
+   "requirement_zone_A": "1/120 m2",
+   "requirement_zones_B_D_E": "1/120 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Salud: consultas medicas",
+   "requirement": "Zona A: 1/75 m2; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "1/75 m2",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Educacion: ensenanza tecnica o superior",
+   "requirement": "Zona A: 1/10 alumnos; Zonas B, D y E: 1/10 alumnos",
+   "requirement_zone_A": "1/10 alumnos",
+   "requirement_zones_B_D_E": "1/10 alumnos",
+   "unit": "estac./alumno",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Educacion: ensenanza media y basica",
+   "requirement": "Zona A: 1/40 alumnos; Zonas B, D y E: 1/80 alumnos",
+   "requirement_zone_A": "1/40 alumnos",
+   "requirement_zones_B_D_E": "1/80 alumnos",
+   "unit": "estac./alumno",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Educacion: preescolar",
+   "requirement": "Zona A: 1/40 alumnos; Zonas B, D y E: 1/60 alumnos",
+   "requirement_zone_A": "1/40 alumnos",
+   "requirement_zones_B_D_E": "1/60 alumnos",
+   "unit": "estac./alumno",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: casa club, gimnasio",
+   "requirement": "Zona A: 1/80 m2; Zonas B, D y E: 1/80 m2",
+   "requirement_zone_A": "1/80 m2",
+   "requirement_zones_B_D_E": "1/80 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: graderias",
+   "requirement": "Zona A: 1/25 espectadores; Zonas B, D y E: 1/25 espectadores",
+   "requirement_zone_A": "1/25 espectadores",
+   "requirement_zones_B_D_E": "1/25 espectadores",
+   "unit": "estac./espectador",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: canchas de tenis, bowling",
+   "requirement": "Zona A: 1/cancha; Zonas B, D y E: 1/cancha",
+   "requirement_zone_A": "1/cancha",
+   "requirement_zones_B_D_E": "1/cancha",
+   "unit": "estac./cancha",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: multicanchas",
+   "requirement": "Zona A: 1/cancha; Zonas B, D y E: 1/cancha",
+   "requirement_zone_A": "1/cancha",
+   "requirement_zones_B_D_E": "1/cancha",
+   "unit": "estac./cancha",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: cancha de futbol, rugby",
+   "requirement": "Zona A: 2/cancha; Zonas B, D y E: 2/cancha",
+   "requirement_zone_A": "2/cancha",
+   "requirement_zones_B_D_E": "2/cancha",
+   "unit": "estac./cancha",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Deporte: piscinas",
+   "requirement": "Zona A: 1/12 m2; Zonas B, D y E: 1/12 m2",
+   "requirement_zone_A": "1/12 m2",
+   "requirement_zones_B_D_E": "1/12 m2",
+   "unit": "estac./m2 de piscina",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Esparcimiento: entretenciones al aire libre, zonas de picnic",
+   "requirement": "Zona A: 1/200 m2; Zonas B, D y E: 1/200 m2",
+   "requirement_zone_A": "1/200 m2",
+   "requirement_zones_B_D_E": "1/200 m2",
+   "unit": "estac./m2 de recinto",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Culto: catedrales, templos, santuarios, sinagogas, mezquitas o similares",
+   "requirement": "Zona A: 1/50 feligreses; Zonas B, D y E: 1/50 feligreses",
+   "requirement_zone_A": "1/50 feligreses",
+   "requirement_zones_B_D_E": "1/50 feligreses",
+   "unit": "estac./feligres",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Cultura: centros culturales, museos, bibliotecas, cines, teatros, auditorios, centros de convenciones",
+   "requirement": "Zona A: 1/25 espectadores; Zonas B, D y E: 1/25 espectadores",
+   "requirement_zone_A": "1/25 espectadores",
+   "requirement_zones_B_D_E": "1/25 espectadores",
+   "unit": "estac./espectador",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Social: club social con patente comercial",
+   "requirement": "Zona A: 1/80 m2; Zonas B, D y E: 1/80 m2",
+   "requirement_zone_A": "1/80 m2",
+   "requirement_zones_B_D_E": "1/80 m2",
+   "unit": "estac./m2",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Comercio: restaurante, discoteca, etc.",
+   "requirement": "Zona A: 1/75 m2; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "1/75 m2",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Comercio: supermercados, mercados, grandes tiendas, centros comerciales de todo tamano; agrupaciones comerciales de mas de 500 m2 edificados",
+   "requirement": "Zona A: 1/50 m2; Zonas B, D y E: 1/50 m2",
+   "requirement_zone_A": "1/50 m2",
+   "requirement_zones_B_D_E": "1/50 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Comercio: agrupacion comercial de 200 a 500 m2 (minimo 3 estacionamientos)",
+   "requirement": "Zona A: 1/75 m2; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "1/75 m2",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Comercio: ferias, venta de automoviles, estaciones de servicio automotriz (minimo 3)",
+   "requirement": "Zona A: 1/150 m2; Zonas B, D y E: 1/150 m2",
+   "requirement_zone_A": "1/150 m2",
+   "requirement_zones_B_D_E": "1/150 m2",
+   "unit": "estac./m2 de recinto",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Comercio: venta minorista de combustibles liquidos y gaseosos, venta de maquinarias (minimo 3)",
+   "requirement": "Zona A: 1/150 m2; Zonas B, D y E: 1/150 m2",
+   "requirement_zone_A": "1/150 m2",
+   "requirement_zones_B_D_E": "1/150 m2",
+   "unit": "estac./m2 de recinto",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Hospedaje con servicios comerciales adjuntos",
+   "requirement": "Zona A: 1/8 camas; Zonas B, D y E: 1/8 camas",
+   "requirement_zone_A": "1/8 camas",
+   "requirement_zones_B_D_E": "1/8 camas",
+   "unit": "estac./cama",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Servicios: oficinas o agrupaciones de oficinas de mas de 500 m2 edificados (minimo 4)",
+   "requirement": "Zona A: 1/75 m2; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "1/75 m2",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Servicios: oficinas o agrupaciones de oficinas de 200 a 500 m2 edificados (minimo 4)",
+   "requirement": "Zona A: 1/75 m2; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "1/75 m2",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Talleres inofensivos de 200 a 500 m2 edificados (minimo 3)",
+   "requirement": "Zona A: No se aplica; Zonas B, D y E: 1/75 m2",
+   "requirement_zone_A": "No se aplica",
+   "requirement_zones_B_D_E": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Talleres de reparacion de vehiculos y garages (minimo 3)",
+   "requirement": "Zona A: No se aplica; Zonas B, D y E: 1/100 m2",
+   "requirement_zone_A": "No se aplica",
+   "requirement_zones_B_D_E": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Industria y actividades de servicio de impacto similar al industrial de mas de 200 m2 (minimo 3)",
+   "requirement": "Zona A: No se aplica; Zonas B, D y E: 1/100 m2",
+   "requirement_zone_A": "No se aplica",
+   "requirement_zones_B_D_E": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Regla general adicional (nota 1)",
+   "requirement": "En edificios colectivos de habitacion u otros usos de equipamiento se exige 15% adicional de estacionamientos para visitas.",
+   "unit": "%",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Regla general adicional (nota 2): buses/camiones",
+   "requirement": "Usos marcados (2): estacionamientos de 30 m2 para buses/camiones segun superficie util: 0-500 m2: 1; 501-1.000: 2; 1.001-2.000: 3; 2.001-3.000: 4; 3.001-6.000: 5; 6.001-12.000: 6; mas de 12.000: 7.",
+   "unit": "estac. de 30 m2",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, cuadro de estandares de estacionamiento, pp. 222-224",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "use": "Accesibilidad",
+   "requirement": "Equipamiento de uso publico y transporte de pasajeros con mas de 100 estacionamientos: minimo 1% para personas con discapacidad.",
+   "unit": "%",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 39, p. 221",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  }
+ ],
+ "roads": [
+  {
+   "name": "Agustinas",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°1, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Ahumada",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°2, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Aillavilú",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°3, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Aldunate",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°4, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Almirante Barroso",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°5, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Almirante Blanco Encalada",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°6, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Alonso Ovalle",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°7, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Andes",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°8, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Arauco",
+   "category": "colectora",
+   "segment": "San Diego – Santa Elena",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°9, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Argomedo",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°10, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Arturo Prat",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°11, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Barón Pierre de Coubertin",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°12, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Bascuñán Guerrero",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°13, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Av. Beauchef",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°14, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Bío Bío",
+   "category": "servicio",
+   "segment": "San Diego - Lira",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°15, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Camino a Melipilla",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°16, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Campbell",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°17, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Catedral",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°18, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Compañía",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°19, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Cóndor",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°20, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Conferencia",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°21, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Coquimbo",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°22, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Cueto",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°23, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Chiloé",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°24, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Diagonal Cervantes",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°25, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Dieciocho",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°26, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Doctor Ramón Corbalán Melgarejo",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°27, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Ejército",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°28, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Eleuterio Ramírez",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°29, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Erasmo Escala",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°30, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Esmeralda",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°31, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "España, Av.",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°32, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Estado",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°33, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Eyzaguirre",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°34, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Franklin",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°35, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Fray Camilo Henríquez",
+   "category": "colectora",
+   "segment": "Diagonal Paraguay – Av. Manuel Antonio Matta",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°36, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Garland",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°37, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "General Baquedano",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°38, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "General Bulnes",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°39, p. 198",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "General Gana",
+   "category": "colectora",
+   "segment": "San Ignacio – Sargento Aldea",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°40, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "General José Miguel Carrera",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°41, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "General Mackenna",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°42, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Gorbea",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°43, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Hermanos Amunátegui",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°44, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Huérfanos",
+   "category": "colectora",
+   "segment": "Entre Pdte. J. Alessandri R. – Teatinos",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°45, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Huérfanos",
+   "category": "servicio",
+   "segment": "Entre Teatinos – Santa Lucía",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°45, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Irene Morales",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°46, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Jofré",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°47, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "José Victorino Lastarria",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°48, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Lord Cochrane",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°49, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Manuel Antonio Tocornal",
+   "category": "colectora",
+   "segment": "Jofré – Coquimbo y Victoria – Límite Comunal Sur",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°50, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Marcoleta",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°51, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Marín",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°52, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Mario Kreutzberger Blumenfeld",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°53, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Marina de Gaete",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°54, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Martínez de Rozas",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°55, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Maule",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°56, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Meiggs",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°57, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Merced",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°58, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Miraflores",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°59, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Moneda",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°60, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Monjitas",
+   "category": "servicio",
+   "segment": "Plaza de Armas - José Miguel de la Barra",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°61, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Monjitas",
+   "category": "colectora",
+   "segment": "José Miguel de la Barra- Merced",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°61, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Morandé",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°62, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Placer",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°63, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Plaza de Armas",
+   "category": "servicio",
+   "segment": "Entre Compañía-Catedral/Puente- 21 de Mayo/Monjitas-Merced",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°64, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Plaza de Armas",
+   "category": "colectora",
+   "segment": "Entre Estado y Ahumada",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°64, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Portugal, Av.",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°65, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Presidente Bulnes, Av.",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°66, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Puente",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°67, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Puerta de Vera",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°68, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "República",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°69, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Roberto Espinoza",
+   "category": "colectora",
+   "segment": "Av. Santa Isabel – Placer",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°70, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Romero",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°71, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Rosales",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°72, p. 199",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Rosas",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°73, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Salvador Sanfuentes",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°74, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Alfonso",
+   "category": "servicio",
+   "segment": "Alameda Libertador Bernardo O'Higgins - Gorbea",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°75, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Alfonso",
+   "category": "colectora",
+   "segment": "Gorbea – Bascuñán Guerrero",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°75, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Francisco",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°76, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Ignacio",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°77, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Isidro",
+   "category": "colectora",
+   "segment": "Alameda Libertador Bernardo O’Higgins – Av. Manuel Antonio [Matta] (texto truncado en extraccion)",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°78, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Martín",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°79, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "San Vicente",
+   "category": "servicio",
+   "segment": "Fray Luis de la Peña – Ramón Subercaseaux",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°80, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santa Elena",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°81, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santa Victoria",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°82, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santiago",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°83, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santiago Concha",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°84, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santiaguillo",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°85, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Santo Domingo",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°86, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Sargento Aldea",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°87, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Sazié",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°88, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Sepúlveda Leyton",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°89, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Serrano",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°90, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Toesca",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°91, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Tucapel Jiménez",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°92, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Tupper, Av.",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°93, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Veintiuno de Mayo",
+   "category": "servicio",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°94, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Vergara",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°95, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Victoria",
+   "category": "colectora",
+   "segment": "Toda su extensión",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°96, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Zenteno",
+   "category": "colectora",
+   "segment": "[Alameda Lib. Bdo.] O’Higgins – Cóndor y Av. Diez de Julio Huamachuco – Sargento [Aldea] (texto truncado en extraccion)",
+   "level": "comunal",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, cuadro Vialidad Comunal Estructurante N°97, p. 200",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  },
+  {
+   "name": "Costanera Norte Río Mapocho (Sector Norte)",
+   "category": "expresa",
+   "prms_code": "E6N",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Carreteras de Acceso al Gran Santiago', p. 202",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Listada bajo 'Carreteras de Acceso al Gran Santiago' con codigo PRMS prefijo E; categoria 'expresa' inferida del codigo. La clasificacion metropolitana es competencia del PRMS (art. 37)."
+  },
+  {
+   "name": "Presidente Jorge Alessandri Rodríguez, Av.",
+   "category": "expresa",
+   "prms_code": "E16C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Carreteras de Acceso al Gran Santiago', p. 202",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Listada bajo 'Carreteras de Acceso al Gran Santiago' con codigo PRMS prefijo E; categoria 'expresa' inferida del codigo. La clasificacion metropolitana es competencia del PRMS (art. 37)."
+  },
+  {
+   "name": "Autopista del Sol- Ruta 78 - Isabel Riquelme",
+   "category": "expresa",
+   "prms_code": "E19S",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Carreteras de Acceso al Gran Santiago', p. 202",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Listada bajo 'Carreteras de Acceso al Gran Santiago' con codigo PRMS prefijo E; categoria 'expresa' inferida del codigo. La clasificacion metropolitana es competencia del PRMS (art. 37)."
+  },
+  {
+   "name": "Apóstol Santiago (Av. Walker Martínez)",
+   "category": "expresa",
+   "prms_code": "E1P",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Carreteras de Acceso al Gran Santiago', p. 202",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Listada bajo 'Carreteras de Acceso al Gran Santiago' con codigo PRMS prefijo E; categoria 'expresa' inferida del codigo. La clasificacion metropolitana es competencia del PRMS (art. 37)."
+  },
+  {
+   "name": "Vicuña Mackenna, Av.",
+   "category": "expresa",
+   "prms_code": "E12C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Carreteras de Acceso al Gran Santiago', p. 202",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Listada bajo 'Carreteras de Acceso al Gran Santiago' con codigo PRMS prefijo E; categoria 'expresa' inferida del codigo. La clasificacion metropolitana es competencia del PRMS (art. 37)."
+  },
+  {
+   "name": "Santa María, Av.",
+   "category": "troncal",
+   "prms_code": "T26N",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Norte', p. 203",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Alcalde Carlos Valdovinos, Av.",
+   "category": "troncal",
+   "prms_code": "T23S",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Sur', p. 203",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "San Pablo",
+   "category": "troncal",
+   "prms_code": "T5P",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Poniente', p. 203",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Presidente Balmaceda, Av.",
+   "category": "troncal",
+   "prms_code": "T1C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Cardenal José María Caro, Av.",
+   "category": "troncal",
+   "prms_code": "T1C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Ismael Valdés Vergara",
+   "category": "troncal",
+   "prms_code": "T2C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Carrascal",
+   "category": "troncal",
+   "prms_code": "T3C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Mapocho",
+   "category": "troncal",
+   "prms_code": "T5C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Veintiuno de Mayo",
+   "category": "troncal",
+   "prms_code": "T6C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 204",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Santo Domingo",
+   "category": "troncal",
+   "prms_code": "T7C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Diego Portales, Av.",
+   "category": "troncal",
+   "prms_code": "T8C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Agustinas",
+   "category": "troncal",
+   "prms_code": "T8C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Alameda Libertador Bernardo O'Higgins",
+   "category": "troncal",
+   "prms_code": "T9C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Diagonal Paraguay",
+   "category": "troncal",
+   "prms_code": "T10C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Vidaurre",
+   "category": "troncal",
+   "prms_code": "T11C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Tarapacá",
+   "category": "troncal",
+   "prms_code": "T11C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 205",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Tarapacá (Curicó)",
+   "category": "troncal",
+   "prms_code": "T11C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Curicó",
+   "category": "troncal",
+   "prms_code": "T11C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Santa Isabel (General Las Heras, Inés de Aguilera y Ricardo Santa Cruz)",
+   "category": "troncal",
+   "prms_code": "T12C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Diez de Julio Huamachuco, Av.",
+   "category": "troncal",
+   "prms_code": "T13C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Almirante Blanco Encalada, Av.",
+   "category": "troncal",
+   "prms_code": "T14C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Plaza Ercilla",
+   "category": "troncal",
+   "prms_code": "T15C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Tupper, Av.",
+   "category": "troncal",
+   "prms_code": "T15C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Conexión Av. Tupper/Av. Manuel Antonio Matta Manuel Antonio Matta, Av.",
+   "category": "troncal",
+   "prms_code": "T15C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 206",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Ramón Subercaseaux",
+   "category": "troncal",
+   "prms_code": "T16C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 207",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "General Rondizzoni",
+   "category": "troncal",
+   "prms_code": "T16C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 207",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Ñuble",
+   "category": "troncal",
+   "prms_code": "T16C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 207",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Matucana",
+   "category": "troncal",
+   "prms_code": "T17C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 207",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Exposición",
+   "category": "troncal",
+   "prms_code": "T19C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 208",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Camino a Melipilla",
+   "category": "troncal",
+   "prms_code": "T19C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 209",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Chacabuco",
+   "category": "troncal",
+   "prms_code": "T19C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 209",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Teatinos",
+   "category": "troncal",
+   "prms_code": "T20C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 209",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Nataniel Cox",
+   "category": "troncal",
+   "prms_code": "T20C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 209",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "San Diego",
+   "category": "troncal",
+   "prms_code": "T21C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 209",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Bandera",
+   "category": "troncal",
+   "prms_code": "T21C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 210",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "San Antonio",
+   "category": "troncal",
+   "prms_code": "T22C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 210",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Santa Rosa",
+   "category": "troncal",
+   "prms_code": "T23C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 210",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Enrique Mac-Iver",
+   "category": "troncal",
+   "prms_code": "T23C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 210",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Carmen",
+   "category": "troncal",
+   "prms_code": "T25C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 210",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Santa Lucía",
+   "category": "troncal",
+   "prms_code": "T25C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Sierra Bella",
+   "category": "troncal",
+   "prms_code": "T26C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Lira",
+   "category": "troncal",
+   "prms_code": "T26C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Victoria Subercaseaux",
+   "category": "troncal",
+   "prms_code": "T26C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "José Miguel de la Barra",
+   "category": "troncal",
+   "prms_code": "T26C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Maipú",
+   "category": "troncal",
+   "prms_code": "T27C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Presidente Errázuriz Zañartu",
+   "category": "troncal",
+   "prms_code": "T28C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Copiapó (Almirante Blanco Encalada, Av.) Copiapó",
+   "category": "troncal",
+   "prms_code": "T30C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Antofagasta El Mirador Av.",
+   "category": "troncal",
+   "prms_code": "T32C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Pedro Montt Av.",
+   "category": "troncal",
+   "prms_code": "T32C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Costanera Norte FF.CC. Circunvalación (Av. Centenario)",
+   "category": "troncal",
+   "prms_code": "T34C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 211",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Diagonal Vicuña Mackenna (Diagonal Santa Elena)",
+   "category": "troncal",
+   "prms_code": "T34C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Bascuñán Guerrero",
+   "category": "troncal",
+   "prms_code": "T36C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Abate Molina",
+   "category": "troncal",
+   "prms_code": "T36C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Unión Americana",
+   "category": "troncal",
+   "prms_code": "T36C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Esperanza",
+   "category": "troncal",
+   "prms_code": "T36C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Libertad",
+   "category": "troncal",
+   "prms_code": "T36C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 212",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "General Bulnes",
+   "category": "troncal",
+   "prms_code": "T37C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Ricardo Cumming, Av.",
+   "category": "troncal",
+   "prms_code": "T38C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Club Hípico, Av.",
+   "category": "troncal",
+   "prms_code": "T39C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Beauchef, Av.",
+   "category": "troncal",
+   "prms_code": "T40C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Almirante Latorre",
+   "category": "troncal",
+   "prms_code": "T41C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Brasil, Av.",
+   "category": "troncal",
+   "prms_code": "T42C",
+   "level": "intercomunal (PRMS)",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 38, I. Ancho de vias intercomunales, encabezado 'Vialidad Troncal Sector Central', p. 213",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   },
+   "category_note": "Asociacion nombre-codigo por proximidad en la tabla extraida; un mismo codigo PRMS agrupa varios tramos/nombres."
+  },
+  {
+   "name": "Toda via no detallada en el cuadro del art. 37 ni en la vialidad intercomunal",
+   "category": "local",
+   "source": {
+    "url": "https://documentos.munistgo.cl/wp-content/uploads/2026/06/Texto-refundido-PRCS-JUNIO-2026.pdf",
+    "page_or_article": "Art. 37, p. 197: 'la vialidad no detallada en el cuadro, corresponde a vias locales'",
+    "document": "Texto Refundido Ordenanza Local PRC Santiago, Junio 2026 (I. Municipalidad de Santiago, Asesoria Urbana)"
+   }
+  }
+ ],
+ "prms_overrides": [
+  "Zona H: usos segun art. 5.2.4.1 PRMS (Ordenanza p. 150).",
+  "Vialidad metropolitana estructurante (expresa/troncal) es competencia del PRMS; el PRCS solo clasifica colectoras y de servicio (art. 37, p. 197).",
+  "Art. 41 aprox. (combustibles/servicentros) rige 'sin perjuicio de lo dispuesto en el PRMS' (numero de articulo no verificado en version 2026).",
+  "Capa PRMS disponible en IDE MINVU: https://geoide.minvu.cl/server/rest/services/IPT/PRMS/MapServer (no inspeccionada)."
+ ],
+ "missing": [
+  "Poligonos de sectores especiales y ZCH (plano PRS-02H): no existen en capa oficial descargable; solo PDF 'no oficial'. Sin ellos no se puede asignar A1/A4/A5/A6/A7 a un punto.",
+  "Normas de sectores especiales y ZCH de zonas B, D y E (B1-B16, D1-D10, E1-E15): no transcritas.",
+  "Zona D: coeficiente de constructibilidad y densidad no leidos.",
+  "Densidad maxima de zonas A y B: la Ordenanza no fija valor en los apartados leidos (null).",
+  "max_floors: la Ordenanza regula altura en metros; pisos no indicados (null).",
+  "Cuadro CUS 1 (art. 27) para Zonas Tipicas/ZCH: no transcrito de la version 2026.",
+  "Estandares de estacionamiento para zonas F, G y H: presentes en el cuadro (pp. 222-224) pero no cargados.",
+  "Categoria 'expresa' de vias con codigo E: inferida del codigo PRMS, no leida en el PRMS.",
+  "Planos PRS-01I y PRS-04B (PDF en transparencia.munistgo.cl): no abiertos (error de certificado TLS).",
+  "Licencia de la capa IDE MINVU: no declarada en el servicio.",
+  "Decretos 5073 y 5074 de 2025: no leidos."
+ ],
+ "retrieved_at": "2026-12-06"
+}

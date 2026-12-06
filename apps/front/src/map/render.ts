@@ -42,6 +42,8 @@ export interface LayerVisibility {
   measured: boolean;
   imiv: boolean;
   onlyMeasured: boolean;
+  sensitive: boolean;
+  zones: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
@@ -865,6 +867,76 @@ function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, 
   }
 }
 
+/** Colegios, jardines y centros de salud: un punto con poco zoom, la ficha al acercarse y el nombre de cerca. */
+function drawSensitive(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const z = zoomOf(view);
+  ctx.font = `600 11px ${FONT}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const p of data.sensitive) {
+    const x = view.tx + view.k * p.u;
+    const y = view.ty + view.k * p.v;
+    if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    if (z < 14.5) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.marca;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.stroke();
+      continue;
+    }
+    if (collides(boxes, { x, y, r: 11 })) continue;
+    drawIconBadge(ctx, p.kind === "salud" ? "health" : "school", x, y, 20, false);
+    boxes.push({ x, y, r: 11 });
+    if (z < 16.5) continue;
+    const label = p.name || p.type;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COLORS.papel;
+    ctx.strokeText(label, x + 14, y);
+    ctx.fillStyle = COLORS.tinta;
+    ctx.fillText(label, x + 14, y);
+  }
+}
+
+/** Zonas del plan regulador: verde si solo admite área verde, marca si admite vivienda, gris el resto. */
+function drawZones(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const zoning = data.zoning;
+  if (!zoning) return;
+  const z = zoomOf(view);
+  ctx.lineWidth = 1;
+  ctx.font = `600 10px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const p of zoning.polygons) {
+    if (!visible(view, p.line.bbox)) continue;
+    const allows = zoning.zones[p.zone]?.allows;
+    const color = !allows ? COLORS.grafito : allows.residencial ? COLORS.marca : allows.area_verde ? COLORS.verde : COLORS.grafito;
+    ctx.beginPath();
+    tracePath(ctx, view, p.line, true);
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (z < 15.5) continue;
+    const [u0, v0, u1, v1] = p.line.bbox;
+    const x = view.tx + (view.k * (u0 + u1)) / 2;
+    const y = view.ty + (view.k * (v0 + v1)) / 2;
+    if ((u1 - u0) * view.k < 60 || collides(boxes, { x, y, r: 26 })) continue;
+    boxes.push({ x, y, r: 26 });
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COLORS.papel;
+    ctx.strokeText(p.zone, x, y);
+    ctx.fillStyle = COLORS.tinta;
+    ctx.fillText(p.zone, x, y);
+    ctx.lineWidth = 1;
+  }
+}
+
 /** Cruces con conteo IMIV, con el ícono de conteo. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
@@ -997,6 +1069,7 @@ export function drawLabels(
 
   if (layers.routes) drawRoutes(ctx, view, data, selectedRoute);
   else routesInView = [];
+  if (layers.zones) drawZones(ctx, view, data, boxes);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);
@@ -1007,6 +1080,7 @@ export function drawLabels(
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
   if (layers.sources) drawSources(ctx, view, data, boxes);
   if (layers.imiv && imiv) drawImiv(ctx, view, imiv, selectedImivId);
+  if (layers.sensitive) drawSensitive(ctx, view, data, boxes);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {
