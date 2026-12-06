@@ -1,24 +1,5 @@
 {
   "nota": "Tasas y perfiles son supuestos de trabajo, por calibrar con las tablas de tasas del MTT. Los permisos marcados por_verificar los confirma el agente con Ley Chile.",
-  "criterios": {
-    "costo_social_max_pct": 5,
-    "saturacion_max": 0.85,
-    "tolerancia_sobre_tope": 0.01
-  },
-  "periodos": {
-    "PM-L": [
-      7,
-      9
-    ],
-    "PMd-L": [
-      13,
-      14
-    ],
-    "PT-L": [
-      18,
-      19
-    ]
-  },
   "kpis": {
     "costo_social": {
       "nombre": "Costo social de la red",

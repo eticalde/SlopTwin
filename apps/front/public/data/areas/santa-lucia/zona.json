@@ -1,0 +1,8 @@
+{
+  "id": "santa-lucia",
+  "nombre": "Santa Lucía",
+  "pais": "CL",
+  "limite": null,
+  "poblacion": null,
+  "mapa_base": "data/raw/santa-lucia/osm_base.json"
+}

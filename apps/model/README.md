@@ -2,7 +2,7 @@
 
 Simula una especificación de problema (ver [docs/GENERALIZACION.md](../../docs/GENERALIZACION.md)) sobre la red del front y calcula los indicadores del IMIV. Cumple el contrato `simular(especificación) → network.json + métricas`, así que un modelo más fino, por ejemplo con UXsim, puede reemplazarlo sin cambiar el front ni los agentes.
 
-Solo usa la biblioteca estándar de Python. El servidor también lee `data/raw/conchali/osm_base.json`, que no se versiona.
+Solo usa la biblioteca estándar de Python. En Conchalí, el servidor también lee `data/raw/conchali/osm_base.json`, que no se versiona.
 
 ## Correr
 
@@ -30,7 +30,7 @@ python3 apps/model/servidor.py --puerto 8790
 INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 ```
 
-- `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs.
+- `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs, más los `criterios` y `periodos` del país de la zona.
 - `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}}`: simula el proyecto en menos de un segundo. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
 
   La respuesta trae también `movilidad`: autos del proyecto en calles locales, colas, demora de autos y buses, y duración de la congestión. Cómo se calcula cada uno y de dónde salen sus valores está en [docs/INDICADORES.md](../../docs/INDICADORES.md); el código, en `indicadores/`.
@@ -65,7 +65,7 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.
 2. **Demanda de hoy:** sale de la velocidad de cada tramo, invirtiendo la misma curva BPR del tránsito sintético. Demanda = grado de saturación × capacidad.
 3. **Viajes del proyecto:** superficie × tasa × perfil horario. Se reparten entre entradas a la red por punto cardinal (70 %) y calles de la comuna (30 %).
-   - La tasa sale del DS 30 (art. 1.2.3, `data/normativa/ds30_tablas.json`) en los tipos que traen `ds30` en `tipologias.json`: es la del período más crítico, entrada más salida, la misma que usa el SEIM para fijar la categoría. `m2_por_unidad` pasa la superficie a la unidad del cuadro (100 m², estudiante o vivienda) y su supuesto aparece en la lista de supuestos.
+   - La tasa sale del DS 30 (art. 1.2.3, las tablas que nombra `tasas_viajes` en `data/normativa/cl.json`) en los tipos que traen `ds30` en `tipologias.json`: es la del período más crítico, entrada más salida, la misma que usa el SEIM para fijar la categoría. `m2_por_unidad` pasa la superficie a la unidad del cuadro (100 m², estudiante o vivienda) y su supuesto aparece en la lista de supuestos.
    - `python3 apps/model/validar_tasas.py [--asistido data/imiv/asistido]` compara esas tasas con los flujos inducidos que declaran los IMIV de `data/imiv/`, para los informes con un uso que ocupa al menos el 90 % de la superficie.
 4. **Asignación:** se asignan por el camino más rápido en cuatro incrementos por hora, recalculando las velocidades entre incrementos.
 5. **Indicadores:** se calculan en el área de influencia, que son los tramos por donde pasan al menos 30 autos del proyecto por hora en algún período, dentro de 1,5 km.
@@ -104,11 +104,56 @@ Recibe el mismo pedido que `/api/proyecto`. Variables:
 - **Semáforo nuevo en el acceso:** con o sin.
 - **Obras:** a lo que no cumple, `mitigar.py` le suma reprogramación de semáforos donde las calles que cruzan tienen holgura, una pista en los enlaces y ensanche en las demás calles salvo autopistas y calles locales.
 
-Cada obra tiene su costo en UF (`COSTO_UF` en `servidor.py`, punto medio de los rangos de [NORMATIVA_ESTACIONAMIENTOS.md](../../docs/NORMATIVA_ESTACIONAMIENTOS.md)). No hay un peso que convierta estacionamientos en UF: la respuesta trae la **frontera**, la opción más barata de cada nivel de estacionamientos, y el desarrollador elige. Tarda de 5 a 10 s con el pool.
+Cada obra tiene su costo en UF (`costos_obras` en `data/normativa/cl.json`, punto medio de los rangos de [NORMATIVA_ESTACIONAMIENTOS.md](../../docs/NORMATIVA_ESTACIONAMIENTOS.md)). No hay un peso que convierta estacionamientos en UF: la respuesta trae la **frontera**, la opción más barata de cada nivel de estacionamientos, y el desarrollador elige. Tarda de 5 a 10 s con el pool.
 
 `POST /api/explicar` le pasa el resultado al agente de `apps/agent/mitigacion.py`, que lo explica con citas de la normativa.
 
 `POST /api/redactar` le pide al agente de `apps/agent/redactor.py` la prosa del borrador del IMIV (resumen, mitigación y supuestos). Las tablas las arma el front; si el agente no responde en 45 s, el borrador queda con texto de plantilla.
+
+## Zonas y países
+
+`python3 apps/model/servidor.py --area <id>` simula una zona de `apps/front/public/data/areas.json`; sin `--area`, Conchalí. El modelo lee lo que necesita de la zona en su `zona.json`, y las reglas de evaluación en el perfil de su país, `data/normativa/<pais>.json`.
+
+### Agregar una zona
+
+1. Agrega la zona a `apps/front/scripts/areas.json` y arma sus datos con los scripts de `apps/front/scripts/` (`fetch_raw.sh <zona>` y luego `build_demo_data.py`). Quedan en `apps/front/public/data/areas/<zona>/`.
+2. Escribe `zona.json` en esa carpeta. Las rutas son relativas a la raíz del repositorio.
+
+| Campo | Qué es |
+|---|---|
+| `id`, `nombre` | Los mismos de `areas.json` |
+| `pais` | Código ISO de dos letras; elige el perfil `data/normativa/<pais>.json` |
+| `limite` | GeoJSON con el límite de la zona. Opcional |
+| `poblacion` | `{habitantes, fuente}`. Opcional |
+| `mapa_base` | El `osm_base.json` que baja `fetch_raw.sh`. Opcional |
+| `paraderos`, `buses` | Por defecto, `stops.json` y `buses.json` de la carpeta de la zona |
+
+Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. Sin `limite`, `/api/donde-cabe` responde 400. El servidor lista al partir lo que queda deshabilitado.
+
+### Agregar un país
+
+Copia `data/normativa/cl.json` a `data/normativa/<pais>.json` y llena cada campo con su fuente:
+
+| Campo | Qué es |
+|---|---|
+| `completo` | `false` mientras falte un valor: el servidor no parte y muestra «Perfil de país incompleto» con el texto de `falta` |
+| `norma`, `estudio` | Nombres para los textos: la norma de evaluación y el estudio que exige (en Chile, DS 30 e IMIV) |
+| `criterios` | `costo_social_max_pct`, `saturacion_max` y `tolerancia_sobre_tope` |
+| `periodos` | Períodos que se evalúan, cada uno como [hora de inicio, hora de término] |
+| `valor_tiempo` | `valor_h`, `moneda` y `fuente` del valor social del tiempo |
+| `costos_obras` | `unidad`, `fuente` y el costo de cada obra del optimizador |
+| `tasas_viajes` | `norma` y `tablas`, el archivo con las tasas de viajes |
+
+`data/normativa/co.json` (Colombia) está incompleto, así que `--area bogota-caracas` no parte.
+
+### Lo que sigue siendo de Chile
+
+- Las tablas de tasas se leen con el formato de los cuadros del DS 30 (`tasas_ds30.py`), y los tipos de `tipologias.json` apuntan a esos cuadros.
+- El resto de `tipologias.json`: permisos, normas de los KPIs, perfiles horarios y el mínimo de estacionamientos del PRMS.
+- Las categorías del IMIV y el umbral de 20 autos por hora, en `metricas.py` y `servidor.py`.
+- Los corredores de buses de `vel_corredores` (Independencia y Américo Vespucio), en `metricas.py`.
+- El estándar de áreas verdes del CNDU, en `bienestar.py`.
+- Los campos de la respuesta que nombran la unidad chilena: `valor_tiempo_clp_h`, `costos_uf` y `costo_uf`.
 
 ## Límites conocidos
 

@@ -1,0 +1,8 @@
+{
+  "id": "el-cortijo",
+  "nombre": "El Cortijo – Quilicura",
+  "pais": "CL",
+  "limite": null,
+  "poblacion": null,
+  "mapa_base": "data/raw/el-cortijo/osm_base.json"
+}

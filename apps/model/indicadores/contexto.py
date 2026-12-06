@@ -1,12 +1,13 @@
 from dataclasses import dataclass
 
+from normativa import ValorTiempo
 from red import Red
 from simular import Escenario
 
 
 @dataclass(frozen=True)
 class Contexto:
-    """Lo que recibe cada indicador: la red, la simulación sin y con proyecto, los períodos y los recorridos de buses."""
+    """Lo que recibe cada indicador: la red, la simulación sin y con proyecto, los períodos, los recorridos de buses y el valor del tiempo."""
 
     red: Red
     base: Escenario
@@ -14,6 +15,7 @@ class Contexto:
     periodos: dict
     criterios: dict
     recorridos: tuple
+    valor_tiempo: ValorTiempo
 
     @property
     def horas_por_bin(self):
