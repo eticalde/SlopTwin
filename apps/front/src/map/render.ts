@@ -617,6 +617,8 @@ const MODEL_SPILL_HOPS = 3;
 const STOP_LINE_SETBACK_M = QUEUE_SPACING_M / 2;
 // En tramos cortos el retroceso no pasa de esta parte del largo, para que los autos en cola no se monten.
 const MAX_SETBACK_SHARE = 0.25;
+// Metros al inicio y al final de su tramo en que un auto en movimiento aparece y se desvanece.
+const MODEL_FADE_M = 8;
 // Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
 const SEGMENT_MARGIN_PX = 40;
 let vData: TwinData;
@@ -679,8 +681,18 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
   const sx = vTx + vK * scratch.u;
   const sy = vTy + vK * scratch.v;
   if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
-  // Los autos del modelo van siempre opacos: su pose va directo a su lista.
-  (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
+  let alpha = 1;
+  if (!stopped && current === vSeg) {
+    const along = Math.min(x, lane.length);
+    alpha = Math.min(1, along / MODEL_FADE_M, (lane.length - along) / MODEL_FADE_M);
+  }
+  if (alpha <= 0) return true;
+  if (alpha >= 1) {
+    // Los autos sin desvanecimiento van directo a su lista.
+    (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
+    return true;
+  }
+  pushCar(alpha, stopped ? 1 : 0, project);
   return true;
 }
 
@@ -793,11 +805,19 @@ export function drawVehicles(
     const start = performance.now();
     carPoses.length = 0;
     tripPoses.length = 0;
+    for (const list of fading) list.length = 0;
+    for (const list of tripFading) list.length = 0;
     placeModelCars(view, data, streams, t);
     drawCars(ctx, carPoses, ppm, 1);
     drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
-    drawnCounts.projectCars = tripPoses.length / CAR_POSE_LENGTH;
-    drawnCounts.modelCars = carPoses.length / CAR_POSE_LENGTH + drawnCounts.projectCars;
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (k + 0.5) / FADE_STEPS);
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, tripFading[k], ppm, (k + 0.5) / FADE_STEPS, COLORS.proyecto);
+    let projectCarPoseValues = tripPoses.length;
+    for (const list of tripFading) projectCarPoseValues += list.length;
+    drawnCounts.projectCars = projectCarPoseValues / CAR_POSE_LENGTH;
+    let modelCarPoseValues = carPoses.length;
+    for (const list of fading) modelCarPoseValues += list.length;
+    drawnCounts.modelCars = modelCarPoseValues / CAR_POSE_LENGTH + drawnCounts.projectCars;
     modelCarFrame.on = true;
     modelCarFrame.t = t;
     modelCarFrame.ms = performance.now() - start;
