@@ -247,6 +247,8 @@ interface Props {
   opcion: Candidate | null;
   onRedraw: () => void;
   onClose: () => void;
+  /** Abre la ficha breve; solo se muestra con un resultado. */
+  onFicha?: () => void;
 }
 
 /**
@@ -289,6 +291,11 @@ export function EvaluationPane(props: Props) {
           <button type="button" className="secondary" onClick={props.onRedraw}>
             Otro terreno
           </button>
+          {result && props.onFicha && (
+            <button type="button" className="secondary" onClick={props.onFicha}>
+              Ficha breve
+            </button>
+          )}
           <button type="button" className="secondary sheet-widen" aria-pressed={props.wide} onClick={props.onWide}>
             {props.wide ? "Reducir" : "Ampliar"}
           </button>

@@ -5582,3 +5582,270 @@ button {
 .access-compare-lists li + li {
   margin-top: 2px;
 }
+
+/* Ficha breve: página A4 blanca sobre un fondo atenuado, para imprimir una hoja del proyecto */
+
+.ficha {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-4);
+}
+
+.ficha-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(21, 24, 51, 0.45);
+}
+
+.ficha-page {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 94vw);
+  min-height: min(1073px, 92vh);
+  max-height: 92vh;
+  overflow: auto;
+  padding: var(--s-4) var(--s-6) var(--s-5);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius-card);
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+}
+
+.ficha-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.ficha-head {
+  padding-bottom: var(--s-2);
+  border-bottom: 2px solid var(--tinta);
+}
+
+.ficha-kicker {
+  margin: 0;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--marca);
+}
+
+.ficha-head h2 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.15;
+}
+
+.ficha-meta {
+  margin: var(--s-1) 0 0;
+  color: var(--grafito);
+}
+
+.ficha-disclaimer {
+  margin: var(--s-2) 0 0;
+  color: var(--grafito);
+}
+
+.ficha-section {
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--linea);
+}
+
+.ficha-section:first-of-type {
+  border-top: 0;
+}
+
+.ficha-section h3 {
+  margin: 0 0 var(--s-1);
+  font-family: var(--font-display);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+
+.ficha-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.ficha-grid div {
+  min-width: 0;
+}
+
+.ficha-grid dt {
+  color: var(--grafito);
+}
+
+.ficha-grid dd {
+  margin: 1px 0 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.ficha-verdict {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-1);
+}
+
+.ficha-verdict strong {
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 700;
+}
+
+.ficha-verdict span {
+  color: var(--grafito);
+}
+
+.ficha-ok {
+  color: var(--ok);
+}
+
+.ficha-fail {
+  color: var(--mal);
+}
+
+.ficha-lines {
+  margin: 0;
+  padding-left: var(--s-4);
+  color: var(--grafito);
+}
+
+.ficha-lines li + li {
+  margin-top: 2px;
+}
+
+.ficha-lines strong {
+  color: var(--tinta);
+}
+
+.ficha-note {
+  margin: 0 0 var(--s-1);
+  color: var(--grafito);
+}
+
+.ficha-error {
+  margin: 0;
+  color: var(--mal);
+}
+
+.ficha-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ficha-table th,
+.ficha-table td {
+  padding: var(--s-1) 0;
+  border-top: 1px solid var(--linea);
+  text-align: right;
+  vertical-align: top;
+}
+
+.ficha-table thead th {
+  border-top: 0;
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.ficha-table th:first-child {
+  text-align: left;
+  max-width: 150px;
+}
+
+.ficha-table tbody th:first-child {
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.ficha-table .access-compare-texto {
+  max-width: 200px;
+}
+
+.ficha-supuestos {
+  margin: 0;
+  padding-left: var(--s-4);
+  color: var(--grafito);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+}
+
+.ficha-supuestos li + li {
+  margin-top: 2px;
+}
+
+@media print {
+  body > :not(.imiv-draft) {
+    display: block !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .ficha {
+    position: static;
+    display: block;
+    padding: 0;
+  }
+
+  .ficha-backdrop,
+  .ficha-actions {
+    display: none;
+  }
+
+  .ficha-page,
+  .ficha-page * {
+    visibility: visible;
+  }
+
+  .ficha-page {
+    position: static;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .ficha-head h2 {
+    font-size: 20px;
+  }
+
+  .ficha-verdict strong {
+    font-size: 17px;
+  }
+
+  .ficha-section {
+    padding: 6px 0;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}

@@ -21,6 +21,8 @@ export interface UrlState {
   superficie: number | null;
   simulate: boolean;
   tab: EvaluationTab | null;
+  /** Si se pidió la ficha breve al abrir. */
+  ficha: boolean;
 }
 
 const LAYER_KEYS: (keyof LayerVisibility)[] = [
@@ -104,5 +106,6 @@ export function readUrlState(search: string = window.location.search): UrlState 
     superficie: superficie !== null && superficie > 0 ? superficie : null,
     simulate: params.has("simulate"),
     tab: tab && EVALUATION_TABS.includes(tab) ? tab : null,
+    ficha: params.has("ficha"),
   };
 }
