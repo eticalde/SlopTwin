@@ -185,19 +185,8 @@ button {
 }
 
 .legend {
-  flex: none;
-  width: 196px;
+  width: 100%;
   margin: 0;
-  padding: var(--s-3) var(--s-3) var(--s-2);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.legend figcaption {
-  font-size: var(--t-xs);
-  color: var(--grafito);
-  margin-bottom: var(--s-2);
 }
 
 .legend-bar {
@@ -206,14 +195,14 @@ button {
 }
 
 .trip-legend {
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: var(--s-2);
-  padding: var(--s-2) var(--s-3);
 }
 
-.trip-legend figcaption {
+.legend-panel .trip-legend figcaption {
   margin: 0;
 }
 
@@ -232,14 +221,6 @@ button {
   margin-top: var(--s-1);
   font-family: var(--font-mono);
   font-size: var(--t-xs);
-}
-
-.speed-legend {
-  width: 216px;
-}
-
-.speed-legend figcaption {
-  font-weight: 600;
 }
 
 .timeline {
@@ -1543,14 +1524,7 @@ button {
 
 .quality {
   margin: 0;
-  padding: 8px 12px 9px;
-  width: 248px;
-}
-
-.quality figcaption {
-  font-size: var(--t-xs);
-  color: var(--grafito);
-  margin-bottom: 6px;
+  width: 100%;
 }
 
 .quality dl {
@@ -1578,11 +1552,16 @@ button {
 }
 
 .metro-legend {
+  margin: 0;
+  width: 100%;
+}
+
+.metro-legend ul {
   display: grid;
   grid-template-columns: repeat(2, auto);
   gap: var(--s-1) var(--s-3);
   margin: 0;
-  padding: var(--s-2) var(--s-3);
+  padding: 0;
   list-style: none;
   font-size: var(--t-xs);
 }
@@ -2753,7 +2732,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--t-xs);
@@ -2898,10 +2877,7 @@ button {
 }
 
 .routes-legend {
-  max-width: 420px;
-  max-height: 30vh;
-  overflow-y: auto;
-  padding: var(--s-2) var(--s-3) var(--s-3);
+  width: 100%;
 }
 
 .routes-legend-hint {
@@ -3561,8 +3537,10 @@ button {
   align-items: center;
   gap: var(--s-2);
   margin: 0 0 var(--s-2);
-  font-family: var(--font-display);
-  font-size: var(--t-md);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grafito);
 }
 
 .routes-legend h2 span {
@@ -5620,13 +5598,26 @@ button {
 }
 
 .map-caption-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--t-xs);
+  max-width: 220px;
+}
+
+.map-caption-label {
+  font-size: 12px;
+  color: var(--grafito);
+}
+
+.map-caption-layer {
+  font-size: var(--t-sm);
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--tinta);
+}
+
+.map-caption-meta {
+  font-size: var(--t-xs);
   color: var(--grafito);
 }
 
@@ -5635,7 +5626,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
@@ -5793,12 +5784,11 @@ button {
   align-items: center;
   gap: var(--s-2);
   align-self: flex-start;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--s-4);
   border: 1px solid var(--linea);
   border-radius: var(--radius-pill);
   background: var(--papel);
-  box-shadow: var(--sombra-baja);
   font: inherit;
   font-size: var(--t-sm);
   font-weight: 600;
@@ -5811,21 +5801,36 @@ button {
   color: var(--grafito);
 }
 
-.legend-list {
+.legend-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
-  width: 248px;
-  max-height: calc(100vh - 300px);
+  width: 280px;
+  max-height: 45vh;
   overflow-y: auto;
+  background: var(--papel);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius-card);
+  box-shadow: var(--sombra);
 }
 
-.legend-list > * {
-  width: 100%;
-  max-width: none;
+.legend-panel > * {
   margin: 0;
+  padding: var(--s-2) var(--s-3);
   box-sizing: border-box;
-  box-shadow: var(--sombra-baja);
+  border-top: 1px solid var(--linea);
+}
+
+.legend-panel > *:first-child {
+  border-top: 0;
+}
+
+.legend-panel figcaption,
+.legend-panel h2,
+.legend-panel h3 {
+  margin: 0 0 var(--s-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grafito);
 }
 
 /* Franja de la hora: horas punta y lo que muestra el mapa arriba; reloj, escenario y día abajo */
@@ -6008,10 +6013,6 @@ button {
   color: var(--grafito);
 }
 
-.routes-legend {
-  padding: var(--s-3) var(--s-4);
-}
-
 /* Pantallas medianas: la barra de arriba deja solo el símbolo y los nombres de los grupos */
 @media (min-width: 901px) and (max-width: 1279px) {
   .command-bar .logo-word,
@@ -6126,7 +6127,7 @@ button {
     align-self: flex-start;
   }
 
-  .legend-list {
+  .legend-panel {
     width: min(280px, calc(100vw - 2 * var(--gap)));
     max-height: 40vh;
   }
