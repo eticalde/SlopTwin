@@ -788,8 +788,14 @@ class Modelo:
         tareas_pre = [(tipo["id"], datos["sitio"], datos["superficie"], factor_estacionamientos(e, ref), a) for e, a in pares]
         pre_list = pool.map(_spec_y_area, tareas_pre, chunksize=1) if pool else [self.spec_y_area(*t) for t in tareas_pre]
         precomputados = dict(zip(pares, pre_list))
-        tareas = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, s, precomputados[(e, a)]) for e in niveles for a in accesos for s in (False, True)]
-        candidatos = pool.map(_candidato, tareas, chunksize=1) if pool else [self.candidato(*t) for t in tareas]
+        # Wave 1: no-signal candidates, the only ones that can beat a free passing option.
+        tareas_w1 = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, False, precomputados[(e, a)]) for e, a in pares]
+        candidatos = pool.map(_candidato, tareas_w1, chunksize=1) if pool else [self.candidato(*t) for t in tareas_w1]
+        # Wave 2: signal variants only for pairs whose no-signal candidate did not pass with 0 UF, and only for niveles that have no 0-UF passing candidate at all.
+        w1 = dict(zip(pares, candidatos))
+        niveles_con_libre = {e for e, a in pares if w1[(e, a)]["cumple"] and w1[(e, a)]["costo_uf"] == 0}
+        tareas_w2 = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, True, precomputados[(e, a)]) for e, a in pares if e not in niveles_con_libre and not (w1[(e, a)]["cumple"] and w1[(e, a)]["costo_uf"] == 0)]
+        candidatos += pool.map(_candidato, tareas_w2, chunksize=1) if pool else [self.candidato(*t) for t in tareas_w2]
         # Primero las que cumplen; si no, las que dejan menos tramos sobre el tope. Luego la más barata.
         orden = lambda c: (not c["cumple"], 0 if c["cumple"] else c["tramos_sobre_tope"], c["costo_uf"], c["costo_social_max"])
         candidatos.sort(key=orden)
@@ -807,6 +813,7 @@ class Modelo:
             "frontera": frontera,
             "recomendada": next((c for c in frontera if c["cumple"]), frontera[-1]),
             "candidatos": len(candidatos),
+            "omitidos": len(pares) * 2 - len(candidatos),
             "segundos": round(time.time() - inicio, 2),
         }
 
