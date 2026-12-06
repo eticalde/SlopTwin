@@ -35,6 +35,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `plot` | `-70.696,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675` | Terreno ya cerrado, esquinas `lon,lat` (solo Conchalí) |
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
+| `tab` | `movilidad` | Pestaña de la evaluación que se abre: `imiv`, `movilidad` o `ajustar` |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
 
@@ -115,7 +116,9 @@ src/
   sim/clock.ts     reloj del día (reproducir, pausar, velocidad)
   map/render.ts    dibujo en canvas: mapa base, velocidad, vehículos, etiquetas
   map/MapCanvas.tsx  zoom con d3-zoom, capas y selección
+  movilidad.ts     tipos de los indicadores de movilidad y su paso al mapa (colas por tramo, demora por recorrido)
   ui/              paneles: capas, cinta del día, inspector y leyenda
+  ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
 ```
 
 El mapa usa cuatro canvas superpuestos para no redibujar todo en cada cuadro: el mapa base cambia solo con el zoom, la velocidad por calle cada 15 minutos simulados y los vehículos en cada cuadro.

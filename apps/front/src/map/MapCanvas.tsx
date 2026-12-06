@@ -22,6 +22,7 @@ import {
   drawLabels,
   drawnCounts,
   drawStreets,
+  drawLostTimeLabels,
   drawVehicles,
   type LayerVisibility,
   type StreetMode,
@@ -298,6 +299,7 @@ export function MapCanvas({
       if (dirty.current.has("labels")) {
         drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
         drawContextLabels(ctx.labels, sv, data);
+        if (streetMode === "demora") drawLostTimeLabels(ctx.labels, sv, data);
         const last = mapMarks?.terreno.at(-1);
         const hover = hoverRef.current;
         if (isDrawing && last && hover) {

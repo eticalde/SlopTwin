@@ -86,6 +86,12 @@ export interface Segment extends Omit<RawSegment, "coords"> {
   baseFlow: number[];
   baseStream: Stream;
   added: number[] | null;
+  /** Metros de cola por bin con el proyecto; null si el tramo no tiene cola. */
+  queueM: number[] | null;
+  /** Horas más al día sobre el tope de saturación con el proyecto; null si no suma horas. */
+  extraHours: number | null;
+  /** Si el tramo es un foco de tiempo perdido: horas de personas al día y su lugar entre los focos. */
+  lostTime: { horas: number; rank: number } | null;
   center: Line;
   band: Line;
   bandWidth: number;
@@ -252,6 +258,9 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       baseFlow: raw.flow,
       baseStream: stream,
       added: null,
+      queueM: null,
+      extraHours: null,
+      lostTime: null,
       center,
       band,
       bandWidth,

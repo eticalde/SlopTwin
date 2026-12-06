@@ -5,19 +5,20 @@ import { clock } from "../sim/clock";
 import { decimal, integer, MetricsTable, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
 import { ImivChecklist } from "./ImivChecklist";
+import { Gauge, KpiCard } from "./KpiCard";
+import { MovilidadSection } from "./movilidad/MovilidadSection";
+import { AccessSplit } from "./movilidad/AccessSplit";
+import { type EvaluationTab, EvaluationTabs, panelId, tabId } from "./EvaluationTabs";
+import type { CapaMovilidad, Ocupacion } from "../movilidad";
 import { type Escenario, Requirements } from "./ProjectPanel";
 
 type Periodos = Record<string, [number, number]>;
-type Status = "ok" | "fail" | "info";
 
 const ESCENARIOS: { id: Escenario; label: string }[] = [
   { id: "base", label: "Sin proyecto" },
   { id: "proyecto", label: "Con proyecto" },
   { id: "diferencia", label: "Diferencia" },
 ];
-
-const STATUS_LABEL: Record<Status, string> = { ok: "Cumple", fail: "No cumple", info: "" };
-const STATUS_MARK: Record<Status, string> = { ok: "✓", fail: "✕", info: "i" };
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
@@ -36,51 +37,6 @@ function PeriodLink({ label, h0 }: { label: string; h0: number }) {
     <button type="button" className="link" onClick={() => goTo(h0)}>
       {label}
     </button>
-  );
-}
-
-/** Barra del valor contra su límite; el límite queda marcado con una raya. */
-function Gauge({ value, max, limit }: { value: number; max: number; limit?: number }) {
-  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-  const over = limit !== undefined && value > limit;
-  return (
-    <div className="gauge" aria-hidden="true">
-      <span className={over ? "gauge-fill over" : "gauge-fill"} style={{ width: pct(value) }} />
-      {limit !== undefined && <span className="gauge-limit" style={{ left: pct(limit) }} />}
-    </div>
-  );
-}
-
-interface CardProps {
-  title: string;
-  status: Status;
-  value: ReactNode;
-  unit?: string;
-  gauge?: ReactNode;
-  children?: ReactNode;
-}
-
-function KpiCard({ title, status, value, unit, gauge, children }: CardProps) {
-  return (
-    <article className={`kpi kpi-${status}`}>
-      <header>
-        <h3>{title}</h3>
-        {status !== "info" && (
-          <span className="kpi-status">
-            <span className="kpi-mark" aria-hidden="true">
-              {STATUS_MARK[status]}
-            </span>
-            {STATUS_LABEL[status]}
-          </span>
-        )}
-      </header>
-      <p className="kpi-value">
-        {value}
-        {unit && <small>{unit}</small>}
-      </p>
-      {gauge}
-      {children && <p className="kpi-note">{children}</p>}
-    </article>
   );
 }
 
@@ -228,6 +184,11 @@ interface Props {
   error: string | null;
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
+  onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
+  ocupacion: Ocupacion;
+  onOcupacion: (ocupacion: Ocupacion) => void;
+  tab: EvaluationTab;
+  onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;
   sweep: Sweep | null;
   sweeping: boolean;
@@ -301,63 +262,80 @@ export function EvaluationPane(props: Props) {
             </div>
           </div>
 
-          <div className="kpi-grid kpi-criteria">
-            <TrafficCards group="criteria" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
-          </div>
-          <div className="kpi-grid kpi-reference">
-            {result.bienestar && <BienestarCards bienestar={result.bienestar} />}
-            <TrafficCards group="reference" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
-          </div>
-          {result.bienestar && result.bienestar.ganan_acceso.length > 0 && (
-            <p className="scenario-hint">
-              <span className="chip verde" aria-hidden="true" /> En el mapa, los edificios que ganan un área verde a{" "}
-              {result.bienestar.radio_m} m o menos. La franja verde es el alcance de {result.bienestar.radio_m} m.
-            </p>
-          )}
+          <EvaluationTabs tab={props.tab} onTab={props.onTab} />
 
-          <ImivChecklist result={result} />
-
-          <section className="evaluation-section">
-            <h3>Ajustar el proyecto</h3>
-            <p className="scenario-hint">Cada cambio vuelve a simular.</p>
-            <div className="evaluation-fields">{props.fields}</div>
-          </section>
-
-          <section className="evaluation-section">
-            <h3>Por período</h3>
-            <div className="scenario-metrics">
-              <MetricsTable periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
-            </div>
-          </section>
-
-          {result.tipo !== "parque" && (
-            <section className="evaluation-section">
-              <h3>Cuánto proyecto cabe</h3>
-              {props.sweep ? (
-                <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
-              ) : (
-                <>
+          <div id={panelId(props.tab)} role="tabpanel" aria-labelledby={tabId(props.tab)} className="evaluation-panel">
+            {props.tab === "imiv" && (
+              <>
+                <div className="kpi-grid kpi-criteria">
+                  <TrafficCards group="criteria" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
+                </div>
+                <div className="kpi-grid kpi-reference">
+                  {result.bienestar && <BienestarCards bienestar={result.bienestar} />}
+                  <TrafficCards group="reference" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
+                </div>
+                {result.bienestar && result.bienestar.ganan_acceso.length > 0 && (
                   <p className="scenario-hint">
-                    Prueba seis tamaños con las tres calles de acceso más cercanas y mira con cuál cabe más proyecto.
+                    <span className="chip verde" aria-hidden="true" /> En el mapa, los edificios que ganan un área verde a{" "}
+                    {result.bienestar.radio_m} m o menos. La franja verde es el alcance de {result.bienestar.radio_m} m.
                   </p>
-                  <button type="button" className="secondary" disabled={props.sweeping} onClick={props.onSweep}>
-                    {props.sweeping ? "Probando combinaciones…" : "Probar tamaños y accesos"}
-                  </button>
-                </>
-              )}
-            </section>
-          )}
+                )}
 
-          <Requirements result={result} />
+                <ImivChecklist result={result} />
 
-          <details className="results-section">
-            <summary>Supuestos</summary>
-            <ul className="assumptions">
-              {result.supuestos.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-          </details>
+                <section className="evaluation-section">
+                  <h3>Por período</h3>
+                  <div className="scenario-metrics">
+                    <MetricsTable periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
+                  </div>
+                </section>
+
+                <Requirements result={result} />
+
+                <details className="results-section">
+                  <summary>Supuestos</summary>
+                  <ul className="assumptions">
+                    {result.supuestos.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            )}
+
+            {props.tab === "movilidad" && <MovilidadSection result={result} ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} onCapa={props.onCapa} />}
+
+            {props.tab === "ajustar" && (
+              <>
+                <section className="evaluation-section first">
+                  <h3>Ajustar el proyecto</h3>
+                  <p className="scenario-hint">Cada cambio vuelve a simular.</p>
+                  <div className="evaluation-fields">{props.fields}</div>
+                </section>
+
+                {result.tipo !== "parque" && (
+                  <section className="evaluation-section">
+                    <h3>Cuánto proyecto cabe</h3>
+                    {props.sweep ? (
+                      <>
+                        <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
+                        <AccessSplit sweep={props.sweep} superficie={result.caracteristicas.superficie_m2} />
+                      </>
+                    ) : (
+                      <>
+                        <p className="scenario-hint">
+                          Prueba seis tamaños con las tres calles de acceso más cercanas y mira con cuál cabe más proyecto.
+                        </p>
+                        <button type="button" className="secondary" disabled={props.sweeping} onClick={props.onSweep}>
+                          {props.sweeping ? "Probando combinaciones…" : "Probar tamaños y accesos"}
+                        </button>
+                      </>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
+          </div>
         </>
       )}
     </aside>

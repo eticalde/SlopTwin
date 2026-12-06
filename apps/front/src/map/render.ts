@@ -1,5 +1,5 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, type PointOnLine, uToLon, vToLat } from "../geo";
+import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
@@ -10,6 +10,7 @@ import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
+import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad, NEUTRO } from "../movilidad";
 
 export interface View {
   tx: number;
@@ -308,11 +309,123 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
 
 const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
 
-export type StreetMode = "speed" | "diff";
+export type StreetMode = "speed" | "diff" | CapaMovilidad;
 
-function streetColor(seg: Segment, tb: number, mode: StreetMode): string {
+const NEUTRAL_STREET = NEUTRO;
+const LOCAL_RANK = 1;
+const QUEUE_MIN_PX = 4;
+// Tramos hacia atrás que se recorren como máximo al dibujar una cola larga.
+const QUEUE_MAX_HOPS = 30;
+// Ancho de las calles donde se pierde tiempo: de LOST_MIN_PX a LOST_MIN_PX + LOST_EXTRA_PX según sus horas.
+const LOST_MIN_PX = 3;
+const LOST_EXTRA_PX = 9;
+const LOST_LABELS = 3;
+const LOST_LABEL_AT = 0.25;
+const LOST_LABEL_OFFSET_PX = 18;
+
+/** Autos al día que el proyecto suma a una calle local; cero en las demás. */
+function localAddedPerDay(seg: Segment, binS: number): number {
+  if (!seg.added || (CLASS_RANK[seg.cls] ?? LOCAL_RANK) !== LOCAL_RANK) return 0;
+  return autosDia(seg.added, binS);
+}
+
+function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): string {
   if (mode === "diff") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
+  if (mode === "duracion") return seg.extraHours ? colorDeClase(CLASES_DURACION, seg.extraHours) : NEUTRAL_STREET;
+  if (mode === "desvio") {
+    const added = localAddedPerDay(seg, binS);
+    return added >= 1 ? colorDeClase(CLASES_DESVIO, added) : NEUTRAL_STREET;
+  }
+  if (mode === "colas" || mode === "demora") return NEUTRAL_STREET;
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
+}
+
+function streetAlpha(seg: Segment, bin: number, mode: StreetMode, high: boolean, rank: number, hasMeasured: boolean, binS: number) {
+  if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
+  if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
+  if (mode === "colas" || mode === "demora") return 0.3;
+  const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
+  const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+  return hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
+}
+
+/** Traza los últimos `meters` metros de la línea, que es donde se forma la cola antes del cruce. */
+function traceTail(ctx: CanvasRenderingContext2D, view: View, line: Line, meters: number) {
+  const start = Math.max(0, line.length - meters);
+  const { u, v, cum } = line;
+  let i = 1;
+  while (i < u.length - 1 && cum[i] <= start) i++;
+  const span = cum[i] - cum[i - 1] || 1;
+  const f = (start - cum[i - 1]) / span;
+  ctx.moveTo(view.tx + view.k * (u[i - 1] + (u[i] - u[i - 1]) * f), view.ty + view.k * (v[i - 1] + (v[i] - v[i - 1]) * f));
+  for (; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
+}
+
+const pointKey = (u: number, v: number) => `${u},${v}`;
+const segmentsEndingAt = new WeakMap<TwinData, Map<string, Segment[]>>();
+
+/** Tramo de la misma calle que llega al inicio de `seg`; ahí sigue una cola que no cabe en `seg`. */
+function upstreamOf(data: TwinData, seg: Segment): Segment | null {
+  let index = segmentsEndingAt.get(data);
+  if (!index) {
+    index = new Map();
+    for (const s of data.segments) {
+      const last = s.center.u.length - 1;
+      const key = pointKey(s.center.u[last], s.center.v[last]);
+      index.set(key, [...(index.get(key) ?? []), s]);
+    }
+    segmentsEndingAt.set(data, index);
+  }
+  const candidates = index.get(pointKey(seg.center.u[0], seg.center.v[0])) ?? [];
+  return candidates.find((s) => s !== seg && s.osm_id !== seg.osm_id && s.name && s.name === seg.name) ?? null;
+}
+
+/** Cola de cada tramo a escala, desde su final hacia atrás y por los tramos anteriores de la misma calle; un punto marca el cruce que bloquea. */
+function drawQueues(ctx: CanvasRenderingContext2D, view: View, data: TwinData, segments: Segment[], tb: number, ppm: number) {
+  ctx.lineCap = "butt";
+  for (const seg of segments) {
+    if (!seg.queueM) continue;
+    const meters = lerpBins(seg.queueM, tb);
+    if (meters < 1) continue;
+    const ratio = meters / seg.center.length;
+    ctx.strokeStyle = colorDeClase(CLASES_COLA, ratio);
+    ctx.lineWidth = Math.max(QUEUE_MIN_PX, seg.bandWidth * ppm * 0.8);
+    ctx.beginPath();
+    let remaining = meters;
+    let current: Segment | null = seg;
+    for (let hop = 0; current && remaining > 0 && hop < QUEUE_MAX_HOPS; hop++) {
+      traceTail(ctx, view, current.center, Math.min(remaining, current.center.length));
+      remaining -= current.center.length;
+      current = remaining > 0 ? upstreamOf(data, current) : null;
+    }
+    ctx.stroke();
+    if (ratio > 1) {
+      ctx.fillStyle = COLORS.lento;
+      ctx.beginPath();
+      ctx.arc(view.tx + view.k * seg.center.u[0], view.ty + view.k * seg.center.v[0], ctx.lineWidth * 0.9, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+}
+
+const hoursLabel = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+const labelPose: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
+
+/** Calles donde se concentra el tiempo perdido, más anchas cuantas más horas. */
+function drawLostTime(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const focos = data.segments.filter((s) => s.lostTime);
+  if (!focos.length) return;
+  const max = Math.max(...focos.map((s) => s.lostTime!.horas));
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COLORS.lento;
+  for (const seg of focos) {
+    if (!visible(view, seg.center.bbox)) continue;
+    ctx.lineWidth = LOST_MIN_PX + LOST_EXTRA_PX * Math.sqrt(seg.lostTime!.horas / max);
+    ctx.beginPath();
+    tracePath(ctx, view, seg.center);
+    ctx.stroke();
+  }
 }
 
 export function drawStreets(
@@ -331,6 +444,7 @@ export function drawStreets(
   const high = z >= 15;
   // Donde hay conteos, las calles estimadas se dibujan más tenues que las medidas.
   const hasMeasured = !data.meta.synthetic_traffic;
+  const binS = data.meta.bin_s;
   const list = data.segments.filter((seg) => {
     const rank = CLASS_RANK[seg.cls] ?? 1;
     if (onlyMeasured && hasMeasured && !seg.measured) return false;
@@ -349,10 +463,8 @@ export function drawStreets(
     const rank = CLASS_RANK[seg.cls] ?? 1;
     const line = high ? seg.band : seg.center;
     const width = Math.round((high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank]) * 2) / 2;
-    const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-    const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
-    const alpha = hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
-    const color = streetColor(seg, tb, mode);
+    const alpha = streetAlpha(seg, bin, mode, high, rank, hasMeasured, binS);
+    const color = streetColor(seg, tb, mode, binS);
     const key = `${rank}|${color}|${alpha}|${width}`;
     const group = groups.get(key);
     if (group) group.lines.push(line);
@@ -367,6 +479,8 @@ export function drawStreets(
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  if (mode === "colas") drawQueues(ctx, view, data, list, tb, ppm);
+  if (mode === "demora") drawLostTime(ctx, view, data);
 
   if (selected) {
     const line = high ? selected.band : selected.center;
@@ -376,7 +490,7 @@ export function drawStreets(
     ctx.beginPath();
     tracePath(ctx, view, line);
     ctx.stroke();
-    ctx.strokeStyle = streetColor(selected, tb, mode);
+    ctx.strokeStyle = streetColor(selected, tb, mode, binS);
     ctx.lineWidth = width + 1;
     ctx.beginPath();
     tracePath(ctx, view, line);
@@ -680,6 +794,30 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   }
   if (!marks.sitio || !marks.etiqueta) return;
   drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.proyecto);
+}
+
+/** Horas de las calles donde más tiempo se pierde, sobre las marcas del proyecto para que el acceso no las tape. */
+export function drawLostTimeLabels(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const focos = data.segments.filter((s) => s.lostTime && s.lostTime.rank < LOST_LABELS);
+  ctx.font = "700 12px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = COLORS.papel;
+  ctx.fillStyle = COLORS.tinta;
+  for (const seg of focos) {
+    if (!visible(view, seg.center.bbox)) continue;
+    // A un cuarto del tramo y a un lado de la línea, lejos del acceso del proyecto, que suele quedar al final.
+    const at = pointAt(seg.center, seg.center.length * LOST_LABEL_AT, labelPose);
+    const px = view.tx + view.k * at.u;
+    const py = view.ty + view.k * at.v;
+    const norm = Math.hypot(at.du, at.dv) || 1;
+    const x = px - (at.dv / norm) * LOST_LABEL_OFFSET_PX;
+    const y = py + (at.du / norm) * LOST_LABEL_OFFSET_PX;
+    const text = `${hoursLabel.format(seg.lostTime!.horas)} h`;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  }
 }
 
 export function drawLabels(

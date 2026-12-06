@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
-import { latToV, lonToU } from "./geo";
+import { latToV, lonToU, uToLon, vToLat } from "./geo";
 import {
   fitMap,
   type FitCell,
@@ -18,6 +18,7 @@ import {
   type Sweep,
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
+import { applyMobility, type CapaMovilidad, OCUPACION_INICIAL } from "./movilidad";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
@@ -26,9 +27,11 @@ import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/ProjectPanel";
 import { EvaluationPane } from "./ui/EvaluationPane";
+import type { EvaluationTab } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
+import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
@@ -49,6 +52,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
 const HOME_AREA = "conchali";
 // Zoom con el que se abre un terreno, el mismo de la evaluación.
 const PLOT_ZOOM = 16.4;
+// Zoom al que una tarjeta de movilidad lleva el mapa hasta la calle que nombra.
+const STREET_ZOOM = 16;
 const URL_STATE = readUrlState();
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
@@ -127,6 +132,9 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
+  const [capa, setCapa] = useState<CapaMovilidad | null>(null);
+  const [ocupacion, setOcupacion] = useState(OCUPACION_INICIAL);
+  const [tab, setTab] = useState<EvaluationTab>(URL_STATE.tab ?? "imiv");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
@@ -186,8 +194,9 @@ export function App() {
   useEffect(() => {
     if (!data || !isHome) return;
     applyOverlay(data, escenario === "base" ? null : (result?.overlay ?? null));
+    applyMobility(data, result?.movilidad ?? null, ocupacion);
     setVersion((v) => v + 1);
-  }, [data, isHome, result, escenario]);
+  }, [data, isHome, result, escenario, ocupacion]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -288,6 +297,21 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
   };
+  const chooseTab = (next: EvaluationTab) => {
+    setTab(next);
+    // Las capas de movilidad solo se ven con su pestaña abierta.
+    if (next !== "movilidad") setCapa(null);
+  };
+  const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
+    setCapa(next);
+    // Las capas de movilidad muestran el resultado con proyecto.
+    if (next && escenario === "base") setEscenario("proyecto");
+    const seg = tramo ? data?.segments.find((s) => s.id === tramo) : undefined;
+    if (seg) {
+      const mid = Math.floor(seg.center.u.length / 2);
+      setFocus({ lon: uToLon(seg.center.u[mid]), lat: vToLat(seg.center.v[mid]), zoom: STREET_ZOOM, key: `capa:${tramo}:${Date.now()}` });
+    }
+  };
   const openFit = () => {
     setSelection(null);
     setFitOpen(true);
@@ -339,6 +363,8 @@ export function App() {
     setFitHover((prev) => (prev === cell ? prev : cell));
   };
   const closeEvaluation = () => {
+    setCapa(null);
+    setTab("imiv");
     setRequested(false);
     setResult(null);
     setSweep(null);
@@ -424,6 +450,7 @@ export function App() {
             loading,
             error: simError,
             escenario,
+            tab,
             tipo: result?.tipo ?? null,
             carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
             imivCategory: result?.metricas.categoria_imiv ?? null,
@@ -484,7 +511,7 @@ export function App() {
         layers={layers}
         selection={selection}
         onSelect={setSelection}
-        mode={diff ? "diff" : "speed"}
+        mode={split && capa ? capa : diff ? "diff" : "speed"}
         marks={marks}
         version={version}
         drawing={drawing}
@@ -572,6 +599,11 @@ export function App() {
           error={simError}
           escenario={escenario}
           onEscenario={setEscenario}
+          onCapa={chooseCapa}
+          ocupacion={ocupacion}
+          onOcupacion={setOcupacion}
+          tab={tab}
+          onTab={chooseTab}
           fields={
             <ProjectFields
               catalog={catalog}
@@ -595,7 +627,7 @@ export function App() {
       )}
       <div className="overlay overlay-bottom">
         <div className="bottom-legends">
-          {diff && <Legend diffLabel="el proyecto" />}
+          {split && capa ? <MobilityLegend capa={capa} /> : diff && <Legend diffLabel="el proyecto" />}
           {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
         </div>
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />

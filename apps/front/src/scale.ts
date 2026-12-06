@@ -9,6 +9,7 @@ export const COLORS = {
   linea: "#DCDCE8",
   marca: "#4338CA",
   marcaProfunda: "#3730A3",
+  marcaClara: "#A5A0F5",
   proyecto: "#4338CA",
   lento: "#C8321F",
   medio: "#E5A50A",
