@@ -364,7 +364,7 @@ export function App() {
   const areaReq = useRef(0);
   const [routesInView, setRoutesInView] = useState<string[]>([]);
   const reducedMotion = useReducedMotion();
-  // El mapa sigue la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
+  // El mapa refleja la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
   const [following, setFollowing] = useState(true);
   const sheetBody = useRef<HTMLDivElement>(null);
   // Última sección cuyo estado se llevó al mapa, o que ya estaba a la vista al cambiar el contenido de la hoja.
@@ -622,7 +622,7 @@ export function App() {
     setLayerStep(wanted.length ? step : null);
   };
   /** Lleva el mapa al estado de una sección de la hoja: escenario, capas, hora y encuadre. */
-  const showStep = (step: MapStep | null) => {
+  const showStep = (step: MapStep | null, move = true) => {
     if (!step || step === "keep") return;
     lastShown.current = step;
     if (!isHome || !data) return;
@@ -632,7 +632,7 @@ export function App() {
     if (result && STEP_TO_ESCENARIO[step]) setEscenario(STEP_TO_ESCENARIO[step]!);
     if (step === "terreno") {
       if (result) setEscenario("base");
-      setFocus(plotView ? { ...plotView, key } : wholeArea(data.meta.bbox, areaId));
+      if (move) setFocus(plotView ? { ...plotView, key } : wholeArea(data.meta.bbox, areaId));
       return;
     }
     if (step === "base") {
@@ -642,7 +642,7 @@ export function App() {
       const box = boxAround(lon, lat, meters);
       // Si el mapa libre es muy bajo para encuadrar el círculo, como en el teléfono, se encuadra su ancho.
       const widthZoom = zoomFromScale(((window.innerWidth - inset.left) * ROUTE_FILL) / (lonToU(box[2]) - lonToU(box[0])));
-      setFocus({ lon, lat, zoom: Math.min(PLOT_ZOOM, widthZoom), key, box });
+      if (move) setFocus({ lon, lat, zoom: Math.min(PLOT_ZOOM, widthZoom), key, box });
       return;
     }
     if ((step === "veredicto" || step === "transito") && result) jumpToWorstPeriod(result);
@@ -651,25 +651,25 @@ export function App() {
     if (step === "movilidad" && capa) return;
     const zone = result && (step === "veredicto" || step === "transito" || step === "tramite" || step === "calculo") ? studyZoneBox(data, result) : null;
     if (zone) {
-      setFocus({ lon: (zone[0] + zone[2]) / 2, lat: (zone[1] + zone[3]) / 2, zoom: PLOT_ZOOM, key, box: zone });
+      if (move) setFocus({ lon: (zone[0] + zone[2]) / 2, lat: (zone[1] + zone[3]) / 2, zoom: PLOT_ZOOM, key, box: zone });
       return;
     }
-    if (plotView) setFocus({ ...plotView, key });
+    if (move && plotView) setFocus({ ...plotView, key });
   };
   /** Pedido explícito, como «Ver en el mapa» o un paso: el mapa pasa a la sección y vuelve a seguir la hoja. */
   const showOnMap = (step: MapStep) => {
     setFollowing(true);
     hold(step);
-    showStep(step);
+    showStep(step, true);
   };
   /** La hoja salta a una sección desde su índice o sus pestañas: el mapa la sigue si no se soltó. */
   const reachStep = (step: MapStep) => {
     hold(step);
-    if (following) showStep(step);
+    if (following) showStep(step, false);
   };
   const followSheet = (follow: boolean) => {
     setFollowing(follow);
-    if (follow) showStep(reading === "keep" ? lastShown.current : reading);
+    if (follow) showStep(reading === "keep" ? lastShown.current : reading, false);
   };
   const detachMap = () => {
     if (sheetLinked && following) setFollowing(false);
@@ -688,7 +688,6 @@ export function App() {
     // Las capas de movilidad solo se ven con la página del barrio abierta.
     if (step !== "movilidad" && capa) {
       setCapa(null);
-      goHome();
     }
   };
   /** Abre una página sobre la de arriba; si ya estaba en la pila, vuelve a ella. */
@@ -729,7 +728,6 @@ export function App() {
   const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
     setCapa(next);
     if (!next) {
-      goHome();
       return;
     }
     // Las capas de movilidad muestran el resultado con proyecto.
@@ -872,7 +870,7 @@ export function App() {
       return;
     }
     if (!following || reducedMotion || reading === lastShown.current) return;
-    showStep(reading);
+    showStep(reading, false);
     // Solo cuando cambia la sección leída, no con cada render.
   }, [reading, scrolled]);
 
@@ -1172,7 +1170,7 @@ export function App() {
         type="button"
         className="follow-toggle"
         aria-pressed={following}
-        title={following ? "El mapa cambia con la sección de la hoja que lees" : "El mapa quedó donde lo dejaste"}
+        title={following ? "El mapa muestra la sección que lees, sin mover la vista" : "El mapa quedó donde lo dejaste"}
         onClick={() => followSheet(!following)}
       >
         <span className="map-follow-dot" aria-hidden="true" />

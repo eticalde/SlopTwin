@@ -4187,16 +4187,8 @@ button {
   border-bottom: 1px solid var(--linea);
 }
 
-.sheet-progress {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-}
-
 .sheet-progress-line {
-  flex: 1;
+  flex: none;
   font-size: var(--t-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -4220,9 +4212,10 @@ button {
 .sheet-dot {
   display: grid;
   place-items: center;
-  min-width: 44px;
+  width: 44px;
   min-height: 44px;
-  padding: 0;
+  padding: 0 34px 0 0;
+  margin: 0 -34px 0 0;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -4522,6 +4515,7 @@ button {
 .more-menu {
   position: relative;
   flex: none;
+  margin-left: auto;
 }
 
 .more-menu > summary {
@@ -4675,12 +4669,12 @@ button {
 
 .verdict-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 14px;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s-2);
   width: 100%;
   min-height: 44px;
-  padding: var(--s-2) 0;
+  padding: 12px 0;
   border: 0;
   border-bottom: 1px solid var(--linea);
   background: transparent;
@@ -4710,6 +4704,8 @@ button {
 .verdict-row-status {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
 }
 
 .verdict-row-main {
@@ -4725,11 +4721,12 @@ button {
 }
 
 .verdict-row-data {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   font-size: var(--t-sm);
   line-height: 1.4;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--grafito);
 }
 
@@ -4745,18 +4742,24 @@ button {
   color: var(--gris);
 }
 
-.verdict-plain {
+.verdict-row-status-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--t-sm);
   font-weight: 600;
+  white-space: nowrap;
   color: var(--grafito);
 }
 
 .more-detalle {
-  margin-top: var(--s-3);
+  margin-top: var(--s-6);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--linea);
 }
 
 .more-detalle-title {
-  margin: 0 0 var(--s-1);
+  margin: 0 0 var(--s-2);
   font-size: var(--t-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -4778,6 +4781,10 @@ button {
   cursor: pointer;
 }
 
+.more-detalle-row + .more-detalle-row {
+  border-top: 1px solid var(--linea);
+}
+
 .more-detalle-row:hover {
   color: var(--tinta);
 }
@@ -4790,13 +4797,18 @@ button {
 .more-detalle-row-title {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   font-size: var(--t-sm);
   font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .more-detalle-row-value {
   overflow: hidden;
-  font-size: var(--t-sm);
+  flex: none;
+  max-width: 60%;
+  font-size: var(--t-xs);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--grafito);
@@ -5779,7 +5791,7 @@ button {
 }
 
 .evaluation-rail .verdict-row {
-  grid-template-columns: auto minmax(0, 1fr) 12px;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 12px;
   gap: var(--s-1);
   min-height: 40px;
   padding: var(--s-1) 0;

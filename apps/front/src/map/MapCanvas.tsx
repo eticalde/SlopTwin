@@ -726,7 +726,23 @@ export function MapCanvas({
     const view = viewRef.current;
     const k = scaleFromZoom(focus.zoom);
     const centered = centeredOn(view, inset, k, focus.lon, focus.lat);
-    const target = (focus.box && fitBox(container, focus.box)) || centered;
+    const fitted = focus.box ? fitBox(container, focus.box) : null;
+    const target = fitted || centered;
+    // Si el destino ya está a la vista y el zoom apenas cambia, el movimiento no cambiaría nada visible.
+    const current = zoomTransform(container);
+    const targetZoom = fitted ? zoomFromScale(fitted.k) : focus.zoom;
+    if (Math.abs(zoomFromScale(current.k) - targetZoom) < 0.75) {
+      const free = freeRect(container);
+      const inside = (x: number, y: number) => x >= free.x0 && x <= free.x1 && y >= free.y0 && y <= free.y1;
+      if (fitted && focus.box) {
+        const [w, s, e, n] = focus.box;
+        const corners: [number, number][] = [[w, s], [e, s], [w, n], [e, n]];
+        const visible = corners.every(([lon, lat]) => inside(current.applyX(lonToU(lon)), current.applyY(latToV(lat))));
+        if (visible) return;
+      } else {
+        if (inside(current.applyX(lonToU(focus.lon)), current.applyY(latToV(focus.lat)))) return;
+      }
+    }
     stopMotionRef.current();
     zoomUntil.current = 0;
     select(container).transition().duration(dur(700)).ease(easeCubicInOut).call(zoomRef.current.transform, target);
