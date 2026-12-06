@@ -18,6 +18,14 @@ class ValorTiempo:
 
 
 @dataclass(frozen=True)
+class CrecimientoHorizonte:
+    """Tasa anual con que el estudio de impacto del país lleva el tránsito de hoy al año de horizonte."""
+
+    tasa_anual: float
+    fuente: str
+
+
+@dataclass(frozen=True)
 class PerfilPais:
     """Lo que el modelo necesita de la normativa de un país para evaluar un proyecto."""
 
@@ -27,6 +35,7 @@ class PerfilPais:
     estudio: str
     criterios: dict
     periodos: dict
+    crecimiento_horizonte: CrecimientoHorizonte
     valor_tiempo: ValorTiempo
     unidad_costos: str
     costos_obras: dict
@@ -61,6 +70,7 @@ def cargar_perfil(pais):
         estudio=datos["estudio"],
         criterios=datos["criterios"],
         periodos=datos["periodos"],
+        crecimiento_horizonte=CrecimientoHorizonte(**datos["crecimiento_horizonte"]),
         valor_tiempo=ValorTiempo(**datos["valor_tiempo"]),
         unidad_costos=datos["costos_obras"]["unidad"],
         costos_obras=datos["costos_obras"]["obras"],

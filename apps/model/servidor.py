@@ -15,7 +15,7 @@ from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
 from mitigar import mitigar
 from normativa import cargar_perfil
-from red import Red, distancia_m
+from red import ANO_BASE, Red, distancia_m, factor_horizonte
 from simular import Escenario
 from tasas_ds30 import tasa_critica
 from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
@@ -37,6 +37,8 @@ MAX_SEMAFOROS_DIBUJADOS = 12
 MAX_CALLES_DIBUJADAS = 6
 MAX_PUNTOS_CALLE = 60
 REDES_EN_MEMORIA = 8
+# Años de horizonte que acepta el pedido, contados desde ANO_BASE.
+HORIZONTE_MAX_ANOS = 30
 TIPO_APROBADO_POR_DEFECTO = "mall"
 CAMPOS_NUMERICOS_APROBADO = ("lon", "lat", "veh_h_punta")
 MODELO = None
@@ -129,6 +131,21 @@ def indicadores_situacion(metricas_de_periodo):
     }
 
 
+def leer_horizonte(pedido):
+    """Año de horizonte del pedido; sin `horizonte`, el año base.
+
+    Args:
+        pedido: cuerpo de `/api/proyecto`.
+
+    Returns:
+        El año como entero. Lanza ValueError si no es un año entre ANO_BASE y ANO_BASE + HORIZONTE_MAX_ANOS.
+    """
+    horizonte = pedido.get("horizonte", ANO_BASE)
+    if isinstance(horizonte, bool) or not isinstance(horizonte, int) or not ANO_BASE <= horizonte <= ANO_BASE + HORIZONTE_MAX_ANOS:
+        raise ValueError(f"horizonte debe ser un año entre {ANO_BASE} y {ANO_BASE + HORIZONTE_MAX_ANOS}")
+    return horizonte
+
+
 def validar_situacion_base(aprobados):
     """Revisa que la situación base sea una lista de proyectos con coordenadas y flujo numéricos.
 
@@ -190,6 +207,8 @@ class Modelo:
         self.zona = zona
         self.perfil = cargar_perfil(zona.pais)
         ruta_red = Path(ruta_red or zona.red)
+        self.ruta_red = ruta_red
+        self.tasa_crecimiento = self.perfil.crecimiento_horizonte.tasa_anual
         self.red = Red(ruta_red)
         meta_path = ruta_red.with_name("meta.json")
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
@@ -204,6 +223,8 @@ class Modelo:
         self.permisos_agente = json.loads(ruta_agente.read_text()) if ruta_agente.exists() else {}
         centro = self.red.nodos[0]
         self.base = Escenario(self.red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
+        self.horizonte_a_red = {ANO_BASE: (self.red, self.base)}
+        self.horizonte_lock = threading.Lock()
         self.sin_bienestar = zona.faltan(BIENESTAR)
         self.bienestar = None
         if not self.sin_bienestar:
@@ -317,24 +338,51 @@ class Modelo:
             limpias.append({"id": calle["id"], "puntos": puntos})
         return {"semaforos": limpios, "calles": limpias}
 
-    def red_con(self, calles):
-        """Red y situación de hoy con las calles nuevas del proyecto; sin calles, las de siempre."""
-        if not calles:
-            return self.red, self.base
-        clave = json.dumps(calles, sort_keys=True)
-        with self.redes_lock:
-            if clave not in self.redes:
-                red = self.red.con_calles(calles)
+    def red_en(self, horizonte):
+        """Red y simulación sin proyecto con la demanda crecida hasta el año de horizonte; se arman una vez por año.
+
+        Args:
+            horizonte: año de evaluación.
+
+        Returns:
+            La red y el escenario sin proyecto de ese año.
+        """
+        with self.horizonte_lock:
+            if horizonte not in self.horizonte_a_red:
+                red = Red(self.ruta_red, factor_horizonte(horizonte, self.tasa_crecimiento))
                 centro = red.nodos[0]
                 base = Escenario(red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
+                self.horizonte_a_red[horizonte] = (red, base)
+        return self.horizonte_a_red[horizonte]
+
+    def red_con(self, calles, horizonte=ANO_BASE):
+        """Red y situación sin proyecto del año de horizonte con las calles nuevas del proyecto.
+
+        Args:
+            calles: calles nuevas validadas por `validar_dibujadas`.
+            horizonte: año de evaluación.
+
+        Returns:
+            La red y el escenario sin proyecto; sin calles, los de ese año. Guarda las últimas REDES_EN_MEMORIA
+            combinaciones.
+        """
+        red, base = self.red_en(horizonte)
+        if not calles:
+            return red, base
+        clave = (horizonte, json.dumps(calles, sort_keys=True))
+        with self.redes_lock:
+            if clave not in self.redes:
+                nueva = red.con_calles(calles)
+                centro = nueva.nodos[0]
                 if len(self.redes) >= REDES_EN_MEMORIA:
                     self.redes.pop(next(iter(self.redes)))
-                self.redes[clave] = (red, base)
+                self.redes[clave] = (nueva, Escenario(nueva, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []}))
             return self.redes[clave]
 
-    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), red=None, base=None, marcados=None):
-        red, base = red or self.red, base or self.base
+    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), horizonte=ANO_BASE, red=None, base=None, marcados=None):
         tipo = self.tipos[tipo_id]
+        if red is None:
+            red, base = self.red_en(horizonte)
         punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
         spec = {
             "sitio": {"lon": sitio[0], "lat": sitio[1]},
@@ -391,7 +439,7 @@ class Modelo:
             generador["cuota_entrada"] = tipo["cuota_entrada"]
         return generador, calles[0]
 
-    def situacion_base(self, aprobados, spec, intervenciones, area, resumen, red=None, hoy=None):
+    def situacion_base(self, aprobados, spec, intervenciones, area, resumen, red, hoy):
         """Compara el proyecto dibujado con la red de hoy y con la situación base, que suma los proyectos aprobados.
 
         Usa el área de influencia y los períodos del proyecto dibujado en las tres comparaciones.
@@ -402,8 +450,8 @@ class Modelo:
             intervenciones: intervenciones del proyecto dibujado.
             area: tramos del área de influencia del proyecto dibujado.
             resumen: métricas del proyecto dibujado sobre la red de hoy.
-            red: red sobre la que se simuló, si el proyecto le suma calles.
-            hoy: situación de hoy sobre esa red.
+            red: red sobre la que se simuló, con las calles nuevas del proyecto si las tiene.
+            hoy: situación sin proyecto de esa red.
 
         Returns:
             Los proyectos aprobados con su acceso y, por período, los indicadores de `solo_proyecto`
@@ -414,7 +462,6 @@ class Modelo:
             generador, acceso = self.generador_aprobado(aprobado)
             generadores.append(generador)
             proyectos.append({"id": aprobado["id"], "nombre": aprobado["nombre"], "veh_h_punta": aprobado["veh_h_punta"], "acceso": acceso})
-        red, hoy = red or self.red, hoy or self.base
         base = Escenario(red, spec, {"intervenciones": generadores})
         acumulado = Escenario(red, spec, {"intervenciones": intervenciones}, sobre=base)
         periodos = {}
@@ -432,15 +479,16 @@ class Modelo:
         if pedido.get("situacion_base"):
             validar_situacion_base(pedido["situacion_base"])
         tipo = datos["tipo"]
+        horizonte = leer_horizonte(pedido)
         dibujadas = self.validar_dibujadas(pedido.get("obras_dibujadas"))
         marcados = validar_accesos(pedido.get("accesos_marcados"))
-        red, hoy = self.red_con(dibujadas["calles"])
+        red, hoy = self.red_con(dibujadas["calles"], horizonte)
         semaforos = [
             {"tipo": "editar_semaforo", "id": s["id"], "punto": s, "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo marcado en el mapa"}
             for s in dibujadas["semaforos"]
         ]
         spec, intervenciones, esc, area, resumen = self.simular(
-            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, red, hoy, marcados
+            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, horizonte, red, hoy, marcados
         )
         puertas = efecto_accesos(red, hoy, esc, spec["periodos"]) if marcados else None
         entrada = puertas["entrada"] if puertas else None
@@ -459,6 +507,11 @@ class Modelo:
             if self.transito_sintetico
             else "El tránsito de hoy sale de conteos de estudios de impacto vial aprobados; las calles sin conteo, calibradas con ellos por tipo de calle.",
         ]
+        if horizonte != ANO_BASE:
+            supuestos.append(
+                f"Evaluado en {horizonte}: el tránsito de hoy ({ANO_BASE}) crece {self.tasa_crecimiento * 100:.1f} % al año, "
+                f"× {factor_horizonte(horizonte, self.tasa_crecimiento):.3f}; los viajes del proyecto no cambian."
+            )
         if tipo["constructibilidad"]:
             supuestos[1:1] = [
                 f"Superficie construida inicial = terreno × {tipo['constructibilidad']}.",
@@ -504,6 +557,12 @@ class Modelo:
             "calles_cercanas": datos["calles"],
             "periodos": spec["periodos"],
             "criterios": spec["criterios"],
+            "horizonte": {
+                "año": horizonte,
+                "año_base": ANO_BASE,
+                "crecimiento_anual_pct": round(self.tasa_crecimiento * 100, 1),
+                "factor_demanda": round(factor_horizonte(horizonte, self.tasa_crecimiento), 3),
+            },
             "metricas": resumen,
             "base_viajes": {"tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"], "factor_auto": round(datos["factor_auto"], 3)},
             "accesos": puntos_de_acceso(red, esc),
