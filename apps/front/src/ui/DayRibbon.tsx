@@ -5,7 +5,10 @@ import { DAY_S } from "../sim/stream";
 import { ratioColor } from "../scale";
 
 interface Props {
+  /** Razón entre la velocidad y la libre en cada bin: da el color. */
   values: number[];
+  /** Autos en cada bin respecto del máximo del día: da la altura. Sin esto, todas las barras son iguales. */
+  heights?: number[];
   t: number;
   height: number;
   axis?: boolean;
@@ -27,7 +30,7 @@ function useWidth<T extends HTMLElement>() {
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
-export function DayRibbon({ values, t, height, axis = false, onScrub, label }: Props) {
+export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const x = useMemo(() => scaleLinear().domain([0, DAY_S]).range([0, width]), [width]);
   const binW = width / values.length;
@@ -35,8 +38,12 @@ export function DayRibbon({ values, t, height, axis = false, onScrub, label }: P
 
   // Barras y eje solo cambian con el tamaño o los datos; la hora mueve solo el cabezal
   const bars = useMemo(
-    () => values.map((v, i) => <rect key={i} x={i * binW} y={0} width={binW + 0.5} height={height} fill={ratioColor(v)} />),
-    [values, binW, height],
+    () =>
+      values.map((v, i) => {
+        const h = heights ? Math.max(2, Math.round(heights[i] * height)) : height;
+        return <rect key={i} x={i * binW} y={height - h} width={binW + 0.5} height={h} fill={ratioColor(v)} />;
+      }),
+    [values, heights, binW, height],
   );
   const ticks = useMemo(
     () =>
@@ -89,6 +96,7 @@ export function DayRibbon({ values, t, height, axis = false, onScrub, label }: P
           }}
           style={{ cursor: onScrub ? "ew-resize" : undefined, touchAction: "none" }}
         >
+          {heights && <rect className="ribbon-track" x={0} y={0} width={width} height={height} />}
           {bars}
           {ticks}
           <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">

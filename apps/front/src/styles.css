@@ -375,6 +375,10 @@ button {
   shape-rendering: crispEdges;
 }
 
+.ribbon-track {
+  fill: var(--plano);
+}
+
 .ribbon-tick {
   stroke: var(--linea-fuerte);
 }

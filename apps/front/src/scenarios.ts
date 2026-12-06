@@ -1,4 +1,4 @@
-import type { TwinData } from "./data";
+import { citySpeeds, type TwinData } from "./data";
 import { makeStream } from "./sim/stream";
 
 export interface Falla {
@@ -81,10 +81,13 @@ export function applyOverlay(data: TwinData, overlay: Overlay | null): void {
   for (const seg of data.segments) {
     const change = byId.get(seg.id);
     if (change && overlay) {
-      seg.speed = change.speed;
-      seg.flow = change.flow;
+      // Los autos de hoy más los del proyecto; la velocidad sale de ese flujo igual que la de hoy.
+      const flow = seg.baseFlow.map((f, b) => f + (change.added[b] ?? 0));
+      const speed = data.meta.synthetic_traffic ? change.speed : citySpeeds(seg.vf, seg.cls, change.lanes, flow);
+      seg.speed = speed;
+      seg.flow = flow;
       seg.added = change.added;
-      seg.stream = makeStream(change.speed, change.flow, overlay.bin_s);
+      seg.stream = makeStream(speed, flow, overlay.bin_s);
     } else {
       seg.speed = seg.baseSpeed;
       seg.flow = seg.baseFlow;

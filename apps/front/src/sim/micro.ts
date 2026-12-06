@@ -21,7 +21,7 @@ import {
   YELLOW,
   yellowLeft,
 } from "./network";
-import { DAY_S, lerpBins } from "./stream";
+import { DAY_S } from "./stream";
 import { type BusRun, matchRoutes, stopsByLink } from "./transit";
 
 export const CAR_LEN = 4.4;
@@ -64,8 +64,6 @@ const SHORT_LINK_M = 16;
 // Velocidad con la que se llega a un ceda el paso y a un cruce entre calles iguales.
 const YIELD_V = 3;
 const EQUAL_V = 4.5;
-// Lo que la velocidad de crucero supera a la media del tramo, que ya incluye las esperas en los cruces.
-export const CRUISE_FACTOR = 1;
 
 export interface Ghost {
   u: number;
@@ -203,7 +201,6 @@ export class MicroSim {
   private readonly rand = mulberry(20261206);
   private dem: Demand;
   private demBin = -1;
-  private speedAt = -1e9;
   private stepNo = 0;
   private lastReal = 0;
   private aim = 0;
@@ -221,6 +218,8 @@ export class MicroSim {
     this.laneVeh = Array.from({ length: net.nLanes }, () => []);
     this.linkCount = new Int32Array(net.nLinks);
     this.linkV0 = new Float32Array(net.nLinks);
+    // Entre cruces se anda a la velocidad libre de la calle: la congestión la arman las colas.
+    for (let l = 0; l < net.nLinks; l++) this.linkV0[l] = Math.max(data.segments[net.seg[l]].vf, 6) / 3.6;
     this.stop = new Uint8Array(net.nLinks);
     this.amber = new Float32Array(net.nLinks);
     this.accept = new Float32Array(net.nLinks);
@@ -337,23 +336,10 @@ export class MicroSim {
     this.dwell = f32(this.dwell);
   }
 
-  /** Los flujos o velocidades de los tramos cambiaron, por ejemplo al simular un proyecto. */
+  /** Los flujos de los tramos cambiaron, por ejemplo al simular un proyecto. */
   invalidate() {
     this.net.demand.clear();
     this.demBin = -1;
-    this.speedAt = -1e9;
-  }
-
-  private refreshSpeeds() {
-    const net = this.net;
-    const segs = net.data.segments;
-    const tb = this.t / net.data.meta.bin_s;
-    for (let l = 0; l < net.nLinks; l++) {
-      const seg = segs[net.seg[l]];
-      const cruise = Math.min(lerpBins(seg.speed, tb) * CRUISE_FACTOR, seg.vf * 1.05);
-      this.linkV0[l] = Math.max(cruise, 6) / 3.6;
-    }
-    this.speedAt = this.t;
   }
 
   private useDemand() {
@@ -742,7 +728,6 @@ export class MicroSim {
     this.t = ((t % DAY_S) + DAY_S) % DAY_S;
     this.demBin = -1;
     this.useDemand();
-    this.refreshSpeeds();
     this.gateDue.fill(0);
     for (let l = 0; l < net.nLinks; l++) {
       this.need[l] = -Math.log(1 - this.rand());
@@ -1065,7 +1050,6 @@ export class MicroSim {
     const { x, v, len, xp } = this;
     const stepNo = ++this.stepNo;
     this.useDemand();
-    if (Math.abs(this.t - this.speedAt) > 5) this.refreshSpeeds();
     for (const l of this.signalLinks) {
       const plan = net.signals[net.signal[l]];
       const state = signalState(plan, net.group[l], this.t);

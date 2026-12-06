@@ -127,6 +127,8 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
 
   if (segment) {
     const ratios = segment.speed.map((s) => s / segment.vf);
+    const busiest = Math.max(...segment.flow, 1);
+    const loads = segment.flow.map((f) => f / busiest);
     const worst = segment.speed.reduce((best, s, i) => (s < segment.speed[best] ? i : best), 0);
     const speedNow = segment.speed[bin];
     const changed = segment.speed !== segment.baseSpeed;
@@ -178,7 +180,14 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
             </dd>
           </div>
         </dl>
-        <DayRibbon values={ratios} t={t} height={14} axis label={`Velocidad de ${segment.name || "esta calle"} durante el día`} />
+        <DayRibbon
+          values={ratios}
+          heights={loads}
+          t={t}
+          height={22}
+          axis
+          label={`Autos y velocidad de ${segment.name || "esta calle"} durante el día`}
+        />
         <p className="inspector-note">
           Lo más lento es de {formatClock(worst * binS)} a {formatClock((worst + 1) * binS)}, a{" "}
           {segment.speed[worst].toFixed(0)} km/h.

@@ -17,7 +17,8 @@ export interface Meta {
   synthetic_traffic: boolean;
   sources: Record<string, string>;
   measured_points?: RawMeasuredPoint[];
-  profile: { ratio: number[]; speed: number[] };
+  /** Por bin: velocidad media de las vías principales, su razón con la libre, y autos circulando respecto del máximo del día. */
+  profile: { ratio: number[]; speed: number[]; flow: number[] };
 }
 
 interface RawSegment {
@@ -226,6 +227,52 @@ function hashPhase(id: string): number {
   return ((h >>> 0) % 10000) / 10000;
 }
 
+/** Autos por hora que evacua una pista en la ciudad, donde mandan los semáforos y los cruces. */
+const CITY_LANE_VPH: Record<string, number> = {
+  motorway: 1300,
+  trunk: 950,
+  primary: 660,
+  secondary: 550,
+  tertiary: 450,
+  residential: 340,
+  unclassified: 340,
+  link: 650,
+};
+
+const ARTERIALS = new Set(["motorway", "trunk", "primary", "secondary"]);
+
+/** Velocidad de una calle según los autos que lleva por pista: cae rápido al acercarse a lo que puede evacuar. */
+export function citySpeeds(vf: number, cls: string, lanes: number, flow: ArrayLike<number>): number[] {
+  const cap = (CITY_LANE_VPH[cls] ?? 450) * Math.max(lanes, 1);
+  const speeds = Array.from(flow, (f) => Math.max(Math.round((vf / (1 + (f / cap) ** 3)) * 10) / 10, 4));
+  return speeds;
+}
+
+/** Perfil del día de la red: velocidad de las vías principales y autos-km de todas las calles. */
+function dayProfile(segments: { cls: string; vf: number; speed: number[]; flow: number[]; center: Line }[], bins: number): Meta["profile"] {
+  const ratio = new Array<number>(bins).fill(0);
+  const speed = new Array<number>(bins).fill(0);
+  const flow = new Array<number>(bins).fill(0);
+  let weight = 0;
+  for (const seg of segments) {
+    const length = seg.center.length;
+    const arterial = ARTERIALS.has(seg.cls);
+    if (arterial) weight += length;
+    for (let b = 0; b < bins; b++) {
+      flow[b] += seg.flow[b] * length;
+      if (!arterial) continue;
+      ratio[b] += (length * seg.speed[b]) / seg.vf;
+      speed[b] += length * seg.speed[b];
+    }
+  }
+  const top = Math.max(...flow, 1e-9);
+  return {
+    ratio: ratio.map((v) => (weight > 0 ? v / weight : 1)),
+    speed: speed.map((v) => (weight > 0 ? v / weight : 0)),
+    flow: flow.map((v) => v / top),
+  };
+}
+
 function busSpeedKmh(ratio: number): number {
   return 26 * (0.3 + 0.7 * ratio);
 }
@@ -276,10 +323,13 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
         : 0.3 + (i + 0.5) * LANE_M;
       return offsetLine(center, offset, mpu);
     });
-    const stream = makeStream(raw.speed, raw.flow, network.bin_s);
+    // Donde el flujo viene de conteos, la velocidad sale de ese flujo: la del archivo no baja en las puntas.
+    const speed = meta.synthetic_traffic ? raw.speed : citySpeeds(raw.vf, raw.cls, raw.lanes, raw.flow);
+    const stream = makeStream(speed, raw.flow, network.bin_s);
     return {
       ...raw,
-      baseSpeed: raw.speed,
+      speed,
+      baseSpeed: speed,
       baseFlow: raw.flow,
       baseStream: stream,
       added: null,
@@ -295,6 +345,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     };
   });
 
+  meta.profile = dayProfile(segments, meta.bins);
   const busSpeeds = meta.profile.ratio.map(busSpeedKmh);
   const busRoutes: BusRoute[] = buses.routes.map(({ coords, ...raw }) => {
     const line = offsetLine(lineFromLonLat(coords, mpu), 4.5, mpu);

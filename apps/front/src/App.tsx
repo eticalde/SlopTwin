@@ -753,7 +753,7 @@ export function App() {
             />
           )}
         </div>
-        <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
+        <Timeline profile={data.meta.profile.ratio} traffic={data.meta.profile.flow} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
       </div>
     </main>
   );

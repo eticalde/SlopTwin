@@ -10,11 +10,13 @@ const RATES = [
 
 interface Props {
   profile: number[];
+  /** Autos circulando en cada bin respecto del máximo del día. */
+  traffic: number[];
   meanSpeed: number[];
   binS: number;
 }
 
-export function Timeline({ profile, meanSpeed, binS }: Props) {
+export function Timeline({ profile, traffic, meanSpeed, binS }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
   // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
@@ -44,14 +46,15 @@ export function Timeline({ profile, meanSpeed, binS }: Props) {
       <span className="clock-time" title={`${meanSpeed[bin].toFixed(0)} km/h en vías principales`}>
         {formatClock(t, rate === 1)}
       </span>
-      <div className="timeline-ribbon">
+      <div className="timeline-ribbon" title="Alto: autos circulando. Color: velocidad en las vías principales.">
         <DayRibbon
           values={profile}
+          heights={traffic}
           t={t}
-          height={10}
+          height={26}
           axis
           onScrub={(value) => clock.setTime(value)}
-          label="Velocidad media de la red durante el día. Arrastra para cambiar la hora."
+          label="Autos circulando y velocidad de la red durante el día. Arrastra para cambiar la hora."
         />
       </div>
       <div className="rates" role="radiogroup" aria-label="Velocidad de reproducción">
