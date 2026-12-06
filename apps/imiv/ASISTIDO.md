@@ -51,14 +51,33 @@ El markdown se pasa a la forma del texto de `pdftotext -layout` antes de leerlo:
 
 Los dos pasos procesan las zonas pedidas, o todas las de `ZONES`, y omiten la que no tiene `data/imiv/docs/<zona>/` o `informes_<zona>.csv`, como `informes.py`.
 
+## Capa de texto corrupta
+
+Algunas resoluciones firmadas de la Seremi de Transportes tienen capa de texto, pero una de sus fuentes trae un mapa de caracteres errado: `pdftotext` da «hecIa» por «fecha», «Miraíores» por «Miraflores», «O-cio» por «Oficio» y «f unidades» por «4 unidades». Tienen texto suficiente para no contar como escaneos, y los valores citados en ellas no pasan la verificación contra ese texto.
+
+`ocr.py` puntúa cada página de los PDF relevantes con texto de los informes incompletos, más los que el encabezado marca como resolución, con cuatro señales. Cada señal suma su valor dividido por una referencia, con tope de 1 punto:
+
+| Señal | Qué mide | Referencia |
+|---|---|---|
+| Tokens raros | Parte de las palabras distintas con una mayúscula entre minúsculas («hecIa», «realiQar») o con letras y dígitos juntos fuera de ordinales, unidades y códigos cortos («202f», «m2» no cuenta) | 5 % |
+| Fallas de diccionario | Entre las palabras de cinco o más letras que son o casi son una de las palabras frecuentes de estos documentos, listadas en `ocr.py`, la parte que difiere en una letra, sin contar un cambio entre vocales («secretarga», «inhorme»). Vale cero con menos de 8 palabras | 10 % |
+| Ligaduras cortadas | La ligadura «fi» leída como guion («O-cio», «certi-cado», «de-nido»), cada 100 palabras | 1 |
+| Cantidades con letra | Una consonante o barra antes de «unidades», «metros», «estacionamientos» y otras palabras que piden una cantidad («f unidades»), salvo tras un número («5 m metros») | 1 |
+
+Una página con menos de 40 palabras vale cero. Si alguna página de un PDF suma 1,5 puntos, se releen las páginas de ese PDF que suman 1 punto o más, porque las páginas de medidas suman menos puntos.
+
+Calibración (2026-12-06): sobre las 14.186 páginas con 40 palabras o más de los 666 PDF con texto de todas las carpetas de las tres zonas, el umbral marca 55 PDF, todos con texto corrupto, y 352 de sus 402 páginas; las demás son sobre todo páginas de firmas con texto correcto. En la muestra limpia, los otros 611 PDF y sus 13.784 páginas, no marca ninguna página. El mayor puntaje de una página limpia es 1,24, en una lámina. Cuatro resoluciones de desistimiento con pocos caracteres cambiados llegan a 1,41 y no se releen.
+
+Las páginas marcadas pasan por `ocrmypdf --force-ocr --pages` (Tesseract en español) y el texto de cada una queda en `data/raw/imiv_ocr_paginas/tesseract/spa/<hash del PDF>/<página>.json`. Desde ahí se tratan como páginas escaneadas: `informes.py` las vuelve a leer en el paso 1, con `IMIV_OCR=vision` o `mistral` el paso 2 puede mandarlas a ese motor con las mismas reglas de selección, y lo que el modelo lea en ellas necesita la segunda lectura.
+
 ## Flujo de datos
 
 | Paso | Script | Entrada | Salida | Se versiona |
 |---|---|---|---|---|
-| OCR | `ocr.py` | `informes_<zona>.csv` para elegir los informes incompletos; sus PDF escaneados (fichas, resoluciones, oficios, informes) | PDF con capa de texto en `data/raw/imiv_ocr/<zona>/<informe>/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
+| OCR | `ocr.py` | `informes_<zona>.csv` para elegir los informes incompletos; sus PDF escaneados (fichas, resoluciones, oficios, informes) y las páginas con capa de texto corrupta | PDF con capa de texto en `data/raw/imiv_ocr/<zona>/<informe>/`; texto de las páginas releídas en `data/raw/imiv_ocr_paginas/tesseract/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
 | Modelo | `informes_asistido.py` | `informes_<zona>.csv`, `catalogo.csv`, los PDF de `docs/` y los del paso 1 | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas en `data/raw/imiv_llm_cache/` y páginas de `vision` o `mistral` en `data/raw/imiv_ocr_paginas/` | Solo `asistido/` |
 
-- `ocr_<tabla>_<zona>.csv` trae lo que lee `informes.py` en el texto de Tesseract, para las carpetas con al menos un PDF con OCR. Tiene el esquema de cinco tablas de `informes.py` más la columna `metodo`. Nadie confirma esos valores: el paso 2 no los usa.
+- `ocr_<tabla>_<zona>.csv` trae lo que lee `informes.py` en el texto de Tesseract, para las carpetas con al menos un PDF con OCR o una página releída. Tiene el esquema de cinco tablas de `informes.py` más la columna `metodo`. Nadie confirma esos valores: el paso 2 no los usa.
 - `modelo_informes_<zona>.csv` trae la fila completa de cada informe con datos nuevos; las otras cuatro tablas, solo las filas nuevas.
 - `modelo_medidas_<zona>.csv` trae las medidas de mitigación que comprometen las resoluciones aprobatorias, una fila por medida: tipo, descripción impresa, ubicación, código de paradero, etapa, plazo, punto (`lon`, `lat`) y cómo se ubicó, y si el texto se verificó `exacta` o `aproximada`. Este grupo corre también sobre los informes aprobados completos.
 - `verificacion_<zona>.csv` trae cada valor que propuso el modelo, con `ok` o `falla` y el motivo.
@@ -83,14 +102,16 @@ El paso 2 completa solo los datos que faltan y nunca reemplaza un valor que `inf
 
 | Valor | Origen |
 |---|---|
-| `ocr` | `informes.py` sobre el texto de Tesseract, sin segunda lectura (solo en `ocr_*.csv`) |
+| `ocr` | `informes.py` sobre el texto de Tesseract de un PDF escaneado, sin segunda lectura (solo en `ocr_*.csv`) |
+| `reocr` | `informes.py` sobre el texto de Tesseract de las páginas con capa de texto corrupta, sin segunda lectura (solo en `ocr_*.csv`) |
 | `modelo_texto` | Modelo sobre la capa de texto del PDF |
 | `ocr+modelo` | Modelo sobre el texto de Tesseract, confirmado por el segundo lector |
 | `ocr_mistral+modelo` | Modelo sobre el texto del OCR de Mistral, confirmado por el segundo lector |
 | `ocr_vision+modelo` | Modelo sobre la transcripción del modelo de imagen, confirmado por el segundo lector |
+| `reocr+modelo` | Modelo sobre el texto de Tesseract de una página con capa de texto corrupta, confirmado por el segundo lector |
 | `modelo_imagen` | Modelo sobre la imagen de la página, confirmado por Tesseract |
 
-En `modelo_informes_<zona>.csv`, `metodo` lista separados por coma los métodos de los datos nuevos.
+En `modelo_informes_<zona>.csv`, `metodo` lista separados por coma los métodos de los datos nuevos. En `ocr_*.csv` lista los métodos usados en la carpeta (`ocr`, `reocr` o los dos) y se repite en todas sus filas, aunque una fila venga de páginas que no pasaron por OCR.
 
 El paso 2 guarda cada respuesta del modelo en `data/raw/imiv_llm_cache/`, con una llave que junta la versión del prompt, el modelo, la ruta, la dirección, el prompt y las páginas enviadas. Las respuestas de Inkling por Responses en su dirección por defecto no llevan ruta ni dirección en la llave, para que sigan valiendo las guardadas antes de que existieran otras rutas. Con los mismos PDF, volver a correrlo no llama a la API y escribe los mismos CSV. Un cambio en el prompt, en su versión, en el modelo, en la ruta o en la dirección invalida esas respuestas.
 

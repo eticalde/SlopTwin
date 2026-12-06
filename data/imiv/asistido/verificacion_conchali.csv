@@ -292,8 +292,6 @@ informe,grupo,campo,valor,archivo,pagina,metodo,resultado,motivo
 2024-10-23_IMIV_Condominio_Don_Francisco,impacto,None.Punta Tarde,"{""costo_base"": ""14.341.333"", ""costo_proyecto"": ""14.368.518"", ""diferencia"": ""27.1",Condominio_Don_Francisco_Renca_V2_compressed.pdf,141,modelo_texto,falla,corte sin año
 2024-10-23_IMIV_Condominio_Don_Francisco,impacto,None.Punta Mañana,"{""costo_base"": ""13.012.854"", ""costo_proyecto"": ""13.023.037"", ""diferencia"": ""10.1",Condominio_Don_Francisco_Renca_V2_compressed.pdf,142,modelo_texto,falla,corte sin año
 2024-10-23_IMIV_Condominio_Don_Francisco,impacto,None.Punta Tarde,"{""costo_base"": ""14.594.978"", ""costo_proyecto"": ""14.609.411"", ""diferencia"": ""14.4",Condominio_Don_Francisco_Renca_V2_compressed.pdf,142,modelo_texto,falla,corte sin año
-2024-10-23_IMIV_Condominio_Don_Francisco,impacto,None.Punta Mañana,"{""costo_base"": ""$11.784.893"", ""costo_proyecto"": ""$11.807.554"", ""diferencia"": ""$2",Condominio_Don_Francisco_Renca_V2_compressed.pdf,141,modelo_imagen,falla,no aparece en la pagina: impacto_pct
-2024-10-23_IMIV_Condominio_Don_Francisco,impacto,None.Punta Tarde,"{""costo_base"": ""$14.341.333"", ""costo_proyecto"": ""$14.368.518"", ""diferencia"": ""$2",Condominio_Don_Francisco_Renca_V2_compressed.pdf,141,modelo_imagen,falla,no aparece en la pagina: impacto_pct
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,ficha,superficie_m2,23766.97,oficio_categorizacion_simple_13331407.pdf,1,modelo_texto,ok,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,ficha,usos.Actividades productivas,"23.766,97",oficio_categorizacion_simple_13331407.pdf,1,modelo_texto,ok,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,ficha,usos,"{""Actividades productivas"": 23766.97}",,,modelo_texto,ok,

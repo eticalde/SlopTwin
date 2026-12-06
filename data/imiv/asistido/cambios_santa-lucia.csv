@@ -14,17 +14,17 @@ informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,esta
 2022-10-13_IMIV_Basico_Edificio_Vicuna_Mackenna,IMIV Básico Edificio Vicuña Mackenna,IMIV Básico,-70.648571,-33.438744,9.08,parcial,parcial,parcial,ocr+modelo,resolucion
 2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,IMIV Intermedio Edificio Arturo Prat,IMIV Intermedio,-70.650803,-33.436355999999996,8.74,parcial,parcial,completo,modelo_texto,inducido
 2022-10-24_IMIV_Basico_Edificio_Viva_Marin,IMIV Básico Edificio Viva Marín,IMIV Básico,-70.650623,-33.436476,8.76,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
-2022-11-04_IMIV_Basico_Edificio_Grajales,IMIV Básico Edificio Grajales,IMIV Básico,-70.652723,-33.435276,8.55,parcial,parcial,parcial,modelo_texto,resolucion
+2022-11-04_IMIV_Basico_Edificio_Grajales,IMIV Básico Edificio Grajales,IMIV Básico,-70.652723,-33.435276,8.55,parcial,parcial,parcial,reocr+modelo,resolucion
 2022-11-07_IMIV_Basico_Local_Comercial_Vicuna_Mackenna_923,IMIV Básico Local Comercial Vicuña Mackenna 923,IMIV Básico,-70.647155,-33.442188,9.48,parcial,parcial,parcial,,
 2022-11-21_IMIV_Basico_Edificio_Santa_Elena_2,IMIV Básico Edificio Santa Elena 2,IMIV Básico,-70.645319,-33.435336,8.9,parcial,parcial,parcial,,
 2022-12-19_IMIV_Basico_Rondizonni_Wood,IMIV Básico Rondizonni Wood,IMIV Básico,-70.645259,-33.442584,9.6,parcial,parcial,parcial,modelo_texto,inducido
 2022-12-28_IMIV_Edificio_Espana_Sazi, IMIV Edificio España Sazi,IMIV (s/categoría),-70.645799,-33.440436,9.37,sin_datos,sin_datos,sin_datos,,
 2022-12-28_IMIV_Intermedio_Edificio_Av._Espana,IMIV Intermedio Edificio Av. España,IMIV Intermedio,-70.648595,-33.442811999999996,9.48,sin_datos,sin_datos,completo,modelo_texto,"ficha,inducido,impacto"
 2022-12-29_IMIV_Basico_Edificio_Grajales,IMIV Básico Edificio Grajales,IMIV Básico,-70.646315,-33.43668,8.98,parcial,parcial,parcial,,
-2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,IMIV Mayor Colegio Pedro de Valdivia Educación Media,IMIV Mayor,-70.64567,-33.440331,9.36,sin_datos,sin_datos,parcial,modelo_texto,"ficha,inducido"
-2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,IMIV Mayor Ampliación Colegio Pedro de Valdivia Enseñanza Pre-Básica y Básica,IMIV Mayor,-70.64567,-33.440331,9.36,sin_datos,parcial,parcial,"modelo_texto,ocr+modelo","ficha,inducido"
+2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,IMIV Mayor Colegio Pedro de Valdivia Educación Media,IMIV Mayor,-70.64567,-33.440331,9.36,parcial,parcial,completo,modelo_texto,"ficha,inducido"
+2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,IMIV Mayor Ampliación Colegio Pedro de Valdivia Enseñanza Pre-Básica y Básica,IMIV Mayor,-70.64567,-33.440331,9.36,parcial,parcial,completo,"modelo_texto,ocr+modelo","ficha,inducido"
 2023-02-17_IMIV_Intermedio_Edificio_Viviendas_Nataniel_Cox,IMIV Intermedio Edificio Viviendas Nataniel Cox,IMIV Intermedio,-70.648883,-33.43254,8.46,parcial,parcial,parcial,,
-2023-02-23_IMIV_Basico_Edificio_Matta_-_Santa_Rosa,IMIV Básico Edificio Matta - Santa Rosa,IMIV Básico,-70.646819,-33.43638,8.93,parcial,parcial,parcial,modelo_texto,"inducido,resolucion"
+2023-02-23_IMIV_Basico_Edificio_Matta_-_Santa_Rosa,IMIV Básico Edificio Matta - Santa Rosa,IMIV Básico,-70.646819,-33.43638,8.93,parcial,parcial,parcial,"modelo_texto,reocr+modelo","inducido,resolucion"
 2023-02-23_IMIV_Basico_Jardin_Infantil_Catedral,IMIV Básico Jardín Infantil Catedral,IMIV Básico,-70.65197,-33.437425,8.8,parcial,parcial,parcial,,
 2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,IMIV Intermedio Edificio Brasil - Rosas,IMIV Intermedio,-70.651751,-33.439512,9.02,parcial,parcial,completo,modelo_texto,inducido
 2023-05-26_IMIV_Mayor_Proyecto_Carlos_Valdovinos,IMIV Mayor Proyecto Carlos Valdovinos,IMIV Mayor,-70.647335,-33.43962,9.22,parcial,parcial,parcial,modelo_texto,inducido
@@ -44,7 +44,7 @@ informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,esta
 2024-07-19_IMIV_Intermedio_Edificio_Miraflores_476,IMIV Intermedio Edificio Miraflores 476,IMIV Intermedio,-70.64566,-33.437905,9.13,parcial,parcial,parcial,modelo_texto,impacto
 2024-10-07_IMIV_Edificio_San_Francisco,IMIV Edificio San Francisco,IMIV (s/categoría),-70.646339,-33.437856,9.09,parcial,parcial,completo,modelo_texto,"ficha,inducido"
 2024-11-15_IMIV_Local_anexo_Colegio_Santa_Maria_de_Santiago,IMIV Local anexo Colegio Santa María de Santiago,IMIV (s/categoría),-70.647911,-33.433944,8.64,sin_datos,sin_datos,parcial,modelo_texto,"ficha,inducido"
-2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,IMIV Campus Urbano Santa Lucía,IMIV (s/categoría),-70.646107,-33.443415,9.64,parcial,parcial,parcial,modelo_texto,inducido
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,IMIV Campus Urbano Santa Lucía,IMIV (s/categoría),-70.646107,-33.443415,9.64,parcial,parcial,completo,modelo_texto,inducido
 2025-01-14_IMIV_Edificio_Mapocho_Esperanza,IMIV Edificio Mapocho – Esperanza,IMIV (s/categoría),-70.648847,-33.439428,9.13,sin_datos,parcial,parcial,modelo_texto,inducido
 2025-02-05_IMIV_Intermedio_Edificio_Monjitas_690,IMIV Intermedio Edificio Monjitas 690,IMIV Intermedio,-70.648511,-33.43278,8.5,parcial,parcial,parcial,modelo_texto,inducido
 2025-03-06_IMIV_Edificio_SENTO_Curico,IMIV Edificio SENTO Curicó,IMIV (s/categoría),-70.648235,-33.443232,9.53,sin_datos,parcial,completo,"modelo_texto,ocr+modelo","ficha,inducido,impacto"

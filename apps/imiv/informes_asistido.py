@@ -58,14 +58,18 @@ RADIO_TIERRA_KM = 6371.0
 class Metodo(str, Enum):
     """Cómo se obtuvo un valor asistido."""
 
-    OCR = "ocr"
+    OCR = ocr.METODO_OCR
     MODELO_TEXTO = "modelo_texto"
     MODELO_IMAGEN = "modelo_imagen"
     OCR_MODELO = "ocr+modelo"
     OCR_MISTRAL_MODELO = "ocr_mistral+modelo"
     OCR_VISION_MODELO = "ocr_vision+modelo"
+    REOCR = ocr.METODO_REOCR
+    REOCR_MODELO = "reocr+modelo"
 
 
+# Con páginas de varios motores en una cita, el método es el primero de esta lista que aparece.
+METODOS_OCR_POR_PRIORIDAD = (Metodo.OCR_MISTRAL_MODELO, Metodo.OCR_VISION_MODELO, Metodo.OCR_MODELO, Metodo.REOCR_MODELO)
 MOTOR_TO_METODO = {
     ocr.Motor.TESSERACT: Metodo.OCR_MODELO, ocr.Motor.MISTRAL: Metodo.OCR_MISTRAL_MODELO, ocr.Motor.VISION: Metodo.OCR_VISION_MODELO,
 }
@@ -219,6 +223,8 @@ class Contexto:
     # Documentos con el texto de Tesseract, para la segunda lectura cuando otro motor leyó alguna página.
     documentos_tesseract: list = field(default_factory=list)
     pagina_to_motor: dict = field(default_factory=dict)
+    # Pares (nombre, página) con capa de texto corrupta, releídos con Tesseract.
+    paginas_releidas: set = field(default_factory=set)
 
     def documento(self, archivo):
         """Documento por su nombre relativo o por su nombre de archivo, o None."""
@@ -234,11 +240,29 @@ class Contexto:
         except (TypeError, ValueError):
             return ocr.Motor.TESSERACT
 
+    def releida(self, nombre, pagina):
+        """Si la página tenía la capa de texto corrupta y se releyó con Tesseract."""
+        try:
+            return (nombre, int(pagina)) in self.paginas_releidas
+        except (TypeError, ValueError):
+            return False
+
+    def es_ocr(self, nombre, pagina):
+        """Si el texto de la página viene de un motor de OCR: el PDF es un escaneo o la página se releyó."""
+        return nombre in self.con_ocr or self.releida(nombre, pagina)
+
+    def metodo_ocr(self, nombre, pagina):
+        """Método de un valor leído en una página de OCR: `reocr+modelo` si se releyó y ningún otro motor la reemplazó."""
+        motor = self.motor(nombre, pagina)
+        if self.releida(nombre, pagina) and motor == ocr.Motor.TESSERACT:
+            return Metodo.REOCR_MODELO
+        return MOTOR_TO_METODO[motor]
+
     def anotar(self, grupo, campo, valor, archivo, pagina, metodo, motivo=""):
         """Registra el resultado de verificar un valor y devuelve si pasó (motivo vacío)."""
         doc = self.documento(archivo) if archivo else None
-        if metodo == Metodo.MODELO_TEXTO and doc and doc.nombre in self.con_ocr:
-            metodo = MOTOR_TO_METODO[self.motor(doc.nombre, pagina)]
+        if metodo == Metodo.MODELO_TEXTO and doc and self.es_ocr(doc.nombre, pagina):
+            metodo = self.metodo_ocr(doc.nombre, pagina)
         self.verificaciones.append({
             "informe": self.carpeta.name, "grupo": grupo.value, "campo": campo,
             "valor": str(valor)[:LARGO_VALOR_REGISTRO], "archivo": archivo, "pagina": pagina, "metodo": metodo.value,
@@ -914,7 +938,7 @@ def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> boo
     """
     for archivo, paginas in verificado.archivo_to_paginas.items():
         doc = ctx.documento(archivo)
-        if not doc or doc.nombre not in ctx.con_ocr:
+        if not doc or not any(ctx.es_ocr(doc.nombre, p) for p in paginas):
             continue
         esperados = verificado.archivo_to_numeros[archivo]
         dictamen = verificado.valores.get("resolucion")
@@ -956,12 +980,12 @@ def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
     verificado = _verificar(ctx, grupo, salida, fuente_de, Metodo.MODELO_TEXTO, fila)
     if not verificado:
         return None
-    motores = {
-        ctx.motor(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
-        if (doc := ctx.documento(archivo)) and doc.nombre in ctx.con_ocr for p in paginas
+    metodos = {
+        ctx.metodo_ocr(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
+        if (doc := ctx.documento(archivo)) for p in paginas if ctx.es_ocr(doc.nombre, p)
     }
-    if motores:
-        verificado.metodo = MOTOR_TO_METODO[max(motores, key=lambda m: m != ocr.Motor.TESSERACT)]
+    if metodos:
+        verificado.metodo = min(metodos, key=METODOS_OCR_POR_PRIORIDAD.index)
         return verificado if _segunda_lectura(ctx, grupo, verificado) else None
     return verificado
 
@@ -996,7 +1020,7 @@ def _candidatas_ocr(ctx: Contexto, grupo: Grupo) -> list:
 
     Si Tesseract no leyó ninguna página de ficha que hable de superficie edificada, la primera página de cada ficha escaneada.
     """
-    paginas = [(d, n) for d, n in _seleccionar_paginas(ctx, grupo) if d.nombre in ctx.con_ocr]
+    paginas = [(d, n) for d, n in _seleccionar_paginas(ctx, grupo) if ctx.es_ocr(d.nombre, n)]
     if grupo == Grupo.FICHA and not paginas:
         paginas = [(d, 1) for d in ctx.documentos if d.es_ficha and d.nombre in ctx.con_ocr and d.paginas]
     return paginas[:MAX_PAGINAS_OCR_GRUPO]
@@ -1090,11 +1114,11 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict, grupos: tuple = tup
     carpeta = inf.DOCS / zona / nombre
     originales = [inf.extraer_documento(carpeta, p) for p in ocr.pdfs_de_carpeta(carpeta)]
     antes = inf.leer_informe(carpeta, originales)
-    documentos, con_ocr = ocr.documentos_de_carpeta(zona, carpeta, originales)
-    ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos)
+    documentos, con_ocr, releidas = ocr.documentos_de_carpeta(zona, carpeta, originales)
+    ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos, paginas_releidas=releidas)
     fila = {**antes, "impacto": list(antes["impacto"]), "saturacion": list(antes["saturacion"]), "geh": list(antes["geh"])}
-    costo = _leer_con_motor(ctx, fila, grupos) if con_ocr and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
-    estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr else antes["estado"]
+    costo = _leer_con_motor(ctx, fila, grupos) if (con_ocr or releidas) and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
+    estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr or releidas else antes["estado"]
     grupo_to_verificado = {}
     for grupo in grupos:
         if not _falta(fila, grupo):

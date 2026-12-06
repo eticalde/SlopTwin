@@ -518,13 +518,11 @@ informe,grupo,campo,valor,archivo,pagina,metodo,resultado,motivo
 2022-05-04_IMIV_Basico_Centro_de_pre_tratamiento_para_la_valorizacion_de_residuos,resolucion,resolucion_numero,0000000005/2022,13007669_Resolucion_exenta.pdf,1,ocr+modelo,ok,
 2022-05-04_IMIV_Basico_Centro_de_pre_tratamiento_para_la_valorizacion_de_residuos,resolucion,resolucion_fecha,2022-05-04,13007669_Resolucion_exenta.pdf,1,ocr+modelo,ok,
 2022-05-04_IMIV_Basico_Centro_de_pre_tratamiento_para_la_valorizacion_de_residuos,resolucion,segunda_lectura,"{""numeros"": [5.0, 2022.0, 5.0, 4.0], ""dictamen"": ""aprobado""}",13007669_Resolucion_exenta.pdf,1,ocr+modelo,ok,
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion,rechazado,T13104532_Resolucion_exenta.pdf,1,modelo_texto,ok,
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion_numero,4589/2022,T13104532_Resolucion_exenta.pdf,1,modelo_texto,ok,
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion_fecha,2022-09-23,T13104532_Resolucion_exenta.pdf,1,modelo_texto,ok,
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,razon.1,"ue, con hecCa 22f07f2022 el Titular Marcelo Angelo íantergiani Rabanal, categori",T13104532_Resolucion_exenta.pdf,1,modelo_texto,falla,el documento no anuncia razones
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,razon.2,"ue, con hecCa 25f07f2022 el proyecto simple IPUNTO íENTRO ""U4L4íURAI con 4D T131",T13104532_Resolucion_exenta.pdf,1,modelo_texto,falla,el documento no anuncia razones
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,razon.3,"ue, mediante O-cio N° RM/000000020ñf2022, de hecCa 25f07f2022, esta SecretarGa R",T13104532_Resolucion_exenta.pdf,1,modelo_texto,falla,el documento no anuncia razones
-2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,razon.4,"ue, los órganos consultados emitieron sus observaciones mediante O-cio N° RM/000",T13104532_Resolucion_exenta.pdf,2,modelo_texto,falla,el documento no anuncia razones
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion,rechazado,T13104532_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion_numero,4589/2022,T13104532_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,resolucion_fecha,2022-09-23,T13104532_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,razon.1,"La presente evaluación corresponde al estudio vial ""Punto Centro"", ingresado en ",T13104532_Resolucion_exenta.pdf,3,reocr+modelo,falla,el documento no anuncia razones
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,resolucion,segunda_lectura,"{""numeros"": [4589.0, 2022.0, 9.0, 23.0], ""dictamen"": ""rechazado""}",T13104532_Resolucion_exenta.pdf,1,reocr+modelo,ok,
 2022-09-27_IMIV_Basico_Avanza_Park_Galvarino,inducido,TOTAL.PM-L,"{""total"": ""68""}",13063430_Informe.pdf,18,modelo_texto,ok,
 2022-09-27_IMIV_Basico_Avanza_Park_Galvarino,inducido,TOTAL.PMd-L,"{""total"": ""68""}",13063430_Informe.pdf,18,modelo_texto,ok,
 2022-09-27_IMIV_Basico_Avanza_Park_Galvarino,inducido,TOTAL.PT-L,"{""total"": ""68""}",13063430_Informe.pdf,18,modelo_texto,ok,
@@ -547,9 +545,10 @@ informe,grupo,campo,valor,archivo,pagina,metodo,resultado,motivo
 2022-12-06_IMIV_Basico_Los_Sauces_3,inducido,Transporte privado.PT-L,"{""total"": ""67""}",13103518_Informe.pdf,19,modelo_imagen,falla,el periodo no aparece en la pagina
 2022-12-06_IMIV_Basico_Los_Sauces_3,inducido,Transporte privado.PMD-F,"{""total"": ""22""}",13103518_Informe.pdf,19,modelo_imagen,falla,no aparece en la pagina: total
 2022-12-06_IMIV_Basico_Los_Sauces_3,inducido,Transporte privado.PT-F,"{""total"": ""22""}",13103518_Informe.pdf,19,modelo_imagen,falla,no aparece en la pagina: total
-2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion,rechazado,13103518_Resolucion_exenta.pdf,1,modelo_texto,ok,
-2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion_numero,0000000108/2022,13103518_Resolucion_exenta.pdf,1,modelo_texto,ok,
-2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion_fecha,2022-12-06,13103518_Resolucion_exenta.pdf,1,modelo_texto,ok,
+2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion,rechazado,13103518_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion_numero,0000000108/2022,13103518_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,resolucion_fecha,2022-12-06,13103518_Resolucion_exenta.pdf,1,reocr+modelo,ok,
+2022-12-06_IMIV_Basico_Los_Sauces_3,resolucion,segunda_lectura,"{""numeros"": [108.0, 2022.0, 12.0, 6.0], ""dictamen"": ""rechazado""}",13103518_Resolucion_exenta.pdf,1,reocr+modelo,ok,
 2023-01-04_IMIV_Intermedio_Proyecto_Ema_Briel,impacto,None.PM,"{""diferencia"": ""$499"", ""impacto_pct"": ""0,46%""}",13088853_Informe.pdf,154,modelo_texto,falla,corte sin año
 2023-01-04_IMIV_Intermedio_Proyecto_Ema_Briel,impacto,None.PM,"{""diferencia"": ""$185"", ""impacto_pct"": ""0,12%""}",13088853_Informe.pdf,154,modelo_texto,falla,corte sin año
 2023-01-04_IMIV_Intermedio_Proyecto_Ema_Briel,impacto,None.PT,"{""diferencia"": ""$346"", ""impacto_pct"": ""0,22%""}",13088853_Informe.pdf,154,modelo_texto,falla,corte sin año
