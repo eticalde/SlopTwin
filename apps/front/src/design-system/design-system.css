@@ -1,0 +1,306 @@
+/* Layout of the design system reference page. Uses tokens only. */
+html:has(body.ds),
+body.ds {
+  height: auto;
+  overflow: auto;
+}
+
+.ds-page {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s-8);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--s-7) var(--s-6) var(--s-8);
+}
+
+.ds-nav {
+  position: sticky;
+  top: var(--s-7);
+  align-self: start;
+}
+
+.ds-nav .logo {
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.ds-nav p {
+  margin: var(--s-2) 0 var(--s-5);
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.ds-nav ul,
+.ds-swatches,
+.ds-type,
+.ds-space,
+.ds-shape {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-nav li a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 var(--s-3);
+  border-radius: var(--radius);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--grafito);
+  text-decoration: none;
+}
+
+.ds-nav li a:hover {
+  background: var(--marca-suave);
+  color: var(--marca-profunda);
+}
+
+.ds-main h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.ds-main h2 {
+  margin: 0 0 var(--s-3);
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+}
+
+.ds-main h3 {
+  margin: var(--s-6) 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+}
+
+.ds-main p {
+  max-width: 62ch;
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  color: var(--grafito);
+}
+
+.ds-main section {
+  margin-top: var(--s-8);
+  padding-top: var(--s-6);
+  border-top: 1.5px solid var(--tinta);
+  scroll-margin-top: var(--s-5);
+}
+
+.ds-main code {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--marca-profunda);
+}
+
+.ds-main .ds-note,
+.ds-use,
+.ds-value {
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.ds-value {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
+.ds-logos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+}
+
+.ds-logo-tile {
+  margin: 0;
+  border: 1.5px solid var(--tinta);
+}
+
+.ds-logo-tile .logo {
+  justify-content: center;
+  padding: var(--s-7) var(--s-4);
+}
+
+.ds-logo-tile.claro .logo {
+  background: var(--papel);
+}
+
+.ds-logo-tile.oscuro .logo {
+  background: var(--tinta);
+  color: #fff;
+}
+
+.ds-logo-tile.indigo .logo {
+  background: var(--marca);
+  color: #fff;
+}
+
+.ds-logo-tile figcaption {
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--linea);
+  background: var(--papel);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.ds-swatch {
+  display: grid;
+  grid-template-columns: 48px 150px 190px 1fr;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.ds-swatch-color {
+  height: var(--control);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius);
+}
+
+.ds-fonts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+
+.ds-fonts div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-4);
+  border: 1px solid var(--linea-fuerte);
+  background: var(--papel);
+}
+
+.ds-fonts div > span {
+  font-size: var(--t-xl);
+}
+
+.ds-fonts small {
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.ds-type li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 50px 260px;
+  align-items: baseline;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.ds-space li,
+.ds-shape li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-1) 0;
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.ds-space-bar {
+  display: block;
+  height: var(--s-4);
+  background: var(--marca);
+}
+
+.ds-space code {
+  width: 60px;
+}
+
+.ds-shape {
+  margin-top: var(--s-5);
+}
+
+.ds-shape-box {
+  flex: none;
+  width: 72px;
+  height: var(--control);
+  border: 1.5px solid var(--tinta);
+  background: var(--papel);
+}
+
+.ds-components {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-7);
+}
+
+.ds-components h3 {
+  margin-top: var(--s-3);
+}
+
+.ds-demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--linea-fuerte);
+  background: var(--papel);
+}
+
+.ds-demo .segmented {
+  flex: 1;
+  margin-top: 0;
+}
+
+.ds-demo-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.ds-demo .fit-open {
+  margin-top: 0;
+}
+
+.ds-panel-demo {
+  padding: var(--s-4);
+  font-size: var(--t-sm);
+}
+
+.ds-rules {
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+.ds-rules li {
+  max-width: 62ch;
+  padding: var(--s-2) 0;
+  font-size: var(--t-md);
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  .ds-page {
+    grid-template-columns: 1fr;
+    gap: var(--s-5);
+  }
+
+  .ds-nav {
+    position: static;
+  }
+
+  .ds-logos,
+  .ds-fonts,
+  .ds-components {
+    grid-template-columns: 1fr;
+  }
+
+  .ds-swatch,
+  .ds-type li {
+    grid-template-columns: 48px 1fr;
+  }
+}

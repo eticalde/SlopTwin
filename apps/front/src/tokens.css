@@ -1,0 +1,102 @@
+/* Inercia design tokens. Single source of truth: components read only these. Reference: /design-system.html */
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/fonts/Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./assets/fonts/SpaceGrotesk-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./assets/fonts/SpaceGrotesk-Bold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-Bold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+:root {
+  /* Brand: indigo on ink. Never green, yellow or red: those are status colors. */
+  --plano: #ececf4;
+  --papel: #fbfbfe;
+  --papel-fondo: #f4f4f9;
+  --tinta: #151833;
+  --grafito: #4b4f66;
+  --linea: #dcdce8;
+  --linea-fuerte: #c3c3d6;
+  --marca: #4338ca;
+  --marca-profunda: #3730a3;
+  --marca-suave: #e8e7fb;
+  --marca-clara: #a5a0f5;
+  /* Status (traffic light) */
+  --ok: #1e7a4e;
+  --ok-suave: #dcebdf;
+  --alerta: #96600a;
+  --alerta-fondo: #e5a50a;
+  --alerta-suave: #fbefc9;
+  --mal: #c8321f;
+  --mal-suave: #fbe0da;
+  /* Map speed scale */
+  --lento: #c8321f;
+  --medio: #e5a50a;
+  --fluido: #2f9e64;
+  --foco: #4338ca;
+  --sombra: 4px 4px 0 rgba(21, 24, 51, 0.14);
+
+  --font: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Type scale: nothing below 12px */
+  --t-xs: 12px;
+  --t-sm: 14px;
+  --t-md: 16px;
+  --t-lg: 19px;
+  --t-xl: 24px;
+  --t-clock: 20px;
+
+  /* Spacing scale */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 48px;
+  --gap: var(--s-3);
+  --control: 36px;
+  --panel: 336px;
+  --radius: 4px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-pane: 480ms;
+  --ease-pane: cubic-bezier(0.32, 0.72, 0, 1);
+}
