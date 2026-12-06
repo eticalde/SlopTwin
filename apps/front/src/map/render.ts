@@ -806,8 +806,12 @@ export function drawVehicles(
   ctx.globalAlpha = sim.alpha * 0.5;
   drawBuses(ctx, busFading, ppm);
   ctx.globalAlpha = 1;
-  const agentProjectCars = tripFading.reduce((n, list) => n + list.length, tripPoses.length) / CAR_POSE_LENGTH;
-  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH + agentProjectCars + drawnCounts.modelCars;
+  let agentProjectPoseValues = tripPoses.length;
+  for (const list of tripFading) agentProjectPoseValues += list.length;
+  const agentProjectCars = agentProjectPoseValues / CAR_POSE_LENGTH;
+  let agentCarPoseValues = carPoses.length;
+  for (const list of fading) agentCarPoseValues += list.length;
+  drawnCounts.cars = agentCarPoseValues / CAR_POSE_LENGTH + agentProjectCars + drawnCounts.modelCars;
   drawnCounts.projectCars += agentProjectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
