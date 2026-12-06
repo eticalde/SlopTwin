@@ -1,1 +1,10 @@
 informe,corte,periodo,costo_base,costo_proyecto,impacto_pct,cumple,metodo
+2023-08-09_IMIV_Intermedio_Edificio_Los_Minerales,2027,PM,893382,904952,1.3,si,reocr
+2023-08-09_IMIV_Intermedio_Edificio_Los_Minerales,2027,PT,692503,708657,2.3,si,reocr
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,2027,PM,,,-6.2,si,reocr
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,2027,PT,,,1,si,reocr
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,2027,PM,1308280.23,1314172.4,0.45,si,reocr
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,2027,PT,1374667.43,1398508.67,1.73,si,reocr
+2024-04-30_IMIV_Mayor_El_Olivo,2027,PM,,,1.08,si,reocr
+2024-04-30_IMIV_Mayor_El_Olivo,2027,MD,,,0.43,si,reocr
+2024-04-30_IMIV_Mayor_El_Olivo,2027,PT,,,1.15,si,reocr
