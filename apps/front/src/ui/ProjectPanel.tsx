@@ -150,7 +150,8 @@ export function ProjectFields(props: FieldsProps) {
   const type = catalog.tipos.find((t) => t.id === tipo);
   const tipos = catalog.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(promotor));
   const parque = tipo === "parque";
-  const areaVerde = features.area_verde_m2 ?? (shownPark(result, tipo) || Math.round(props.areaM2) || undefined);
+  // Sin área verde escrita, o con cero, el modelo usa el terreno entero: el campo muestra ese valor.
+  const areaVerde = features.area_verde_m2 || shownPark(result, tipo) || Math.round(props.areaM2) || undefined;
   const shown = result?.tipo === tipo ? result.caracteristicas : null;
   const estimate =
     type && !type.constructibilidad
@@ -184,43 +185,50 @@ export function ProjectFields(props: FieldsProps) {
   );
 
   const numbers = (
-    <div className="field-row">
-      {parque ? (
-        <>
-          <NumberField
-            label="Área verde"
-            unit="m²"
-            step={500}
-            value={areaVerde}
-            onChange={(v) => onFeatures({ ...features, area_verde_m2: v })}
-          />
-          <NumberField
-            label="Baños o sede"
-            unit="m²"
-            step={50}
-            value={superficie}
-            onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
-          />
-        </>
-      ) : (
-        <>
-          <NumberField
-            label="Superficie construida"
-            unit="m²"
-            step={500}
-            value={superficie}
-            onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
-          />
-          <NumberField
-            label="Estacionamientos"
-            unit="autos"
-            step={50}
-            value={estacionamientos}
-            onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
-          />
-        </>
+    <>
+      <div className="field-row">
+        {parque ? (
+          <>
+            <NumberField
+              label="Área verde"
+              unit="m²"
+              step={500}
+              value={areaVerde}
+              onChange={(v) => onFeatures({ ...features, area_verde_m2: v })}
+            />
+            <NumberField
+              label="Baños o sede"
+              unit="m²"
+              step={50}
+              value={superficie}
+              onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
+            />
+          </>
+        ) : (
+          <>
+            <NumberField
+              label="Superficie construida"
+              unit="m²"
+              step={500}
+              value={superficie}
+              onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
+            />
+            <NumberField
+              label="Estacionamientos"
+              unit="autos"
+              step={50}
+              value={estacionamientos}
+              onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
+            />
+          </>
+        )}
+      </div>
+      {parque && (
+        <p className="scenario-hint field-hint">
+          El área verde cambia los indicadores de beneficio público. Los viajes en auto salen de «Baños o sede».
+        </p>
       )}
-    </div>
+    </>
   );
 
   if (compact) {
