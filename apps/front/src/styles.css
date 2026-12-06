@@ -4185,11 +4185,11 @@ button {
   max-height: 64%;
 }
 
+/* Asomada, la hoja mide lo que su contenido hasta un tope; el fundido cae sobre el margen inferior y solo tapa texto si hay más abajo. */
 .sheet[data-detent="peek"] .sheet-body {
   flex: none;
-  max-height: 232px;
-  overflow: hidden;
-  mask-image: linear-gradient(#000 70%, transparent);
+  max-height: 300px;
+  mask-image: linear-gradient(#000 calc(100% - var(--s-5)), transparent);
 }
 
 .sheet[data-detent="peek"] .sheet-footer {
@@ -4417,6 +4417,48 @@ button {
 
 .step > .secondary {
   margin-top: var(--s-3);
+}
+
+/* Paso que espera al terreno: una sola fila con su número, su título y cómo abrirlo */
+.step-later {
+  padding: var(--s-3) 0;
+}
+
+.step-later .step-head {
+  margin-bottom: 2px;
+}
+
+.step-later h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-md);
+  color: var(--grafito);
+}
+
+.step-later-hint {
+  margin: 0 0 0 32px;
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.step-toggle {
+  flex: none;
+  min-height: var(--control-sm);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius-pill);
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.step-toggle:hover {
+  background: var(--plano);
 }
 
 .terrain-alt {
