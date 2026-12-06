@@ -4,6 +4,7 @@ import type { Segment, TwinData } from "../data";
 import { forEachVehicle } from "../sim/stream";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
+import { drawFit } from "./fit";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
@@ -677,6 +678,7 @@ export function drawLabels(
   if (layers.routes) drawRoutes(ctx, view, data);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
+  if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
   if (layers.signals) drawSignals(ctx, view, data, boxes);

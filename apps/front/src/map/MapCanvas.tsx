@@ -45,6 +45,9 @@ interface Props {
   drawing?: boolean;
   onDrawPoint?: (lon: number, lat: number) => void;
   onDrawClose?: () => void;
+  /** Si está, un clic en el mapa entrega el punto en vez de seleccionar calles o paraderos. */
+  onPickPoint?: (lon: number, lat: number) => void;
+  onHoverPoint?: (lon: number, lat: number) => void;
   /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
   insetRight?: number;
 }
@@ -150,6 +153,8 @@ export function MapCanvas({
   drawing = false,
   onDrawPoint,
   onDrawClose,
+  onPickPoint,
+  onHoverPoint,
   insetRight = 0,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -638,6 +643,10 @@ export function MapCanvas({
             else onDrawPoint?.(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
             return;
           }
+          if (onPickPoint) {
+            onPickPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
+            return;
+          }
           onSelect(pick(data, view, x, y, layers));
         }}
         onMouseMove={(event) => {
@@ -649,6 +658,12 @@ export function MapCanvas({
             return;
           }
           hoverRef.current = null;
+          if (onHoverPoint && !event.buttons) {
+            const view = viewRef.current;
+            onHoverPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
+            event.currentTarget.style.cursor = "pointer";
+            return;
+          }
           const el = event.currentTarget;
           // Arrastrando: sin pick y sin cursor en línea, para que mande el grabbing del CSS.
           if (event.buttons) {

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
+  fitMap,
+  type FitCell,
+  type FitMap,
   loadCatalog,
   polygonArea,
   SHORT_LABEL,
@@ -22,6 +25,7 @@ import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/ProjectPanel";
 import { EvaluationPane } from "./ui/EvaluationPane";
+import { FitPanel } from "./ui/FitPanel";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MetroLegend } from "./ui/MetroLegend";
@@ -60,6 +64,27 @@ const EXAMPLE = {
   promotor: "privado" as Promotor,
   caracteristicas: { superficie_m2: 60_000 },
 };
+
+/** Terreno cuadrado alrededor de un punto, con el área que pide la superficie construida. */
+function squareAround(lon: number, lat: number, areaM2: number): [number, number][] {
+  const half = Math.sqrt(areaM2) / 2;
+  const dlat = half / 110_540;
+  const dlon = half / (111_320 * Math.cos((lat * Math.PI) / 180));
+  return [
+    [lon - dlon, lat + dlat],
+    [lon + dlon, lat + dlat],
+    [lon + dlon, lat - dlat],
+    [lon - dlon, lat - dlat],
+  ];
+}
+
+function nearestLevel(levels: number[], target: number) {
+  return levels.reduce((best, l) => (Math.abs(l - target) < Math.abs(best - target) ? l : best), levels[0]);
+}
+
+function cellAt(fit: FitMap, lon: number, lat: number) {
+  return fit.celdas.find((c) => Math.abs(c.lon - lon) <= fit.celda.lon / 2 && Math.abs(c.lat - lat) <= fit.celda.lat / 2) ?? null;
+}
 
 function centroid(points: [number, number][]) {
   const n = points.length || 1;
@@ -102,6 +127,12 @@ export function App() {
   const [paneW, setPaneW] = useState(paneWidth);
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
   const areaReq = useRef(0);
+  const [fitOpen, setFitOpen] = useState(false);
+  const [fit, setFit] = useState<FitMap | null>(null);
+  const [fitLoading, setFitLoading] = useState(false);
+  const [fitError, setFitError] = useState<string | null>(null);
+  const [fitSize, setFitSize] = useState(40_000);
+  const [fitHover, setFitHover] = useState<FitCell | null>(null);
 
   const isHome = areaId === HOME_AREA;
   const marks = useMemo<MapMarks>(() => {
@@ -117,8 +148,17 @@ export function App() {
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
+      cabe:
+        fitOpen && fit
+          ? {
+              cells: fit.celdas.map((c) => ({ ...at(c), fits: c.max_m2 >= fitSize })),
+              hu: Math.abs(lonToU(fit.celda.lon / 2) - lonToU(0)),
+              hv: Math.abs(latToV(-33.4 + fit.celda.lat / 2) - latToV(-33.4)),
+              hover: fitHover ? at(fitHover) : null,
+            }
+          : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data]);
+  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const split = isHome && requested && closed;
   const diff = escenario === "diferencia" && Boolean(result);
@@ -227,6 +267,56 @@ export function App() {
     setRequested(true);
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
+  };
+  const openFit = () => {
+    setSelection(null);
+    setFitOpen(true);
+    setFitError(null);
+    const show = (map: FitMap) => {
+      const target = features.superficie_m2 ?? fitSize;
+      setFitSize(nearestLevel(map.niveles, target));
+      const n = map.celdas.length || 1;
+      const lon = map.celdas.reduce((acc, c) => acc + c.lon, 0) / n;
+      const lat = map.celdas.reduce((acc, c) => acc + c.lat, 0) / n;
+      setFocus({ lon, lat, zoom: 14.6, key: `fit:${Date.now()}` });
+    };
+    if (fit?.tipo === tipo) {
+      show(fit);
+      return;
+    }
+    setFit(null);
+    setFitLoading(true);
+    fitMap(tipo)
+      .then((map) => {
+        setFit(map);
+        show(map);
+      })
+      .catch((err: Error) => setFitError(err.message))
+      .finally(() => setFitLoading(false));
+  };
+  const pickFitCell = (lon: number, lat: number) => {
+    if (!fit) return;
+    const cell = cellAt(fit, lon, lat);
+    if (!cell) return;
+    setFitHover(null);
+    const type = catalog?.tipos.find((t) => t.id === tipo);
+    const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
+    const terrain = squareAround(cell.lon, cell.lat, area);
+    setFitOpen(false);
+    setPolygon(terrain);
+    setClosed(true);
+    setDrawing(false);
+    setFeatures({ superficie_m2: fitSize, acceso: cell.acceso });
+    setResult(null);
+    setSweep(null);
+    setSimError(null);
+    setRequested(true);
+    setEscenario("diferencia");
+    setFocus({ lon: cell.lon, lat: cell.lat, zoom: 16.4, key: `fitcell:${Date.now()}` });
+  };
+  const hoverFitCell = (lon: number, lat: number) => {
+    const cell = fit ? cellAt(fit, lon, lat) : null;
+    setFitHover((prev) => (prev === cell ? prev : cell));
   };
   const closeEvaluation = () => {
     setRequested(false);
@@ -344,6 +434,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
+        onPickPoint={fitOpen && fit ? pickFitCell : undefined}
+        onHoverPoint={fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         insetRight={split ? paneW : 0}
       />
@@ -357,13 +449,29 @@ export function App() {
           )}
           {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </header>
-        {isHome && !drawing && !split && (
+        {isHome && fitOpen && !drawing && !split && (
+          <FitPanel
+            tipoNombre={catalog?.tipos.find((t) => t.id === tipo)?.nombre ?? "proyecto"}
+            fit={fit?.tipo === tipo ? fit : null}
+            loading={fitLoading}
+            error={fitError}
+            size={fitSize}
+            onSize={setFitSize}
+            hover={fitHover}
+            onClose={() => {
+              setFitOpen(false);
+              setFitHover(null);
+            }}
+          />
+        )}
+        {isHome && !fitOpen && !drawing && !split && (
           <ProjectPanel
             catalog={catalog}
             areaM2={areaM2}
             closed={closed}
             onStartDraw={startDraw}
             onExample={loadExample}
+            onFit={openFit}
             promotor={promotor}
             onPromotor={choosePromotor}
             tipo={tipo}
