@@ -22,6 +22,9 @@ from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
 
 AQUI = Path(__file__).parent
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
+# Supuesto: el acceso por defecto es la calle terciaria o mayor más cercana a menos de RADIO_ACCESO_M; si no hay, la calle con nombre más cercana.
+CLASES_ACCESO_PRINCIPAL = {"trunk", "primary", "secondary", "tertiary"}
+RADIO_ACCESO_M = 350
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
 CELDA_M = 250
@@ -69,17 +72,34 @@ def area_y_centroide(poligono):
     return abs(a), (lon0 + x / kx, lat0 + y / 110_540)
 
 
-def calles_cercanas(red, sitio, radio_m=350, maximo=6):
-    """Calles con nombre por donde puede entrar un auto, de la más cercana a la más lejana."""
+def calles_cercanas(red, sitio, radio_m=RADIO_ACCESO_M, maximo=6):
+    """Calles con nombre por donde puede entrar un auto, con el acceso por defecto primero.
+
+    Args:
+        red: la red del modelo.
+        sitio: (lon, lat) del centro del terreno.
+        radio_m: distancia máxima del terreno a la calle.
+        maximo: cuántas calles devolver.
+
+    Returns:
+        Nombres de calles: primero la colectora o arterial más cercana, si hay, y luego las demás de la más cercana a la
+        más lejana.
+    """
     distancia = {}
+    distancia_principal = {}
     for tramo in red.tramos:
         if not tramo.nombre or tramo.cls in SIN_ACCESO:
             continue
         d = min(distancia_m(p, sitio) for p in tramo.puntos)
         if d <= radio_m and d < distancia.get(tramo.nombre, math.inf):
             distancia[tramo.nombre] = d
-    calles = sorted(distancia, key=distancia.get)[:maximo]
-    return calles
+        if d <= radio_m and tramo.cls in CLASES_ACCESO_PRINCIPAL and d < distancia_principal.get(tramo.nombre, math.inf):
+            distancia_principal[tramo.nombre] = d
+    calles = sorted(distancia, key=distancia.get)
+    if distancia_principal:
+        principal = min(distancia_principal, key=distancia_principal.get)
+        calles = [principal] + [c for c in calles if c != principal]
+    return calles[:maximo]
 
 
 def dentro(punto, segmentos):

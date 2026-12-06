@@ -18,6 +18,16 @@ SEGUNDOS_HORA = 3600
 # Visitas por hora del día laboral relativas a la hora punta; el mall abre de 10:00 a 22:00.
 PERFIL_MALL = {10: 0.35, 11: 0.5, 12: 0.65, 13: 0.75, 14: 0.65, 15: 0.6, 16: 0.65, 17: 0.8, 18: 0.95, 19: 1.0, 20: 0.8, 21: 0.5, 22: 0.15}
 DISTRIBUCION = {"externa": 0.7, "sur": 0.35, "oriente": 0.2, "poniente": 0.15, "norte": 0.3}
+# Supuesto: los viajes internos de la comuna salen y llegan a la red por la calle colectora o arterial más cercana a la
+# zona (como un conector de centroide); la última cuadra local hasta cada casa no se modela.
+CLASES_CONECTOR = {"trunk", "primary", "secondary", "tertiary"}
+RADIO_CONECTOR_M = 800
+# Supuesto: los viajes del proyecto cuentan cada minuto en una calle local como PENALIDAD_LOCAL minutos, salvo a menos de
+# RADIO_LIBRE_ACCESO_M del acceso, por donde tienen que pasar para entrar y salir.
+PENALIDAD_LOCAL = 3
+RADIO_LIBRE_ACCESO_M = 300
+# Supuesto: si la calle de acceso tiene calzadas separadas, el acceso conecta con la del otro sentido si pasa a menos de esto del sitio.
+RADIO_OTRA_CALZADA_M = 250
 # Un semáforo nuevo toma las calles que pasan a esta distancia de su punto.
 RADIO_SEMAFORO_M = 30
 # Un tramo no pierde más que esto de su capacidad por semáforos.
@@ -89,8 +99,34 @@ def zonas(red, sitio, distribucion):
             pesos[n] = pesos.get(n, 0) + distribucion["externa"] * distribucion[direccion] * cap / total
     internos = sorted(set(internos))[::7]
     for n in internos:
-        pesos[n] = pesos.get(n, 0) + (1 - distribucion["externa"]) / len(internos)
+        conector = conector_cercano(red, n)
+        pesos[conector] = pesos.get(conector, 0) + (1 - distribucion["externa"]) / len(internos)
     return pesos
+
+
+def conector_cercano(red, n):
+    """Nodo de una calle colectora o arterial más cercano a un nodo; se guarda por red.
+
+    Args:
+        red: la red del modelo.
+        n: índice del nodo.
+
+    Returns:
+        El nodo de una calle de CLASES_CONECTOR más cercano, dentro de RADIO_CONECTOR_M; si no hay, el mismo n.
+    """
+    cache = red.__dict__.setdefault("_nodo_a_conector", {})
+    if n not in cache:
+        conectores = red.__dict__.get("_conectores")
+        if conectores is None:
+            conectores = sorted({nodo for u, v, ti, _ in red.arcos if red.tramos[ti].cls in CLASES_CONECTOR for nodo in (u, v)})
+            red._conectores = conectores
+        mejor, dist = n, RADIO_CONECTOR_M
+        for c in conectores:
+            d = distancia_m(red.nodos[c], red.nodos[n])
+            if d < dist:
+                mejor, dist = c, d
+        cache[n] = mejor
+    return cache[n]
 
 
 class Escenario:
@@ -108,7 +144,7 @@ class Escenario:
         self.cap_pct = [0.0] * n
         self.agregado = [fila[:] for fila in sobre.agregado] if sobre else [[0.0] * BINS for _ in range(n)]
         self.factor_auto = 1.0
-        self.restringir_locales = None
+        self.restringir_locales = {"penalidad": PENALIDAD_LOCAL, "excepto_radio_m": RADIO_LIBRE_ACCESO_M}
         self.generadores = []
         self.semaforos_nuevos = []
         self.accesos = list(sobre.accesos) if sobre else []
@@ -165,6 +201,9 @@ class Escenario:
                 if nodo is None:
                     raise ValueError(f"No hay un tramo de «{acceso['calle']}» cerca del sitio")
                 accesos.append(nodo)
+                otra = self._otra_calzada(sitio, nodo, calle, excluir)
+                if otra is not None:
+                    accesos.append(otra)
             entradas = [(nodo, None) for nodo in accesos]
             salidas = entradas
         self.accesos.extend(accesos)
@@ -189,6 +228,24 @@ class Escenario:
             return None
         puertas = {"entrada": arcos.get("entrada") or unidos[0], "salida": arcos.get("salida") or unidos[0]}
         return puertas
+
+    def _otra_calzada(self, sitio, nodo, calle, excluir):
+        """En una avenida de calzadas separadas, el nodo de la calzada del otro sentido más cercano al sitio.
+
+        Supuesto: el acceso conecta con las dos calzadas (por el bandejón o el semáforo más cercano), como en un IMIV.
+        """
+        red = self.red
+        rumbos = [red.tramos[ti].puntos for u, v, ti, _ in red.arcos if nodo in (u, v) and calle in red.tramos[ti].nombre.lower()]
+        if not rumbos:
+            return None
+        a, b = rumbos[0][0], rumbos[0][-1]
+        punto_nodo = red.nodos[nodo]
+
+        def opuesta(t):
+            dot = (t.puntos[-1][0] - t.puntos[0][0]) * (b[0] - a[0]) + (t.puntos[-1][1] - t.puntos[0][1]) * (b[1] - a[1])
+            return calle in t.nombre.lower() and t.cls not in excluir and dot < 0 and punto_nodo not in t.puntos
+
+        return red.nodo_cercano(sitio, opuesta, radio_m=RADIO_OTRA_CALZADA_M)
 
     def _editar_tramo(self, op):
         for i in self._seleccion(op):
