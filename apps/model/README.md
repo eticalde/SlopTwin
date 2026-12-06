@@ -14,7 +14,7 @@ python3 correr.py escenarios/el_cortijo.json
 Escribe en `apps/front/public/data/`:
 
 - `scenarios.json`: los escenarios, con sus intervenciones, sus accesos, sus indicadores por período y el área de influencia.
-- `scenarios/<id>/network.json`: solo los tramos que cambian respecto de `network.json`, con `speed`, `flow`, `lanes` y `added` (autos del mall por hora) cada 15 minutos.
+- `scenarios/<id>/network.json`: solo los tramos que cambian respecto de `network.json`, con `speed`, `flow`, `lanes`, `added` (autos del mall por hora), `demand` (autos por hora que entran al tramo), `capacity` y `queue_veh` (autos en cola) cada 15 minutos.
 
 ## Simular un proyecto dibujado
 
@@ -31,21 +31,22 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 ```
 
 - `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs, más los `criterios` y `periodos` del país de la zona.
-- `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}}`: simula el proyecto en menos de un segundo. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
+- `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}, horizonte}`: simula el proyecto en uno a tres segundos. `horizonte` es el año de evaluación (por defecto, el año de la red); la respuesta lo devuelve en `horizonte` con la tasa de crecimiento usada. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
 
   La respuesta trae también `movilidad`: autos del proyecto en calles locales, colas, demora de autos y buses, y duración de la congestión. Cómo se calcula cada uno y de dónde salen sus valores está en [docs/INDICADORES.md](../../docs/INDICADORES.md); el código, en `indicadores/`.
 
-  Con `obras_dibujadas`, el proyecto trae semáforos y calles marcados en el mapa: `{semaforos: [{id, lon, lat}], calles: [{id, puntos: [[lon, lat], …]}]}`, con un máximo de 12 semáforos y 6 calles.
+  Con `obras_dibujadas`, el proyecto trae semáforos, calles y cierres marcados en el mapa: `{semaforos: [{id, lon, lat}], calles: [{id, puntos: [[lon, lat], …]}], cierres: [{id, puntos}]}`, con un máximo de 12 semáforos, 6 calles y 6 cierres.
 
-  - **Semáforo.** Toma las calles que pasan a menos de 30 m del punto, sin autopistas ni enlaces. La principal, que es la de mayor jerarquía y a igual jerarquía la de más flujo en la punta, pierde un 7,5 % de capacidad; las demás ganan un 15 %. A media cuadra, la única calle pierde el 7,5 %. Ninguna calle baja de la mitad de su capacidad, y un semáforo que no queda sobre una calle no cambia nada.
-  - **Calle nueva.** Entra a una copia de la red como dos tramos locales, uno por sentido, de una pista, 30 km/h y 130 autos por hora en la punta con el perfil del día de la red. Cada extremo se une al cruce más cercano de la calle que toca, a 15 m o menos; el modelo no corta los tramos de hoy. Una calle que no llega a dos cruces distintos no entra. Los viajes del proyecto no nacen ni terminan en ella, y no sirve de acceso.
+  - **Semáforo.** Toma las calles que llegan a menos de 30 m del punto, sin autopistas ni enlaces, y les da un plan de 90 s y dos fases: la principal (la de mayor jerarquía y, a igual jerarquía, la de más demanda) en una y las que cruzan en la otra. Los 80 s de verde útil se reparten según la mayor demanda por pista de cada fase, con al menos 35 % del ciclo para cada una. Un tramo que ya tiene semáforo conserva su plan, y un semáforo que no queda sobre una calle no cambia nada.
+  - **Calle nueva.** Entra a una copia de la red como dos tramos locales, uno por sentido, de una pista, 30 km/h y 130 autos por hora en la punta con el perfil del día de la red. Cada extremo se une al cruce más cercano de la calle que toca, a 15 m o menos; el modelo no corta los tramos de hoy. Una calle que no llega a dos cruces distintos no entra. Puede servir de acceso y de origen o destino de viajes.
+  - **Cierre.** Cierra los tramos paralelos al trazado cuyo punto medio queda a menos de 15 m de él. El tránsito de hoy de cada tramo cerrado toma los caminos más rápidos entre sus extremos, en cuatro partes, hasta llenar los desvíos al 100 % de su capacidad; el resto son viajes suprimidos. En el costo social, todo el tránsito de hoy del tramo cerrado cuenta con el tiempo promedio de sus desvíos.
 
-  La respuesta agrega `obras_dibujadas`, con lo que hizo cada obra: por semáforo, la calle `principal` (`null` si no quedó sobre una calle), las que `ganan` y los porcentajes; por calle, si quedó `unida` y los autos del proyecto que la usan en la punta (`veh_h_punta`). Cada tramo de la capa del mapa trae `cap_pct`, el cambio de capacidad en porcentaje, para que el front pinte la velocidad con la capacidad nueva. `/api/barrido` y `/api/optimizar` no leen las obras dibujadas.
+  La respuesta agrega `obras_dibujadas`, con lo que hizo cada obra: por semáforo, la calle `principal` (`null` si no quedó sobre una calle), las que `cruzan`, el ciclo y los verdes; por calle, si quedó `unida` y los autos del proyecto que la usan en la punta (`veh_h_punta`); por tramo cerrado, los autos que desvía, si tiene desvío y los viajes suprimidos en la punta y en el día. Cada tramo de la capa del mapa trae `cap_pct`, el cambio de capacidad de las obras del optimizador en porcentaje. `/api/barrido` y `/api/optimizar` no leen las obras dibujadas.
 
   Con `accesos_marcados`, la entrada y la salida de autos van donde se marcaron en el terreno: `{entrada: {lon, lat}, salida: {lon, lat}}`, con una de las dos o con ambas.
 
   - **Calle de cada acceso.** Cada punto toma la calle más cercana a 80 m o menos, sin autopistas ni enlaces; puede ser una calle nueva de `obras_dibujadas`. En una calle de dos sentidos toma el sentido que deja el terreno a su derecha, que es por donde un auto entra y sale sin cruzar la calle.
-  - **Viajes.** Los que llegan se asignan hasta el cruce donde empieza el tramo de la entrada y lo cargan; los que salen cargan el tramo de la salida y siguen desde el cruce donde termina. Sin accesos marcados, los viajes llegan y salen por el cruce de la calle de acceso más cercano al terreno, repartidos entre sus sentidos.
+  - **Viajes.** Los que llegan se asignan hasta el cruce donde empieza el tramo de la entrada y lo cargan; los que salen cargan el tramo de la salida y siguen desde el cruce donde termina. Sin accesos marcados, los viajes usan el acceso por defecto (punto 8 de «Cómo simula»).
   - **Lo que no se marca.** Un lado sin marcar, o marcado lejos de toda calle, usa la calle del otro. Si ninguno queda junto a una calle, el modelo usa el acceso de `caracteristicas`, como si no se hubiera marcado nada.
 
   La respuesta agrega `accesos_marcados`: `entrada` y `salida`, cada una con su `punto` sobre la calle, la `calle`, el `tramo`, los autos del proyecto que pasan por ahí en su hora más cargada (`veh_h_punta`) y la saturación del tramo en los períodos del proyecto, hoy y con proyecto (`saturacion_pct`); y `sin_calle`, con los lados marcados lejos de toda calle. `accesos` pasa a ser los puntos de esas calles y `caracteristicas.acceso`, la calle de la entrada. `/api/barrido` y `/api/optimizar` no leen los accesos marcados: prueban el acceso por nombre de calle.
@@ -70,21 +71,52 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 
 ## Cómo simula
 
+```
+network.json + signal_plan.json ──► Red: tramos, planes de semáforo, demanda de hoy × crecimiento al horizonte
+   (+ transit.json, growth.json)          │  física por tramo y derrame de colas = situación sin proyecto
+                                          ▼
+pedido ──► generadores, obras ──► Escenario: asignación de los viajes del proyecto, desvíos de cierres,
+                                          │  física y derrame con la demanda nueva
+                                          ▼
+                       métricas (costo social, regla del 85 %, veredicto) e indicadores de movilidad
+```
+
 1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.
-2. **Demanda de hoy:** sale de la velocidad de cada tramo, invirtiendo la misma curva BPR del tránsito sintético. Demanda = grado de saturación × capacidad.
-3. **Viajes del proyecto:** superficie × tasa × perfil horario. Se reparten entre entradas a la red por punto cardinal (70 %) y calles de la comuna (30 %).
-   - La tasa sale del DS 30 (art. 1.2.3, las tablas que nombra `tasas_viajes` en `data/normativa/cl.json`) en los tipos que traen `ds30` en `tipologias.json`: es la del período más crítico, entrada más salida, la misma que usa el SEIM para fijar la categoría. `m2_por_unidad` pasa la superficie a la unidad del cuadro (100 m², estudiante o vivienda) y su supuesto aparece en la lista de supuestos.
+2. **Semáforos:** cada zona trae `signal_plan.json` junto a su `network.json`, con el ciclo y el verde con que la simulación del mapa descarga cada tramo que termina en un semáforo. Lo escribe `npm run data:signals` en `apps/front` (`scripts/exportSignalPlans.mjs`) y hay que volver a correrlo cuando cambian la red o `signals.json`. Un tramo que llega al mismo cruce sin plan propio toma el de la línea de detención más cercana: el mismo verde si es la misma calle y el que deja la otra calle si la cruza. Sin el archivo, ningún tramo tiene semáforo.
+3. **Capacidad:** con semáforo, 1.700 autos por hora de verde y pista por la parte verde del ciclo; sin semáforo, la capacidad por pista de su clase. En las calles primarias, secundarias y terciarias con un semáforo a menos de 300 m, la velocidad libre no pasa de 35 km/h.
+4. **Demanda de hoy y horizonte:** es el flujo de `network.json`, que sale de conteos de IMIV aprobados. Para evaluar en otro año, crece con la tasa del método IMIV del perfil del país (`crecimiento_horizonte` en `data/normativa/cl.json`). Esa tasa es una regla de evaluación, no el crecimiento real de la zona; si la zona trae `growth.json`, crece con la tasa medida que trae ese archivo (ver «Entradas opcionales»).
+5. **Física por tramo,** cada 15 minutos: demora uniforme de Webster en los tramos con semáforo, demora aleatoria y de sobresaturación del HCM (Akçelik), y una cola determinística que pasa de un intervalo al siguiente. El tiempo de viaje es el tiempo libre más esa demora, sin piso de velocidad.
+6. **Almacenamiento y derrame:** en un tramo caben largo × pistas / 7,5 m autos detenidos. La cola que sobra sigue por la misma calle hacia atrás, o se reparte entre los tramos que llegan según su flujo, hasta 8 tramos. Los autos retenidos ocupan una pista del tramo que los recibe y bajan su capacidad para el resto del tránsito.
+7. **Viajes del proyecto:** superficie × tasa × perfil horario. Se reparten entre entradas a la red por punto cardinal (70 %) y calles de la comuna (30 %); los viajes internos salen y llegan por la calle colectora o arterial más cercana a su zona.
+   - La tasa sale del DS 30 (art. 1.2.3, las tablas que nombra `tasas_viajes` en `data/normativa/cl.json`) en los tipos que traen `ds30` en `tipologias.json`: es la del período más crítico, entrada más salida, la misma que usa el SEIM para fijar la categoría. `m2_por_unidad` pasa la superficie a la unidad del cuadro (100 m², estudiante o vivienda) y su supuesto aparece en la lista de supuestos. El perfil horario y la parte que entra en cada hora del colegio y la vivienda siguen las mismas tablas (`fuente_perfil`).
    - `python3 apps/model/validar_tasas.py [--asistido data/imiv/asistido]` compara esas tasas con los flujos inducidos que declaran los IMIV de `data/imiv/`, para los informes con un uso que ocupa al menos el 90 % de la superficie.
-4. **Asignación:** se asignan por el camino más rápido en cuatro incrementos por hora, recalculando las velocidades entre incrementos.
-5. **Indicadores:** se calculan en el área de influencia, que son los tramos por donde pasan al menos 30 autos del proyecto por hora en algún período, dentro de 1,5 km.
+8. **Acceso:** por defecto, la calle terciaria o mayor más cercana al terreno, a menos de 350 m; si no hay, la calle con nombre más cercana. En una avenida de calzadas separadas, el acceso conecta con las dos. Con `accesos_marcados`, la entrada y la salida marcadas reemplazan esta regla.
+9. **Asignación:** se asignan por el camino más rápido en cuatro incrementos por hora, recalculando los tiempos entre incrementos. Cada minuto en una calle local cuenta como 3, salvo a menos de 300 m del acceso, sea el por defecto o el marcado.
+10. **Indicadores:** se calculan en el área de influencia, que son los tramos por donde pasan al menos 30 autos del proyecto por hora en algún período (menos en proyectos chicos), los tramos cerrados y sus desvíos, dentro de 1,5 km.
 
 | Indicador | Cómo se calcula |
 |---|---|
-| `costo_social_delta_pct` | Tiempo de los flujos de la situación base con las velocidades con proyecto, contra el de la base (art. 3.6.10). Sin combustible |
-| `arcos_sobre_85` | Tramos que el proyecto lleva sobre 85 % de saturación (`nuevo`), o que ya estaban sobre 85 % y suben más de 1 punto (`ya_saturado`), según el art. 3.6.11 |
+| `costo_social_delta_pct` | Tiempo de viaje de los autos de hoy con proyecto contra sin proyecto (art. 3.6.10), con la demora completa en cola. Sin combustible |
+| `tramo_dominante`, `un_tramo_domina` | El tramo que lleva la mayor parte del aumento del costo, y si pasa del 50 % |
+| `arcos_sobre_85` | Tramos donde el proyecto pone al menos el 5 % del flujo y sube la saturación más de la tolerancia, y que quedan sobre el 85 % (`nuevo`, o `ya_saturado` si ya lo estaban), según el art. 3.6.11 |
+| `arcos_limite` | Los mismos, pero a menos de 2 puntos del 85 %: se informan y no deciden solos |
+| `veredicto` (en `metricas`) | `no cumple` si algún período no cumple, `en el límite` si cumple con arcos en el límite, y si no `cumple` |
+| `costo_comparable_imp` | Falso bajo 300 autos en la hora punta: ahí el costo del modelo no se compara con el IMP de un IMIV |
+| `calles_proyecto` | Las 10 calles con más autos del proyecto y el aumento de saturación de sus tramos |
 | `pct_local` | Parte de los autos-km del proyecto que pasa por calles locales |
 | `vel_corredores` | Velocidad media en Independencia y Américo Vespucio, sin la autopista |
 | `categoria_imiv` | Según los autos por hora del proyecto en su hora punta |
+
+### Entradas opcionales
+
+`entradas/` registra archivos de la zona que el modelo usa si están junto a `network.json` (o en el directorio de `--entradas`) y que no necesita. La respuesta los lista en `entradas` y `supuestos` dice de dónde salen.
+
+| Archivo | Qué cambia |
+|---|---|
+| `transit.json` | Buses del GTFS por tramo: suman autos equivalentes a la demanda de hoy, salvo la parte que ya está en los conteos, y las paradas cerca de la línea de detención bajan la capacidad (HCM) |
+| `growth.json` | Crecimiento real del tránsito de la zona, y por tramo si se conoce. Reemplaza la tasa del método IMIV del país |
+
+Las zonas de Santiago no los traen: sus conteos ya incluyen los buses, y con `transit.json` la validación contra los IMIV empeora. Para agregar una entrada, crea su módulo en `entradas/` y súmalo a `ENTRADAS`.
 
 ## Intervenciones
 
@@ -92,7 +124,8 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 |---|---|
 | `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`). Con `sitio` (`{lon, lat}`), busca los accesos y reparte los viajes desde ese punto en vez del sitio del escenario. Con `veh_h_punta`, toma esos autos en la hora punta en vez de superficie × tasa, y `reparto_modal` no los cambia. Con `entrada` y `salida` (`{lon, lat}`), los viajes llegan por la calle frente a la primera y salen por la calle frente a la segunda |
 | `editar_tramo` | Suma pistas o capacidad a tramos por `calle` y `radio_m`, o por lista de `tramos` |
-| `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad. Con `punto` (`{lon, lat}`), pone un semáforo nuevo en ese cruce: la calle principal pierde la mitad de `capacidad_pct` y las que llegan a ella lo ganan |
+| `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad. Con `punto` (`{lon, lat}`), pone un semáforo nuevo de dos fases en ese cruce (ver «Semáforo» arriba) |
+| `cerrar_tramo` | Cierra los `tramos` de la lista, o los que sigue un trazado `puntos`, y desvía su tránsito de hoy |
 | `reparto_modal` | Multiplica los viajes en auto de los generadores con superficie y tasa por `factor_auto` |
 | `restringir_paso` | Los autos del proyecto evitan las calles locales salvo cerca del acceso |
 
@@ -136,6 +169,8 @@ Cada obra tiene su costo en UF (`costos_obras` en `data/normativa/cl.json`, punt
 | `mapa_base` | El `osm_base.json` que baja `fetch_raw.sh`. Opcional |
 | `paraderos`, `buses` | Por defecto, `stops.json` y `buses.json` de la carpeta de la zona |
 
+3. Corre `npm run data:signals -- <zona>` en `apps/front` para escribir su `signal_plan.json`. Opcional: `factor_bus.json`, el tiempo de bus sobre el tiempo de auto por período (ver [docs/INDICADORES.md](../../docs/INDICADORES.md)); sin él, el modelo usa la mediana de las zonas de Santiago.
+
 Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. Sin `limite`, `/api/donde-cabe` responde 400. El servidor lista al partir lo que queda deshabilitado.
 
 ### Agregar un país
@@ -148,6 +183,7 @@ Copia `data/normativa/cl.json` a `data/normativa/<pais>.json` y llena cada campo
 | `norma`, `estudio` | Nombres para los textos: la norma de evaluación y el estudio que exige (en Chile, DS 30 e IMIV) |
 | `criterios` | `costo_social_max_pct`, `saturacion_max` y `tolerancia_sobre_tope` |
 | `periodos` | Períodos que se evalúan, cada uno como [hora de inicio, hora de término] |
+| `crecimiento_horizonte` | `tasa_anual` y `fuente` de la tasa con que el estudio de impacto lleva el tránsito al año de horizonte |
 | `valor_tiempo` | `valor_h`, `moneda` y `fuente` del valor social del tiempo |
 | `costos_obras` | `unidad`, `fuente` y el costo de cada obra del optimizador |
 | `tasas_viajes` | `norma` y `tablas`, el archivo con las tasas de viajes |
@@ -180,4 +216,5 @@ Revisamos la literatura y las herramientas para el punto 1 del plan. Lo que camb
 - **Relación bus-auto:** no hay un coeficiente transferible. El estudio clásico (Bertini y Tantiyanugulchai, 2004, TRR 1870) midió una sola avenida de Portland. Si se usa, hay que ajustarlo aquí contra el proveedor de mapas. Cortés et al. (2011) mide velocidad comercial de buses de Transantiago, no su relación con los autos.
 - **Demora en cruces:** Webster (1958) sirve hasta cerca de 90 % de saturación; sobre eso diverge y hay que usar el término dependiente del tiempo (HCM o Akçelik).
 - **Si se reemplaza el modelo por UXsim** (1.15.1, `pip install uxsim`): su importador de OpenStreetMap está marcado como experimental y no trae semáforos. Conviene armar la red con el `network.json` propio. SUMO 1.29 es el respaldo más reconocido, pero cada corrida toma minutos.
-- No hay intersecciones ni semáforos reales: un semáforo se representa con la capacidad de los tramos que llegan a él.
+- Los planes de semáforo son los que arma la simulación del mapa (dos grupos por cruce, verde según el flujo), no los programas de la UOCT. Los cruces sin semáforo no tienen demora por ceder el paso.
+- Solo los autos del proyecto y los desviados por un cierre eligen ruta; el tránsito de hoy no cambia de ruta por la congestión nueva.
