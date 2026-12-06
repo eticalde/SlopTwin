@@ -10,12 +10,15 @@ export interface ImivMarks {
   search: { center: MapPoint; radius: number } | null;
   /** Cruces con conteo del estudio abierto. */
   junctions: MapPoint[];
+  /** Medidas comprometidas del estudio abierto que tienen punto. */
+  measures: MapPoint[];
 }
 
 const PIN_PX = 9;
 const PIN_SELECTED_PX = 13;
 const PICK_PX = 9;
 const JUNCTION_RADIUS_PX = 10;
+const MEASURE_HALF_PX = 6;
 
 const RESOLUCION_TO_COLOR: Record<Resolucion, string> = {
   aprobado: COLORS.marca,
@@ -44,6 +47,20 @@ function drawJunction(ctx: CanvasRenderingContext2D, x: number, y: number) {
   drawIcon(ctx, "count", x, y, 13, COLORS.marca, COLORS.papel);
 }
 
+function drawMeasure(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - MEASURE_HALF_PX);
+  ctx.lineTo(x + MEASURE_HALF_PX, y);
+  ctx.lineTo(x, y + MEASURE_HALF_PX);
+  ctx.lineTo(x - MEASURE_HALF_PX, y);
+  ctx.closePath();
+  ctx.fillStyle = COLORS.marca;
+  ctx.fill();
+  ctx.strokeStyle = COLORS.papel;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
 function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, study: ImivStudy, selected: boolean) {
   const size = selected ? PIN_SELECTED_PX : PIN_PX;
   const h = size / 2;
@@ -57,7 +74,7 @@ function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, study: Imi
   ctx.strokeRect(x - h + 0.5, y - h + 0.5, size - 1, size - 1);
 }
 
-/** Radio de búsqueda, cruces del estudio abierto y un cuadrado por estudio, coloreado según su dictamen. */
+/** Radio de búsqueda, cruces y medidas del estudio abierto y un cuadrado por estudio, coloreado según su dictamen. */
 export function drawImiv(ctx: CanvasRenderingContext2D, view: View, marks: ImivMarks, selectedId: string | null) {
   if (marks.search) drawSearch(ctx, view, marks.search);
   for (const j of marks.junctions) drawJunction(ctx, view.tx + view.k * j.u, view.ty + view.k * j.v);
@@ -70,6 +87,8 @@ export function drawImiv(ctx: CanvasRenderingContext2D, view: View, marks: ImivM
     else drawPin(ctx, x, y, study, false);
   }
   if (selected) drawPin(ctx, view.tx + view.k * selected.u, view.ty + view.k * selected.v, selected, true);
+  // Las medidas van sobre los pines: una puede estar en el mismo predio del estudio abierto.
+  for (const m of marks.measures) drawMeasure(ctx, view.tx + view.k * m.u, view.ty + view.k * m.v);
 }
 
 /** Estudio bajo el cursor; entre pines superpuestos gana el último dibujado, que es la versión más reciente. */

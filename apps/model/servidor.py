@@ -16,6 +16,7 @@ from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
 from mitigar import mitigar
 from red import Red, distancia_m
 from simular import Escenario
+from tasas_ds30 import tasa_critica
 
 AQUI = Path(__file__).parent
 DATA_FRONT = AQUI.parent / "front" / "public" / "data"
@@ -160,6 +161,9 @@ class Modelo:
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
         self.transito_sintetico = meta.get("synthetic_traffic", True)
         self.catalogo = json.loads(Path(ruta_tipologias).read_text())
+        for tipo in self.catalogo["tipos"]:
+            if "ds30" in tipo:
+                tipo["tasa_veh_h_100m2"], tipo["ds30"]["periodo_critico"] = tasa_critica(tipo["ds30"])
         self.tipos = {t["id"]: t for t in self.catalogo["tipos"]}
         ruta_agente = Path(__file__).resolve().parents[1] / "agent" / "permisos.json"
         self.permisos_agente = json.loads(ruta_agente.read_text()) if ruta_agente.exists() else {}
@@ -407,8 +411,7 @@ class Modelo:
                 permiso["resultado"] = f"IMIV {resumen['categoria_imiv']}" if resumen["viajes_auto_punta"] >= 20 else "No requiere IMIV"
             permisos.append(permiso)
         supuestos = [
-            tipo.get("nota_viajes")
-            or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT.",
+            nota_viajes(tipo),
             "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde."
             if self.transito_sintetico
             else "El tránsito de hoy sale de conteos de estudios de impacto vial aprobados; las calles sin conteo, calibradas con ellos por tipo de calle.",
@@ -651,6 +654,20 @@ def supuestos_dibujadas(semaforos, calles):
             f"Incluye {cuantas} del mapa: local, de una pista por lado y 30 km/h, unida a la red por el cruce más cercano de cada extremo."
         )
     return frases
+
+def nota_viajes(tipo):
+    """Explica de dónde sale la tasa de viajes en auto del tipo, para la lista de supuestos.
+
+    Args:
+        tipo: un tipo del catálogo, con `tasa_veh_h_100m2` ya calculada.
+
+    Returns:
+        Una frase.
+    """
+    if "ds30" in tipo:
+        ds30 = tipo["ds30"]
+        return f"Tasa del DS 30 (art. 1.2.3): {tipo['tasa_veh_h_100m2']:g} autos por hora cada 100 m² en {ds30['periodo_critico']}, entrada más salida. {ds30['supuesto']}"
+    return tipo.get("nota_viajes") or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT."
 
 
 def factor_estacionamientos(estacionamientos, referencia):

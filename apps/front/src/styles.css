@@ -1620,6 +1620,16 @@ button {
   border-left: 1px solid var(--linea-fuerte);
 }
 
+/* Una ficha puede tener cinco pestañas: pasan a una segunda fila en vez de recortarse */
+.dossier-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.dossier-tabs button {
+  flex: 1 1 auto;
+}
+
 .segmented button[aria-checked="true"] {
   background: var(--tinta);
   color: var(--papel);

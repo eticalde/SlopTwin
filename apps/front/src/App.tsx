@@ -295,10 +295,14 @@ export function App() {
     const junctions = (openDetail?.cruces ?? []).flatMap((c) =>
       c.lon === null || c.lat === null ? [] : [{ u: lonToU(c.lon), v: latToV(c.lat) }],
     );
+    const measures = (openDetail?.medidas ?? []).flatMap((m) =>
+      m.lon === null || m.lat === null ? [] : [{ u: lonToU(m.lon), v: latToV(m.lat) }],
+    );
     return {
       pins: studies,
       search: plotCentroid && meters && data ? { center: { u: lonToU(plotCentroid[0]), v: latToV(plotCentroid[1]) }, radius: meters / data.mpu } : null,
       junctions,
+      measures,
     };
   }, [studies, plotCentroid, imivRadius, openDetail, data]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);

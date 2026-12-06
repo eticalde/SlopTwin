@@ -87,6 +87,45 @@ export interface ImivJunction {
   hora: string | null;
 }
 
+/** Medida de mitigación que la resolución aprobatoria obliga a ejecutar, leída con el modelo de lenguaje. */
+export interface ImivMeasure {
+  n: string;
+  escenario: string | null;
+  tipo: MeasureType;
+  descripcion: string;
+  ubicacion: string | null;
+  etapa: string | null;
+  plazo: string | null;
+  lon: number | null;
+  lat: number | null;
+  /** El texto se verificó con palabras parecidas, porque la capa de texto del PDF trae letras cambiadas. */
+  aproximada: boolean;
+  pagina: number | null;
+}
+
+export type MeasureType =
+  | "semaforo"
+  | "demarcacion"
+  | "senalizacion"
+  | "paradero"
+  | "pista"
+  | "cruce_peatonal"
+  | "ensanche"
+  | "seguridad_vial"
+  | "otro";
+
+export const MEASURE_TYPE_LABEL: Record<MeasureType, string> = {
+  semaforo: "Semáforo",
+  demarcacion: "Demarcación",
+  senalizacion: "Señalización",
+  paradero: "Paradero",
+  pista: "Pista",
+  cruce_peatonal: "Cruce peatonal",
+  ensanche: "Ensanche",
+  seguridad_vial: "Seguridad vial",
+  otro: "Otra",
+};
+
 export interface ImivDetail {
   id: string;
   grupo: string;
@@ -119,6 +158,7 @@ export interface ImivDetail {
   saturacion: { arco: string; interseccion: string | null }[];
   modelo: Record<string, ImivModelPeriod>;
   cruces: ImivJunction[];
+  medidas: ImivMeasure[];
   origen: ImivOrigen;
 }
 

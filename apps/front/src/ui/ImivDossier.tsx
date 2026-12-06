@@ -6,6 +6,7 @@ import {
   type ImivModelPeriod,
   type ImivStudy,
   isAssisted,
+  MEASURE_TYPE_LABEL,
   safeFolderUrl,
   versionLabel,
   versionSummary,
@@ -26,13 +27,14 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = "pronostico" | "conteos" | "modelo" | "resolucion";
+type Tab = "pronostico" | "conteos" | "modelo" | "resolucion" | "medidas";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "pronostico", label: "Pronóstico" },
   { id: "conteos", label: "Conteos" },
   { id: "modelo", label: "Modelo" },
   { id: "resolucion", label: "Resolución" },
+  { id: "medidas", label: "Medidas" },
 ];
 
 const STAMP_LABEL: Record<string, string> = { aprobado: "Aprobado", rechazado: "Rechazado" };
@@ -50,6 +52,7 @@ function tabsWithData(detail: ImivDetail): Tab[] {
     conteos: detail.cruces.length > 0,
     modelo: Object.keys(detail.modelo).length > 0,
     resolucion: detail.resolucion !== null || detail.razones.length > 0,
+    medidas: detail.medidas.length > 0,
   };
   return TABS.map((t) => t.id).filter((id) => tabToHasData[id]);
 }
@@ -285,11 +288,41 @@ function Resolution({ detail }: { detail: ImivDetail }) {
   );
 }
 
+function Measures({ detail }: { detail: ImivDetail }) {
+  const escenarios = [...new Set(detail.medidas.map((m) => m.escenario))];
+  return (
+    <>
+      <p className="assisted-caption">
+        Medidas que la resolución aprobatoria obliga a ejecutar <AssistedMark />
+      </p>
+      {escenarios.map((escenario) => (
+        <div key={escenario ?? ""}>
+          {escenario && <h3 className="imiv-subhead">{escenario}</h3>}
+          <ol className="imiv-reasons">
+            {detail.medidas
+              .filter((m) => m.escenario === escenario)
+              .map((m, i) => (
+                <li key={`${m.n}-${i}`}>
+                  <b>{MEASURE_TYPE_LABEL[m.tipo]}.</b> {m.descripcion}{" "}
+                  <span className="imiv-meta">
+                    {[m.ubicacion, m.etapa, m.plazo, m.pagina !== null ? `p. ${m.pagina}` : null].filter(Boolean).join(" · ")}
+                    {m.aproximada && " · texto leído de una capa con letras cambiadas, verificado palabra a palabra"}
+                  </span>
+                </li>
+              ))}
+          </ol>
+        </div>
+      ))}
+    </>
+  );
+}
+
 const TAB_TO_VIEW: Record<Tab, (props: { detail: ImivDetail }) => React.ReactNode> = {
   pronostico: Forecast,
   conteos: Counts,
   modelo: Model,
   resolucion: Resolution,
+  medidas: Measures,
 };
 
 export function ImivDossier({ study, versions, detail, loading, failed, distanceM, onOpenVersion, onClose }: Props) {

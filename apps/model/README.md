@@ -65,6 +65,8 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.
 2. **Demanda de hoy:** sale de la velocidad de cada tramo, invirtiendo la misma curva BPR del tránsito sintético. Demanda = grado de saturación × capacidad.
 3. **Viajes del proyecto:** superficie × tasa × perfil horario. Se reparten entre entradas a la red por punto cardinal (70 %) y calles de la comuna (30 %).
+   - La tasa sale del DS 30 (art. 1.2.3, `data/normativa/ds30_tablas.json`) en los tipos que traen `ds30` en `tipologias.json`: es la del período más crítico, entrada más salida, la misma que usa el SEIM para fijar la categoría. `m2_por_unidad` pasa la superficie a la unidad del cuadro (100 m², estudiante o vivienda) y su supuesto aparece en la lista de supuestos.
+   - `python3 apps/model/validar_tasas.py [--asistido data/imiv/asistido]` compara esas tasas con los flujos inducidos que declaran los IMIV de `data/imiv/`, para los informes con un uso que ocupa al menos el 90 % de la superficie.
 4. **Asignación:** se asignan por el camino más rápido en cuatro incrementos por hora, recalculando las velocidades entre incrementos.
 5. **Indicadores:** se calculan en el área de influencia, que son los tramos por donde pasan al menos 30 autos del proyecto por hora en algún período, dentro de 1,5 km.
 
