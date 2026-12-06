@@ -104,7 +104,7 @@
       "nombre": "Mall o centro comercial",
       "constructibilidad": 1.2,
       "estacionamientos_por_100m2": 4,
-      "tasa_veh_h_100m2": 2.5,
+      "ds30": {"cuadro": ["comercio", "centro_comercial_tienda_departamentos", "Mayor"], "m2_por_unidad": 100, "supuesto": "Centro comercial de escala mayor (OGUC art. 2.1.36)."},
       "perfil": {
         "10": 0.35,
         "11": 0.5,
@@ -151,7 +151,7 @@
       "nombre": "Clínica u hospital",
       "constructibilidad": 1.5,
       "estacionamientos_por_100m2": 2,
-      "tasa_veh_h_100m2": 1.2,
+      "ds30": {"cuadro": ["salud", "atencion_primaria_secundaria_terciaria"], "m2_por_unidad": 100, "supuesto": "Las tasas de salud van por 100 m² construidos."},
       "perfil": {
         "7": 0.8,
         "8": 1.0,
@@ -208,7 +208,7 @@
       "nombre": "Jardín infantil",
       "constructibilidad": 0.6,
       "estacionamientos_por_100m2": 1,
-      "tasa_veh_h_100m2": 6,
+      "ds30": {"cuadro": ["educacion", "parvularia_sala_cuna_jardin_prebasica"], "m2_por_unidad": 6, "supuesto": "Supone 6 m² construidos por niño; el DS 30 cuenta niños, por confirmar con la matrícula."},
       "perfil": {
         "8": 1.0,
         "9": 0.3,
@@ -249,7 +249,7 @@
       "nombre": "Colegio",
       "constructibilidad": 0.8,
       "estacionamientos_por_100m2": 1,
-      "tasa_veh_h_100m2": 3,
+      "ds30": {"cuadro": ["educacion", "basica_media_especial_tecnico_profesional"], "m2_por_unidad": 8, "supuesto": "Supone 8 m² construidos por estudiante; el DS 30 cuenta estudiantes, por confirmar con la matrícula."},
       "perfil": {
         "7": 1.0,
         "8": 0.4,
@@ -289,7 +289,7 @@
       "nombre": "Edificio de departamentos",
       "constructibilidad": 3,
       "estacionamientos_por_100m2": 1,
-      "tasa_veh_h_100m2": 0.6,
+      "ds30": {"cuadro": ["vivienda_departamentos"], "m2_por_unidad": 60, "supuesto": "Supone departamentos de 60 m² útiles y toma la superficie construida como útil."},
       "perfil": {
         "6": 0.4,
         "7": 1.0,
