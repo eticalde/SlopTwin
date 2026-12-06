@@ -4228,7 +4228,7 @@ button {
   border-color: var(--linea-fuerte);
 }
 
-.sheet-dot:hover > span:first-child {
+.sheet-dot:is(button):hover > span:first-child {
   border-color: var(--marca);
 }
 
