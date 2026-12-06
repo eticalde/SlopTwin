@@ -1,7 +1,6 @@
 import base64
 import concurrent.futures as cf
 import csv
-import hashlib
 import json
 import math
 import os
@@ -9,30 +8,16 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
-import urllib.error
-import urllib.request
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
 import informes as inf
+import modelo_lenguaje as ml
 import ocr
 from fetch import ZONES
 
-URL_MODELO = os.environ.get("INKLING_BASE_URL", "https://inkling.velum.sh/v1").rstrip("/") + "/responses"
-MODELO = os.environ.get("INKLING_MODEL", "inkling-2-mini")
-VARIABLE_CLAVE = "INKLING_API_KEY"
-# Si la variable no está en el entorno, se busca una línea «export INKLING_API_KEY=...» en este archivo.
-ARCHIVO_CLAVE = Path.home() / ".config" / "inkling" / "env"
-# Forma parte de la llave del caché: cambiarla obliga a pedir de nuevo todas las respuestas.
-VERSION_PROMPT = "v1"
-CACHE = inf.ROOT / "data" / "raw" / "imiv_llm_cache"
-TIEMPO_MAXIMO_S = 900
-REINTENTOS = 3
-ESPERA_REINTENTO_S = 10
-MAX_TOKENS_SALIDA = 32000
 # Si el razonamiento agota los tokens sin responder, se pide una vez más con este esfuerzo.
 ESFUERZO_REINTENTO = "low"
 INFORMES_PARALELOS = 6
@@ -41,11 +26,10 @@ MAX_PAGINAS_GRUPO = 5
 MAX_PAGINAS_RESOLUCION = 12
 MAX_CARACTERES_PAGINA = 9000
 MAX_PAGINAS_IMAGEN = 3
+# Páginas por grupo faltante que se mandan al motor de OCR, sin contar la siguiente cuando el cuadro sigue en ella.
+MAX_PAGINAS_OCR_GRUPO = 2
 # Las páginas de la ficha SEIM van antes que las del informe al elegir qué enviar.
 PRIORIDAD_FICHA = 100
-DPI_IMAGEN = 150
-CALIDAD_JPEG = 85
-TIEMPO_RENDER_S = 120
 TIEMPO_TESSERACT_S = 300
 PSM_TESSERACT = "6"
 LARGO_ANCLA_RAZON = 50
@@ -65,6 +49,27 @@ class Metodo(str, Enum):
     MODELO_TEXTO = "modelo_texto"
     MODELO_IMAGEN = "modelo_imagen"
     OCR_MODELO = "ocr+modelo"
+    OCR_MISTRAL_MODELO = "ocr_mistral+modelo"
+    OCR_VISION_MODELO = "ocr_vision+modelo"
+
+
+MOTOR_TO_METODO = {
+    ocr.Motor.TESSERACT: Metodo.OCR_MODELO, ocr.Motor.MISTRAL: Metodo.OCR_MISTRAL_MODELO, ocr.Motor.VISION: Metodo.OCR_VISION_MODELO,
+}
+
+
+class SegundoLector(str, Enum):
+    """Quién confirma lo leído en texto de OCR: el modelo sobre la imagen de la página u otro motor de OCR."""
+
+    IMAGEN = "imagen"
+    TESSERACT = "tesseract"
+    VISION = "vision"
+    MISTRAL = "mistral"
+
+
+SEGUNDO_LECTOR = SegundoLector(os.environ.get(
+    "IMIV_SEGUNDA_LECTURA", (SegundoLector.IMAGEN if ocr.MOTOR == ocr.Motor.TESSERACT else SegundoLector.TESSERACT).value,
+))
 
 
 class Grupo(str, Enum):
@@ -109,6 +114,10 @@ GEH_PAGINA_RE = re.compile(r"\bgeh\b")
 CODIGO_GEH_TO_PERIODO = {"PML": "punta_manana", "PM": "punta_manana", "PMDL": "mediodia", "PMD": "mediodia",
                          "PTL": "punta_tarde", "PT": "punta_tarde"}
 CODIGO_GEH_RE = re.compile(r"(?<![\w-])(P[MT]D?(?:-?[LFS])?)(?![\w])", re.I)
+GRUPO_TO_TITULO = {
+    Grupo.INDUCIDO: inf.TITULO_INDUCIDO_RE, Grupo.IMPACTO: inf.TITULO_IMPACTO_RE,
+    Grupo.SATURACION: inf.TITULO_SATURACION_RE, Grupo.GEH: inf.TITULO_GEH_RE,
+}
 RESOLUCION_DOC_RE = re.compile(r"aprueb|rechaz|desist")
 FECHA_ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
@@ -177,6 +186,9 @@ class Contexto:
     documentos: list
     con_ocr: set
     verificaciones: list = field(default_factory=list)
+    # Documentos con el texto de Tesseract, para la segunda lectura cuando otro motor leyó alguna página.
+    documentos_tesseract: list = field(default_factory=list)
+    pagina_to_motor: dict = field(default_factory=dict)
 
     def documento(self, archivo):
         """Documento por su nombre relativo o por su nombre de archivo, o None."""
@@ -185,11 +197,18 @@ class Contexto:
                 return doc
         return None
 
+    def motor(self, nombre, pagina):
+        """Motor que leyó una página de un documento con OCR: Tesseract salvo que otro la haya reemplazado."""
+        try:
+            return self.pagina_to_motor.get((nombre, int(pagina)), ocr.Motor.TESSERACT)
+        except (TypeError, ValueError):
+            return ocr.Motor.TESSERACT
+
     def anotar(self, grupo, campo, valor, archivo, pagina, metodo, motivo=""):
         """Registra el resultado de verificar un valor y devuelve si pasó (motivo vacío)."""
         doc = self.documento(archivo) if archivo else None
         if metodo == Metodo.MODELO_TEXTO and doc and doc.nombre in self.con_ocr:
-            metodo = Metodo.OCR_MODELO
+            metodo = MOTOR_TO_METODO[self.motor(doc.nombre, pagina)]
         self.verificaciones.append({
             "informe": self.carpeta.name, "grupo": grupo.value, "campo": campo,
             "valor": str(valor)[:LARGO_VALOR_REGISTRO], "archivo": archivo, "pagina": pagina, "metodo": metodo.value,
@@ -198,85 +217,9 @@ class Contexto:
         return not motivo
 
 
-class SinClave(RuntimeError):
-    """Falta la clave del modelo y la respuesta no está en caché."""
-
-
-def _clave_de_archivo() -> str:
-    """Valor de la clave en `ARCHIVO_CLAVE`, o vacío si el archivo o la línea no existen."""
-    if not ARCHIVO_CLAVE.is_file():
-        return ""
-    for linea in ARCHIVO_CLAVE.read_text(encoding="utf-8").splitlines():
-        nombre, _, valor = linea.strip().removeprefix("export ").partition("=")
-        if nombre.strip() == VARIABLE_CLAVE:
-            return valor.strip().strip("'\"")
-    return ""
-
-
-def _clave_api() -> str:
-    """Clave del modelo desde el entorno o desde `ARCHIVO_CLAVE`; lanza SinClave si no está en ninguno."""
-    clave = os.environ.get(VARIABLE_CLAVE) or _clave_de_archivo()
-    if not clave:
-        raise SinClave(f"Falta {VARIABLE_CLAVE} en el entorno y en {ARCHIVO_CLAVE}, y la respuesta no está en caché")
-    return clave
-
-
-def _texto_salida(respuesta: dict) -> str:
-    """Texto del mensaje final de una respuesta de la API Responses."""
-    return "".join(
-        c.get("text", "") for o in respuesta.get("output", []) if o.get("type") == "message"
-        for c in o.get("content") or [] if c.get("type") == "output_text"
-    )
-
-
-def llamar_modelo(prompt: str, contenido: list, esfuerzo: str | None = None) -> str:
-    """Llama al modelo con caché en disco, por hash de la versión del prompt, el modelo, el prompt, la entrada y el esfuerzo.
-
-    Args:
-        prompt: instrucciones del pedido.
-        contenido: partes de entrada de la API Responses (`input_text` o `input_image`).
-        esfuerzo: esfuerzo de razonamiento; None usa el del modelo.
-
-    Returns:
-        El texto de salida del modelo, que puede ser vacío. Una respuesta en caché se devuelve sin llamar a la API.
-    """
-    llave_cache = [VERSION_PROMPT, MODELO, prompt, contenido] + ([esfuerzo] if esfuerzo else [])
-    resumen = hashlib.sha256(json.dumps(llave_cache, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
-    ruta = CACHE / resumen[:2] / f"{resumen}.json"
-    if ruta.exists():
-        return json.loads(ruta.read_text(encoding="utf-8"))["salida"]
-    cuerpo = {
-        "model": MODELO, "temperature": 0, "max_output_tokens": MAX_TOKENS_SALIDA,
-        "instructions": prompt, "input": [{"role": "user", "content": contenido}],
-    }
-    if esfuerzo:
-        cuerpo["reasoning"] = {"effort": esfuerzo}
-    pedido = urllib.request.Request(
-        URL_MODELO, data=json.dumps(cuerpo).encode("utf-8"),
-        headers={"Authorization": f"Bearer {_clave_api()}", "Content-Type": "application/json"},
-    )
-    for intento in range(REINTENTOS):
-        try:
-            with urllib.request.urlopen(pedido, timeout=TIEMPO_MAXIMO_S) as fh:
-                respuesta = json.load(fh)
-            break
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-            if intento == REINTENTOS - 1:
-                raise RuntimeError(f"El modelo no respondió: {type(error).__name__}") from None
-            time.sleep(ESPERA_REINTENTO_S * (intento + 1))
-    salida = _texto_salida(respuesta)
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    temporal = ruta.with_suffix(".tmp")
-    temporal.write_text(json.dumps({
-        "version": VERSION_PROMPT, "modelo": MODELO, "salida": salida, "uso": respuesta.get("usage", {}),
-    }, ensure_ascii=False), encoding="utf-8")
-    temporal.replace(ruta)
-    return salida
-
-
 def _pedir(prompt: str, contenido: list) -> str:
     """Salida del modelo; si viene vacía, la de un segundo pedido con menos razonamiento."""
-    return llamar_modelo(prompt, contenido) or llamar_modelo(prompt, contenido, ESFUERZO_REINTENTO)
+    return ml.llamar_modelo(prompt, contenido) or ml.llamar_modelo(prompt, contenido, ESFUERZO_REINTENTO)
 
 
 def _json(texto: str) -> dict:
@@ -302,27 +245,6 @@ def _pedido_texto(grupo: Grupo, paginas: list) -> dict:
     """Pide un grupo al modelo con el texto de las páginas [(documento, n)]."""
     partes = [f"=== ARCHIVO: {doc.nombre} | PAGINA: {n} ===\n{_compacto(doc.paginas[n - 1])}" for doc, n in paginas]
     return _json(_pedir(PROMPT_COMUN + GRUPO_TO_PROMPT[grupo], [{"type": "input_text", "text": "\n\n".join(partes)}]))
-
-
-def renderizar(pdf: Path, pagina: int) -> bytes:
-    """Imagen JPEG de una página del PDF.
-
-    Args:
-        pdf: ruta del PDF.
-        pagina: número de página, desde 1.
-
-    Returns:
-        Los bytes JPEG, o vacío si no se pudo renderizar.
-    """
-    with tempfile.TemporaryDirectory() as tmp:
-        prefijo = Path(tmp) / "p"
-        subprocess.run(
-            ["pdftoppm", "-r", str(DPI_IMAGEN), "-f", str(pagina), "-l", str(pagina), "-jpeg",
-             "-jpegopt", f"quality={CALIDAD_JPEG}", "-singlefile", str(pdf), str(prefijo)],
-            capture_output=True, timeout=TIEMPO_RENDER_S,
-        )
-        salida = prefijo.with_suffix(".jpg")
-        return salida.read_bytes() if salida.exists() else b""
 
 
 def _leer_con_tesseract(imagen: bytes) -> str:
@@ -799,27 +721,69 @@ def _numeros_salida(salida) -> set:
     return set()
 
 
-def _confirmar_con_imagen(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> bool:
-    """Segunda lectura de lo leído en texto de OCR: el modelo lee la imagen de cada página citada y debe dar los mismos números y dictamen."""
-    motivo = ""
+def _faltantes(esperados: list, lecturas: set) -> list:
+    """Números esperados que no están entre los leídos."""
+    return [v for v in esperados if not any(abs(v - x) < TOLERANCIA_NUMERO for x in lecturas)]
+
+
+def _motivo_imagen(ctx: Contexto, grupo: Grupo, doc, paginas: set, esperados: list, dictamen) -> str:
+    """Motivo por el que el modelo, leyendo la imagen de las páginas, no da los mismos números y dictamen; o vacío."""
+    salidas = [_pedido_imagen(grupo, doc.nombre, p, imagen) for p in sorted(paginas)
+               if (imagen := ocr.renderizar(ctx.carpeta / doc.nombre, p))]
+    lecturas = set().union(*(_numeros_salida(s) for s in salidas)) if salidas else set()
+    faltan = _faltantes(esperados, lecturas)
+    if not salidas:
+        return "sin imagen"
+    if not esperados and not dictamen:
+        return "sin valores que comparar"
+    if faltan:
+        return f"la imagen no da {faltan[:3]}"
+    if dictamen and dictamen not in {str(s.get("dictamen") or "").lower() for s in salidas}:
+        return f"la imagen no da el dictamen {dictamen}"
+    return ""
+
+
+def _texto_segundo_lector(ctx: Contexto, doc, pagina: int, lector: SegundoLector) -> str:
+    """Texto de una página escaneada según un motor de OCR, con la forma del texto de pdftotext."""
+    if lector == SegundoLector.TESSERACT:
+        tesseract = next((d for d in ctx.documentos_tesseract if d.nombre == doc.nombre), None)
+        return tesseract.paginas[pagina - 1] if tesseract and pagina <= len(tesseract.paginas) else ""
+    return ocr.texto_de_markdown(ocr.leer_pagina(ocr.Motor(lector.value), ctx.carpeta / doc.nombre, pagina).texto)
+
+
+def _motivo_texto(ctx: Contexto, doc, paginas: set, esperados: list, dictamen, lector: SegundoLector) -> str:
+    """Motivo por el que el texto de otro motor de OCR no contiene los mismos números o no da el mismo dictamen; o vacío."""
+    textos = [t for p in sorted(paginas) if (t := _texto_segundo_lector(ctx, doc, p, lector)).strip()]
+    lecturas = set().union(*(_numeros_texto(t) | _numeros_enteros(t) for t in textos)) if textos else set()
+    faltan = _faltantes(esperados, lecturas)
+    if not textos:
+        return f"sin lectura de {lector.value}"
+    if not esperados and not dictamen:
+        return "sin valores que comparar"
+    if faltan:
+        return f"{lector.value} no da {faltan[:3]}"
+    if dictamen and dictamen not in {_dictamen_pagina(t) for t in textos}:
+        return f"{lector.value} no da el dictamen {dictamen}"
+    return ""
+
+
+def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> bool:
+    """Confirma lo leído en texto de OCR con un segundo lector, que debe dar los mismos números y dictamen en cada página citada.
+
+    El segundo lector es `SEGUNDO_LECTOR`, salvo en las páginas que ese mismo motor leyó: ahí lee el modelo sobre la imagen.
+    """
     for archivo, paginas in verificado.archivo_to_paginas.items():
         doc = ctx.documento(archivo)
         if not doc or doc.nombre not in ctx.con_ocr:
             continue
-        salidas = [_pedido_imagen(grupo, doc.nombre, p, imagen) for p in sorted(paginas)
-                   if (imagen := renderizar(ctx.carpeta / doc.nombre, p))]
-        lecturas = set().union(*(_numeros_salida(s) for s in salidas)) if salidas else set()
         esperados = verificado.archivo_to_numeros[archivo]
-        faltan = [v for v in esperados if not any(abs(v - x) < TOLERANCIA_NUMERO for x in lecturas)]
         dictamen = verificado.valores.get("resolucion")
-        if not salidas:
-            motivo = "sin imagen"
-        elif not esperados and not dictamen:
-            motivo = "sin valores que comparar"
-        elif faltan:
-            motivo = f"la imagen no da {faltan[:3]}"
-        elif dictamen and dictamen not in {str(s.get("dictamen") or "").lower() for s in salidas}:
-            motivo = f"la imagen no da el dictamen {dictamen}"
+        motores = {ctx.motor(doc.nombre, p).value for p in paginas}
+        lector = SegundoLector.IMAGEN if SEGUNDO_LECTOR.value in motores else SEGUNDO_LECTOR
+        motivo = (
+            _motivo_imagen(ctx, grupo, doc, paginas, esperados, dictamen) if lector == SegundoLector.IMAGEN
+            else _motivo_texto(ctx, doc, paginas, esperados, dictamen, lector)
+        )
         paginas_texto = ",".join(str(p) for p in sorted(paginas))
         resumen = {"numeros": esperados, "dictamen": dictamen} if dictamen else {"numeros": esperados}
         if not ctx.anotar(grupo, "segunda_lectura", json.dumps(resumen), doc.nombre, paginas_texto, verificado.metodo, motivo):
@@ -852,16 +816,20 @@ def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
     verificado = _verificar(ctx, grupo, salida, fuente_de, Metodo.MODELO_TEXTO, fila)
     if not verificado:
         return None
-    if any(ctx.documento(a) and ctx.documento(a).nombre in ctx.con_ocr for a in verificado.archivo_to_paginas):
-        verificado.metodo = Metodo.OCR_MODELO
-        return verificado if _confirmar_con_imagen(ctx, grupo, verificado) else None
+    motores = {
+        ctx.motor(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
+        if (doc := ctx.documento(archivo)) and doc.nombre in ctx.con_ocr for p in paginas
+    }
+    if motores:
+        verificado.metodo = MOTOR_TO_METODO[max(motores, key=lambda m: m != ocr.Motor.TESSERACT)]
+        return verificado if _segunda_lectura(ctx, grupo, verificado) else None
     return verificado
 
 
 def _extraer_grupo_imagen(ctx: Contexto, grupo: Grupo, fila: dict):
     """Lee con el modelo de imagen las tablas pegadas como imagen; sus números deben estar en la lectura de Tesseract de la misma imagen."""
     for doc, pagina in _paginas_tabla_imagen(ctx, grupo):
-        imagen = renderizar(ctx.carpeta / doc.nombre, pagina)
+        imagen = ocr.renderizar(ctx.carpeta / doc.nombre, pagina)
         salida = _pedido_imagen(grupo, doc.nombre, pagina, imagen) if imagen else {}
         if not salida:
             continue
@@ -874,6 +842,52 @@ def _extraer_grupo_imagen(ctx: Contexto, grupo: Grupo, fila: dict):
         if verificado:
             return verificado
     return None
+
+
+def _cuadro_sigue(doc, n: int, grupo: Grupo) -> bool:
+    """Si el título del cuadro del grupo está en la mitad inferior de la página, de modo que el cuadro puede seguir en la siguiente."""
+    titulo = GRUPO_TO_TITULO.get(grupo)
+    lineas = [inf._plano(linea) for linea in doc.paginas[n - 1].splitlines() if linea.strip()]
+    return bool(titulo) and n < len(doc.paginas) and any(titulo.search(linea) for linea in lineas[len(lineas) // 2:])
+
+
+def _candidatas_ocr(ctx: Contexto, grupo: Grupo) -> list:
+    """Páginas escaneadas [(documento, n)] de un grupo, las de más puntaje en el texto de Tesseract primero.
+
+    Si Tesseract no leyó ninguna página de ficha que hable de superficie edificada, la primera página de cada ficha escaneada.
+    """
+    paginas = [(d, n) for d, n in _seleccionar_paginas(ctx, grupo) if d.nombre in ctx.con_ocr]
+    if grupo == Grupo.FICHA and not paginas:
+        paginas = [(d, 1) for d in ctx.documentos if d.es_ficha and d.nombre in ctx.con_ocr and d.paginas]
+    return paginas[:MAX_PAGINAS_OCR_GRUPO]
+
+
+def _paginas_para_ocr(ctx: Contexto, fila: dict) -> list:
+    """Páginas escaneadas [(documento, n)] que se mandan al motor de OCR, elegidas con el texto de Tesseract.
+
+    Por rondas, la mejor página de cada grupo que falta (`_candidatas_ocr`), más la siguiente si el cuadro sigue
+    en ella; hasta `MAX_PAGINAS_OCR_GRUPO` por grupo y `ocr.MAX_PAGINAS_OCR` por informe.
+    """
+    grupo_to_paginas = {grupo: _candidatas_ocr(ctx, grupo) for grupo in Grupo if _falta(fila, grupo)}
+    elegidas = []
+    for ronda in range(MAX_PAGINAS_OCR_GRUPO):
+        for grupo, paginas in grupo_to_paginas.items():
+            if ronda >= len(paginas):
+                continue
+            doc, n = paginas[ronda]
+            for par in [(doc.nombre, n)] + ([(doc.nombre, n + 1)] if _cuadro_sigue(doc, n, grupo) else []):
+                if par not in elegidas:
+                    elegidas.append(par)
+    return elegidas[:ocr.MAX_PAGINAS_OCR]
+
+
+def _leer_con_motor(ctx: Contexto, fila: dict) -> ocr.Costo:
+    """Reemplaza en el contexto el texto de Tesseract de las páginas elegidas por la lectura del motor configurado e imprime su costo."""
+    paginas = _paginas_para_ocr(ctx, fila)
+    ctx.documentos, ctx.pagina_to_motor, costo = ocr.leer_paginas_con_motor(ctx.carpeta, ctx.documentos, paginas, ocr.MOTOR)
+    costo.paginas_escaneadas = sum(len(d.paginas) for d in ctx.documentos if d.nombre in ctx.con_ocr)
+    print(f"  {ctx.carpeta.name}: {ocr.MOTOR.value}, {costo.resumen()}")
+    return costo
 
 
 def _fusionar(fila: dict, grupo: Grupo, verificado: Verificado) -> None:
@@ -929,16 +943,17 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict) -> dict:
         catalogo: fila del catálogo de la carpeta.
 
     Returns:
-        Diccionario con la fila fusionada (`fila`), el resumen de cambios (`cambio`), las verificaciones
-        y los grupos nuevos con sus valores verificados (`grupos`).
+        Diccionario con la fila fusionada (`fila`), el resumen de cambios (`cambio`), las verificaciones,
+        los grupos nuevos con sus valores verificados (`grupos`) y el costo del motor de OCR (`costo`).
     """
     carpeta = inf.DOCS / zona / nombre
     originales = [inf.extraer_documento(carpeta, p) for p in ocr.pdfs_de_carpeta(carpeta)]
     antes = inf.leer_informe(carpeta, originales)
     documentos, con_ocr = ocr.documentos_de_carpeta(zona, carpeta, originales)
-    estado_ocr = inf.leer_informe(carpeta, documentos)["estado"] if con_ocr else antes["estado"]
-    ctx = Contexto(zona, carpeta, documentos, con_ocr)
+    ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos)
     fila = {**antes, "impacto": list(antes["impacto"]), "saturacion": list(antes["saturacion"]), "geh": list(antes["geh"])}
+    costo = _leer_con_motor(ctx, fila) if con_ocr and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
+    estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr else antes["estado"]
     grupo_to_verificado = {}
     for grupo in Grupo:
         if not _falta(fila, grupo):
@@ -957,7 +972,7 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict) -> dict:
         "estado_despues": fila["estado"], "metodos": ",".join(sorted({v.metodo.value for v in grupo_to_verificado.values()})),
         "grupos_nuevos": ",".join(g.value for g in grupo_to_verificado),
     }
-    return {"fila": fila, "cambio": cambio, "verificaciones": ctx.verificaciones, "grupos": grupo_to_verificado}
+    return {"fila": fila, "cambio": cambio, "verificaciones": ctx.verificaciones, "grupos": grupo_to_verificado, "costo": costo}
 
 
 def _filas_nuevas(nombre: str, resultado: dict, catalogo: dict) -> dict:
@@ -994,7 +1009,7 @@ def _procesar_o_omitir(zona: str, nombre: str, catalogo: dict):
     """Resultado de `procesar_informe`, o None si alguna respuesta falta en caché y no hay clave."""
     try:
         return procesar_informe(zona, nombre, catalogo)
-    except SinClave:
+    except ml.SinClave:
         return None
 
 
@@ -1018,7 +1033,7 @@ def procesar_zona(zona: str) -> list:
         resultados = list(pool.map(lambda n: _procesar_o_omitir(zona, n, carpeta_to_catalogo.get(n, {})), nombres))
     omitidos = [n for n, r in zip(nombres, resultados) if r is None]
     if omitidos:
-        print(f"{zona}: sin {VARIABLE_CLAVE} y sin respuesta en caché para {len(omitidos)} informes; no se reescriben sus CSV:")
+        print(f"{zona}: sin {ml.CONFIG.variable_clave} y sin respuesta en caché para {len(omitidos)} informes; no se reescriben sus CSV:")
         for nombre in omitidos:
             print(f"  {nombre}")
         return []
@@ -1040,6 +1055,11 @@ def procesar_zona(zona: str) -> list:
             writer.writeheader()
             writer.writerows({c: inf._texto(f.get(c)) for c in columnas} for f in filas)
     _resumir(zona, cambios, verificaciones)
+    if ocr.MOTOR != ocr.Motor.TESSERACT:
+        costo = ocr.Costo()
+        for resultado in resultados:
+            costo.sumar(resultado["costo"])
+        print(f"  {ocr.MOTOR.value}: {costo.resumen()}")
     return cambios
 
 

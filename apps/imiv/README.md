@@ -24,10 +24,19 @@ Los informes de mitigación y sus resoluciones finales son públicos: el art. 17
 | Ubicación | `ubicar.py` | `conteos_<zona>.csv`, `catalogo.csv`, calles OSM de `data/raw/<área>/` y `network.json` del área del gemelo que cubre la zona | `cruces_<zona>.csv`, `accesos_<zona>.csv` | Sí |
 | Informes | `informes.py` | PDF de `docs/`, `catalogo.csv`, `archivos_<zona>.csv` | `informes_`, `impacto_`, `razones_`, `saturacion_` y `modelo_vs_observado_<zona>.csv` | Sí |
 | OCR | `ocr.py` | PDF escaneados de los informes que `informes.py` dejó en `parcial` o `sin_datos` | PDF con capa de texto en `data/raw/imiv_ocr/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
-| Lectura asistida | `informes_asistido.py` | Los mismos informes incompletos, sus PDF y los del paso OCR | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas del modelo en `data/raw/imiv_llm_cache/` | Solo `asistido/` |
+| Lectura asistida | `informes_asistido.py` | Los mismos informes incompletos, sus PDF y los del paso OCR; con `IMIV_OCR=vision` o `mistral`, algunas páginas escaneadas leídas por ese motor | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas del modelo en `data/raw/imiv_llm_cache/` y páginas de los otros motores en `data/raw/imiv_ocr_paginas/` | Solo `asistido/` |
 | Datos del front | `apps/front/scripts/build_demo_data.py`, `apps/front/scripts/build_imiv.py` | CSV de `data/imiv/` y de `data/imiv/asistido/` | Tránsito medido en `network.json` y `meta.json` de cada zona; capa de informes en `apps/front/public/data/imiv/` | Sí |
 
 Los lectores de conteos, informes y ubicación son deterministas: con los mismos documentos escriben los mismos CSV. No adivinan valores. Una planilla o un informe que no se puede leer queda marcado (en `conteos_pendientes.csv`, o con `estado` y campos vacíos en `informes_<zona>.csv`) y nunca se estima. La lectura asistida usa un modelo de lenguaje solo para completar esos vacíos, verifica cada valor contra el texto del informe y guarda cada respuesta del modelo, así que volver a correrla con el mismo caché escribe los mismos CSV (ver «Lectura asistida»).
+
+La lectura asistida se configura con variables de entorno; sin ellas usa Inkling por la API Responses y Tesseract:
+
+- `IMIV_PROVEEDOR`, `IMIV_API` (`responses` o `chat`), `IMIV_BASE_URL` e `IMIV_MODEL` eligen el modelo. La clave sale de `<PROVEEDOR>_API_KEY` o de `~/.config/<proveedor>/env`.
+- `IMIV_OCR` elige quién lee las páginas escaneadas: `tesseract`, `vision` (el modelo transcribe la imagen de la página) o `mistral` (el OCR de Mistral, con `MISTRAL_API_KEY`). Los dos últimos cobran por página y solo leen las páginas que el texto de Tesseract señala para los datos que faltan, hasta `IMIV_OCR_MAX_PAGINAS` por informe.
+- `IMIV_SEGUNDA_LECTURA` elige quién confirma lo leído en texto de OCR: el modelo sobre la imagen o el texto de otro motor.
+- `IMIV_SALIDA` escribe los CSV asistidos en otra carpeta, para probar una configuración sin tocar los versionados.
+
+El detalle está en [ASISTIDO.md](ASISTIDO.md).
 
 ## Agregar una zona o informes nuevos
 
@@ -164,12 +173,12 @@ Dos scripts completan los informes que `informes.py` deja en `parcial` o `sin_da
 - `ocr.py` agrega una capa de texto en español a los PDF escaneados de esos informes con `uvx --python 3.12 ocrmypdf` y la guarda en `data/raw/imiv_ocr/`. Si el comando no corre, imprime cómo instalar uv y tesseract.
 - `informes_asistido.py` envía al modelo de lenguaje las páginas candidatas de cada grupo de datos que falta (superficie y usos, flujo inducido, impacto, arcos saturados, calibración y resolución) y verifica cada valor que devuelve: cada número debe estar impreso en la página citada, cada fila de impacto debe cuadrar sus costos con su porcentaje, los usos no pueden superar la superficie total y lo leído en texto de OCR necesita una segunda lectura de la imagen. Lo que no pasa queda en `verificacion_<zona>.csv` con su motivo y no se usa.
 
-La clave del modelo sale de `INKLING_API_KEY` o de la línea `export INKLING_API_KEY=...` en `~/.config/inkling/env`; `INKLING_MODEL` e `INKLING_BASE_URL` cambian el modelo y la dirección. Cada respuesta queda en `data/raw/imiv_llm_cache/`, con una llave que incluye la versión del prompt: cambiar el prompt o el modelo obliga a pedirlas de nuevo. Sin clave, el script usa solo el caché; si a un informe le falta una respuesta, lo nombra y no reescribe los CSV de esa zona. Las dos etapas omiten, como `informes.py`, la zona sin documentos en `data/imiv/docs/<zona>/`.
+La clave del modelo sale de `INKLING_API_KEY` o de la línea `export INKLING_API_KEY=...` en `~/.config/inkling/env`; `INKLING_MODEL` e `INKLING_BASE_URL` cambian el modelo y la dirección, y las variables `IMIV_*` de «Flujo de datos» eligen otro proveedor, ruta o motor de OCR. Cada respuesta queda en `data/raw/imiv_llm_cache/`, con una llave que incluye la versión del prompt: cambiar el prompt, el modelo, la ruta o la dirección obliga a pedirlas de nuevo. Sin clave, el script usa solo el caché; si a un informe le falta una respuesta, lo nombra y no reescribe los CSV de esa zona. Las dos etapas omiten, como `informes.py`, la zona sin documentos en `data/imiv/docs/<zona>/`.
 
 `build_imiv.py` usa la lectura asistida con estas reglas:
 
 - Solo llena campos y tablas que la lectura determinista dejó vacíos; nunca reemplaza un valor determinista.
-- Usa los valores verificados de `modelo_texto` (el modelo sobre la capa de texto del PDF) y de `ocr+modelo` (el modelo sobre el texto de OCR, confirmado por la imagen). `modelo_imagen` no entra.
+- Usa los valores verificados de `modelo_texto` (el modelo sobre la capa de texto del PDF) y de `ocr+modelo`, `ocr_mistral+modelo` y `ocr_vision+modelo` (el modelo sobre el texto de un motor de OCR, confirmado por un segundo lector). `modelo_imagen` no entra.
 - Usa superficie, usos, flujo inducido por período, filas de impacto, arcos saturados, dictamen, número y fecha de la resolución, y razones de rechazo.
 - Deja fuera la calibración (`modelo_modelo_vs_observado_<zona>.csv`): la mayoría de sus filas no pasa la comparación del GEH.
 - Registra en `origen` lo que viene de la lectura asistida (ver `apps/front/README.md`), y la interfaz lo marca como «Lectura asistida».
