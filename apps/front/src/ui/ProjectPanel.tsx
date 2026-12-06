@@ -3,6 +3,7 @@ import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import type { Applicable } from "../regulations";
 import { integer } from "./ResultsPanel";
 import { Select } from "./Select";
+import { mapStep, MapStepButton } from "./sheetMap";
 
 interface FieldsProps {
   catalog: Catalog;
@@ -308,8 +309,11 @@ export function ProjectPanel(props: Props) {
   }
   return (
     <>
-      <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain">
-        <h2 id="step-terrain">Terreno</h2>
+      <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain" {...mapStep("terreno")}>
+        <div className="step-head">
+          <h2 id="step-terrain">Terreno</h2>
+          {closed && <MapStepButton step="terreno" label="Terreno" />}
+        </div>
         <Terrain
           closed={closed}
           drawing={props.drawing}
@@ -319,8 +323,11 @@ export function ProjectPanel(props: Props) {
           onFit={byArea ? props.onFit : undefined}
         />
       </section>
-      <section className={closed ? "step current" : "step"} aria-labelledby="step-project">
-        <h2 id="step-project">Proyecto</h2>
+      <section className={closed ? "step current" : "step"} aria-labelledby="step-project" {...mapStep("proyecto")}>
+        <div className="step-head">
+          <h2 id="step-project">Proyecto</h2>
+          {closed && <MapStepButton step="proyecto" label="Proyecto" />}
+        </div>
         <ProjectFields {...props} catalog={catalog} />
         {closed && props.works}
         {props.applicable && <ApplicableList rules={props.applicable} />}

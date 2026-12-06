@@ -3338,7 +3338,8 @@ button {
   margin-top: var(--s-2);
 }
 
-.step h2 + .field {
+.step h2 + .field,
+.step .step-head + .field {
   margin-top: 0;
 }
 
@@ -4268,6 +4269,73 @@ button {
   color: var(--ok);
 }
 
+.stepper-go {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.stepper-go:hover {
+  background: var(--plano);
+}
+
+.stepper-go:hover .stepper-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* «Ver en el mapa»: lleva el mapa al estado de la sección */
+.step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.map-step-show {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--marca-suave);
+  border-radius: var(--radius-pill);
+  background: var(--marca-suave);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--marca-profunda);
+  cursor: pointer;
+}
+
+.map-step-show:hover {
+  border-color: var(--marca-clara);
+}
+
+.map-step-show svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.imiv-section > .map-step-show {
+  margin-top: var(--s-2);
+}
+
 .sheet-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -4302,8 +4370,16 @@ button {
   border-bottom: 0;
 }
 
-.step h2 {
+.step h2,
+.step .step-head {
   margin: 0 0 var(--s-3);
+}
+
+.step .step-head h2 {
+  margin: 0;
+}
+
+.step h2 {
   font-family: var(--font-display);
   font-size: var(--t-lg);
   font-weight: 700;
@@ -4313,7 +4389,8 @@ button {
   margin-top: var(--s-3);
 }
 
-.step h2 + .field {
+.step h2 + .field,
+.step .step-head + .field {
   margin-top: 0;
 }
 
@@ -4883,6 +4960,10 @@ button {
   color: var(--grafito);
 }
 
+.scenario-short {
+  display: none;
+}
+
 .time-back {
   border-color: var(--marca-suave);
   background: var(--marca-suave);
@@ -5104,7 +5185,12 @@ button {
   }
 
   .stepper-item:not(.current) .stepper-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .stepper {
@@ -5147,12 +5233,27 @@ button {
 
   .time-dock-row {
     flex-wrap: nowrap;
-    flex-direction: column;
-    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .time-dock-row .scenario-switch {
+    flex: none;
+    order: -1;
+  }
+
+  .scenario-long {
+    display: none;
+  }
+
+  .scenario-short {
+    display: inline;
   }
 
   .clock-jumps {
+    flex: 1 1 auto;
     flex-wrap: nowrap;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
     justify-content: flex-start;
     overflow-x: auto;
     scrollbar-width: none;
