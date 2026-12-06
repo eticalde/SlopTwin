@@ -1,0 +1,85 @@
+informe,cuadro,tipo_pista,flujo_ade_h_pista,nota,pagina,archivo
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 5.1,Sólo Autos,2000,utilizado,59,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 5.1,Autos y Buses,1800,utilizado,59,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 5.1,Pistas con Paraderos de actividad Baja,1500,utilizado,59,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 5.1,Pistas con Paraderos de actividad Media,1450,utilizado,59,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 5.1,Pistas con Paraderos de actividad Alta,1400,utilizado,59,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.1,Sólo Autos,2000,utilizado,98,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.1,Autos y Buses,1800,utilizado,98,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.1,Pistas con Paraderos de actividad baja,1700,utilizado,98,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.1,Pistas con Paraderos de actividad media,1600,utilizado,98,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.1,Pistas con Paraderos de actividad alta,1500,utilizado,98,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.2,Con influencia de paradero,1699,basico,99,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,Cuadro 8.2,Sin influencia de paradero,2150,basico,99,Informe/EISTU_Hijuelas.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 5.1,Sólo Autos,2000,utilizado,56,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 5.1,Autos y Buses,1800,utilizado,56,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 5.1,Pistas con Paraderos de actividad Baja,1500,utilizado,56,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 5.1,Pistas con Paraderos de actividad Media,1450,utilizado,56,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 5.1,Pistas con Paraderos de actividad Alta,1400,utilizado,56,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.1,Sólo Autos,2000,utilizado,92,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.1,Autos y Buses,1800,utilizado,92,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.1,Pistas con Paraderos de actividad baja,1700,utilizado,92,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.1,Pistas con Paraderos de actividad media,1600,utilizado,92,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.1,Pistas con Paraderos de actividad alta,1500,utilizado,92,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.2,Con influencia de paradero,1699,basico,93,Informe/EISTU_Lo_Campino.pdf
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,Cuadro 8.2,Sin influencia de paradero,2150,basico,93,Informe/EISTU_Lo_Campino.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,ZONA,1600,base; PM,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,FUERA,1800,base; PM,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,ZONA,1520,base; FP,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,FUERA,1710,base; FP,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,ZONA,1360,base; PM,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,FUERA,1620,base; PM,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,ZONA,1360,base; FP,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,FUERA,1620,base; FP,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,PM --,2160,base,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-1,FP --,2050,base,39,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-2,Sólo Autos,2000,utilizado,40,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-2,Autos y Buses,1800,utilizado,40,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-2,Pistas con Paraderos de actividad baja,1700,utilizado,40,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-2,Pistas con Paraderos de actividad media,1600,utilizado,40,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 5-2,Pistas con Paraderos de actividad alta,1500,utilizado,40,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-1,Sólo Autos,2000,utilizado,56,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-1,Autos y Buses,1800,utilizado,56,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-1,Pistas con Paraderos de actividad baja,1700,utilizado,56,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-1,Pistas con Paraderos de actividad media,1600,utilizado,56,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-1,Pistas con Paraderos de actividad alta,1500,utilizado,56,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-2,Con influencia de paradero,1699,basico,57,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,Cuadro 8-2,Sin influencia de paradero,2150,basico,57,Informe/EISTU_Centro_Comercial_BuenaventuraVC-aprob.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 8,Sólo Autos,2000,utilizado,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 8,Autos y Buses,1800,utilizado,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 8,Pistas con Paraderos de actividad baja,1700,utilizado,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 8,Pistas con Paraderos de actividad media,1600,utilizado,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 8,Pistas con Paraderos de actividad alta,1500,utilizado,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 9,Con influencia de paradero,1600,basico,48,T13104532_Informe.pdf
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,Tabla 9,Sin influencia de paradero,2150,basico,48,T13104532_Informe.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Derecha,2055,basico; Punta Mañana,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Izquierda,2121,basico; Punta Mañana,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Central,2292,basico; Punta Mañana,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Derecha,1933,basico; Otro,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Izquierda,1992,basico; Otro,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,Cuadro 3.11,Pista Central,2141,basico; Otro,79,13156773___IMIV_Centro_Bodegaje_Americo_Vespucio_Rev._Mayo_1_.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Sólo Autos,1800,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Autos y Buses,1700,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Pistas con Paraderos,1650,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Pista con Viraje a la Derecha,1440,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Pista con Viraje a la Izquierda,1550,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2023-12-15_IMIV_Intermedio_Piamonte,Cuadro 4-2,Pista Corta,1500,utilizado,64,Informe_IMIV_Piamonte_Reingreso_VF_Censurado.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Sólo Autos,1800,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Autos y Buses,1700,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Pistas con Paraderos,1650,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Pista con Viraje a la Derecha,1440,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Pista con Viraje a la Izquierda,1550,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,Cuadro 4-2,Pista Corta,1500,utilizado,65,Informe_IMIV_Piamonte_Ingreso_V3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Sólo Autos,1800,utilizado,65,INFORM_1_3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Autos y Buses,1700,utilizado,65,INFORM_1_3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Pistas con Paraderos,1650,utilizado,65,INFORM_1_3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Pista con Viraje a la Derecha,1440,utilizado,65,INFORM_1_3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Pista con Viraje a la Izquierda,1550,utilizado,65,INFORM_1_3_1_.pdf
+2024-05-29_IMIV_Intermedio_Piamonte_V3,Cuadro 4-2,Pista Corta,1500,utilizado,65,INFORM_1_3_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 15,Sólo Autos,2000,utilizado,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 15,Autos y Buses,1800,utilizado,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 15,Pistas con Paraderos de actividad baja,1700,utilizado,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 15,Pistas con Paraderos de actividad media,1600,utilizado,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 15,Pistas con Paraderos de actividad alta,1500,utilizado,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 16,Con influencia de paradero,1600,basico,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,Tabla 16,Sin influencia de paradero,1800,basico,53,ABP_MEMORIA_TECNICA_IMIV_PUNTO_CENTRO_QUILICURA_V2_MAYO_2024_1_.pdf

@@ -152,6 +152,39 @@ El script recalcula GEH = √(2(M − C)² / (M + C)) con el flujo modelado M y 
 
 El dictamen sale del encabezado, antes de «VISTO»: desistimiento da `desistido`, rechazo da `rechazado` y aprobación da `aprobado`. Si el PDF no tiene texto, se usa el nombre del archivo. Una carpeta con «DESISTIDO» en el nombre queda `desistido`. El número sale de «Resolución Exenta N°» o de «ORD. N°», y la fecha de la línea «Santiago, 11/01/2024». Si la carpeta tiene varias resoluciones, vale la más reciente.
 
+## Grado de saturación por arco
+
+```bash
+python3 apps/imiv/grado_saturacion.py            # todas las zonas
+python3 apps/imiv/grado_saturacion.py conchali
+```
+
+Lee con `pdftotext -layout` los PDF de `data/imiv/docs/<zona>/` o, si la zona no está ahí, de `data/raw/imiv/<zona>/`, y escribe dos CSV por zona. Omite la zona que no tiene ninguna de las dos carpetas. Al final imprime las filas de cada informe por escenario y las filas de tabla que no pudo leer.
+
+### `grado_saturacion_<zona>.csv`
+
+`informe, cuadro, escenario, corte, etapa, periodo, arco, a_nodo, b_nodo, gs, pagina, archivo`. Una fila por arco SATURN, escenario, corte y período de las tablas de resultados de la modelación. `arco` es `<a_nodo>-<b_nodo>`, igual que en `saturacion_<zona>.csv`. `gs` es el grado de saturación en %.
+
+Reconoce las tablas que nombran los nodos A y B y traen una columna de saturación («Grado de Saturación», «Saturación», «Gr.Sat», «x (%)»). Hay dos formatos:
+
+- **Una columna por período:** cada valor es un grado de saturación, con el período («PML», «PT», «PMDS») en el encabezado y, a veces, el año y la etapa sobre cada grupo de columnas («Etapa I - 2026»).
+- **Un bloque de medidas por arco:** capacidad, flujo, demoras y, al final, la saturación. Algunos informes ponen tres bloques lado a lado, cada uno con su «Sit: BASE, Año: 2027, Per: PM».
+
+Criterios:
+
+- `escenario` es `actual`, `base`, `proyecto` o `mitigado`. Sale del título del cuadro, después del título de la sección («Resultados Modelación Situación con Proyecto») y por último de las líneas sobre la tabla.
+- `periodo` queda como lo escribe el informe; si solo hay palabras, «mañana» da `PM`, «mediodía» `PMD` y «tarde» `PT`.
+- `corte` sale del encabezado de la columna o del título; `etapa`, del encabezado o del título. Un cuadro sin año deja `corte` vacío.
+- Cuando el título va bajo la tabla (lo decide el informe según dónde quedan más títulos pegados a una tabla de arcos), una tabla que sigue en varias páginas toma el título que viene después.
+- Una carpeta suele traer varias versiones del informe, y a veces el informe de otro proyecto: se usa un solo PDF, el que comparte más palabras con el nombre de la carpeta y, a igualdad, el que da más filas.
+- Se descartan las filas con celdas no numéricas, con valores que no calzan con las columnas o con un grado de saturación sobre 400 %.
+
+Quedan fuera las tablas de TRANSYT, que identifican el arco con un solo número.
+
+### `flujos_saturacion_<zona>.csv`
+
+`informe, cuadro, tipo_pista, flujo_ade_h_pista, nota, pagina, archivo`. Las filas de los cuadros «Flujos de saturación utilizados», «Flujo de saturación básico» y «Flujos de saturación base», en ADE/h por pista. Se toma cada número entre 800 y 3.000 con su etiqueta. Si una fila trae varios flujos, `tipo_pista` es el encabezado de cada columna y la etiqueta de la fila va en `nota`. `nota` dice además si el cuadro es de flujos `utilizado`, `basico` o `base`.
+
 ## Lectura asistida
 
 ```bash
