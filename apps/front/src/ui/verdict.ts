@@ -4,6 +4,9 @@ import { PERIOD_LABEL } from "./ResultsPanel";
 
 type Periodos = Record<string, [number, number]>;
 
+// Al buscar el período más cargado, cada cuadra al límite pesa más que la saturación de la cuadra más llena, que va de 0 a 1.
+const AT_LIMIT_WEIGHT = 10;
+
 /** Un período del análisis, con su nombre en palabras y sus horas. */
 export interface Period {
   name: string;
@@ -65,6 +68,35 @@ export function worstCostPeriod(result: ProjectResult): Period {
  */
 export function projectPeakPeriod(result: ProjectResult): Period {
   return worstPeriod(result.periodos, (n) => result.metricas.periodos[n].veh_h_adicionales);
+}
+
+/** Las dos cifras del DS 30 en su peor período: la demora total en la zona y las cuadras al límite de su capacidad. */
+export interface TrafficFigures {
+  costPct: number;
+  costLimitPct: number;
+  costPeriod: Period;
+  atLimit: number;
+}
+
+/**
+ * Las dos cifras del DS 30, cada una en el período en que el proyecto más la empeora.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   Las cifras.
+ */
+export function trafficFigures(result: ProjectResult): TrafficFigures {
+  const m = result.metricas;
+  const costPeriod = worstCostPeriod(result);
+  const sat = worstPeriod(result.periodos, (n) => m.periodos[n].arcos_sobre_85.length * AT_LIMIT_WEIGHT + m.periodos[n].saturacion_max);
+  return {
+    costPct: m.periodos[costPeriod.name].costo_social_delta_pct,
+    costLimitPct: result.criterios.costo_social_max_pct,
+    costPeriod,
+    atLimit: m.periodos[sat.name].arcos_sobre_85.length,
+  };
 }
 
 /**

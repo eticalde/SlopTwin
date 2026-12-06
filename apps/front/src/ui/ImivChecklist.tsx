@@ -18,8 +18,15 @@ export const STATUS: Record<ItemStatus, { label: string; mark: string }> = {
   titular: { label: "Lo aporta el titular", mark: "○" },
 };
 
+/** Autos por hora en la punta desde los que el proyecto requiere IMIV. */
+export const IMIV_MIN_TRIPS = 20;
+
 /** Períodos que exige analizar el art. 3.2.5 según la categoría. */
-const PERIODOS_EXIGIDOS: Record<string, number> = { Intermedio: 2, Mayor: 3 };
+export const PERIODOS_EXIGIDOS: Record<string, number> = { Intermedio: 2, Mayor: 3 };
+
+/** Ancla de quién hace y quién revisa el informe, y de la lista de lo que debe traer, dentro de la página del trámite. */
+export const IMIV_FACTS_ID = "imiv-facts";
+export const IMIV_CHECKLIST_ID = "imiv-title";
 
 const MEDICIONES = "Los conteos de terreno son obligatorios: martes, miércoles o jueves con clases, entre marzo y noviembre.";
 
@@ -147,6 +154,19 @@ function basico(result: ProjectResult): Item[] {
   ];
 }
 
+/**
+ * Si el proyecto atrae suficientes autos en su punta para requerir IMIV.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   true si requiere IMIV.
+ */
+export function requiresImiv(result: ProjectResult): boolean {
+  return result.metricas.viajes_auto_punta >= IMIV_MIN_TRIPS;
+}
+
 /** Los puntos del contenido mínimo (art. 3.1.2 o 2.1.2) con lo que aporta Inercia en cada uno. */
 export function imivItems(result: ProjectResult): Item[] {
   const categoria = result.metricas.categoria_imiv;
@@ -217,10 +237,10 @@ function ItemRow({ item }: { item: Item }) {
  */
 export function ImivChecklist({ result }: { result: ProjectResult }) {
   const m = result.metricas;
-  if (m.viajes_auto_punta < 20) {
+  if (!requiresImiv(result)) {
     return (
       <p className="scenario-hint">
-        No requiere IMIV: genera menos de 20 autos por hora en su punta. Tampoco debe pasar los 40 viajes por hora en otros modos, que
+        No requiere IMIV: genera menos de {IMIV_MIN_TRIPS} autos por hora en su punta. Tampoco debe pasar los 40 viajes por hora en otros modos, que
         Inercia no simula.
       </p>
     );
@@ -231,8 +251,8 @@ export function ImivChecklist({ result }: { result: ProjectResult }) {
   const counts = taskCounts(items);
   const ofTask = (task: Task) => items.filter((i) => ITEM_TO_TASK[i.estado] === task);
   return (
-    <section className="imiv" aria-labelledby="imiv-title">
-      <dl className="imiv-facts">
+    <section className="imiv" aria-labelledby={IMIV_CHECKLIST_ID}>
+      <dl className="imiv-facts" id={IMIV_FACTS_ID} tabIndex={-1}>
         <div>
           <dt>Lo elabora</dt>
           <dd>{facts.elabora}</dd>
@@ -248,7 +268,7 @@ export function ImivChecklist({ result }: { result: ProjectResult }) {
           <dd>{facts.ingreso}</dd>
         </div>
       </dl>
-      <h3 id="imiv-title" className="page-subhead">
+      <h3 id={IMIV_CHECKLIST_ID} className="page-subhead" tabIndex={-1}>
         Qué debe traer el IMIV {categoria.toLowerCase()}
       </h3>
       <div className="imiv-summary">

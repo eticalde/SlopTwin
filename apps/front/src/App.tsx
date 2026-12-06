@@ -50,7 +50,7 @@ import { projectPeakPeriod, worstCostPeriod } from "./ui/verdict";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
 import { ImivDossier } from "./ui/ImivDossier";
-import { ImivSection, type ImivVariant, nearbySummary } from "./ui/ImivSection";
+import { ImivSection, type ImivVariant, nearbyCounts, nearbySummary } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { ProjectCarsLegend } from "./ui/ProjectCarsLegend";
@@ -1060,6 +1060,7 @@ export function App() {
   };
 
   const homeArea = areas.find((a) => a.id === HOME_AREA);
+  const nearbyCount = terrainReady ? nearbyCounts(nearby, summed, data.meta.bbox) : null;
   const sheetContent = !isHome ? (
     <ProjectsUnavailable homeName={homeArea?.name ?? "Conchalí"} onGoHome={() => switchArea(HOME_AREA)} />
   ) : split ? (
@@ -1116,7 +1117,9 @@ export function App() {
         onRedraw={redraw}
         onClose={closeEvaluation}
         imiv={terrainReady ? (variant: ImivVariant) => imivSection(variant) : null}
-        imivParts={terrainReady ? nearbySummary(nearby, imivRadius, summed, data.meta.bbox) : null}
+        nearby={nearbyCount}
+        imivParts={nearbyCount && nearbySummary(nearbyCount, imivRadius)}
+        worksCount={obras.works.signals.length + obras.works.streets.length}
         wide={sheetWide}
         onWide={() => setWide(!wide)}
       />

@@ -4,7 +4,7 @@ import type { Bienestar, Candidate, ProjectResult, Sweep } from "../project";
 import type { CapaMovilidad, Ocupacion } from "../movilidad";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
-import { ImivChecklist, imivFacts, imivItems, taskCounts } from "./ImivChecklist";
+import { IMIV_MIN_TRIPS, ImivChecklist, requiresImiv } from "./ImivChecklist";
 import { ImivDraft } from "./ImivDraft";
 import { KpiCard } from "./KpiCard";
 import { MovilidadSection, readBarrio } from "./movilidad/MovilidadSection";
@@ -12,14 +12,13 @@ import { OcupacionFields } from "./movilidad/DelayBreakdown";
 import { AccessSplit } from "./movilidad/AccessSplit";
 import { mapStep, MapStepButton } from "./sheetMap";
 import { NormasList, ruleVerdicts } from "./NormasList";
-import type { ImivVariant } from "./ImivSection";
+import type { ImivVariant, NearbyCounts } from "./ImivSection";
 import { TransitoPage } from "./TransitoPage";
 import { type PageId, PAGE_TO_MAP_STEP, PAGE_TO_TITLE, ROOT_MAP_STEP, ROOT_TITLE } from "./pages";
 import { StatusTag, type Verdict, VerdictCounts, worstOf } from "./status";
-import { answerSentence, periodLabel, worstCostPeriod, worstPeriod } from "./verdict";
-
-/** Autos por hora en la punta desde los que el proyecto requiere IMIV. */
-export const IMIV_MIN_TRIPS = 20;
+import { answerSentence, periodLabel, trafficFigures, worstCostPeriod } from "./verdict";
+import { type Blocker, type ReadinessPoint, readinessBlockers, readinessPoints } from "./readiness";
+import { ReadinessMini, ReadinessSummary } from "./ReadinessSummary";
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
@@ -33,10 +32,6 @@ const RAIL_PAGES: PageId[] = ["transito", "beneficio", "barrio", "normas", "tram
 function plainWords(text: string) {
   const withPeriods = text.replace(PERIOD_CODE, (code) => periodLabel(code));
   return Object.entries(ACRONYM_TO_WORDS).reduce((acc, [code, words]) => acc.split(code).join(words), withPeriods);
-}
-
-function requiresImiv(result: ProjectResult) {
-  return result.metricas.viajes_auto_punta >= IMIV_MIN_TRIPS;
 }
 
 /** Menú «⋯» con las acciones que no son parte de la lectura: otro terreno y el ancho de la hoja. */
@@ -69,10 +64,12 @@ interface ScoreRowProps {
   status: ReactNode;
   lines: ReactNode[];
   onOpen: (page: PageId) => void;
+  /** Lo que va bajo el título en lugar de las líneas de texto, como la barra del trámite. */
+  children?: ReactNode;
 }
 
 /** Fila del resumen: categoría, estado y su dato clave; abre la página de la categoría. */
-function ScoreRow({ page, title, status, lines, onOpen }: ScoreRowProps) {
+function ScoreRow({ page, title, status, lines, onOpen, children }: ScoreRowProps) {
   return (
     <button type="button" className="score-row" data-opens={page} onClick={() => onOpen(page)}>
       <span className="score-head">
@@ -84,6 +81,7 @@ function ScoreRow({ page, title, status, lines, onOpen }: ScoreRowProps) {
           {line}
         </span>
       ))}
+      {children}
       <span className="score-chevron" aria-hidden="true">
         ›
       </span>
@@ -142,24 +140,21 @@ interface RootProps {
   rules: Rule[];
   ocupacion: Ocupacion;
   imivParts: string[] | null;
+  /** Los 8 puntos para ingresar el IMIV, que la fila del trámite resume. */
+  points: ReadinessPoint[];
   onOpen: (page: PageId) => void;
 }
 
 /** Resumen en una pantalla: la respuesta y una fila por categoría, cada una con su estado y su dato clave. */
-function Root({ result, rules, ocupacion, imivParts, onOpen }: RootProps) {
+function Root({ result, rules, ocupacion, imivParts, points, onOpen }: RootProps) {
   const m = result.metricas;
-  const cost = worstCostPeriod(result);
-  const sat = worstPeriod(result.periodos, (n) => m.periodos[n].arcos_sobre_85.length * 10 + m.periodos[n].saturacion_max);
-  const atLimit = m.periodos[sat.name].arcos_sobre_85.length;
+  const traffic = trafficFigures(result);
   const barrio = result.movilidad ? readBarrio(result.movilidad, ocupacion, result.overlay.bin_s) : null;
   const verdicts = ruleVerdicts(rules);
   const rulesWorst = worstOf(verdicts);
   const failingRules = rules.filter((r) => r.estado === "falla").map((r) => r.nombre);
   const tone = worstOf([m.cumple ? "cumple" : "falla", rulesWorst ?? "cumple", barrio?.toReview ? "revisar" : "cumple"] as Verdict[]);
   const requires = requiresImiv(result);
-  const items = requires ? imivItems(result) : [];
-  const counts = taskCounts(items);
-  const facts = imivFacts(m.categoria_imiv);
   const goals = result.bienestar?.kpis.slice(0, 2) ?? [];
 
   return (
@@ -171,8 +166,8 @@ function Root({ result, rules, ocupacion, imivParts, onOpen }: RootProps) {
           title="Tránsito · DS 30"
           status={<TrafficPill result={result} />}
           lines={[
-            `Demora total ${signed.format(m.periodos[cost.name].costo_social_delta_pct)} % (máx. ${result.criterios.costo_social_max_pct} %)`,
-            `${atLimit} ${atLimit === 1 ? "cuadra" : "cuadras"} al límite · peor en ${cost.label}`,
+            `Demora total ${signed.format(traffic.costPct)} % (máx. ${traffic.costLimitPct} %)`,
+            `${traffic.atLimit} ${traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite · peor en ${traffic.costPeriod.label}`,
           ]}
           onOpen={onOpen}
         />
@@ -218,17 +213,11 @@ function Root({ result, rules, ocupacion, imivParts, onOpen }: RootProps) {
             page="tramite"
             title="Trámite IMIV"
             status={<span className="score-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>}
-            lines={[
-              <>
-                <span className="status-revisar" aria-hidden="true">
-                  ◐
-                </span>{" "}
-                {counts.listo} de {items.length} puntos listos
-              </>,
-              `Lo revisa ${facts.revisa} en ${facts.dias} días`,
-            ]}
+            lines={[]}
             onOpen={onOpen}
-          />
+          >
+            <ReadinessMini points={points} />
+          </ScoreRow>
         ) : (
           <div className="score-row static">
             <span className="score-head">
@@ -445,6 +434,10 @@ interface Props {
   imiv: ((variant: ImivVariant) => ReactNode) | null;
   /** Resumen de los informes cercanos: encontrados, sumables, sumados y rechazados. */
   imivParts: string[] | null;
+  /** Informes cercanos contados; null si no hay terreno. */
+  nearby: NearbyCounts | null;
+  /** Semáforos y calles dibujados como obras del proyecto. */
+  worksCount: number;
   /** Normas evaluadas con el resultado. */
   rules: Rule[] | null;
   /** Detalle de lo elegido en el mapa, que se abre como una página más. */
@@ -463,8 +456,13 @@ interface Props {
   onClose: () => void;
 }
 
+interface Readiness {
+  points: ReadinessPoint[];
+  blockers: Blocker[];
+}
+
 /** Contenido de una página de la pila. */
-function PageBody({ page, props, result }: { page: PageId; props: Props; result: ProjectResult }) {
+function PageBody({ page, props, result, readiness }: { page: PageId; props: Props; result: ProjectResult; readiness: Readiness }) {
   switch (page) {
     case "transito":
       return <TransitoPage result={result} onTramite={() => props.onPush("tramite")} />;
@@ -495,6 +493,7 @@ function PageBody({ page, props, result }: { page: PageId; props: Props; result:
     case "tramite":
       return (
         <>
+          <ReadinessSummary points={readiness.points} blockers={readiness.blockers} trafficOk={result.metricas.cumple} onPage={props.onPush} />
           <ImivChecklist result={result} />
           {requiresImiv(result) && (
             <div className="page-actions">
@@ -603,8 +602,12 @@ export function EvaluationPane(props: Props) {
     });
   }, [stack]);
 
+  const readiness = result && {
+    points: readinessPoints(result, props.rules ?? [], props.nearby, props.worksCount, props.ocupacion),
+    blockers: readinessBlockers(result, props.rules ?? []),
+  };
   const parentTitle = stack.length > 1 ? PAGE_TO_TITLE[stack[stack.length - 2]] : ROOT_TITLE;
-  const page = result && top && (
+  const page = result && readiness && top && (
     <div key={top} className="sheet-page" {...mapStep(PAGE_TO_MAP_STEP[top])}>
       <div className="page-head">
         <button type="button" className="page-back" onClick={props.onBack}>
@@ -620,7 +623,7 @@ export function EvaluationPane(props: Props) {
         </h2>
         {top !== "seleccion" && <MapStepButton step={PAGE_TO_MAP_STEP[top]} label={PAGE_TO_TITLE[top]} />}
       </div>
-      <PageBody page={top} props={props} result={result} />
+      <PageBody page={top} props={props} result={result} readiness={readiness} />
     </div>
   );
 
@@ -662,7 +665,16 @@ export function EvaluationPane(props: Props) {
           {page}
         </div>
       ) : (
-        (page ?? <Root result={result} rules={props.rules ?? []} ocupacion={props.ocupacion} imivParts={props.imivParts} onOpen={props.onPush} />)
+        (page ?? (
+          <Root
+            result={result}
+            rules={props.rules ?? []}
+            ocupacion={props.ocupacion}
+            imivParts={props.imivParts}
+            points={readiness?.points ?? []}
+            onOpen={props.onPush}
+          />
+        ))
       )}
     </article>
   );

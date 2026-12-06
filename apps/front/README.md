@@ -25,7 +25,7 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
 | Cambiar la hora | Arrastrar la cinta del día, o flechas izquierda y derecha (15 min) |
 | Ir a una hora punta | Mañana, Mediodía y Tarde, en la franja de la hora al pie de la pantalla. Tras cualquier salto del reloj, «Volver a» regresa a la hora anterior |
 | Ver el detalle | Clic en una calle o en un paradero; Escape cierra. Con la evaluación abierta, el detalle se abre como una página más de la hoja |
-| Leer la evaluación | El resumen da la respuesta y una fila por categoría (Tránsito, Barrio, Normas y permisos, Trámite IMIV); cada fila abre su página, con «‹» o Escape para volver. «Ajustar proyecto», al pie, abre los campos, el barrido y el optimizador |
+| Leer la evaluación | El resumen da la respuesta y una fila por categoría (Tránsito, Barrio, Normas y permisos, Trámite IMIV); cada fila abre su página, con «‹» o Escape para volver. La página del trámite abre con lo que impide ingresar el IMIV y una barra con los 8 puntos que revisa la SEREMI; cada punto abre la página que lo trata. «Ajustar proyecto», al pie, abre los campos, el barrido y el optimizador |
 | Prender o apagar capas | Las fichas de arriba prenden o apagan su grupo; su flecha abre la lista del grupo y «Capas» las muestra todas |
 | Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda (abajo a la izquierda): el mapa lo encuadra entero |
 | Seguir el proyecto | La hoja de la izquierda (abajo en el teléfono) lleva los pasos Terreno, Proyecto, Simular y Evaluar. Su asa cambia la altura con un clic o con las flechas arriba y abajo |

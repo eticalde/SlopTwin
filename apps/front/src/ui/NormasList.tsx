@@ -15,7 +15,8 @@ const PERMISO_TO_SOURCE_NOTE: Record<Permiso["estado"], string | null> = {
 /** Siglas de organismos que la hoja escribe con su nombre. */
 const ORGANISMO_TO_NAME: Record<string, string> = { SEREMITT: "SEREMI de Transportes" };
 
-const TRAFFIC_RULE = "transito";
+/** Id de la norma de impacto vial, que se lee en la página de Tránsito. */
+export const TRAFFIC_RULE = "transito";
 
 /**
  * Estado de cada norma en el vocabulario de la evaluación.

@@ -264,28 +264,52 @@ function sameProjects(base: SituacionBase | undefined, summed: string[]) {
   return ids.length === summed.length && summed.every((id) => ids.includes(id));
 }
 
+/** Informes cercanos contados: los que hay, los que se pueden sumar, los sumados y los rechazados. */
+export interface NearbyCounts {
+  total: number;
+  summable: number;
+  summed: number;
+  rejected: number;
+}
+
 /**
- * Resumen de los informes cercanos en una línea: cuántos hay, cuántos se pueden sumar, cuántos se sumaron y cuántos se rechazaron.
+ * Cuenta los informes cercanos.
  *
  * Args:
  *   groups: informes en el radio, agrupados por proyecto.
- *   radius: radio de búsqueda.
  *   summed: ids de los informes sumados.
  *   bbox: recuadro de la red que simula el modelo.
  *
  * Returns:
+ *   Las cuentas.
+ */
+export function nearbyCounts(groups: ImivGroup[], summed: string[], bbox: [number, number, number, number]): NearbyCounts {
+  return {
+    total: groups.length,
+    summable: groups.filter((g) => canSum(g) && insideBbox(g.latest, bbox)).length,
+    summed: summed.length,
+    rejected: groups.filter((g) => g.versions.some((v) => v.resolucion === "rechazado")).length,
+  };
+}
+
+/**
+ * Resumen de los informes cercanos en una línea: cuántos hay, cuántos se pueden sumar, cuántos se sumaron y cuántos se rechazaron.
+ *
+ * Args:
+ *   counts: informes cercanos contados.
+ *   radius: radio de búsqueda.
+ *
+ * Returns:
  *   Las partes de la línea, como «14 informes en 1,5 km», «3 sumables», «0 sumados» y «1 rechazado».
  */
-export function nearbySummary(groups: ImivGroup[], radius: SearchRadius, summed: string[], bbox: [number, number, number, number]): string[] {
+export function nearbySummary(counts: NearbyCounts, radius: SearchRadius): string[] {
   const where = SEARCH_RADII.find((r) => r.id === radius);
-  const summable = groups.filter((g) => canSum(g) && insideBbox(g.latest, bbox)).length;
-  const rejected = groups.filter((g) => g.versions.some((v) => v.resolucion === "rechazado")).length;
   const place = where?.meters ? `en ${where.label}` : "dentro del terreno";
   return [
-    `${groups.length === 1 ? "1 informe" : `${groups.length} informes`} ${place}`,
-    `${summable} sumables`,
-    `${summed.length} ${summed.length === 1 ? "sumado" : "sumados"}`,
-    `${rejected} ${rejected === 1 ? "rechazado" : "rechazados"}`,
+    `${counts.total === 1 ? "1 informe" : `${counts.total} informes`} ${place}`,
+    `${counts.summable} sumables`,
+    `${counts.summed} ${counts.summed === 1 ? "sumado" : "sumados"}`,
+    `${counts.rejected} ${counts.rejected === 1 ? "rechazado" : "rechazados"}`,
   ];
 }
 
@@ -318,7 +342,7 @@ export function ImivSection(props: Props) {
           ? "Suma a la simulación los proyectos aprobados cerca, como pide el reglamento del IMIV para la situación base."
           : "El reglamento del IMIV pide que la situación base incluya los proyectos aprobados cercanos."}
       </p>
-      {variant !== "sum" && <p className="imiv-line">{nearbySummary(groups, radius, summed, bbox).join(" · ")}</p>}
+      {variant !== "sum" && <p className="imiv-line">{nearbySummary(nearbyCounts(groups, summed, bbox), radius).join(" · ")}</p>}
       <div className="field">
         <span id={`imiv-radius-label-${variant}`}>Buscar informes</span>
         <Select<SearchRadius>

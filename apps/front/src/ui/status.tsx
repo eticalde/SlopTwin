@@ -6,7 +6,7 @@ export const VERDICTS = ["falla", "revisar", "sin_evaluar", "cumple"] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
 
-const VERDICT_TO_MARK: Record<Verdict, string> = { falla: "✕", revisar: "!", sin_evaluar: "○", cumple: "✓" };
+export const VERDICT_TO_MARK: Record<Verdict, string> = { falla: "✕", revisar: "!", sin_evaluar: "○", cumple: "✓" };
 
 export const VERDICT_TO_LABEL: Record<Verdict, string> = {
   falla: "No cumple",

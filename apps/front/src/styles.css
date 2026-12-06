@@ -4839,6 +4839,179 @@ button {
   color: var(--grafito);
 }
 
+/* Trámite: si el proyecto está listo para ingresar su IMIV */
+.score-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  grid-column: 1;
+  margin-top: 2px;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+
+.ready-minibar,
+.ready-bar {
+  display: flex;
+  gap: 3px;
+}
+
+.ready-minibar span {
+  height: 6px;
+  border-radius: 3px;
+  flex-basis: 0;
+}
+
+.ready-minibar .tally-falla { background: var(--mal); }
+.ready-minibar .tally-revisar { background: var(--alerta-fondo); }
+.ready-minibar .tally-cumple { background: var(--ok); }
+
+.ready-summary {
+  margin-bottom: var(--s-4);
+  padding: var(--s-3) var(--s-3) var(--s-3) 14px;
+  border: 1px solid var(--linea);
+  border-left: 4px solid var(--linea-fuerte);
+  border-radius: var(--radius-card);
+  background: var(--papel);
+}
+
+.ready-summary.tone-falla { border-left-color: var(--mal); }
+.ready-summary.tone-revisar { border-left-color: var(--alerta-fondo); }
+.ready-summary.tone-cumple { border-left-color: var(--ok); }
+
+.ready-headline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ready-headline .status-mark {
+  margin-top: 3px;
+}
+
+.ready-headline.status-falla {
+  color: var(--mal);
+}
+
+.ready-headline.status-cumple {
+  color: var(--ok);
+}
+
+.ready-blocker {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ready-blocker:focus-visible,
+.ready-ds30:focus-visible,
+.ready-cell:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.ready-ds30 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: var(--control-sm);
+  margin: var(--s-2) 0 var(--s-3);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  border-bottom: 1px solid var(--linea);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.ready-ds30:hover {
+  background: var(--papel-fondo);
+}
+
+.ready-ds30-title {
+  flex: 1;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.ready-ds30 .score-chevron {
+  grid-row: auto;
+}
+
+.ready-segment {
+  display: flex;
+  gap: 2px;
+  flex-basis: 0;
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.ready-segment.tally-falla { background: var(--mal-suave); }
+.ready-segment.tally-revisar { background: var(--alerta-suave); }
+.ready-segment.tally-cumple { background: var(--ok-suave); }
+
+.ready-cell {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ready-cell:hover,
+.ready-cell:focus-visible {
+  background: color-mix(in srgb, var(--papel) 70%, transparent);
+}
+
+.ready-counts {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.ready-caption {
+  min-height: 2.8em;
+  margin: 4px 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  color: var(--grafito);
+}
+
+.ready-caption strong {
+  color: var(--tinta);
+}
+
+/* La barra lleva a partes del trámite; quedan bajo la cabecera fija de la página. */
+.imiv-facts,
+.imiv .page-subhead {
+  scroll-margin-top: calc(2 * var(--s-7));
+}
+
+.imiv-facts:focus,
+.imiv .page-subhead:focus {
+  outline: none;
+}
+
 .evaluation-footer {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
