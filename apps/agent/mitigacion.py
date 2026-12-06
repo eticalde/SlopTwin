@@ -53,9 +53,14 @@ def resumen_para_llm(resultado):
 
 
 def explicar(resultado, corpus):
+    return agente(SISTEMA, resumen_para_llm(resultado), corpus)
+
+
+def agente(sistema, datos, corpus):
+    """Bucle con buscar_norma: el modelo lee la ley y escribe; las citas que no leyó se descartan."""
     mensajes = [
-        {"role": "system", "content": SISTEMA},
-        {"role": "user", "content": json.dumps(resumen_para_llm(resultado), ensure_ascii=False)},
+        {"role": "system", "content": sistema},
+        {"role": "user", "content": json.dumps(datos, ensure_ascii=False)},
     ]
     leidos, pasos = [], []
     for _ in range(MAX_PASOS):

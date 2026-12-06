@@ -662,16 +662,26 @@ def factor_estacionamientos(estacionamientos, referencia):
 def _agente():
     sys.path.insert(0, str(AQUI.parent / "agent"))
     import mitigacion
+    import redactor
 
     mitigacion.cargar_env()
-    return mitigacion, mitigacion.cargar_corpus()
+    return mitigacion, redactor, mitigacion.cargar_corpus()
 
 
 def explicar(resultado):
     """Le pide al agente (apps/agent/mitigacion.py) que explique y justifique la solución del optimizador."""
-    mitigacion, corpus = _agente()
+    mitigacion, _, corpus = _agente()
     try:
         return mitigacion.explicar(resultado, corpus)
+    except OSError as error:
+        raise ValueError(f"No se pudo consultar al agente: {error}") from error
+
+
+def redactar(datos):
+    """Le pide al agente (apps/agent/redactor.py) la prosa del borrador del IMIV."""
+    _, redactor, corpus = _agente()
+    try:
+        return redactor.redactar(datos, corpus)
     except OSError as error:
         raise ValueError(f"No se pudo consultar al agente: {error}") from error
 
@@ -711,6 +721,7 @@ def servir(modelo, puerto, pool):
                 "/api/donde-cabe": lambda pedido: modelo.donde_cabe(pedido, pool),
                 "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
                 "/api/explicar": explicar,
+                "/api/redactar": redactar,
             }
             if self.path not in rutas:
                 self._responder(404, {"error": "No existe"})
