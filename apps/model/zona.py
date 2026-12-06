@@ -20,6 +20,11 @@ ZONA_POR_DEFECTO = "conchali"
 BIENESTAR = "bienestar"
 GRILLA = "grilla"
 FUNCION_A_CAMPOS = {BIENESTAR: ("limite", "mapa_base", "poblacion"), GRILLA: ("limite",)}
+CAMPO_A_DESCRIPCION = {
+    "limite": "el límite de la zona",
+    "mapa_base": "el mapa base de edificios y áreas verdes",
+    "poblacion": "la población de la zona",
+}
 
 
 @dataclass(frozen=True)
@@ -44,16 +49,16 @@ class Zona:
             funcion: una clave de `FUNCION_A_CAMPOS`.
 
         Returns:
-            Lista de lo que falta: el campo de zona.json si no viene, o la ruta si viene y el archivo no existe.
+            Lista de lo que falta, en palabras y con el campo de zona.json o la ruta del archivo que no existe.
             Vacía si la función puede usarse.
         """
         faltantes = []
         for campo in FUNCION_A_CAMPOS[funcion]:
             valor = getattr(self, campo)
             if valor is None:
-                faltantes.append(f"«{campo}» en {ARCHIVO_ZONA}")
+                faltantes.append(f"{CAMPO_A_DESCRIPCION[campo]} («{campo}» en {ARCHIVO_ZONA})")
             elif isinstance(valor, Path) and not valor.exists():
-                faltantes.append(str(valor.relative_to(RAIZ)))
+                faltantes.append(f"{CAMPO_A_DESCRIPCION[campo]} ({valor.relative_to(RAIZ)})")
         return faltantes
 
 
