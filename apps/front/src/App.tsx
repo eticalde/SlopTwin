@@ -688,7 +688,6 @@ export function App() {
     // Las capas de movilidad solo se ven con la página del barrio abierta.
     if (step !== "movilidad" && capa) {
       setCapa(null);
-      goHome();
     }
   };
   /** Abre una página sobre la de arriba; si ya estaba en la pila, vuelve a ella. */
@@ -729,7 +728,6 @@ export function App() {
   const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
     setCapa(next);
     if (!next) {
-      goHome();
       return;
     }
     // Las capas de movilidad muestran el resultado con proyecto.
