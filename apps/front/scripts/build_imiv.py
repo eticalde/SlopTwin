@@ -1,0 +1,535 @@
+import argparse
+import csv
+import json
+import re
+import unicodedata
+from collections import defaultdict
+from pathlib import Path
+
+COORD_DIGITS = 5
+GROUP_COORD_DIGITS = 4
+SLUG_MAX_CHARS = 60
+MODEL_ROWS_MAX = 600
+GEH_OK = 5
+MINUTES_PER_HOUR = 60
+WORKDAY = "laboral"
+DESISTED = "desistido"
+RESOLUTIONS = {"aprobado", "rechazado", DESISTED}
+DEFAULT_TIPOLOGIA = "mall"
+
+STUDY_PREFIX = re.compile(r"^(imiv|eistu|ivb)(\s+(mayor|intermedio|basico|complementario))?\b")
+VERSION_MARKER = re.compile(r"\b(v\s?\d+|version\s+(\d+|dos|tres|cuatro|cinco|corregida)|desistido)\b")
+PAGE_SUFFIX = re.compile(r"\s+(p\.\s[\d, ]+|\(sin texto\))$")
+DRIVE_SHARE_SUFFIX = re.compile(r"\?usp=\w+$")
+
+# Palabras del uso principal de la ficha SEIM, o del nombre, que identifican un tipo de `tipologias.json`.
+USE_KEYWORD_TO_TIPOLOGIA = {
+    "vivienda": "residencial",
+    "habitacional": "residencial",
+    "comercio": "mall",
+    "educacion": "colegio",
+    "salud": "clinica",
+}
+NAME_KEYWORD_TO_TIPOLOGIA = {
+    "jardin infantil": "jardin",
+    "sala cuna": "jardin",
+    "colegio": "colegio",
+    "liceo": "colegio",
+    "escuela": "colegio",
+    "clinica": "clinica",
+    "hospital": "clinica",
+    "centro comercial": "mall",
+    "mall": "mall",
+    "strip center": "mall",
+    "outlet": "mall",
+    "condominio": "residencial",
+    "conjunto habitacional": "residencial",
+    "departamentos": "residencial",
+    "viviendas": "residencial",
+}
+
+
+def _fold(text):
+    """Minúsculas sin tildes."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+
+def _number(value):
+    """Número de un campo de CSV, o None si viene vacío."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _text(value):
+    """Texto de un campo de CSV, o None si viene vacío."""
+    value = (value or "").strip()
+    return value or None
+
+
+def read_csv(path):
+    """Lee un CSV de `data/imiv/`.
+
+    Args:
+        path: ruta del archivo.
+
+    Returns:
+        Lista de filas como diccionarios; vacía si el archivo no existe.
+    """
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def slugify(text):
+    """Convierte un texto en un identificador para URL y nombres de archivo.
+
+    Args:
+        text: texto de origen.
+
+    Returns:
+        Minúsculas sin tildes, con guiones entre palabras y como máximo `SLUG_MAX_CHARS` caracteres.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", _fold(text)).strip("-")
+    if len(slug) > SLUG_MAX_CHARS:
+        slug = slug[:SLUG_MAX_CHARS].rsplit("-", 1)[0]
+    return slug
+
+
+def project_name(nombre):
+    """Nombre del proyecto sin el tipo de estudio ni las marcas de versión o desistimiento.
+
+    Args:
+        nombre: nombre del estudio en el catálogo.
+
+    Returns:
+        Nombre normalizado, igual para todas las versiones de un mismo proyecto.
+    """
+    name = _fold(nombre).strip()
+    name = STUDY_PREFIX.sub("", name)
+    name = VERSION_MARKER.sub(" ", name)
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", name).split())
+
+
+def resolution_from_name(nombre):
+    """Dictamen que se deduce del nombre del catálogo.
+
+    Args:
+        nombre: nombre del estudio en el catálogo.
+
+    Returns:
+        `desistido` si el nombre lo dice; None en otro caso.
+    """
+    return DESISTED if "desistido" in _fold(nombre) else None
+
+
+def assign_ids(catalog):
+    """Da a cada estudio un id estable a partir de su fecha y su nombre.
+
+    Args:
+        catalog: filas de `catalogo.csv`, ya ordenadas.
+
+    Returns:
+        Lista de ids en el mismo orden; los repetidos llevan un sufijo numérico.
+    """
+    seen = defaultdict(int)
+    ids = []
+    for row in catalog:
+        base = f"{row['fecha']}-{slugify(row['nombre'])}"
+        seen[base] += 1
+        ids.append(base if seen[base] == 1 else f"{base}-{seen[base]}")
+    return ids
+
+
+def assign_groups(entries):
+    """Junta las versiones de un mismo proyecto: mismas coordenadas a 4 decimales y mismo nombre normalizado.
+
+    Args:
+        entries: entradas del índice con `id`, `nombre`, `lon` y `lat`, en orden de fecha.
+
+    Returns:
+        Diccionario `id_to_group` con el id del grupo de cada estudio, que es el id de su primera versión.
+    """
+    key_to_group = {}
+    id_to_group = {}
+    for entry in entries:
+        key = (round(entry["lon"], GROUP_COORD_DIGITS), round(entry["lat"], GROUP_COORD_DIGITS), project_name(entry["nombre"]))
+        id_to_group[entry["id"]] = key_to_group.setdefault(key, entry["id"])
+    return id_to_group
+
+
+def folder_url(carpeta):
+    """URL de la carpeta sin la cuenta ni el parámetro de compartir, que no cambian a qué carpeta lleva.
+
+    Args:
+        carpeta: columna `carpeta` del catálogo.
+
+    Returns:
+        La URL acortada, el texto tal cual si no es una URL de Drive, o None si viene vacía.
+    """
+    url = _text(carpeta)
+    if not url:
+        return None
+    return DRIVE_SHARE_SUFFIX.sub("", url.replace("/drive/u/0/", "/drive/"))
+
+
+def catalog_key(row):
+    """Clave que une una fila de `informes_<zona>.csv` con su fila del catálogo.
+
+    Args:
+        row: fila con `nombre`, `fecha` y `carpeta`.
+
+    Returns:
+        Tupla con los tres campos.
+    """
+    return row["nombre"], row["fecha"], row["carpeta"].strip()
+
+
+def source_files(fuente):
+    """Nombres de los PDF citados en la columna `fuente`, sin páginas y sin repetir.
+
+    Args:
+        fuente: texto de la columna `fuente` de `informes_<zona>.csv`.
+
+    Returns:
+        Lista de nombres de archivo en el orden en que aparecen.
+    """
+    files = []
+    for part in (fuente or "").split(";"):
+        name = PAGE_SUFFIX.sub("", part.strip())
+        if name and name not in files:
+            files.append(name)
+    return files
+
+
+def main_use_tipologia(usos, nombre):
+    """Tipo de `tipologias.json` que corresponde al uso principal del estudio.
+
+    Args:
+        usos: JSON con los m² de cada uso de la ficha, o vacío.
+        nombre: nombre del estudio.
+
+    Returns:
+        Id del tipo; el del mall cuando ni el uso principal ni el nombre lo dejan claro.
+    """
+    if usos:
+        main_use = _fold(max(json.loads(usos).items(), key=lambda item: item[1])[0])
+        for keyword, tipologia in USE_KEYWORD_TO_TIPOLOGIA.items():
+            if keyword in main_use:
+                return tipologia
+    folded = _fold(nombre)
+    for keyword, tipologia in NAME_KEYWORD_TO_TIPOLOGIA.items():
+        if keyword in folded:
+            return tipologia
+    return DEFAULT_TIPOLOGIA
+
+
+def peak_hour(rows):
+    """Hora punta de un cruce: la ventana de 60 minutos completa con más vehículos.
+
+    Usa los días laborales si los hay.
+
+    Args:
+        rows: filas de `conteos_<zona>.csv` de un cruce.
+
+    Returns:
+        `{veh_h_punta, fecha, hora}`, o None si ninguna ventana queda completa.
+    """
+    workday = [r for r in rows if r["dia_tipo"] == WORKDAY]
+    date_to_starts = defaultdict(lambda: defaultdict(lambda: {"veh": 0.0, "minutos": 0}))
+    for r in workday or rows:
+        h, m = r["hora_inicio"].split(":")
+        slot = date_to_starts[r["fecha"]][int(h) * MINUTES_PER_HOUR + int(m)]
+        slot["veh"] += float(r["veh"])
+        slot["minutos"] = max(slot["minutos"], int(r["minutos"]))
+    best = None
+    for fecha in sorted(date_to_starts):
+        starts = date_to_starts[fecha]
+        for start in sorted(starts):
+            window = [starts[s] for s in starts if start <= s < start + MINUTES_PER_HOUR]
+            if sum(w["minutos"] for w in window) < MINUTES_PER_HOUR:
+                continue
+            total = round(sum(w["veh"] for w in window))
+            if best is None or total > best["veh_h_punta"]:
+                best = {"veh_h_punta": total, "fecha": fecha, "hora": f"{start // 60:02d}:{start % 60:02d}"}
+    return best
+
+
+def junctions(cruces, conteos):
+    """Cruces con conteo de un estudio, con su ubicación y su hora punta.
+
+    Args:
+        cruces: filas de `cruces_<zona>.csv` del estudio.
+        conteos: filas de `conteos_<zona>.csv` del estudio.
+
+    Returns:
+        Lista de cruces con `cruce`, `lon`, `lat`, `veh_h_punta`, `fecha` y `hora`; lo que falta queda en None.
+    """
+    cruce_to_rows = defaultdict(list)
+    for r in conteos:
+        cruce_to_rows[r["cruce"]].append(r)
+    result = []
+    for c in cruces:
+        peak = peak_hour(cruce_to_rows[c["cruce"]]) if cruce_to_rows[c["cruce"]] else None
+        result.append(
+            {
+                "cruce": c["cruce"],
+                "lon": _number(c["lon"]),
+                "lat": _number(c["lat"]),
+                "veh_h_punta": peak["veh_h_punta"] if peak else None,
+                "fecha": peak["fecha"] if peak else None,
+                "hora": peak["hora"] if peak else None,
+            }
+        )
+    return result
+
+
+def model_summary(rows):
+    """Resume la comparación entre flujo observado y modelado de la calibración, por período.
+
+    Args:
+        rows: filas de `modelo_vs_observado_<zona>.csv` de un estudio.
+
+    Returns:
+        Diccionario `periodo_to_summary` con `movimientos`, `pct_geh_bajo_5`, `observado_total`,
+        `modelado_total` y hasta `MODEL_ROWS_MAX` filas.
+    """
+    periodo_to_rows = defaultdict(list)
+    for r in rows:
+        periodo_to_rows[r["periodo"]].append(r)
+    summary = {}
+    for periodo, group in periodo_to_rows.items():
+        geh = [float(r["geh"]) for r in group]
+        summary[periodo] = {
+            "movimientos": len(group),
+            "pct_geh_bajo_5": round(100 * sum(g < GEH_OK for g in geh) / len(geh), 1),
+            "observado_total": round(sum(float(r["observado"]) for r in group)),
+            "modelado_total": round(sum(float(r["modelado"]) for r in group)),
+            "filas": [
+                {
+                    "giro": f"{r['a_nodo']}-{r['b_nodo']}-{r['c_nodo']}",
+                    "observado": _number(r["observado"]),
+                    "modelado": _number(r["modelado"]),
+                    "capacidad": _number(r["capacidad"]),
+                    "geh": _number(r["geh"]),
+                }
+                for r in group[:MODEL_ROWS_MAX]
+            ],
+        }
+    return summary
+
+
+def report_fields(row):
+    """Campos de una fila de `informes_<zona>.csv` con números y textos tipados; los vacíos quedan en None.
+
+    Args:
+        row: fila de `informes_<zona>.csv`.
+
+    Returns:
+        Diccionario con las columnas del informe y `fuentes`, la lista de PDF citados.
+    """
+    numeric = {"superficie_m2", "veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab", "impacto_max_pct", "arcos_no_cumplen"}
+    fields = {k: (_number(v) if k in numeric else _text(v)) for k, v in row.items() if k not in {"lon", "lat", "usos"}}
+    fields["usos"] = json.loads(row["usos"]) if row["usos"] else None
+    fields["resolucion"] = row["resolucion"] if row["resolucion"] in RESOLUTIONS else None
+    fields["fuentes"] = source_files(row["fuente"])
+    return fields
+
+
+def read_zones(imiv_dir):
+    """Junta por carpeta de informe los CSV de todas las zonas descargadas.
+
+    Args:
+        imiv_dir: carpeta `data/imiv/`.
+
+    Returns:
+        Diccionario `informe_to_data` con la fila de `informes` y las filas de cada CSV de esa carpeta.
+    """
+    tables = ("impacto", "razones", "saturacion", "modelo_vs_observado", "conteos", "cruces")
+    informe_to_data = {}
+    for path in sorted(imiv_dir.glob("informes_*.csv")):
+        zone = path.stem.removeprefix("informes_")
+        table_to_rows = {t: defaultdict(list) for t in tables}
+        for table in tables:
+            for r in read_csv(imiv_dir / f"{table}_{zone}.csv"):
+                table_to_rows[table][r["informe"]].append(r)
+        for row in read_csv(path):
+            if row["informe"] in informe_to_data:
+                print(f"{row['informe']} aparece en más de una zona; se usa la primera")
+                continue
+            informe_to_data[row["informe"]] = {"row": row, **{t: table_to_rows[t][row["informe"]] for t in tables}}
+    return informe_to_data
+
+
+def available(data):
+    """Qué datos leídos tiene un estudio.
+
+    Args:
+        data: datos de una carpeta, como los devuelve `read_zones`, o None.
+
+    Returns:
+        `{pronostico, conteos, resolucion, modelo}` con un booleano cada uno.
+    """
+    if not data:
+        return {"pronostico": False, "conteos": False, "resolucion": False, "modelo": False}
+    row = data["row"]
+    forecast_fields = ("veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab", "impacto_max_pct", "arcos_no_cumplen")
+    return {
+        "pronostico": bool(data["impacto"] or data["saturacion"] or any(row[f] for f in forecast_fields)),
+        "conteos": bool(data["conteos"] or data["cruces"]),
+        "resolucion": bool(row["resolucion"] in RESOLUTIONS or data["razones"]),
+        "modelo": bool(data["modelo_vs_observado"]),
+    }
+
+
+def has_detail(entry):
+    """Si un estudio del índice tiene archivo de detalle; el front usa la misma regla.
+
+    Args:
+        entry: entrada del índice.
+
+    Returns:
+        True si tiene superficie o algún dato leído.
+    """
+    return entry["superficie_m2"] is not None or any(entry["tiene"].values())
+
+
+def index_entry(study_id, row, data):
+    """Entrada del índice de un estudio del catálogo.
+
+    Args:
+        study_id: id estable del estudio.
+        row: fila de `catalogo.csv`.
+        data: datos leídos de su carpeta, o None.
+
+    Returns:
+        Diccionario con los campos del índice.
+    """
+    report = data["row"] if data else {}
+    resolucion = report.get("resolucion") if report.get("resolucion") in RESOLUTIONS else None
+    veh_h_pt = _number(report.get("veh_h_pt"))
+    return {
+        "id": study_id,
+        "nombre": row["nombre"].strip(),
+        "tipo": row["tipo"],
+        "fecha": row["fecha"],
+        "comuna": _text(row["comuna"]),
+        "consultora": _text(row["consultora"]),
+        "lon": round(float(row["lon"]), COORD_DIGITS),
+        "lat": round(float(row["lat"]), COORD_DIGITS),
+        "carpeta": folder_url(row["carpeta"]),
+        "resolucion": resolucion or resolution_from_name(row["nombre"]),
+        "veh_h_pt": veh_h_pt,
+        "superficie_m2": _number(report.get("superficie_m2")),
+        "tipologia": main_use_tipologia(report.get("usos"), row["nombre"]) if veh_h_pt is not None else None,
+        "tiene": available(data),
+    }
+
+
+def detail(entry, row, data):
+    """Archivo de detalle de un estudio con datos leídos.
+
+    Args:
+        entry: entrada del índice.
+        row: fila de `catalogo.csv`.
+        data: datos leídos de su carpeta.
+
+    Returns:
+        Diccionario con los campos del informe, el impacto, las razones, los arcos que no cumplen,
+        el resumen del modelo y los cruces con conteo.
+    """
+    return {
+        "id": entry["id"],
+        "grupo": entry["grupo"],
+        **report_fields(data["row"]),
+        "carpeta": entry["carpeta"],
+        "direccion": _text(row["direccion"]),
+        "comuna": entry["comuna"],
+        "lon": entry["lon"],
+        "lat": entry["lat"],
+        "impacto": [
+            {
+                "corte": _text(r["corte"]),
+                "periodo": r["periodo"],
+                "costo_base": _number(r["costo_base"]),
+                "costo_proyecto": _number(r["costo_proyecto"]),
+                "impacto_pct": _number(r["impacto_pct"]),
+                "cumple": r["cumple"] == "si" if r["cumple"] else None,
+            }
+            for r in data["impacto"]
+        ],
+        "razones": [{"n": int(r["n"]), "texto": r["texto"], "resolucion_numero": _text(r["resolucion_numero"])} for r in data["razones"]],
+        "saturacion": [{"arco": r["arco"], "interseccion": _text(r["interseccion"])} for r in data["saturacion"]],
+        "modelo": model_summary(data["modelo_vs_observado"]),
+        "cruces": junctions(data["cruces"], data["conteos"]),
+    }
+
+
+def write_json(path, payload):
+    """Escribe un JSON compacto en UTF-8.
+
+    Args:
+        path: ruta de salida.
+        payload: contenido serializable.
+
+    Returns:
+        Tamaño del archivo en bytes.
+    """
+    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    return path.stat().st_size
+
+
+def build(imiv_dir, out):
+    """Arma el índice de estudios y un archivo de detalle por estudio con datos leídos.
+
+    Args:
+        imiv_dir: carpeta `data/imiv/` con `catalogo.csv` y los CSV de cada zona.
+        out: carpeta de salida, `public/data/imiv/`.
+
+    Returns:
+        Número de entradas del índice y de archivos de detalle.
+    """
+    catalog = [r for r in read_csv(imiv_dir / "catalogo.csv") if r["lon"].strip() and r["lat"].strip()]
+    catalog.sort(key=lambda r: (r["fecha"], r["nombre"], r["carpeta"].strip()))
+    informe_to_data = read_zones(imiv_dir)
+    key_to_data = {catalog_key(d["row"]): d for d in informe_to_data.values()}
+    matched = set()
+    entries = []
+    for study_id, row in zip(assign_ids(catalog), catalog):
+        data = key_to_data.get(catalog_key(row))
+        if data:
+            matched.add(data["row"]["informe"])
+        entries.append((index_entry(study_id, row, data), row, data))
+    id_to_group = assign_groups([e for e, _, _ in entries])
+    for entry, _, _ in entries:
+        entry["grupo"] = id_to_group[entry["id"]]
+    unmatched = sorted(set(informe_to_data) - matched)
+    if unmatched:
+        print(f"{len(unmatched)} carpetas sin fila en el catálogo: {', '.join(unmatched)}")
+
+    out.mkdir(parents=True, exist_ok=True)
+    for stale in out.glob("*.json"):
+        stale.unlink()
+    details = 0
+    for entry, row, data in entries:
+        if data and has_detail(entry):
+            write_json(out / f"{entry['id']}.json", detail(entry, row, data))
+            details += 1
+    size = write_json(out / "index.json", {"estudios": [e for e, _, _ in entries]})
+    print(f"index.json: {len(entries)} estudios, {size / 1e3:.0f} kB; {details} archivos de detalle")
+    return len(entries), details
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Arma la capa de informes de mitigación (IMIV) del front.")
+    parser.add_argument("--imiv", required=True, type=Path, help="Carpeta data/imiv/")
+    parser.add_argument("--out", required=True, type=Path, help="Carpeta de salida, public/data/imiv/")
+    args = parser.parse_args()
+    build(args.imiv, args.out)
+
+
+if __name__ == "__main__":
+    main()
