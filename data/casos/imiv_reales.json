@@ -1,0 +1,46 @@
+{
+  "nota": "Expedientes IMIV reales con los que se comprueba el modelo. Cada caso se simula en el punto que imprime el informe, con su uso, su superficie y su año de corte. `oficial` es lo que dice el expediente; `esperado` es lo que el modelo debe reproducir.",
+  "casos": [
+    {
+      "id": "plaza-premium-v2",
+      "nombre": "Plaza Premium Panamericana, versión rechazada",
+      "zona": "conchali",
+      "tipo": "mall",
+      "sitio": [-70.695013, -33.371602],
+      "lado_m": 200,
+      "superficie_m2": 49692,
+      "horizonte": 2031,
+      "periodo": "PT-L",
+      "oficial": {"resolucion": "Res. Ex. 106/2024 SEREMITT RM, 11-01-2024: rechaza", "veh_h": 1366, "costo_social_pct": 12.9, "nota": "12,9 % es el cálculo de la autoridad; el titular declaró 5,2 %."},
+      "esperado": {"categoria": "Mayor", "costo_sobre_tope": true}
+    },
+    {
+      "id": "plaza-premium-v3",
+      "nombre": "Plaza Premium Panamericana, versión aprobada",
+      "zona": "conchali",
+      "tipo": "mall",
+      "sitio": [-70.695013, -33.371602],
+      "lado_m": 200,
+      "superficie_m2": 40633,
+      "horizonte": 2027,
+      "periodo": "PT-L",
+      "oficial": {"resolucion": "Res. Ex. 45/2025 SEREMITT RM, 03-01-2025: aprueba con medidas", "veh_h": 963, "costo_social_pct": 3.5, "nota": "19 arcos sobre 85 %, cubiertos con cambio de controladores (medida de gestión, art. 3.6.11 b del DS 30). Un tercio del proyecto son bodegas; aquí se simula entero como comercio."},
+      "esperado": {"categoria": "Mayor", "costo_sobre_tope": false}
+    },
+    {
+      "id": "edificio-prat-ii",
+      "nombre": "Edificio Prat II",
+      "zona": "santa-lucia",
+      "tipo": "residencial",
+      "sitio": [-70.648322, -33.451959],
+      "lado_m": 60,
+      "superficie_m2": 15948,
+      "acceso": "Arturo Prat",
+      "horizonte": 2028,
+      "periodo": "PM-L",
+      "oficial": {"resolucion": "Res. Ex. 3503/2023 SEREMITT RM, 22-08-2023: aprueba con medidas", "veh_h": 142, "costo_social_pct": 6.7, "nota": "6,7 % es sin medidas; con reprogramación de semáforos baja del 5 %."},
+      "esperado": {"categoria": "Intermedio", "costo_sobre_tope": true},
+      "desvios_conocidos": {"costo_sobre_tope": "Los conteos de este informe no están en data/imiv/conteos_santa-lucia.csv (van en un anexo digital), así que Arturo Prat queda con tránsito estimado. El informe dice además que en Arturo Prat los autos estacionados dejan una pista efectiva; la red le da dos."}
+    }
+  ]
+}
