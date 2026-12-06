@@ -106,10 +106,12 @@ Cada obra tiene su costo en UF (`COSTO_UF` en `servidor.py`, punto medio de los 
 
 `POST /api/explicar` le pasa el resultado al agente de `apps/agent/mitigacion.py`, que lo explica con citas de la normativa.
 
+`POST /api/redactar` le pide al agente de `apps/agent/redactor.py` la prosa del borrador del IMIV (resumen, mitigación y supuestos). Las tablas las arma el front; si el agente no responde en 45 s, el borrador queda con texto de plantilla.
+
 ## Límites conocidos
 
-- **El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde:** cerca de 6 de cada 10 tramos del área pasan la capacidad. Por eso casi cualquier proyecto empeora tramos que ya están saturados, y la mitigación automática no alcanza a cumplir. Hay que calibrar la demanda base con la velocidad real de los buses (Croma y etapas bip!).
-- Solo hay perfil de día laboral; los períodos de fin de semana quedan pendientes.
+- **El tránsito de hoy sale de conteos de IMIV aprobados de Conchalí** en los tramos medidos; el resto se escala por tipo de calle con esos conteos (`apps/front/scripts/build_demo_data.py`). En `data/imiv/modelo_vs_observado_conchali.csv`, el 82 % de los 1.787 movimientos queda con GEH < 5 (la meta habitual es 85 %). Falta contrastarlo con la velocidad real de los buses (Croma y etapas bip!).
+- Solo hay perfil de día laboral; el fin de semana está postergado (ver `docs/IMIV.md`, pendientes).
 
 ### Cómo calibrar la base (revisión de métodos, 5-12-2026)
 

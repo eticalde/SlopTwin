@@ -35,3 +35,7 @@ El servidor lo expone en `POST /api/explicar` (recibe la respuesta de `/api/opti
 python3 apps/agent/mitigacion.py optimizar.json
 python3 apps/agent/mitigacion.py --prueba
 ```
+
+## Redactor del borrador del IMIV (`redactor.py`)
+
+Escribe la prosa del borrador que abre «Generar borrador IMIV»: resumen, justificación de la mitigación y supuestos, en tres secciones. Usa el mismo bucle y la misma revisión de citas que `mitigacion.py`. Las cifras y las tablas las pone el front. El servidor lo expone en `POST /api/redactar`; tarda entre 15 y 40 s, y mientras tanto el borrador muestra texto de plantilla. Prueba sin red: `python3 apps/agent/redactor.py --prueba`.

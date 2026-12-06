@@ -97,6 +97,11 @@ export function publishView(snapshot: ViewSnapshot) {
   view = snapshot;
 }
 
+/** La vista del último cuadro dibujado; el borrador del IMIV la usa para recortar la foto del mapa. */
+export function lastView(): ViewSnapshot | null {
+  return view;
+}
+
 /**
  * Instala `window.__inercia` solo en desarrollo: estado legible, conteo de marcas dibujadas, errores
  * y un par de acciones, para que agentes y pruebas lean el mapa sin mirar píxeles.

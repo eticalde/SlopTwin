@@ -1,15 +1,15 @@
 import type { ProjectResult } from "../project";
 
-type ItemStatus = "listo" | "parcial" | "falla" | "pendiente" | "titular";
+export type ItemStatus = "listo" | "parcial" | "falla" | "pendiente" | "titular";
 
-interface Item {
+export interface Item {
   letra: string;
   nombre: string;
   nota: string;
   estado: ItemStatus;
 }
 
-const STATUS: Record<ItemStatus, { label: string; mark: string }> = {
+export const STATUS: Record<ItemStatus, { label: string; mark: string }> = {
   listo: { label: "Lo cubre Inercia", mark: "✓" },
   parcial: { label: "En parte", mark: "◐" },
   falla: { label: "No cumple", mark: "✕" },
@@ -147,6 +147,12 @@ function basico(result: ProjectResult): Item[] {
   ];
 }
 
+/** Los puntos del contenido mínimo (art. 3.1.2 o 2.1.2) con lo que aporta Inercia en cada uno. */
+export function imivItems(result: ProjectResult): Item[] {
+  const categoria = result.metricas.categoria_imiv;
+  return categoria === "Básico" ? basico(result) : intermedioMayor(result, categoria);
+}
+
 function Summary({ items }: { items: Item[] }) {
   const count = (estados: ItemStatus[]) => items.filter((i) => estados.includes(i.estado)).length;
   const groups = [
@@ -182,7 +188,7 @@ export function ImivChecklist({ result }: { result: ProjectResult }) {
   }
   const categoria = m.categoria_imiv;
   const esBasico = categoria === "Básico";
-  const items = esBasico ? basico(result) : intermedioMayor(result, categoria);
+  const items = imivItems(result);
   return (
     <section className="evaluation-section imiv" aria-labelledby="imiv-title">
       <h3 id="imiv-title">Qué debe traer el IMIV {categoria.toLowerCase()}</h3>

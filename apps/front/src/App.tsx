@@ -25,6 +25,7 @@ import {
   sweepProject,
   type Catalog,
   type Features,
+  type Candidate,
   type ProjectResult,
   type Promotor,
   type Sweep,
@@ -213,6 +214,8 @@ export function App() {
   const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
   const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
   const [features, setFeatures] = useState<Features>({});
+  // La opción del optimizador que se aplicó; vale mientras sus obras sigan en `features`.
+  const [opcion, setOpcion] = useState<Candidate | null>(null);
   const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -887,9 +890,13 @@ export function App() {
             <Optimizer
               key={JSON.stringify([polygon, tipo, features.superficie_m2])}
               request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
-              onApply={(c) => setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }))}
+              onApply={(c) => {
+                setOpcion(c);
+                setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }));
+              }}
             />
           }
+          opcion={opcion && features.obras === opcion.obras ? opcion : null}
           onRedraw={redraw}
           onClose={closeEvaluation}
           imiv={imivSection || null}

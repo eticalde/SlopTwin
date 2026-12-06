@@ -74,3 +74,19 @@ test("un semáforo nuevo entra al proyecto y vuelve a pedir el informe", async (
   await expect(page.locator(".works-note")).toHaveText(/no reconoce las obras/);
   expect(errors).toEqual([]);
 });
+
+test("el borrador del IMIV se abre con sus capítulos aunque el agente no responda", async ({ page }) => {
+  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused`);
+  await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
+  await page.getByRole("button", { name: "Generar borrador IMIV" }).click();
+  const draft = page.getByRole("dialog", { name: /en Conchalí/ });
+  await expect(draft).toBeVisible();
+  // Las respuestas grabadas no traen /api/redactar: el borrador queda con la plantilla.
+  await expect(draft.getByRole("status")).toHaveText("");
+  await expect(draft.locator(".draft-chapter")).toHaveCount(13);
+  await expect(draft).toContainText("le corresponde un IMIV mayor");
+  await expect(draft.locator("figure img")).toHaveAttribute("src", /^data:image\/png/);
+  await page.keyboard.press("Escape");
+  await expect(draft).toBeHidden();
+  expect(errors).toEqual([]);
+});

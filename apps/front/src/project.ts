@@ -275,3 +275,19 @@ export function explainOptimization(optimization: Optimization): Promise<Explana
     body: JSON.stringify(optimization),
   });
 }
+
+export interface DraftProse {
+  resumen: string;
+  mitigacion: string;
+  supuestos: string;
+}
+
+/** La prosa del borrador del IMIV, escrita por el agente redactor. */
+export function draftProse(data: unknown, signal?: AbortSignal): Promise<DraftProse> {
+  return api<DraftProse>("redactar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal,
+  });
+}

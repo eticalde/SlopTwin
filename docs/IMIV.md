@@ -122,7 +122,8 @@ Para correr escenarios, llama al modelo (`apps/model`). Cada escenario es un `ne
 2. Saber la superficie y los accesos del mall: los mentores de Patagónica.
 3. Indexar el decreto por artículo para `buscar_reglamento`. El texto ya está en `data/normativa/leyes/DS-30-2017-MTT_reglamento-IMIV.pdf`.
 4. Leer los arts. 3.6.4 a 3.6.9 en detalle, para los criterios de peatones y buses.
-5. Revisar los IMIV aprobados de Conchalí (`data/imiv/catalogo.csv`): hay 13, entre ellos dos IMIV Mayor de colegios y varios de edificios. Sirven para contrastar las tasas del catálogo de tipos y para calibrar con sus conteos.
+5. **Fin de semana, postergado a propósito (6-12-2026).** El modelo simula solo los tres períodos laborales (PM-L, PMd-L, PT-L). Para la categoría basta: en un mall el período más crítico del DS 30 es la punta tarde laboral (1,4 + 1,4 veh/h cada 100 m², contra 1,1 + 1,1 el fin de semana). Pero un IMIV Mayor analiza los tres períodos más críticos (art. 3.2.5), y en un mall esos son PT-L, PMd-F y PT-F: faltan dos. Para sumarlos hacen falta conteos o un perfil de fin de semana para el tránsito base, que hoy no hay. Mientras tanto, el borrador los marca como «por modelar».
+6. Revisar los IMIV aprobados de Conchalí (`data/imiv/catalogo.csv`): hay 13, entre ellos dos IMIV Mayor de colegios y varios de edificios. Sirven para contrastar las tasas del catálogo de tipos y para calibrar con sus conteos.
 
 ## Fuentes
 

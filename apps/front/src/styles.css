@@ -4035,3 +4035,167 @@ button {
 .applicable-depende .applicable-dot { border-color: var(--grafito); }
 .applicable li b { display: block; font-weight: 600; }
 .applicable li small { display: block; color: var(--grafito); font-size: var(--t-xs); }
+
+/* Borrador del IMIV: un <dialog> sobre el mapa, que es lo único que se imprime. */
+.imiv-draft {
+  width: min(860px, calc(100vw - 2 * var(--s-6)));
+  max-height: calc(100vh - 2 * var(--s-6));
+  padding: 0;
+  border: 1.5px solid var(--tinta);
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+  font-family: var(--font);
+}
+
+.imiv-draft::backdrop {
+  background: rgba(21, 24, 51, 0.45);
+}
+
+.draft-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--linea);
+  background: var(--papel);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.draft-toolbar span {
+  flex: 1;
+}
+
+.draft-toolbar button {
+  padding: var(--s-1) var(--s-3);
+  border: 1.5px solid var(--tinta);
+  border-radius: 3px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.draft-doc {
+  padding: var(--s-6) var(--s-7) var(--s-7);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+}
+
+.draft-doc h2 {
+  margin: var(--s-1) 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+}
+
+.draft-doc h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+}
+
+.draft-doc h3 .imiv-status {
+  margin-left: auto;
+  margin-top: 0;
+}
+
+.draft-doc section {
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--linea);
+  break-inside: avoid;
+}
+
+.draft-doc p,
+.draft-doc ul {
+  margin: 0 0 var(--s-2);
+}
+
+.draft-kicker {
+  margin: 0;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--marca);
+}
+
+.draft-disclaimer {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.draft-doc figure {
+  margin: 0 0 var(--s-4);
+}
+
+.draft-doc figure img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--linea);
+}
+
+.draft-doc figcaption {
+  margin-top: var(--s-1);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.draft-ficha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+}
+
+.draft-ficha dt {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.draft-ficha dd {
+  margin: 0 0 var(--s-1);
+  font-weight: 600;
+}
+
+.draft-doc .scenario-metrics button {
+  pointer-events: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body > :not(.imiv-draft) {
+    display: none !important;
+  }
+
+  .imiv-draft {
+    print-color-adjust: exact;
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .draft-toolbar {
+    display: none;
+  }
+
+  .draft-doc {
+    padding: 0;
+  }
+}

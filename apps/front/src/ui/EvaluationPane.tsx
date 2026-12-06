@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import type { Bienestar, ProjectResult, Sweep } from "../project";
+import type { Bienestar, Candidate, ProjectResult, Sweep } from "../project";
 import type { Criteria, Metrics } from "../scenarios";
 import { clock } from "../sim/clock";
 import { decimal, integer, MetricsTable, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
 import { ImivChecklist } from "./ImivChecklist";
+import { ImivDraft } from "./ImivDraft";
 import { Gauge, KpiCard } from "./KpiCard";
 import { MovilidadSection } from "./movilidad/MovilidadSection";
 import { AccessSplit } from "./movilidad/AccessSplit";
@@ -198,6 +199,8 @@ interface Props {
   onSweep: () => void;
   onPickCombination: (superficie: number, acceso: string) => void;
   optimizer: ReactNode;
+  /** La opción del optimizador que está en uso en el mapa, para el borrador del IMIV. */
+  opcion: Candidate | null;
   onRedraw: () => void;
   onClose: () => void;
 }
@@ -288,6 +291,7 @@ export function EvaluationPane(props: Props) {
                 {props.regulations}
 
                 <ImivChecklist result={result} />
+                {result.metricas.viajes_auto_punta >= 20 && <ImivDraft result={result} opcion={props.opcion} />}
 
                 {props.imiv}
 
