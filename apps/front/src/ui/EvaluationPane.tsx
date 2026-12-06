@@ -4,6 +4,7 @@ import type { Criteria, Metrics } from "../scenarios";
 import { clock } from "../sim/clock";
 import { decimal, integer, MetricsTable, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
+import { ImivChecklist } from "./ImivChecklist";
 import { type Escenario, Requirements } from "./ProjectPanel";
 
 type Periodos = Record<string, [number, number]>;
@@ -313,6 +314,8 @@ export function EvaluationPane(props: Props) {
               {result.bienestar.radio_m} m o menos. La franja verde es el alcance de {result.bienestar.radio_m} m.
             </p>
           )}
+
+          <ImivChecklist result={result} />
 
           <section className="evaluation-section">
             <h3>Ajustar el proyecto</h3>

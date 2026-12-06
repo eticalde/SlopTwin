@@ -165,7 +165,6 @@ export function ProjectFields(props: FieldsProps) {
     features.estacionamientos ??
     shown?.estacionamientos ??
     (superficie && type ? Math.round((superficie * type.estacionamientos_por_100m2) / 100) : undefined);
-  const calles = result?.calles_cercanas ?? [];
 
   return (
     <>
@@ -224,21 +223,6 @@ export function ProjectFields(props: FieldsProps) {
           />
         </div>
       )}
-      <label className="field">
-        <span>Acceso de autos por</span>
-        <select
-          value={features.acceso ?? result?.caracteristicas.acceso ?? ""}
-          disabled={!calles.length}
-          onChange={(e) => onFeatures({ ...features, acceso: e.target.value })}
-        >
-          {!calles.length && <option value="">La calle más cercana</option>}
-          {calles.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </label>
     </>
   );
 }
