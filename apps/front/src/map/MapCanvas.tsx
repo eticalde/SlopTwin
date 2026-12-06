@@ -52,6 +52,8 @@ interface Props {
   onHoverPoint?: (lon: number, lat: number) => void;
   /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
   insetRight?: number;
+  /** Vista con la que abre el mapa; lo que falte sale del centro de la zona y del zoom inicial. */
+  initialView?: { lon: number | null; lat: number | null; zoom: number | null } | null;
 }
 
 const CLOSE_PX = 12;
@@ -158,6 +160,7 @@ export function MapCanvas({
   onPickPoint,
   onHoverPoint,
   insetRight = 0,
+  initialView = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
@@ -515,11 +518,13 @@ export function MapCanvas({
       }
     };
     container.addEventListener("wheel", onWheel, { passive: false });
-    const k = scaleFromZoom(INITIAL_ZOOM);
-    const [lon, lat] = data.meta.center;
+    const [centerLon, centerLat] = data.meta.center;
+    const k = scaleFromZoom(initialView?.zoom ?? INITIAL_ZOOM);
+    const lon = initialView?.lon ?? centerLon;
+    const lat = initialView?.lat ?? centerLat;
     selection.call(
       behavior.transform,
-      zoomIdentity.translate(viewRef.current.w / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
+      zoomIdentity.translate((viewRef.current.w - insetRight) / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
     );
 
     const observer = new ResizeObserver(resize);
