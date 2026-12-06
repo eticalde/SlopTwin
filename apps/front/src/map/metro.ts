@@ -1,7 +1,7 @@
 import type { Line } from "../geo";
 import type { Metro } from "../data";
 import { COLORS } from "../scale";
-import { FONT, type View, zoomOf } from "./render";
+import { FONT, screenOf, type View, zoomOf } from "./render";
 
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
@@ -21,13 +21,16 @@ function trace(ctx: CanvasRenderingContext2D, view: View, line: Line) {
 
 /** Vértice visible más cercano al centro de la pantalla, para el número de la línea. */
 function badgeSpot(view: View, parts: Line[], margin: number) {
+  const sc = screenOf(view);
+  const cx = (sc.x0 + sc.x1) / 2;
+  const cy = (sc.y0 + sc.y1) / 2;
   let best: { x: number; y: number; d: number } | null = null;
   for (const line of parts) {
     for (let i = 0; i < line.u.length; i++) {
       const x = view.tx + view.k * line.u[i];
       const y = view.ty + view.k * line.v[i];
-      if (x < margin || y < margin || x > view.w - margin || y > view.h - margin) continue;
-      const d = Math.hypot(x - view.w / 2, y - view.h / 2);
+      if (x < sc.x0 + margin || y < sc.y0 + margin || x > sc.x1 - margin || y > sc.y1 - margin) continue;
+      const d = Math.hypot(x - cx, y - cy);
       if (!best || d < best.d) best = { x, y, d };
     }
   }

@@ -2,7 +2,7 @@ import type { Line } from "../geo";
 import { latToV, lonToU } from "../geo";
 import type { Context, TwinData } from "../data";
 import { COLORS } from "../scale";
-import { FONT, pxPerMeter, type View, zoomOf } from "./render";
+import { FONT, pxPerMeter, screenOf, type View, zoomOf } from "./render";
 
 // Ancho en metros y mínimo en píxeles por jerarquía (0 autopista … 4 local).
 const ROAD = [
@@ -205,20 +205,21 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
   const tw = ctx.measureText(label).width;
   const pad = 6;
   const bw = tw + 2 * pad;
-  const clampX = (x: number) => Math.max(8, Math.min(x, view.w - bw - 8));
+  const sc = screenOf(view);
+  const clampX = (x: number) => Math.max(sc.x0 + 8, Math.min(x, sc.x1 - bw - 8));
   // Rótulo por fuera del borde: arriba a la izquierda, arriba a la derecha o abajo, donde no lo tape un panel.
   const spots = [
     { bx: clampX(x0 + 12), by: y0 - 20 },
     { bx: clampX(x1 - bw - 12), by: y0 - 20 },
     { bx: clampX(x0 + 12), by: y1 + 2 },
   ];
-  const panels = panelRects(ctx.canvas);
+  const panels = panelRects(ctx.canvas, sc.x0, sc.y0);
   const fits = ({ bx, by }: { bx: number; by: number }) =>
-    by > 4 &&
-    by < view.h - 24 &&
+    by > sc.y0 + 4 &&
+    by < sc.y1 - 24 &&
     !panels.some((r) => bx < r.right && bx + bw > r.left && by < r.bottom && by + 18 > r.top);
   const spot = spots.find(fits);
-  if (spot && x1 > 0 && x0 < view.w) {
+  if (spot && x1 > sc.x0 && x0 < sc.x1) {
     const { bx, by } = spot;
     ctx.fillStyle = COLORS.papel;
     ctx.fillRect(bx, by, tw + 2 * pad, 18);
@@ -233,8 +234,10 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
 }
 
 /** Paneles flotantes sobre el mapa, en coordenadas del canvas. */
-function panelRects(canvas: HTMLCanvasElement) {
-  const origin = canvas.getBoundingClientRect();
+function panelRects(canvas: HTMLCanvasElement, dx: number, dy: number) {
+  // El contenedor no se transforma durante los gestos, el canvas sí.
+  const box = (canvas.parentElement ?? canvas).getBoundingClientRect();
+  const origin = { left: box.left - dx, top: box.top - dy };
   const nodes = document.querySelectorAll(".overlay > *, .layer-bar ul");
   const rects = Array.from(nodes, (node) => {
     const r = node.getBoundingClientRect();

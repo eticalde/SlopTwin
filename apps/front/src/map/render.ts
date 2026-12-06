@@ -15,6 +15,12 @@ export interface View {
   w: number;
   h: number;
   mpu: number;
+  /** Parte visible del canvas cuando se dibuja con margen fuera de pantalla. */
+  screen?: { x0: number; y0: number; x1: number; y1: number };
+}
+
+export function screenOf(view: View) {
+  return view.screen ?? { x0: 0, y0: 0, x1: view.w, y1: view.h };
 }
 
 export interface LayerVisibility {
@@ -138,20 +144,21 @@ function drawGridLabels(ctx: CanvasRenderingContext2D, view: View) {
   const lon1 = uToLon((view.w - view.tx) / view.k);
   const lat0 = vToLat((view.h - view.ty) / view.k);
   const lat1 = vToLat(-view.ty / view.k);
-  const insetX = view.w > 900 ? 330 : 8;
+  const sc = screenOf(view);
+  const insetX = sc.x0 + (sc.x1 - sc.x0 > 900 ? 330 : 8);
   ctx.font = `400 10px ${FONT_MONO}`;
   ctx.fillStyle = COLORS.azul;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
     const x = Math.round(view.tx + view.k * lonToU(lon));
-    if (x < insetX) continue;
-    ctx.fillText(formatDeg(lon, step, "E", "O"), x + 4, 4);
+    if (x < insetX || x > sc.x1) continue;
+    ctx.fillText(formatDeg(lon, step, "E", "O"), x + 4, sc.y0 + 4);
   }
   ctx.textBaseline = "bottom";
   for (let lat = Math.ceil(lat0 / step) * step; lat <= lat1; lat += step) {
     const y = Math.round(view.ty + view.k * latToV(lat));
-    if (y < 24) continue;
+    if (y < sc.y0 + 24 || y > sc.y1) continue;
     ctx.fillText(formatDeg(lat, step, "N", "S"), insetX, y - 3);
   }
 }

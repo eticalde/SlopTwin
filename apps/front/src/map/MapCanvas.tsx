@@ -77,6 +77,9 @@ const STATIC: StaticName[] = ["base", "streets", "labels"];
 const SETTLE_MS = 60;
 // Si las capas estáticas se dibujan en menos que esto, se redibujan en cada cuadro del gesto.
 const LIVE_REDRAW_MS = 12;
+// Margen dibujado fuera de pantalla en las capas estáticas, en px CSS: al mover el mapa ya hay
+// contenido listo en los bordes mientras llega el redibujo.
+const OVERSCAN = 256;
 const dprOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
 function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility): Selection {
@@ -196,6 +199,24 @@ export function MapCanvas({
     // Promedio móvil del costo de redibujar las capas estáticas, en ms.
     let staticCost = 0;
 
+    const staticView = (view: View): View => ({
+      ...view,
+      tx: view.tx + OVERSCAN,
+      ty: view.ty + OVERSCAN,
+      w: view.w + 2 * OVERSCAN,
+      h: view.h + 2 * OVERSCAN,
+      screen: { x0: OVERSCAN, y0: OVERSCAN, x1: OVERSCAN + view.w, y1: OVERSCAN + view.h },
+    });
+
+    // Margen que le queda al bitmap movido antes de dejar ver un borde vacío, en px.
+    const slack = (s: number, ox: number, oy: number, view: View) =>
+      Math.min(
+        s * OVERSCAN - ox,
+        ox + s * (view.w + OVERSCAN) - view.w,
+        s * OVERSCAN - oy,
+        oy + s * (view.h + OVERSCAN) - view.h,
+      );
+
     const offsetOf = (name: StaticName, view: View) => {
       const d = drawn[name];
       const s = view.k / d.k;
@@ -220,40 +241,41 @@ export function MapCanvas({
         if (dirty.current.has(name)) continue;
         const { s, ox, oy } = offsetOf(name, view);
         const moved = s !== 1 || ox !== 0 || oy !== 0;
-        if ((live && moved) || s < 0.5 || s > 2 || Math.abs(ox) > view.w * 0.6 || Math.abs(oy) > view.h * 0.6)
-          dirty.current.add(name);
+        // Se redibuja antes de gastar todo el margen, para que el borde nunca quede vacío.
+        if ((live && moved) || s < 0.5 || s > 2 || slack(s, ox, oy, view) < OVERSCAN / 2) dirty.current.add(name);
       }
       const fullStatic = STATIC.every((name) => dirty.current.has(name));
       const t0 = performance.now();
       const dpr = dprOf();
       for (const name of dirty.current) ctx[name].setTransform(dpr, 0, 0, dpr, 0, 0);
+      const sv = staticView(view);
       const t = clock.get().t;
       // Bin fraccional; con movimiento reducido el color salta al centro de cada bin.
       const tb = reducedMotion.matches ? Math.floor(t / binS) + 0.5 : t / binS;
       if (dirty.current.has("base")) {
-        drawBase(ctx.base, view, data, lv);
-        drawContext(ctx.base, view, data);
+        drawBase(ctx.base, sv, data, lv);
+        drawContext(ctx.base, sv, data);
         markDrawn("base", view);
       }
       if (dirty.current.has("streets")) {
-        ctx.streets.clearRect(0, 0, view.w, view.h);
+        ctx.streets.clearRect(0, 0, sv.w, sv.h);
         if (lv.speed) {
-          clipToSim(ctx.streets, view, data);
-          drawStreets(ctx.streets, view, data, tb, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
+          clipToSim(ctx.streets, sv, data);
+          drawStreets(ctx.streets, sv, data, tb, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
           ctx.streets.restore();
         }
         markDrawn("streets", view);
       }
       if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
       if (dirty.current.has("labels")) {
-        drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
-        drawContextLabels(ctx.labels, view, data);
+        drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
+        drawContextLabels(ctx.labels, sv, data);
         const last = mapMarks?.terreno.at(-1);
         const hover = hoverRef.current;
         if (isDrawing && last && hover) {
           ctx.labels.beginPath();
-          ctx.labels.moveTo(view.tx + view.k * last.u, view.ty + view.k * last.v);
-          ctx.labels.lineTo(hover[0], hover[1]);
+          ctx.labels.moveTo(sv.tx + sv.k * last.u, sv.ty + sv.k * last.v);
+          ctx.labels.lineTo(hover[0] + OVERSCAN, hover[1] + OVERSCAN);
           ctx.labels.strokeStyle = "rgba(28, 36, 48, 0.6)";
           ctx.labels.lineWidth = 2;
           ctx.labels.setLineDash([4, 4]);
@@ -290,10 +312,17 @@ export function MapCanvas({
       for (const name of CANVASES) {
         const canvas = canvasRefs.current[name];
         if (!canvas) continue;
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
-        canvas.style.width = `${rect.width}px`;
-        canvas.style.height = `${rect.height}px`;
+        const pad = name === "vehicles" ? 0 : OVERSCAN;
+        const cw = rect.width + 2 * pad;
+        const ch = rect.height + 2 * pad;
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        canvas.style.width = `${cw}px`;
+        canvas.style.height = `${ch}px`;
+        canvas.style.left = `${-pad}px`;
+        canvas.style.top = `${-pad}px`;
+        // El origen de la transformación queda en la esquina de la pantalla, no del canvas.
+        canvas.style.transformOrigin = `${pad}px ${pad}px`;
       }
       schedule(CANVASES);
     };

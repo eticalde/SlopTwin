@@ -120,6 +120,7 @@ button {
 }
 
 .map-surface {
+  overflow: hidden;
   cursor: grab;
   background: #E9E4D8;
 }
