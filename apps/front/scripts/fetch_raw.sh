@@ -23,8 +23,14 @@ overpass() {
   return 1
 }
 
-[ -f "$RAW/GTFS_20261114_v2.zip" ] || curl -s -o "$RAW/GTFS_20261114_v2.zip" https://www.dtpm.cl/descargas/gtfs/GTFS_20261114_v2.zip
-[ -f "$RAW/GTFS_TM_20261027.zip" ] || curl -s -o "$RAW/GTFS_TM_20261027.zip" https://storage.googleapis.com/gtfs-estaticos/GTFS_20261027.zip
+# URL de cada GTFS que nombra el campo "gtfs" de areas.json.
+gtfs_url() {
+  case "$1" in
+    GTFS_20261114_v2.zip) echo https://www.dtpm.cl/descargas/gtfs/GTFS_20261114_v2.zip ;;
+    GTFS_TM_20261027.zip) echo https://storage.googleapis.com/gtfs-estaticos/GTFS_20261027.zip ;;
+    *) echo "GTFS sin URL conocida: $1" >&2; return 1 ;;
+  esac
+}
 
 areas=("$@")
 if [ ${#areas[@]} -eq 0 ]; then
@@ -32,9 +38,15 @@ if [ ${#areas[@]} -eq 0 ]; then
 fi
 
 for area in "${areas[@]}"; do
-  bbox="$(python3 -I -c 'import json,sys; w,s,e,n=json.load(open(sys.argv[1]))[sys.argv[2]]["bbox"]; print(f"{s},{w},{n},{e}")' "$HERE/areas.json" "$area")"
+  info="$(python3 -I -c 'import json,sys; a=json.load(open(sys.argv[1]))[sys.argv[2]]; w,s,e,n=a["bbox"]; g=a["gtfs"]; print(f"{s},{w},{n},{e} {g}")' "$HERE/areas.json" "$area")"
+  read -r bbox gtfs <<< "$info"
   mkdir -p "$RAW/$area"
-  echo "$area: $bbox"
+  echo "$area: $bbox, $gtfs"
+
+  if [ ! -f "$RAW/$gtfs" ]; then
+    url="$(gtfs_url "$gtfs")"
+    curl -s -o "$RAW/$gtfs" "$url"
+  fi
 
   overpass "[out:json][timeout:90];way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified)$\"]($bbox);out geom tags;" \
     "$RAW/$area/osm_roads.json"

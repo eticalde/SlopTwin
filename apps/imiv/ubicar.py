@@ -12,6 +12,8 @@ from fetch import ZONES
 
 ROOT = Path(__file__).resolve().parents[2]
 IMIV = ROOT / "data" / "imiv"
+RAW = ROOT / "data" / "raw"
+CALLES_OSM = "osm_roads.json"
 NETWORKS = {
     "conchali": ROOT / "apps/front/public/data/network.json",
     "santa-lucia": ROOT / "apps/front/public/data/areas/santa-lucia/network.json",
@@ -69,7 +71,7 @@ def meters(a, b, lat0):
 
 
 def load_ways(area):
-    data = json.load(open(ROOT / "data" / "raw" / area / "osm_roads.json"))
+    data = json.load(open(RAW / area / CALLES_OSM))
     ways = []
     for el in data["elements"]:
         name = el.get("tags", {}).get("name")
@@ -182,8 +184,14 @@ def approach_segment(point, side, streets, segments, lat0):
 
 def main(zonas):
     for zona in zonas:
-        rows = list(csv.DictReader(open(IMIV / f"conteos_{zona}.csv", encoding="utf-8")))
         area = ZONA_TO_AREA.get(zona, zona)
+        if not (RAW / area / CALLES_OSM).exists():
+            print(
+                f"{zona}: se omite, falta data/raw/{area}/{CALLES_OSM}. Bájalo con "
+                f"bash apps/front/scripts/fetch_raw.sh {area}"
+            )
+            continue
+        rows = list(csv.DictReader(open(IMIV / f"conteos_{zona}.csv", encoding="utf-8")))
         ways = load_ways(area)
         anchors = report_points(zona)
         segments = json.load(open(NETWORKS[area]))["segments"]
