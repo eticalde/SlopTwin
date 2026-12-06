@@ -110,6 +110,29 @@ export interface Base {
   paths: { kind: string; line: Line }[];
 }
 
+export interface ContextRoad {
+  rank: number;
+  name?: string;
+  line: Line;
+}
+
+/** Ciudad alrededor del área simulada, solo para dibujar. */
+export interface Context {
+  roads: ContextRoad[];
+  green: Line[];
+  water: Line[];
+  waterways: Line[];
+  rail: Line[];
+}
+
+interface RawContext {
+  roads: { r: number; n?: string; c: number[] }[];
+  green: number[][];
+  water: number[][];
+  waterways: number[][];
+  rail: number[][];
+}
+
 export interface TwinData {
   meta: Meta;
   mpu: number;
@@ -118,6 +141,7 @@ export interface TwinData {
   stops: Stop[];
   measured: MeasuredPoint[];
   base: Base;
+  context: Context | null;
 }
 
 export async function getJson<T>(path: string): Promise<T> {
@@ -164,6 +188,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     getJson<{ stops: Omit<Stop, "u" | "v">[] }>(`${dir}stops.json`),
     getJson<RawBase>(`${dir}base.json`),
   ]);
+  const rawContext = await getJson<RawContext>(`${dir}context.json`).catch(() => null);
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -205,6 +230,13 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
   });
 
   const toLines = (list: number[][]) => list.map((c) => lineFromLonLat(c, mpu));
+  const context: Context | null = rawContext && {
+    roads: rawContext.roads.map((r) => ({ rank: r.r, name: r.n, line: lineFromLonLat(r.c, mpu) })),
+    green: toLines(rawContext.green),
+    water: toLines(rawContext.water),
+    waterways: toLines(rawContext.waterways),
+    rail: toLines(rawContext.rail),
+  };
 
   return {
     meta,
@@ -222,5 +254,6 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       waterways: toLines(base.waterways),
       paths: base.paths.map((p) => ({ kind: p.kind, line: lineFromLonLat(p.coords, mpu) })),
     },
+    context,
   };
 }

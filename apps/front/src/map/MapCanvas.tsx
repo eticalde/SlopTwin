@@ -15,6 +15,7 @@ import {
   type View,
   zoomOf,
 } from "./render";
+import { clipToSim, drawContext, drawContextLabels } from "./context";
 
 export type Selection =
   | { kind: "segment"; id: string }
@@ -145,14 +146,22 @@ export function MapCanvas({
       for (const name of dirty.current) ctx[name].setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = clock.get().t;
       const bin = Math.floor(t / binS);
-      if (dirty.current.has("base")) drawBase(ctx.base, view, data, lv);
+      if (dirty.current.has("base")) {
+        drawBase(ctx.base, view, data, lv);
+        drawContext(ctx.base, view, data);
+      }
       if (dirty.current.has("streets")) {
-        if (lv.speed) drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
-        else ctx.streets.clearRect(0, 0, view.w, view.h);
+        ctx.streets.clearRect(0, 0, view.w, view.h);
+        if (lv.speed) {
+          clipToSim(ctx.streets, view, data);
+          drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
+          ctx.streets.restore();
+        }
       }
       if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
       if (dirty.current.has("labels")) {
         drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
+        drawContextLabels(ctx.labels, view, data);
         const last = mapMarks?.terreno.at(-1);
         const hover = hoverRef.current;
         if (isDrawing && last && hover) {
@@ -193,7 +202,7 @@ export function MapCanvas({
     };
 
     const [w, s, e, n] = data.meta.bbox;
-    const pad = 0.004;
+    const pad = 0.03;
     const behavior = d3zoom<HTMLDivElement, unknown>()
       .scaleExtent([scaleFromZoom(MIN_ZOOM), scaleFromZoom(MAX_ZOOM)])
       .translateExtent([

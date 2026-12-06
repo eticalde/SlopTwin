@@ -1,0 +1,209 @@
+import type { Line } from "../geo";
+import { latToV, lonToU } from "../geo";
+import type { TwinData } from "../data";
+import { COLORS } from "../scale";
+import { FONT, pxPerMeter, type View, zoomOf } from "./render";
+
+// Ancho en metros y mínimo en píxeles por jerarquía (0 autopista … 4 local).
+const ROAD = [
+  { meters: 22, minPx: 2.6 },
+  { meters: 16, minPx: 1.8 },
+  { meters: 12, minPx: 1.3 },
+  { meters: 9, minPx: 0.9 },
+  { meters: 7, minPx: 0.6 },
+];
+
+const CASING = "#BDB4A1";
+const FILL = "#F7F4EE";
+const GREEN = "#DCE0CB";
+const WATER = "#CBD4EA";
+const HATCH = "rgba(17, 27, 43, 0.07)";
+
+let hatch: CanvasPattern | null | undefined;
+
+function hatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (hatch !== undefined) return hatch;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 10;
+  const t = tile.getContext("2d");
+  if (!t) return (hatch = null);
+  t.strokeStyle = HATCH;
+  t.lineWidth = 1;
+  t.beginPath();
+  t.moveTo(0, 10);
+  t.lineTo(10, 0);
+  t.moveTo(-5, 5);
+  t.lineTo(5, -5);
+  t.moveTo(5, 15);
+  t.lineTo(15, 5);
+  t.stroke();
+  return (hatch = ctx.createPattern(tile, "repeat"));
+}
+
+function onScreen(view: View, bbox: Line["bbox"]): boolean {
+  const u0 = -view.tx / view.k;
+  const v0 = -view.ty / view.k;
+  const u1 = (view.w - view.tx) / view.k;
+  const v1 = (view.h - view.ty) / view.k;
+  return bbox[2] >= u0 && bbox[0] <= u1 && bbox[3] >= v0 && bbox[1] <= v1;
+}
+
+function trace(ctx: CanvasRenderingContext2D, view: View, line: Line, close = false) {
+  const { u, v } = line;
+  ctx.moveTo(view.tx + view.k * u[0], view.ty + view.k * v[0]);
+  for (let i = 1; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
+  if (close) ctx.closePath();
+}
+
+function simRect(view: View, data: TwinData) {
+  const [w, s, e, n] = data.meta.bbox;
+  const x0 = view.tx + view.k * lonToU(w);
+  const y0 = view.ty + view.k * latToV(n);
+  const x1 = view.tx + view.k * lonToU(e);
+  const y1 = view.ty + view.k * latToV(s);
+  return { x0, y0, x1, y1 };
+}
+
+/** Recorta lo que viene después al área simulada; el llamador hace `restore`. */
+export function clipToSim(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const { x0, y0, x1, y1 } = simRect(view, data);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  ctx.clip();
+}
+
+/** Ciudad alrededor del área simulada: misma tinta, más tenue y achurada. */
+export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const context = data.context;
+  const { x0, y0, x1, y1 } = simRect(view, data);
+  const z = zoomOf(view);
+  const ppm = pxPerMeter(view);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, view.w, view.h);
+  ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  ctx.clip("evenodd");
+  ctx.fillStyle = COLORS.planoOut;
+  ctx.fillRect(0, 0, view.w, view.h);
+
+  if (context) {
+    ctx.fillStyle = GREEN;
+    ctx.beginPath();
+    for (const g of context.green) if (onScreen(view, g.bbox)) trace(ctx, view, g, true);
+    ctx.fill();
+
+    ctx.fillStyle = WATER;
+    ctx.beginPath();
+    for (const g of context.water) if (onScreen(view, g.bbox)) trace(ctx, view, g, true);
+    ctx.fill();
+    ctx.strokeStyle = WATER;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(1.5, 12 * ppm);
+    ctx.beginPath();
+    for (const g of context.waterways) if (onScreen(view, g.bbox)) trace(ctx, view, g);
+    ctx.stroke();
+
+    const maxRank = z >= 14.5 ? 4 : z >= 13.5 ? 3 : 2;
+    for (const pass of ["casing", "fill"] as const) {
+      for (let rank = maxRank; rank >= 0; rank--) {
+        const style = ROAD[rank];
+        const width = Math.max(style.minPx, style.meters * ppm);
+        ctx.strokeStyle = pass === "casing" ? CASING : FILL;
+        ctx.lineWidth = pass === "casing" ? width + 1.5 : width;
+        ctx.beginPath();
+        for (const road of context.roads) {
+          if (road.rank === rank && onScreen(view, road.line.bbox)) trace(ctx, view, road.line);
+        }
+        ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = COLORS.grafito;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    for (const r of context.rail) if (onScreen(view, r.bbox)) trace(ctx, view, r);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = hatchPattern(ctx) ?? "transparent";
+  ctx.fillRect(0, 0, view.w, view.h);
+  ctx.restore();
+
+  ctx.strokeStyle = COLORS.tinta;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+/** Nombres de las vías principales fuera del área, y el rótulo del límite. */
+export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const { x0, y0, x1, y1 } = simRect(view, data);
+  const context = data.context;
+  const z = zoomOf(view);
+
+  if (context && z >= 14) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, view.w, view.h);
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.clip("evenodd");
+    ctx.font = `500 11px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const placed: { x: number; y: number }[] = [];
+    const seen = new Set<string>();
+    for (const road of context.roads) {
+      if (!road.name || road.rank > (z >= 15 ? 2 : 1) || seen.has(road.name)) continue;
+      const line = road.line;
+      const lengthPx = line.length * view.k;
+      if (lengthPx < 160 || !onScreen(view, line.bbox)) continue;
+      const i = Math.floor(line.u.length / 2);
+      const j = Math.min(i + 1, line.u.length - 1);
+      const x = view.tx + view.k * line.u[i];
+      const y = view.ty + view.k * line.v[i];
+      if (x < 20 || y < 20 || x > view.w - 20 || y > view.h - 20) continue;
+      if (x > x0 && x < x1 && y > y0 && y < y1) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < 140)) continue;
+      let angle = Math.atan2(line.v[j] - line.v[i], line.u[j] - line.u[i]);
+      if (angle > Math.PI / 2) angle -= Math.PI;
+      if (angle < -Math.PI / 2) angle += Math.PI;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = COLORS.planoOut;
+      ctx.strokeText(road.name, 0, 0);
+      ctx.fillStyle = COLORS.grafito;
+      ctx.fillText(road.name, 0, 0);
+      ctx.restore();
+      placed.push({ x, y });
+      seen.add(road.name);
+    }
+    ctx.restore();
+  }
+
+  // Rótulo pegado al borde superior del área, por fuera.
+  const label = "Fuera de este marco no se simula el tránsito";
+  ctx.font = `600 11px ${FONT}`;
+  const tw = ctx.measureText(label).width;
+  const pad = 6;
+  const bx = Math.max(8, Math.min(x0 + 12, view.w - tw - 2 * pad - 8));
+  const by = y0 - 20;
+  if (by > 4 && by < view.h - 24 && x1 > 0 && x0 < view.w) {
+    ctx.fillStyle = COLORS.papel;
+    ctx.fillRect(bx, by, tw + 2 * pad, 18);
+    ctx.strokeStyle = COLORS.tinta;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, tw + 2 * pad - 1, 17);
+    ctx.fillStyle = COLORS.tinta;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, bx + pad, by + 9.5);
+  }
+}
