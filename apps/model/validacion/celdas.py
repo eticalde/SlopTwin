@@ -479,6 +479,9 @@ def main():
     parser.add_argument("--zonas", nargs="+", default=ZONAS)
     parser.add_argument("--salida", type=Path, default=Path("data/raw/adatrap/celdas"))
     args = parser.parse_args()
+    for ruta in (args.etapas, args.gtfs):
+        if not ruta.is_file():
+            parser.error(f"no existe {ruta}")
 
     zonas = [cargar_zona(z) for z in args.zonas]
     zona_a_trazados = {z.id: {r["id"] for r in json.loads(z.buses.read_text())["routes"]} for z in zonas}
