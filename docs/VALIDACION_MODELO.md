@@ -16,7 +16,7 @@ Con qué métricas se juzga el modelo, de dónde salen sus metas, con qué datos
 | Etapas bip! de DTPM (ADATRAP) | Nueve cortes de día laboral, de agosto 2022 a abril 2026; M4 usa agosto 2022, abril 2024, noviembre 2025 y abril 2026, con 0,9 a 1,4 millones de etapas de bus por corte ubicadas en los trazados de las tres zonas | M4 (noviembre 2025 ajusta, los otros prueban); M5 |
 | Informes IMIV (`data/imiv/informes_<zona>.csv`, `impacto_<zona>.csv`) | 48 informes no rechazados en las tres zonas (42 con el punto que imprime el informe, porque algunos de esos puntos quedan fuera de la red), 19 con impacto en el costo social (IMP) declarado, 3 con IMP sobre 5 %, y el par Plaza Premium V2 (rechazado) y V3 (aprobado) | M6 |
 | Conteos repetidos del mismo cruce | 36 horas-acceso en Santa Lucía contadas con 1 a 6 meses de diferencia; 5 cruces de Conchalí contados en 2016 y 2024 | Ruido de los conteos y crecimiento real |
-| Banco de proyectos | 17 proyectos de cuatro tipos en siete sitios de Conchalí | P5 a P7 |
+| Banco de proyectos | 17 proyectos de cuatro tipos en ocho sitios de Conchalí | P5 a P7 |
 
 ## Métricas de término
 
@@ -144,7 +144,7 @@ Los scripts de `apps/model/validacion/` miden estas métricas con los datos del 
 
 **M6 y P2–P4, IMIV.** Simula cada informe con `servidor.Modelo` de la zona (o `POST /api/proyecto`): un terreno chico en el punto del informe, el tipo de uso que declara, los autos en su hora punta que declara (o su superficie, y en vivienda la superficie residencial) y su año de corte como `horizonte`. Compara el veredicto y el costo por período con `impacto_<zona>.csv`. Plaza Premium V3 va en 2027 y V2 en 2031.
 
-**P5 y P6.** Corre el banco con la demanda de hoy ×0,95 y ×1,05, el flujo de saturación y la capacidad por clase ×0,9 y ×1,1, y el horizonte ±1 año, y cuenta veredictos que cambian y costos que bajan con más carga.
+**P5 y P6.** `banco.py` corre el banco con la demanda de hoy ×0,95 y ×1,05, el flujo de saturación y la capacidad por clase ×0,9 y ×1,1, y el horizonte de 2026 a 2028, y cuenta veredictos que cambian y costos que bajan con más carga.
 
 ## Fuentes
 

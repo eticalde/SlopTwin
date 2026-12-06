@@ -5,6 +5,7 @@ Scripts que miden las métricas de [docs/VALIDACION_MODELO.md](../../../docs/VAL
 | Script | Métricas | Entradas | Salida |
 |---|---|---|---|
 | `reservas.py` | M6 (P2, P3 y P4), S1 y S2 | `data/imiv/informes_<zona>.csv`, `impacto_<zona>.csv` y, con `--asistido`, la lectura asistida de `data/imiv/asistido/`; la red de cada zona | `reservas.json`: lo declarado y lo simulado por informe, y el resumen |
+| `banco.py` | P5 y P6 | `network.json` de Conchalí y `tipologias.json` | `banco.json`: costo y veredicto de cada proyecto del banco en cada corrida, y el resumen |
 | `conteos.py` | M2 y M3 | `data/imiv/conteos_`, `accesos_` y `cruces_<zona>.csv`; `network.json` de cada zona; `apps/front/scripts/build_demo_data.py` | `conteos.json`: razón modelo/conteo por estudio, M2 y M3 |
 | `buses.py` | M4 y su techo | `celdas_<corte>.csv` de las etapas bip! (ver abajo); la red de cada zona | `buses.json`: factor por zona y período, y la parte de rutas dentro de tolerancia por corte |
 | `celdas.py` | Entrada de M4 | Tabla de etapas de ADATRAP de un corte; GTFS de DTPM; `stops.json`, `buses.json` y `network.json` de cada zona | `celdas_<corte>.csv`: tiempo de bus por par de paraderos y período |
@@ -14,6 +15,7 @@ Scripts que miden las métricas de [docs/VALIDACION_MODELO.md](../../../docs/VAL
 ```bash
 python3 apps/model/validacion/reservas.py --asistido data/imiv/asistido            # punto que imprime el informe
 python3 apps/model/validacion/reservas.py --asistido data/imiv/asistido --punto catalogo
+python3 apps/model/validacion/banco.py
 python3 apps/model/validacion/conteos.py
 pip install -r apps/model/validacion/requirements-validacion.txt
 python3 apps/model/validacion/celdas.py --etapas data/raw/adatrap/Etapas_Nov_2025.zip --corte 2025-11 --gtfs data/raw/GTFS_20261114_v2.zip
@@ -25,6 +27,8 @@ python3 apps/model/validacion/buses.py --celdas data/raw/adatrap/celdas
 ## Qué hace cada uno
 
 **`reservas.py`.** Por zona, carga el modelo con `zona.cargar_zona` y simula cada informe como un terreno chico en el punto que imprime el informe (o el del catálogo), con el tipo de uso que declara, en su año de corte. La superficie es la que da los autos que declara el informe en su período más cargado; sin autos, en vivienda es la superficie residencial de `usos` y en el resto la del informe. Los informes cuyo punto queda lejos de toda calle de la red se listan como `sin_simular`. Plaza Premium solo cuenta en P4.
+
+**`banco.py`.** Simula 17 proyectos de cuatro tipos en ocho sitios de Conchalí (el punto de la demo y siete celdas de 250 m elegidas al azar una vez), con la superficie por defecto de cada tipo, en siete corridas: la de referencia, la demanda de hoy ×0,95 y ×1,05, el flujo de saturación y la capacidad por clase ×1,1 y ×0,9, y el horizonte uno y dos años después del año base. P5 cuenta los proyectos y corridas de ±5 % de demanda cuyo veredicto difiere del de referencia. P6 cuenta, por proyecto y trío de corridas ordenado de menos a más carga, los casos en que el costo social máximo baja más de 0,1 puntos de una corrida a la siguiente. Como el modelo no expone esos cambios, el script cambia las constantes de capacidad de `red.py` y la demanda de cada tramo mientras dura cada corrida.
 
 **`conteos.py`.** Por cada estudio IMIV, vuelve a calibrar el flujo de hoy de su zona sin sus conteos, con `hourly_counts`, `calibrate` y `finish_segments` de `build_demo_data.py` y el método de la zona en `areas.json`, y compara el flujo de sus tramos con lo que contó. La demanda estimada sale de pasar los tramos de `network.json` por `build_segments` con la semilla de la construcción; al partir, el script informa cuántos tramos reconstruidos dan el flujo publicado.
 
