@@ -1,5 +1,5 @@
 import type { Cola } from "../../movilidad";
-import { CLASES_COLA, colorDeClase } from "../../movilidad";
+import { CLASES_COLA, colasPorAumento, colorDeClase } from "../../movilidad";
 import { binClock, decimal, goToBin, integer } from "./format";
 
 const MAX_ROWS = 5;
@@ -21,7 +21,7 @@ interface Props {
 /** Colas más largas: largo contra la cuadra, su curva en el día y un botón que lleva el reloj al peor momento. */
 export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
   if (!colas.length) return null;
-  const rows = colas.slice(0, MAX_ROWS);
+  const rows = colasPorAumento(colas).slice(0, MAX_ROWS);
   const scale = Math.max(...rows.map((c) => Math.max(c.cola_max_m, c.cuadra_m)));
   const pct = (m: number) => `${Math.min(100, (100 * m) / scale)}%`;
   return (
@@ -72,7 +72,7 @@ export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
         ))}
       </ul>
       <p className="movilidad-foot">
-        Autos que llegan cuando el tramo ya no da más y esperan, a {decimal.format(metrosPorAuto)} m por auto y pista. No incluye la cola que forma cada luz roja.
+        Autos detenidos en el tramo y los que esperan detrás, con la cola que forma cada luz roja, a {decimal.format(metrosPorAuto)} m por auto y pista.
         {colas.length > MAX_ROWS && ` Hay ${colas.length - MAX_ROWS} colas más en el mapa.`}
       </p>
     </div>

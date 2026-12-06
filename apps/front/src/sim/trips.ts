@@ -6,9 +6,11 @@ import { controlDelay, GATE_MARK_M, type MicroNet, TURN_LEFT, TURN_STRAIGHT } fr
 export interface GateSpot {
   u: number;
   v: number;
-  /** Id del tramo, con su sentido. */
+  /** Id del tramo, con su sentido; vacío si solo se conoce la calle. */
   seg: string;
   street: string;
+  /** Punto marcado en el terreno: por ahí cruzan los autos su borde. */
+  door?: { u: number; v: number };
 }
 
 /** Viajes en auto de un proyecto: de dónde salen y por dónde llegan, para simularlos auto por auto. */
@@ -32,6 +34,41 @@ export interface TripGate {
   side: number;
   u: number;
   v: number;
+  /** Sentido de la calle frente al portón. */
+  du: number;
+  dv: number;
+}
+
+/** Estacionamiento del patio: dónde queda el auto y el punto del pasillo que tiene al frente. */
+export interface Bay {
+  u: number;
+  v: number;
+  au: number;
+  av: number;
+}
+
+/** Camino de los autos por dentro del terreno, entre el portón de la calle y donde estacionan. */
+export interface Driveway {
+  /** Por dónde cruzan el borde del terreno. */
+  door: { u: number; v: number };
+  /** Hasta dónde llega el pasillo del patio. */
+  park: { u: number; v: number };
+  /** Estacionamientos a los dos lados del pasillo. */
+  bays: Bay[];
+}
+
+/** Por dónde pasan los autos de un sentido en su acceso. */
+export interface AccessLane {
+  link: number;
+  /** Metros del arco donde dejan la calle o entran a ella. */
+  x: number;
+  side: number;
+  /** Su punto frente a la calle y su punto en el borde del terreno. */
+  gate: { u: number; v: number };
+  door: { u: number; v: number };
+  /** Lo que se corre su pista del eje del pasillo, en unidades del mapa. */
+  offU: number;
+  offV: number;
 }
 
 /** Rutas de los autos de un proyecto sobre la red. */
@@ -40,6 +77,12 @@ export interface TripPlan {
   /** Portón por el que entran los autos y portón por el que salen; son el mismo si no se marcaron por separado. */
   gate: TripGate;
   gateOut: TripGate;
+  /** Camino hacia adentro del terreno desde cada portón; null si el portón queda lejos del terreno. Es el mismo si entran y salen por el mismo punto. */
+  driveIn: Driveway | null;
+  driveOut: Driveway | null;
+  /** Pista de los que entran y pista de los que salen. */
+  laneIn: AccessLane | null;
+  laneOut: AccessLane | null;
   /** Por destino, el arco que sigue desde cada arco. El destino 0 es la entrada del proyecto; los demás, salidas de la red. */
   hops: Int32Array[];
   /** Entradas a la red desde las que se llega al proyecto, con su peso acumulado. */
@@ -57,6 +100,19 @@ const GATE_SPAN_M = 16;
 const TURN_S = 4;
 const LEFT_TURN_S = 12;
 const MAX_EXITS = 40;
+// Un portón más lejos del terreno que esto no tiene camino hacia adentro.
+const DRIVE_REACH_M = 90;
+// Cuánto se internan los autos en el terreno antes de estacionar.
+const PARK_DEPTH_M = 32;
+// Estacionamientos del patio: el ancho de cada uno, medio largo de un auto, lo que distan del eje del pasillo,
+// desde dónde parten junto al borde del terreno y cuánto siguen pasado el fondo.
+export const BAY_PITCH_M = 3;
+export const BAY_HALF_M = 2.4;
+const BAY_SIDE_M = 7;
+const BAY_FIRST_M = 9;
+const BAY_PAST_M = 6;
+// Cuando la entrada y la salida comparten acceso, cada sentido va a esta distancia del eje, por su derecha.
+const LANE_HALF_M = 1.75;
 
 const p: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
 
@@ -73,6 +129,109 @@ export function distToPlot(plot: ProjectTrips["plot"], u: number, v: number): nu
     best = Math.min(best, Math.hypot(u - (a.u + f * du), v - (a.v + f * dv)));
   }
   return best;
+}
+
+/** Si el punto queda dentro del terreno. */
+export function insidePlot(plot: ProjectTrips["plot"], u: number, v: number): boolean {
+  let inside = false;
+  for (let i = 0, j = plot.length - 1; i < plot.length; j = i++) {
+    const a = plot[i];
+    const b = plot[j];
+    if (a.v > v !== b.v > v && u < ((b.u - a.u) * (v - a.v)) / (b.v - a.v) + a.u) inside = !inside;
+  }
+  return inside;
+}
+
+/** Punto del borde del terreno más cercano a (u, v). */
+function nearestOnPlot(plot: ProjectTrips["plot"], u: number, v: number): { u: number; v: number } {
+  let best = { u, v };
+  let bestD = Infinity;
+  for (let i = 0; i < plot.length; i++) {
+    const a = plot[i];
+    const b = plot[(i + 1) % plot.length];
+    const du = b.u - a.u;
+    const dv = b.v - a.v;
+    const len2 = du * du + dv * dv || 1;
+    const f = Math.min(Math.max(((u - a.u) * du + (v - a.v) * dv) / len2, 0), 1);
+    const d = Math.hypot(u - (a.u + f * du), v - (a.v + f * dv));
+    if (d >= bestD) continue;
+    bestD = d;
+    best = { u: a.u + f * du, v: a.v + f * dv };
+  }
+  return best;
+}
+
+function distToSegment(u: number, v: number, a: { u: number; v: number }, b: { u: number; v: number }): number {
+  const du = b.u - a.u;
+  const dv = b.v - a.v;
+  const len2 = du * du + dv * dv || 1;
+  const f = Math.min(Math.max(((u - a.u) * du + (v - a.v) * dv) / len2, 0), 1);
+  return Math.hypot(u - (a.u + f * du), v - (a.v + f * dv));
+}
+
+/** Estacionamientos a los dos lados del pasillo que va de `door` a `park`: solo los que caben enteros en el terreno. */
+function baysOf(plot: ProjectTrips["plot"], door: { u: number; v: number }, park: { u: number; v: number }, mpu: number): Bay[] {
+  const bays: Bay[] = [];
+  const len = Math.hypot(park.u - door.u, park.v - door.v);
+  if (len * mpu < 1) return bays;
+  const xu = (park.u - door.u) / len / mpu;
+  const xv = (park.v - door.v) / len / mpu;
+  for (let t = BAY_FIRST_M; t <= len * mpu + BAY_PAST_M; t += BAY_PITCH_M) {
+    const au = door.u + xu * t;
+    const av = door.v + xv * t;
+    if (!insidePlot(plot, au, av)) continue;
+    for (const side of [1, -1]) {
+      const fits = [BAY_SIDE_M - BAY_HALF_M, BAY_SIDE_M + BAY_HALF_M].every((r) => insidePlot(plot, au - xv * side * r, av + xu * side * r));
+      if (fits) bays.push({ u: au - xv * side * BAY_SIDE_M, v: av + xu * side * BAY_SIDE_M, au, av });
+    }
+  }
+  return bays;
+}
+
+/** Saca de dos patios distintos los estacionamientos que quedarían sobre el pasillo o los autos del otro. */
+function keepApart(first: Driveway, second: Driveway, mpu: number) {
+  const mine = first.bays.filter((bay) => distToSegment(bay.u, bay.v, second.door, second.park) * mpu >= BAY_SIDE_M);
+  const theirs = second.bays.filter((bay) => distToSegment(bay.u, bay.v, first.door, first.park) * mpu >= 2 * BAY_SIDE_M);
+  first.bays = mine;
+  second.bays = theirs;
+}
+
+/** Pista de un sentido en su acceso; `keep` vale 1 o -1 si comparte el acceso con el otro sentido y va por su derecha, y 0 si va solo. */
+function accessLane(gate: TripGate, drive: Driveway, keep: number, mpu: number): AccessLane {
+  const k = (keep * LANE_HALF_M) / mpu;
+  const su = -gate.side * gate.du * k;
+  const sv = -gate.side * gate.dv * k;
+  const len = Math.hypot(drive.park.u - drive.door.u, drive.park.v - drive.door.v) || 1;
+  return {
+    link: gate.link,
+    x: gate.x - gate.side * keep * LANE_HALF_M,
+    side: gate.side,
+    gate: { u: gate.u + su, v: gate.v + sv },
+    door: { u: drive.door.u + su, v: drive.door.v + sv },
+    offU: (-(drive.park.v - drive.door.v) / len) * k,
+    offV: ((drive.park.u - drive.door.u) / len) * k,
+  };
+}
+
+/**
+ * Camino de un portón hacia adentro del terreno: cruza el borde por el punto marcado o, sin marca,
+ * por el punto del borde más cercano al portón, y sigue hacia el centro hasta donde estacionan los autos.
+ */
+function driveway(net: MicroNet, trips: ProjectTrips, gate: TripGate, marked: { u: number; v: number } | null): Driveway | null {
+  const mpu = net.data.mpu;
+  const { plot } = trips;
+  const cu = plot.reduce((sum, q) => sum + q.u, 0) / plot.length;
+  const cv = plot.reduce((sum, q) => sum + q.v, 0) / plot.length;
+  // El punto marcado sirve de paso si queda del portón hacia el terreno; si quedó hacia la calle, los autos entran derecho desde el portón.
+  const inward = marked && (marked.u - gate.u) * (cu - gate.u) + (marked.v - gate.v) * (cv - gate.v) > 0;
+  const door = marked && inward ? marked : insidePlot(plot, gate.u, gate.v) ? { u: gate.u, v: gate.v } : nearestOnPlot(plot, gate.u, gate.v);
+  if (Math.hypot(door.u - gate.u, door.v - gate.v) * mpu > DRIVE_REACH_M) return null;
+  const from = insidePlot(plot, door.u, door.v) ? door : nearestOnPlot(plot, door.u, door.v);
+  const far = Math.hypot(cu - from.u, cv - from.v);
+  if (far <= 0) return { door, park: from, bays: [] };
+  const depth = Math.min(PARK_DEPTH_M / mpu, far * 0.7);
+  const park = { u: from.u + ((cu - from.u) / far) * depth, v: from.v + ((cv - from.v) / far) * depth };
+  return { door, park, bays: baysOf(plot, door, park, mpu) };
 }
 
 /**
@@ -107,13 +266,13 @@ function placeGate(net: MicroNet, trips: ProjectTrips, spot: GateSpot | null = n
         const cost = away * mpu + (right || seg.oneway ? 0 : 40);
         if (cost >= bestCost) continue;
         bestCost = cost;
-        best = { link: l, x, side: right || !seg.oneway ? 1 : -1, u: 0, v: 0 };
+        best = { link: l, x, side: right || !seg.oneway ? 1 : -1, u: 0, v: 0, du: 0, dv: 0 };
       }
     }
     return best;
   };
   const gate =
-    (spot ? search((seg) => seg.id === spot.seg) : null) ??
+    (spot?.seg ? search((seg) => seg.id === spot.seg) : null) ??
     (street ? search((seg) => seg.name.toLowerCase().includes(street)) : null) ??
     search(() => true);
   if (!gate) return null;
@@ -122,6 +281,8 @@ function placeGate(net: MicroNet, trips: ProjectTrips, spot: GateSpot | null = n
   const off = (gate.side * GATE_MARK_M) / mpu;
   gate.u = p.u - p.dv * off;
   gate.v = p.v + p.du * off;
+  gate.du = p.du;
+  gate.dv = p.dv;
   return gate;
 }
 
@@ -229,10 +390,21 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
     exits.push(exit);
   }
   if (!entries.length || !exits.length) return null;
+  const mpu = net.data.mpu;
+  const driveIn = driveway(net, trips, gate, marked?.in.door ?? null);
+  const other = driveway(net, trips, gateOut, marked?.out.door ?? null);
+  // Con la entrada y la salida en el mismo punto, los dos sentidos comparten el paso y el patio, cada uno por su derecha.
+  const shared = !!driveIn && !!other && gateOut === gate && other.door.u === driveIn.door.u && other.door.v === driveIn.door.v;
+  const driveOut = shared ? driveIn : other;
+  if (driveIn && driveOut && !shared) keepApart(driveIn, driveOut, mpu);
   return {
     trips,
     gate,
     gateOut,
+    driveIn,
+    driveOut,
+    laneIn: driveIn ? accessLane(gate, driveIn, shared ? 1 : 0, mpu) : null,
+    laneOut: driveOut ? accessLane(gateOut, driveOut, shared ? -1 : 0, mpu) : null,
     hops,
     entries: Int32Array.from(entries),
     entryCum: cumulative(entries.map((l) => daily[l] + 1)),

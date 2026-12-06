@@ -52,19 +52,30 @@ function bucketsOf(context: Context): Line[][] {
   return buckets;
 }
 
-function onScreen(view: View, bbox: Line["bbox"]): boolean {
-  const u0 = -view.tx / view.k;
-  const v0 = -view.ty / view.k;
-  const u1 = (view.w - view.tx) / view.k;
-  const v1 = (view.h - view.ty) / view.k;
-  return bbox[2] >= u0 && bbox[0] <= u1 && bbox[3] >= v0 && bbox[1] <= v1;
+// Límites de la pantalla en unidades del mapa, [u0, v0, u1, v1], para probar muchas figuras contra la misma vista.
+const screenBounds = new Float64Array(4);
+
+/** Guarda los límites de la pantalla de la vista, para usarlos con `onScreen`. */
+function setScreenBounds(view: View) {
+  screenBounds[0] = -view.tx / view.k;
+  screenBounds[1] = -view.ty / view.k;
+  screenBounds[2] = (view.w - view.tx) / view.k;
+  screenBounds[3] = (view.h - view.ty) / view.k;
+}
+
+/** Si una caja toca la pantalla guardada con `setScreenBounds`. */
+function onScreen(bbox: Line["bbox"]): boolean {
+  return bbox[2] >= screenBounds[0] && bbox[0] <= screenBounds[2] && bbox[3] >= screenBounds[1] && bbox[1] <= screenBounds[3];
 }
 
 function trace(ctx: CanvasRenderingContext2D, view: View, line: Line, close = false) {
   const { u, v } = line;
-  ctx.moveTo(view.tx + view.k * u[0], view.ty + view.k * v[0]);
+  const x0 = view.tx + view.k * u[0];
+  const y0 = view.ty + view.k * v[0];
+  ctx.moveTo(x0, y0);
   for (let i = 1; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
-  if (close) ctx.closePath();
+  // Se cierra volviendo al primer punto: con muchas figuras en un path, closePath de Chrome tarda en proporción al path entero.
+  if (close) ctx.lineTo(x0, y0);
 }
 
 function simRect(view: View, data: TwinData) {
@@ -87,6 +98,7 @@ export function clipToSim(ctx: CanvasRenderingContext2D, view: View, data: TwinD
 
 /** Ciudad alrededor del área simulada: misma tinta, más tenue y achurada. */
 export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  setScreenBounds(view);
   const context = data.context;
   const { x0, y0, x1, y1 } = simRect(view, data);
   const z = zoomOf(view);
@@ -104,19 +116,19 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
   if (context) {
     ctx.fillStyle = GREEN;
     ctx.beginPath();
-    for (const g of context.green) if (onScreen(view, g.bbox)) trace(ctx, view, g, true);
+    for (const g of context.green) if (onScreen(g.bbox)) trace(ctx, view, g, true);
     ctx.fill();
 
     ctx.fillStyle = WATER;
     ctx.beginPath();
-    for (const g of context.water) if (onScreen(view, g.bbox)) trace(ctx, view, g, true);
+    for (const g of context.water) if (onScreen(g.bbox)) trace(ctx, view, g, true);
     ctx.fill();
     ctx.strokeStyle = WATER;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = Math.max(1.5, 12 * ppm);
     ctx.beginPath();
-    for (const g of context.waterways) if (onScreen(view, g.bbox)) trace(ctx, view, g);
+    for (const g of context.waterways) if (onScreen(g.bbox)) trace(ctx, view, g);
     ctx.stroke();
 
     const maxRank = z >= 14.5 ? 4 : z >= 13.5 ? 3 : 2;
@@ -128,7 +140,7 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
         ctx.strokeStyle = pass === "casing" ? CASING : FILL;
         ctx.lineWidth = pass === "casing" ? width + 1.5 : width;
         ctx.beginPath();
-        for (const line of buckets[rank] ?? []) if (onScreen(view, line.bbox)) trace(ctx, view, line);
+        for (const line of buckets[rank] ?? []) if (onScreen(line.bbox)) trace(ctx, view, line);
         ctx.stroke();
       }
     }
@@ -138,7 +150,7 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
     ctx.lineWidth = 1.2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    for (const r of context.rail) if (onScreen(view, r.bbox)) trace(ctx, view, r);
+    for (const r of context.rail) if (onScreen(r.bbox)) trace(ctx, view, r);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
@@ -181,6 +193,7 @@ function drawAreaOutline(ctx: CanvasRenderingContext2D, x0: number, y0: number, 
 
 /** Nombres de las vías principales fuera del área, y el rótulo del límite. */
 export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  setScreenBounds(view);
   const { x0, y0, x1, y1 } = simRect(view, data);
   const context = data.context;
   const z = zoomOf(view);
@@ -200,7 +213,7 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
       if (!road.name || road.rank > (z >= 15 ? 2 : 1) || seen.has(road.name)) continue;
       const line = road.line;
       const lengthPx = line.length * view.k;
-      if (lengthPx < 160 || !onScreen(view, line.bbox)) continue;
+      if (lengthPx < 160 || !onScreen(line.bbox)) continue;
       const i = Math.floor(line.u.length / 2);
       const j = Math.min(i + 1, line.u.length - 1);
       const x = view.tx + view.k * line.u[i];

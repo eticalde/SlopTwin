@@ -26,6 +26,15 @@ export function useAccess(data: TwinData | null, plot: [number, number][], initi
     choose(null);
   }, [choose]);
 
+  /** Deja marcados estos accesos, como los de un proyecto ya armado. */
+  const place = useCallback(
+    (next: AccessMarks) => {
+      setMarks(next);
+      choose(null);
+    },
+    [choose],
+  );
+
   const remove = useCallback((side: AccessSide) => {
     setMarks((m) => {
       const next = { ...m };
@@ -49,5 +58,5 @@ export function useAccess(data: TwinData | null, plot: [number, number][], initi
     return true;
   };
 
-  return { marks, tool, hint, choose, reset, remove, pick };
+  return { marks, tool, hint, choose, reset, place, remove, pick };
 }

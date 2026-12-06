@@ -1,0 +1,8 @@
+{
+  "proveedor": "elevenlabs",
+  "modelo": "eleven_v4",
+  "voz": "kvojcXIZiE4nwGkkt5YI",
+  "nombre_voz": "Vicente Valdés - Warm, Deep (Voice Library, acento chileno)",
+  "idioma": "es",
+  "ajustes": { "stability": 0.5, "similarity_boost": 0.75 }
+}

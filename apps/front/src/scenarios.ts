@@ -38,8 +38,21 @@ export interface Criteria {
 
 export interface Overlay {
   bin_s: number;
-  /** `cap_pct`: cuánto cambia la capacidad del tramo por obras, en porcentaje. */
-  segments: { id: string; lanes: number; cap_pct?: number; speed: number[]; flow: number[]; added: number[] }[];
+  /**
+   * `cap_pct`: cuánto cambia la capacidad del tramo por obras, en porcentaje. `demand`, `capacity` y `queue_veh`: autos por
+   * hora que entran, capacidad y cola a la mitad de cada bin, con que el mapa dibuja los autos; los modelos anteriores no las traen.
+   */
+  segments: {
+    id: string;
+    lanes: number;
+    cap_pct?: number;
+    speed: number[];
+    flow: number[];
+    added: number[];
+    demand?: number[];
+    capacity?: number;
+    queue_veh?: number[];
+  }[];
 }
 
 export interface MapPoint {
@@ -56,18 +69,9 @@ export interface MapMarks {
   verde: boolean;
   ganan: MapPoint[];
   radio: number;
-  cabe: FitMarks | null;
   obras: WorkMarks | null;
   /** Entrada y salida de autos marcadas en el terreno. */
   puertas: GateMark[];
-}
-
-export interface FitMarks {
-  cells: (MapPoint & { fits: boolean })[];
-  /** Medio ancho y medio alto de una celda, en unidades del mapa. */
-  hu: number;
-  hv: number;
-  hover: MapPoint | null;
 }
 
 export const NO_MARKS: MapMarks = {
@@ -79,7 +83,6 @@ export const NO_MARKS: MapMarks = {
   verde: false,
   ganan: [],
   radio: 0,
-  cabe: null,
   obras: null,
   puertas: [],
 };

@@ -20,8 +20,7 @@ ARCHIVO_FACTOR_BUS = "factor_bus.json"
 ZONA_POR_DEFECTO = "conchali"
 # Funciones del modelo que dependen de datos opcionales de la zona, y los campos de zona.json que necesitan.
 BIENESTAR = "bienestar"
-GRILLA = "grilla"
-FUNCION_A_CAMPOS = {BIENESTAR: ("limite", "mapa_base", "poblacion"), GRILLA: ("limite",)}
+FUNCION_A_CAMPOS = {BIENESTAR: ("limite", "mapa_base", "poblacion")}
 CAMPO_A_DESCRIPCION = {
     "limite": "el límite de la zona",
     "mapa_base": "el mapa base de edificios y áreas verdes",

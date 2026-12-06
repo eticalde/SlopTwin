@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type CapaMovilidad, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
+import { type CapaMovilidad, colasPorAumento, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
 import type { ProjectResult } from "../../project";
 import { PERIOD_LABEL } from "../ResultsPanel";
 import { BeforeAfter } from "./BeforeAfter";
@@ -54,7 +54,7 @@ function longerPeak(movilidad: Movilidad) {
  *   Cuántos puntos revisar y las frases que los resumen.
  */
 export function readBarrio(movilidad: Movilidad, ocupacion: Ocupacion, binS: number): BarrioReading {
-  const cola = movilidad.colas.tramos[0];
+  const cola = colasPorAumento(movilidad.colas.tramos)[0];
   const blocks = cola?.pasa_al_cruce ? cola : undefined;
   const peak = longerPeak(movilidad);
   const lost = personasHora(movilidad.demora, ocupacion).total;
@@ -202,7 +202,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
   const desvio = barrioStreets(result.movilidad.desvio_local, result.caracteristicas.acceso);
   const binS = result.overlay.bin_s;
   const calle = desvio.calles[0];
-  const cola = colas.tramos[0];
+  const cola = colasPorAumento(colas.tramos)[0];
   const congestion = duracion.tramos[0];
   const ph = personasHora(demora, ocupacion);
   const tope = Math.round(duracion.tope * 100);
@@ -224,6 +224,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
     if (next === "colas" && cola) goToBin(cola.bin_max, binS, `peor cola, en ${cola.nombre}`);
     onCapa(next, vistaATramo[next]);
   };
+  const colaHoy = cola && cola.cola_max_base_m >= colas.metros_por_auto ? `hoy ${integer.format(cola.cola_max_base_m)} m` : "hoy no hay cola";
   const peakLonger = Boolean(longerPeak(result.movilidad));
 
   return (
@@ -261,7 +262,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
         />
         <BarrioRow
           id="colas"
-          title="La cola más larga"
+          title="La cola que más crece"
           review={Boolean(cola?.pasa_al_cruce)}
           value={cola ? integer.format(cola.autos_max) : "0"}
           unit="autos esperando"
@@ -269,8 +270,9 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
           note={
             cola ? (
               <>
-                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}:{" "}
-                {cola.pasa_al_cruce ? "Llega hasta el cruce anterior y lo bloquea." : `Cabe en su cuadra de ${integer.format(cola.cuadra_m)} m.`}
+                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}
+                {cola.autos_en_tramo !== undefined && `, ${integer.format(cola.autos_en_tramo)} en su cuadra`}: una fila de {integer.format(cola.cola_max_m)} m por pista,{" "}
+                {colaHoy}. {cola.pasa_al_cruce ? "Llega hasta el cruce anterior y lo bloquea." : `Cabe en su cuadra de ${integer.format(cola.cuadra_m)} m.`}
               </>
             ) : (
               "Ninguna calle recibe más autos de los que puede pasar."
@@ -290,7 +292,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
           note={
             ph.total > 0 ? (
               <>
-                Tiempo extra de los viajes en auto y bus. {integer.format((100 * ph.buses) / ph.total)} % lo pierden pasajeros de buses. Equivale a{" "}
+                Suma del tiempo extra de todos los viajes en auto y bus. {integer.format((100 * ph.buses) / ph.total)} % lo pierden pasajeros de buses. Equivale a{" "}
                 {formatPesos(ph.total * demora.valor_tiempo_clp_h)} al día.
               </>
             ) : (
@@ -307,7 +309,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
           title="Hora punta más larga"
           review={peakLonger}
           value={congestion ? `+${short.format(congestion.horas_con - congestion.horas_base)}` : "0"}
-          unit="horas al día"
+          unit={congestion ? "horas al día" : "horas más"}
           gauge={
             congestion ? (
               <BeforeAfter before={congestion.horas_base} after={congestion.horas_con} unit="horas" format={short.format} />
@@ -315,7 +317,9 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
           }
           note={
             congestion ? (
-              `${congestion.nombre} pasa de ${short.format(congestion.horas_base)} a ${short.format(congestion.horas_con)} horas al día casi llena (sobre el ${tope} % de su capacidad).`
+              <>
+                <strong>{congestion.nombre}</strong> pasa de {short.format(congestion.horas_base)} a {short.format(congestion.horas_con)} horas al día casi llena: sobre el {tope} % de su capacidad, el límite del IMIV.
+              </>
             ) : (
               "Igual que hoy: ninguna calle pasa más tiempo casi llena."
             )

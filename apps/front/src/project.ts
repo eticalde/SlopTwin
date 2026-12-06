@@ -191,23 +191,6 @@ export interface Sweep {
   segundos: number;
 }
 
-export interface FitCell {
-  lon: number;
-  lat: number;
-  /** Mayor superficie que cumple el DS 30 en la celda; 0 si ni la menor cumple. */
-  max_m2: number;
-  acceso: string;
-  tope: string | null;
-}
-
-export interface FitMap {
-  tipo: string;
-  niveles: number[];
-  celda: { lon: number; lat: number; m: number };
-  celdas: FitCell[];
-  segundos: number;
-}
-
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/${path}`, init);
   const body = await res.json().catch(() => null);
@@ -237,15 +220,6 @@ export function sweepProject(request: ProjectRequest, signal?: AbortSignal): Pro
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
-    signal,
-  });
-}
-
-export function fitMap(tipo: string, signal?: AbortSignal): Promise<FitMap> {
-  return api<FitMap>("donde-cabe", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tipo }),
     signal,
   });
 }
@@ -318,6 +292,19 @@ export interface DraftProse {
   resumen: string;
   mitigacion: string;
   supuestos: string;
+}
+
+/** Por qué el proyecto se parece a cada IMIV, escrito por el modelo de lenguaje. */
+export function explainSimilar(
+  data: { proyecto: { nombre: string; superficie_m2: number; veh_h_pt: number }; ids: string[] },
+  signal?: AbortSignal,
+): Promise<{ por_que: Record<string, string> }> {
+  return api("parecidos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal,
+  });
 }
 
 /** La prosa del borrador del IMIV, escrita por el agente redactor. */

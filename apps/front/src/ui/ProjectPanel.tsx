@@ -4,7 +4,7 @@ import type { Rule } from "../regulations";
 import { integer } from "./ResultsPanel";
 import { Select } from "./Select";
 import { NormasList, ruleVerdicts } from "./NormasList";
-import { mapStep } from "./sheetMap";
+import { mapStep, MapStepButton } from "./sheetMap";
 import { VerdictCounts } from "./status";
 
 interface FieldsProps {
@@ -30,7 +30,6 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   points?: number;
   onStartDraw: () => void;
   onExample: () => void;
-  onFit: () => void;
   /** Normas del proyecto, con la misma lista que la evaluación. */
   rules?: Rule[];
   /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
@@ -85,8 +84,7 @@ function Terrain({
   areaM2,
   onStartDraw,
   onExample,
-  onFit,
-}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { points?: number; onFit?: () => void }) {
+}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { points?: number }) {
   if (closed) {
     return (
       <div className="terrain-actions">
@@ -113,11 +111,6 @@ function Terrain({
         <button type="button" className="secondary" onClick={onExample}>
           Ver un ejemplo
         </button>
-        {onFit && (
-          <button type="button" className="secondary" onClick={onFit}>
-            ¿Dónde cabe?
-          </button>
-        )}
       </div>
     </div>
   );
@@ -276,7 +269,6 @@ function RulesPreview({ rules }: { rules: Rule[] }) {
  */
 export function ProjectPanel(props: Props) {
   const { catalog, closed } = props;
-  const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
   // Sin terreno, el paso del proyecto queda en una fila; quien quiera puede elegirlo antes.
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const showFields = closed || fieldsOpen;
@@ -295,6 +287,7 @@ export function ProjectPanel(props: Props) {
       <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain" {...mapStep("terreno")}>
         <div className="step-head">
           <h2 id="step-terrain">Terreno</h2>
+          {closed && <MapStepButton step="terreno" label="Terreno" />}
         </div>
         <Terrain
           closed={closed}
@@ -303,7 +296,6 @@ export function ProjectPanel(props: Props) {
           areaM2={props.areaM2}
           onStartDraw={props.onStartDraw}
           onExample={props.onExample}
-          onFit={byArea ? props.onFit : undefined}
         />
       </section>
       <section
@@ -331,6 +323,7 @@ export function ProjectPanel(props: Props) {
               </button>
             )}
           </h2>
+          {closed && <MapStepButton step="proyecto" label="Proyecto" />}
         </div>
         {showFields ? (
           <>

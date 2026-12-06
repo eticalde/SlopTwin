@@ -58,14 +58,18 @@ RADIO_TIERRA_KM = 6371.0
 class Metodo(str, Enum):
     """Cómo se obtuvo un valor asistido."""
 
-    OCR = "ocr"
+    OCR = ocr.METODO_OCR
     MODELO_TEXTO = "modelo_texto"
     MODELO_IMAGEN = "modelo_imagen"
     OCR_MODELO = "ocr+modelo"
     OCR_MISTRAL_MODELO = "ocr_mistral+modelo"
     OCR_VISION_MODELO = "ocr_vision+modelo"
+    REOCR = ocr.METODO_REOCR
+    REOCR_MODELO = "reocr+modelo"
 
 
+# Con páginas de varios motores en una cita, el método es el primero de esta lista que aparece.
+METODOS_OCR_POR_PRIORIDAD = (Metodo.OCR_MISTRAL_MODELO, Metodo.OCR_VISION_MODELO, Metodo.OCR_MODELO, Metodo.REOCR_MODELO)
 MOTOR_TO_METODO = {
     ocr.Motor.TESSERACT: Metodo.OCR_MODELO, ocr.Motor.MISTRAL: Metodo.OCR_MISTRAL_MODELO, ocr.Motor.VISION: Metodo.OCR_VISION_MODELO,
 }
@@ -219,6 +223,8 @@ class Contexto:
     # Documentos con el texto de Tesseract, para la segunda lectura cuando otro motor leyó alguna página.
     documentos_tesseract: list = field(default_factory=list)
     pagina_to_motor: dict = field(default_factory=dict)
+    # Pares (nombre, página) con capa de texto corrupta, releídos con Tesseract.
+    paginas_releidas: set = field(default_factory=set)
 
     def documento(self, archivo):
         """Documento por su nombre relativo o por su nombre de archivo, o None."""
@@ -234,11 +240,29 @@ class Contexto:
         except (TypeError, ValueError):
             return ocr.Motor.TESSERACT
 
+    def releida(self, nombre, pagina):
+        """Si la página tenía la capa de texto corrupta y se releyó con Tesseract."""
+        try:
+            return (nombre, int(pagina)) in self.paginas_releidas
+        except (TypeError, ValueError):
+            return False
+
+    def es_ocr(self, nombre, pagina):
+        """Si el texto de la página viene de un motor de OCR: el PDF es un escaneo o la página se releyó."""
+        return nombre in self.con_ocr or self.releida(nombre, pagina)
+
+    def metodo_ocr(self, nombre, pagina):
+        """Método de un valor leído en una página de OCR: `reocr+modelo` si se releyó y ningún otro motor la reemplazó."""
+        motor = self.motor(nombre, pagina)
+        if self.releida(nombre, pagina) and motor == ocr.Motor.TESSERACT:
+            return Metodo.REOCR_MODELO
+        return MOTOR_TO_METODO[motor]
+
     def anotar(self, grupo, campo, valor, archivo, pagina, metodo, motivo=""):
         """Registra el resultado de verificar un valor y devuelve si pasó (motivo vacío)."""
         doc = self.documento(archivo) if archivo else None
-        if metodo == Metodo.MODELO_TEXTO and doc and doc.nombre in self.con_ocr:
-            metodo = MOTOR_TO_METODO[self.motor(doc.nombre, pagina)]
+        if metodo == Metodo.MODELO_TEXTO and doc and self.es_ocr(doc.nombre, pagina):
+            metodo = self.metodo_ocr(doc.nombre, pagina)
         self.verificaciones.append({
             "informe": self.carpeta.name, "grupo": grupo.value, "campo": campo,
             "valor": str(valor)[:LARGO_VALOR_REGISTRO], "archivo": archivo, "pagina": pagina, "metodo": metodo.value,
@@ -715,6 +739,11 @@ def _verificacion_medida(medida, texto, siguiente):
     return verificacion, ""
 
 
+def _citar_medida(verificado: Verificado, medida: dict) -> None:
+    """Cita la página de una medida con los números de su código, que la segunda lectura de esa página debe reproducir."""
+    verificado.citar(medida["archivo"], medida["pagina"], *(float(d) for d in re.findall(r"\d+", medida["n"])))
+
+
 def _verificar_medidas(ctx, salida, fuente_de, metodo, fila):
     """Medidas de la resolución aprobatoria cuyo texto, tipo y código de paradero se comprueban en la página citada (o la siguiente)."""
     verificado = Verificado({}, metodo)
@@ -737,7 +766,7 @@ def _verificar_medidas(ctx, salida, fuente_de, metodo, fila):
             "etapa": medida.get("etapa") or "", "plazo": medida.get("plazo") or "", "verificacion": verificacion,
             "archivo": archivo, "pagina": pagina,
         })
-        verificado.citar(archivo, pagina, *(float(d) for d in re.findall(r"\d+", str(medida.get("n") or ""))))
+        _citar_medida(verificado, medidas[-1])
     if medidas:
         verificado.valores["medidas"] = medidas
     return verificado if verificado.valores else None
@@ -866,10 +895,19 @@ def _faltantes(esperados: list, lecturas: set) -> list:
     return [v for v in esperados if not any(abs(v - x) < TOLERANCIA_NUMERO for x in lecturas)]
 
 
+@functools.cache
+def _salida_imagen(grupo: Grupo, pdf: Path, nombre: str, pagina: int):
+    """Lectura del grupo por el modelo sobre la imagen de una página, o None si no se pudo renderizar.
+
+    Se guarda en memoria porque la segunda lectura de medidas pide la misma página una vez por medida.
+    """
+    imagen = ocr.renderizar(pdf, pagina)
+    return _pedido_imagen(grupo, nombre, pagina, imagen) if imagen else None
+
+
 def _motivo_imagen(ctx: Contexto, grupo: Grupo, doc, paginas: set, esperados: list, dictamen) -> str:
     """Motivo por el que el modelo, leyendo la imagen de las páginas, no da los mismos números y dictamen; o vacío."""
-    salidas = [_pedido_imagen(grupo, doc.nombre, p, imagen) for p in sorted(paginas)
-               if (imagen := ocr.renderizar(ctx.carpeta / doc.nombre, p))]
+    salidas = [s for p in sorted(paginas) if (s := _salida_imagen(grupo, ctx.carpeta / doc.nombre, doc.nombre, p)) is not None]
     lecturas = set().union(*(_numeros_salida(s) for s in salidas)) if salidas else set()
     faltan = _faltantes(esperados, lecturas)
     if not salidas:
@@ -907,14 +945,15 @@ def _motivo_texto(ctx: Contexto, doc, paginas: set, esperados: list, dictamen, l
     return ""
 
 
-def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> bool:
+def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado, campo: str = "segunda_lectura") -> bool:
     """Confirma lo leído en texto de OCR con un segundo lector, que debe dar los mismos números y dictamen en cada página citada.
 
     El segundo lector es `SEGUNDO_LECTOR`, salvo en las páginas que ese mismo motor leyó: ahí lee el modelo sobre la imagen.
+    El resultado queda anotado con el campo dado.
     """
     for archivo, paginas in verificado.archivo_to_paginas.items():
         doc = ctx.documento(archivo)
-        if not doc or doc.nombre not in ctx.con_ocr:
+        if not doc or not any(ctx.es_ocr(doc.nombre, p) for p in paginas):
             continue
         esperados = verificado.archivo_to_numeros[archivo]
         dictamen = verificado.valores.get("resolucion")
@@ -926,9 +965,39 @@ def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> boo
         )
         paginas_texto = ",".join(str(p) for p in sorted(paginas))
         resumen = {"numeros": esperados, "dictamen": dictamen} if dictamen else {"numeros": esperados}
-        if not ctx.anotar(grupo, "segunda_lectura", json.dumps(resumen), doc.nombre, paginas_texto, verificado.metodo, motivo):
+        if not ctx.anotar(grupo, campo, json.dumps(resumen), doc.nombre, paginas_texto, verificado.metodo, motivo):
             return False
     return True
+
+
+def _metodo_ocr(ctx: Contexto, verificado: Verificado):
+    """Método de los valores citados en páginas de OCR, el primero de `METODOS_OCR_POR_PRIORIDAD`; None si ninguna página citada es de OCR."""
+    metodos = {
+        ctx.metodo_ocr(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
+        if (doc := ctx.documento(archivo)) for p in paginas if ctx.es_ocr(doc.nombre, p)
+    }
+    return min(metodos, key=METODOS_OCR_POR_PRIORIDAD.index) if metodos else None
+
+
+def _segunda_lectura_medidas(ctx: Contexto, verificado: Verificado):
+    """Segunda lectura de cada medida en su propia página: la que el segundo lector no confirma queda fuera y las demás siguen.
+
+    Las medidas no dependen unas de otras, así que un número que el segundo lector no ve no descarta el grupo entero.
+    """
+    confirmado = Verificado({}, Metodo.MODELO_TEXTO)
+    medidas = []
+    for medida in verificado.valores["medidas"]:
+        sola = Verificado({}, Metodo.MODELO_TEXTO)
+        _citar_medida(sola, medida)
+        sola.metodo = _metodo_ocr(ctx, sola) or Metodo.MODELO_TEXTO
+        if _segunda_lectura(ctx, Grupo.MEDIDAS, sola, f"segunda_lectura.medida.{medida['n']}"):
+            medidas.append(medida)
+            _citar_medida(confirmado, medida)
+    if not medidas:
+        return None
+    confirmado.valores["medidas"] = medidas
+    confirmado.metodo = _metodo_ocr(ctx, confirmado) or Metodo.MODELO_TEXTO
+    return confirmado
 
 
 def _texto_pagina(ctx: Contexto, archivo, pagina):
@@ -944,7 +1013,7 @@ def _texto_pagina(ctx: Contexto, archivo, pagina):
 
 
 def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
-    """Pide un grupo al modelo con el texto de las páginas elegidas y verifica la respuesta; lo leído de OCR necesita además la segunda lectura."""
+    """Pide un grupo al modelo con el texto de las páginas elegidas y verifica la respuesta; lo leído de OCR necesita además la segunda lectura, medida por medida en las medidas."""
     paginas = _seleccionar_paginas(ctx, grupo)
     if not paginas:
         return None
@@ -956,14 +1025,13 @@ def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
     verificado = _verificar(ctx, grupo, salida, fuente_de, Metodo.MODELO_TEXTO, fila)
     if not verificado:
         return None
-    motores = {
-        ctx.motor(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
-        if (doc := ctx.documento(archivo)) and doc.nombre in ctx.con_ocr for p in paginas
-    }
-    if motores:
-        verificado.metodo = MOTOR_TO_METODO[max(motores, key=lambda m: m != ocr.Motor.TESSERACT)]
-        return verificado if _segunda_lectura(ctx, grupo, verificado) else None
-    return verificado
+    metodo = _metodo_ocr(ctx, verificado)
+    if not metodo:
+        return verificado
+    if grupo == Grupo.MEDIDAS:
+        return _segunda_lectura_medidas(ctx, verificado)
+    verificado.metodo = metodo
+    return verificado if _segunda_lectura(ctx, grupo, verificado) else None
 
 
 def _extraer_grupo_imagen(ctx: Contexto, grupo: Grupo, fila: dict):
@@ -996,7 +1064,7 @@ def _candidatas_ocr(ctx: Contexto, grupo: Grupo) -> list:
 
     Si Tesseract no leyó ninguna página de ficha que hable de superficie edificada, la primera página de cada ficha escaneada.
     """
-    paginas = [(d, n) for d, n in _seleccionar_paginas(ctx, grupo) if d.nombre in ctx.con_ocr]
+    paginas = [(d, n) for d, n in _seleccionar_paginas(ctx, grupo) if ctx.es_ocr(d.nombre, n)]
     if grupo == Grupo.FICHA and not paginas:
         paginas = [(d, 1) for d in ctx.documentos if d.es_ficha and d.nombre in ctx.con_ocr and d.paginas]
     return paginas[:MAX_PAGINAS_OCR_GRUPO]
@@ -1090,11 +1158,11 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict, grupos: tuple = tup
     carpeta = inf.DOCS / zona / nombre
     originales = [inf.extraer_documento(carpeta, p) for p in ocr.pdfs_de_carpeta(carpeta)]
     antes = inf.leer_informe(carpeta, originales)
-    documentos, con_ocr = ocr.documentos_de_carpeta(zona, carpeta, originales)
-    ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos)
+    documentos, con_ocr, releidas = ocr.documentos_de_carpeta(zona, carpeta, originales)
+    ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos, paginas_releidas=releidas)
     fila = {**antes, "impacto": list(antes["impacto"]), "saturacion": list(antes["saturacion"]), "geh": list(antes["geh"])}
-    costo = _leer_con_motor(ctx, fila, grupos) if con_ocr and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
-    estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr else antes["estado"]
+    costo = _leer_con_motor(ctx, fila, grupos) if (con_ocr or releidas) and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
+    estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr or releidas else antes["estado"]
     grupo_to_verificado = {}
     for grupo in grupos:
         if not _falta(fila, grupo):

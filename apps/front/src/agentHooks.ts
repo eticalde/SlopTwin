@@ -1,4 +1,4 @@
-import { drawnCounts, type LayerVisibility } from "./map/render";
+import { drawnCounts, type LayerVisibility, modelCarFrame, modelCarTotals, queueDrawnOn } from "./map/render";
 import { clock } from "./sim/clock";
 
 /** Lo que la app publica para agentes y pruebas: ids y valores esenciales, nunca objetos internos. */
@@ -46,6 +46,10 @@ export type AgentState = Partial<AppSnapshot> & {
   view: { zoom: number; lon: number; lat: number } | null;
   clock: { time: string; playing: boolean };
   drawn: typeof drawnCounts;
+  /** De dónde salen los autos del último cuadro: de las series del modelo o del motor de agentes. */
+  cars: "model" | "engine";
+  /** Milisegundos que tardó el último cuadro en ubicar y pintar los autos del modelo. */
+  modelCarsMs: number;
   errors: number;
 };
 
@@ -123,6 +127,8 @@ export function installAgentHooks() {
       view: view && { zoom: round(view.zoom, 2), lon: round(view.lon, 6), lat: round(view.lat, 6) },
       clock: { time: clockText(clock.get().t), playing: clock.get().playing },
       drawn: { ...drawnCounts },
+      cars: modelCarFrame.on ? "model" : "engine",
+      modelCarsMs: round(modelCarFrame.ms, 3),
       errors: errors.length,
     }),
     errors: () => [...errors],
@@ -134,8 +140,14 @@ export function installAgentHooks() {
       return { ...page, covered: !target?.closest(".map-surface") };
     },
     setTime: (hhmm: string) => {
-      const [h, m = 0] = hhmm.split(":").map(Number);
-      clock.setTime(h * SECONDS_PER_HOUR + m * SECONDS_PER_MINUTE);
+      const [h, m = 0, s = 0] = hhmm.split(":").map(Number);
+      clock.setTime(h * SECONDS_PER_HOUR + m * SECONDS_PER_MINUTE + s);
+    },
+    queueOn: queueDrawnOn,
+    modelCarStats: (reset = false) => {
+      const stats = { frames: modelCarTotals.frames, meanMs: modelCarTotals.frames ? round(modelCarTotals.sumMs / modelCarTotals.frames, 3) : 0, maxMs: round(modelCarTotals.maxMs, 3) };
+      if (reset) Object.assign(modelCarTotals, { frames: 0, sumMs: 0, maxMs: 0 });
+      return stats;
     },
     pause: () => clock.pause(),
   };
@@ -150,6 +162,8 @@ declare global {
       toPage: (lon: number, lat: number) => PagePoint | null;
       setTime: (hhmm: string) => void;
       pause: () => void;
+      queueOn: (segmentId: string) => { cars: number; t: number } | null;
+      modelCarStats: (reset?: boolean) => { frames: number; meanMs: number; maxMs: number };
     };
   }
 }

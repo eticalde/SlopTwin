@@ -4,6 +4,8 @@ Simula una especificación de problema (ver [docs/GENERALIZACION.md](../../docs/
 
 Solo usa la biblioteca estándar de Python. En Conchalí, el servidor también lee `data/raw/conchali/osm_base.json`, que no se versiona.
 
+Cómo encaja con los datos y el mapa está en [docs/MODELO.md](../../docs/MODELO.md); por qué el modelo es así, en [docs/DECISIONES_MODELO.md](../../docs/DECISIONES_MODELO.md); y cuánto se acerca a lo observado, en [docs/VALIDACION_MODELO.md](../../docs/VALIDACION_MODELO.md).
+
 ## Correr
 
 ```bash
@@ -31,6 +33,7 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 ```
 
 - `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs, más los `criterios` y `periodos` del país de la zona.
+- `GET /api/base?area=<zona>`: las series sin proyecto de cada tramo, con que el mapa dibuja los autos: `demand` (autos por hora que entran en cada bin), `capacity` y `queue_veh` (autos en cola a la mitad de cada bin, con la del rojo), las mismas claves que trae cada tramo de la capa de `/api/proyecto`. Responde 404 si el modelo simula otra zona.
 - `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}, horizonte}`: simula el proyecto en uno a tres segundos. `horizonte` es el año de evaluación (por defecto, el año de la red); la respuesta lo devuelve en `horizonte` con la tasa de crecimiento usada. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.
 
   La respuesta trae también `movilidad`: autos del proyecto en calles locales, colas, demora de autos y buses, y duración de la congestión. Cómo se calcula cada uno y de dónde salen sus valores está en [docs/INDICADORES.md](../../docs/INDICADORES.md); el código, en `indicadores/`.
@@ -171,7 +174,7 @@ Cada obra tiene su costo en UF (`costos_obras` en `data/normativa/cl.json`, punt
 
 3. Corre `npm run data:signals -- <zona>` en `apps/front` para escribir su `signal_plan.json`. Opcional: `factor_bus.json`, el tiempo de bus sobre el tiempo de auto por período (ver [docs/INDICADORES.md](../../docs/INDICADORES.md)); sin él, el modelo usa la mediana de las zonas de Santiago.
 
-Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. Sin `limite`, `/api/donde-cabe` responde 400. El servidor lista al partir lo que queda deshabilitado.
+Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. El servidor lista al partir lo que queda deshabilitado.
 
 ### Agregar un país
 
@@ -201,7 +204,7 @@ Copia `data/normativa/cl.json` a `data/normativa/<pais>.json` y llena cada campo
 
 ## Límites conocidos
 
-- **El tránsito de hoy sale de conteos de IMIV aprobados de Conchalí** en los tramos medidos; el resto se escala por tipo de calle con esos conteos (`apps/front/scripts/build_demo_data.py`). En `data/imiv/modelo_vs_observado_conchali.csv`, el 82 % de los 1.787 movimientos queda con GEH < 5 (la meta habitual es 85 %). Falta contrastarlo con la velocidad real de los buses (Croma y etapas bip!).
+- **El tránsito de hoy sale de conteos de IMIV aprobados de Conchalí** en los tramos medidos; el resto se escala por tipo de calle con esos conteos (`apps/front/scripts/build_demo_data.py`). En `data/imiv/modelo_vs_observado_conchali.csv`, el 82 % de los 1.787 movimientos queda con GEH < 5 (la meta habitual es 85 %). La validación fuera de muestra, con conteos dejados fuera, tiempos de bus de bip! y veredictos de IMIV, está en [docs/VALIDACION_MODELO.md](../../docs/VALIDACION_MODELO.md).
 - Solo hay perfil de día laboral; el fin de semana está postergado (ver `docs/IMIV.md`, pendientes).
 
 ### Cómo calibrar la base (revisión de métodos, 5-12-2026)

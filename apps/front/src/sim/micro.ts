@@ -23,7 +23,7 @@ import {
 } from "./network";
 import { DAY_S } from "./stream";
 import { type BusRun, matchRoutes, stopsByLink } from "./transit";
-import { planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
+import { type AccessLane, type Driveway, planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
 
 export const CAR_LEN = 4.4;
 export const BUS_LEN = 12;
@@ -50,6 +50,20 @@ const FADE_S = 1.2;
 const GATE_DRIFT_M = 6.5;
 const GATE_S = 2.2;
 const GATE_V = 3.5;
+// Los autos del proyecto por dentro del terreno: su velocidad, los segundos en que aparecen o se pierden de
+// vista, los metros en que doblan, y la fila que hacen en el portón para salir.
+const DRIVE_V = 4;
+const PARK_FADE_S = 1.5;
+const PARK_TURN_M = 2.5;
+const DRIVE_GAP_M = 6.5;
+const DRIVE_QUEUE = 6;
+// Autos que se ven estacionados a la vez por cada sentido, y lo menos y lo más que espera el que va a salir.
+const PARK_STOCK = 7;
+const PARK_MIN_S = 12;
+const PARK_MAX_S = 240;
+const PARKER_GONE = -2;
+// Los viajes del proyecto tardan en la simulación cerca del doble que a velocidad libre más la espera media de cada cruce.
+const TRIP_SLOW = 2;
 const LANE_CHANGE_S = 2.4;
 const NONE = -1;
 const UNPLANNED = -2;
@@ -78,6 +92,35 @@ export interface Ghost {
   bus: number;
   /** Si era un auto del proyecto. */
   project: boolean;
+}
+
+/** Acceso del proyecto con camino hacia adentro del terreno: su portón, el camino y si es de entrada, de salida o de las dos. */
+export interface ProjectWay {
+  gate: TripGate;
+  drive: Driveway;
+  way: "in" | "out" | "both";
+}
+
+/** Auto del proyecto por dentro del terreno, entre el portón de la calle y su estacionamiento. */
+export interface Parker {
+  /** Puntos (u, v) de su camino, uno tras otro, y los metros acumulados hasta cada uno. */
+  path: number[];
+  cum: number[];
+  /** Metros recorridos. */
+  s: number;
+  /** Salida de la red a la que va, si está saliendo; -1 si viene llegando. */
+  dest: number;
+  /** Patio y estacionamiento que tiene tomado; -1 si no tiene. */
+  lot: Driveway | null;
+  bay: number;
+  /** Segundos que le quedan detenido en su lugar: al que sale, antes de partir; al que llegó, a la vista, sin plazo mientras no le toque irse. */
+  rest: number;
+  /** Segundos que lleva a la vista. */
+  age: number;
+}
+
+function byLeft(a: Parker, b: Parker): number {
+  return a.cum[a.cum.length - 1] - a.s - (b.cum[b.cum.length - 1] - b.s);
 }
 
 function mulberry(seed: number) {
@@ -115,6 +158,8 @@ export class MicroSim {
   count = 0;
   top = 0;
   ghosts: Ghost[] = [];
+  parkers: Parker[] = [];
+  private leaving: Parker[] = [];
   stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0, projectIn: 0, projectOut: 0 };
 
   alive = new Uint8Array(0);
@@ -283,6 +328,7 @@ export class MicroSim {
   setProject(trips: ProjectTrips | null) {
     this.dest.fill(-1);
     this.project = trips ? planTrips(this.net, trips, this.linkV0) : null;
+    this.parkers.length = 0;
     this.tripDueIn = 0;
     this.tripDueOut = 0;
     if (this.seeded) this.seedProject();
@@ -305,6 +351,18 @@ export class MicroSim {
   get projectGates(): { in: TripGate; out: TripGate; trips: ProjectTrips } | null {
     const plan = this.project;
     return plan?.trips.gates ? { in: plan.gate, out: plan.gateOut, trips: plan.trips } : null;
+  }
+
+  /** Accesos del proyecto por los que sus autos entran al terreno y salen de él, para dibujar su paso y su patio. */
+  get projectDrives(): ProjectWay[] {
+    const plan = this.project;
+    if (!plan) return [];
+    const { driveIn, driveOut } = plan;
+    if (driveIn && driveIn === driveOut) return [{ gate: plan.gate, drive: driveIn, way: "both" }];
+    const ways: ProjectWay[] = [];
+    if (driveIn) ways.push({ gate: plan.gate, drive: driveIn, way: "in" });
+    if (driveOut) ways.push({ gate: plan.gateOut, drive: driveOut, way: "out" });
+    return ways;
   }
 
   /** Autos del proyecto que van circulando: los que llegan y los que se van. */
@@ -543,11 +601,12 @@ export class MicroSim {
       // El que se va del proyecto deja la red al final del arco; el que llega entra por el portón si alcanza a frenar.
       if (this.dest[i] > 0) return;
       const gate = trip.gate;
+      const xIn = trip.laneIn?.x ?? gate.x;
       const vi = this.v[i];
       const reach = Math.max(6, (vi * vi - GATE_V * GATE_V) / 4.4 + 4);
-      if (l === gate.link && gate.x >= this.x[i] + reach) {
+      if (l === gate.link && xIn >= this.x[i] + reach) {
         const gateLane = gate.side > 0 ? lanes - 1 : 0;
-        this.sinkX[i] = gate.x;
+        this.sinkX[i] = xIn;
         this.sinkSide[i] = gate.side;
         this.wantLo[i] = gateLane;
         this.wantHi[i] = gateLane;
@@ -796,13 +855,152 @@ export class MicroSim {
     }
     this.tripDueOut += (plan.trips.leave[hour] / 3600) * h;
     if (this.tripDueOut < this.tripNeedOut) return;
-    if (this.leaveGate(plan.gateOut, this.pick(plan.exitCum) + 1)) {
+    const inside = plan.driveOut && plan.laneOut;
+    if (inside ? this.unpark(plan, plan.driveOut!, plan.laneOut!) : this.leaveGate(plan.gateOut, this.pick(plan.exitCum) + 1)) {
       this.tripDueOut -= this.tripNeedOut;
       this.tripNeedOut = -Math.log(1 - this.rand());
-      this.stats.projectOut++;
+      if (!inside) this.stats.projectOut++;
     } else {
       this.tripDueOut = Math.min(this.tripDueOut, this.tripNeedOut + 3);
     }
+  }
+
+  private parker(path: number[], dest: number, s: number): Parker {
+    const mpu = this.net.data.mpu;
+    const cum = [0];
+    for (let k = 2; k < path.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]) * mpu);
+    return { path, cum, s, dest, lot: null, bay: -1, rest: 0, age: 0 };
+  }
+
+  /** Segundos que espera estacionado el auto que va a salir, para que el patio muestre unos pocos a la vez. */
+  private parkedFor(perSecond: number): number {
+    const mean = Math.min(Math.max(PARK_STOCK / Math.max(perSecond, 1e-6), PARK_MIN_S), PARK_MAX_S);
+    return mean * (0.5 + this.rand());
+  }
+
+  /**
+   * Toma un estacionamiento libre del patio o, si no queda, el del auto que lleva más rato estacionado, que se va.
+   * Con `spare`, además se va el más antiguo cuando ya hay tantos de los que llegaron como se muestran a la vez.
+   * Devuelve -1 si no hay dónde.
+   */
+  private takeBay(drive: Driveway, spare = false): number {
+    const n = drive.bays.length;
+    if (!n) return -1;
+    const used = new Uint8Array(n);
+    let free = n;
+    let came = 0;
+    let oldest: Parker | null = null;
+    for (const p of this.parkers) {
+      if (p.lot !== drive || p.bay < 0) continue;
+      if (!used[p.bay]) free--;
+      used[p.bay] = 1;
+      if (p.dest >= 0) continue;
+      came++;
+      if (p.s >= p.cum[p.cum.length - 1] && (!oldest || p.age > oldest.age)) oldest = p;
+    }
+    let bay = -1;
+    if (free > 0) {
+      let k = Math.floor(this.rand() * free);
+      for (let b = 0; b < n && bay < 0; b++) if (!used[b] && k-- === 0) bay = b;
+    }
+    if (oldest && (bay < 0 || (spare && came >= PARK_STOCK))) {
+      if (bay < 0) bay = oldest.bay;
+      oldest.bay = -1;
+      oldest.rest = PARK_FADE_S;
+    }
+    return bay;
+  }
+
+  /** Camino por dentro del terreno entre el portón y un estacionamiento, o el fondo del patio si no hay; `out` lo da de vuelta. */
+  private drivePath(drive: Driveway, lane: AccessLane, bay: number, out: boolean): number[] {
+    const b = bay >= 0 ? drive.bays[bay] : null;
+    const inside = b ? [b.au + lane.offU, b.av + lane.offV, b.u, b.v] : [drive.park.u, drive.park.v];
+    if (!out) return [lane.gate.u, lane.gate.v, lane.door.u, lane.door.v, ...inside];
+    const back: number[] = [];
+    for (let k = inside.length - 2; k >= 0; k -= 2) back.push(inside[k], inside[k + 1]);
+    back.push(lane.door.u, lane.door.v, lane.gate.u, lane.gate.v);
+    return back;
+  }
+
+  /** El auto que llegó a su portón deja la calle y sigue por dentro del terreno hasta estacionar. */
+  private park(i: number, drive: Driveway, lane: AccessLane) {
+    this.pose(i, poseA);
+    const lead = PARK_TURN_M / this.net.data.mpu;
+    const bay = this.takeBay(drive, true);
+    // Parte un poco antes de donde iba, para que doble hacia el portón de a poco.
+    const path = [poseA.u - poseA.du * lead, poseA.v - poseA.dv * lead, poseA.u, poseA.v, ...this.drivePath(drive, lane, bay, false)];
+    const p = this.parker(path, -1, PARK_TURN_M);
+    p.lot = drive;
+    p.bay = bay;
+    // Se queda estacionado hasta que otro que llega ocupe su lugar a la vista.
+    p.rest = bay >= 0 ? Infinity : PARK_FADE_S;
+    this.parkers.push(p);
+    this.release(i);
+  }
+
+  /** Aparece un auto estacionado que espera un rato y parte hacia el portón de salida; false si no tiene dónde. */
+  private unpark(plan: TripPlan, drive: Driveway, lane: AccessLane): boolean {
+    const bay = this.takeBay(drive);
+    if (bay < 0) {
+      // Un patio sin estacionamientos los deja partir de su fondo, mientras la fila para salir no esté llena.
+      let queued = 0;
+      for (const p of this.parkers) if (p.dest >= 0) queued++;
+      if (drive.bays.length || queued >= DRIVE_QUEUE) return false;
+    }
+    const p = this.parker(this.drivePath(drive, lane, bay, true), this.pick(plan.exitCum) + 1, 0);
+    p.lot = drive;
+    p.bay = bay;
+    p.rest = bay >= 0 ? this.parkedFor(plan.trips.leave[Math.floor(this.t / 3600) % 24] / 3600) : 0;
+    this.parkers.push(p);
+    return true;
+  }
+
+  /**
+   * Mueve los autos que van por dentro del terreno: los que llegan estacionan y se quedan un rato a la vista; los que
+   * salen esperan en su lugar y después hacen fila hasta el portón, donde entran a la calle cuando les da espacio.
+   */
+  private stepParkers(h: number) {
+    const plan = this.project;
+    const leaving = this.leaving;
+    leaving.length = 0;
+    let kept = 0;
+    for (const p of this.parkers) {
+      const total = p.cum[p.cum.length - 1];
+      p.age += h;
+      if (p.dest < 0) {
+        if (p.s < total) p.s = Math.min(p.s + DRIVE_V * h, total);
+        else if ((p.rest -= h) <= 0) continue;
+      } else if (p.rest > 0) {
+        p.rest -= h;
+      } else {
+        leaving.push(p);
+      }
+      this.parkers[kept++] = p;
+    }
+    this.parkers.length = kept;
+    const out = plan?.laneOut;
+    if (!leaving.length || !out) return;
+    // Avanzan en fila, primero el que está más cerca del portón.
+    leaving.sort(byLeft);
+    let ahead = -Infinity;
+    let gone = 0;
+    for (const p of leaving) {
+      const total = p.cum[p.cum.length - 1];
+      const left = total - p.s;
+      const next = Math.max(left - DRIVE_V * h, Math.min(left, ahead + DRIVE_GAP_M), 0);
+      p.s = total - next;
+      if (next <= 0 && this.leaveGate(out, p.dest)) {
+        this.stats.projectOut++;
+        p.dest = PARKER_GONE;
+        gone++;
+        continue;
+      }
+      ahead = next;
+    }
+    if (!gone) return;
+    kept = 0;
+    for (const p of this.parkers) if (p.dest !== PARKER_GONE) this.parkers[kept++] = p;
+    this.parkers.length = kept;
   }
 
   /** Reparte los autos del proyecto a lo largo de sus rutas, como si llevaran rato llegando y saliendo. */
@@ -811,20 +1009,21 @@ export class MicroSim {
     if (!plan || !this.carsOn) return;
     const net = this.net;
     const hour = Math.floor(this.t / 3600) % 24;
+    const timeOf = (l: number) => (net.len[l] / this.linkV0[l] + controlDelay(net, l, this.dem.flow[l])) * TRIP_SLOW;
     const along = (dest: number, start: number, x0: number, rate: number) => {
       const path: number[] = [];
       let seconds = 0;
       for (let l = start; l !== NONE && path.length < 400; l = plan.hops[dest][l]) {
         path.push(l);
-        seconds += net.len[l] / this.linkV0[l];
+        seconds += timeOf(l);
       }
-      // En camino van los que parten por segundo por lo que dura el viaje, con sus esperas.
-      const n = Math.floor(rate * seconds * 1.3 + this.rand());
+      // En camino van los que parten por segundo por lo que dura el viaje, con sus esperas: así llegan y salen al ritmo de siempre desde el principio.
+      const n = Math.floor(rate * seconds + this.rand());
       for (let k = 0; k < n; k++) {
         let left = this.rand() * seconds;
         for (let q = 0; q < path.length; q++) {
           const l = path[q];
-          const time = net.len[l] / this.linkV0[l];
+          const time = timeOf(l);
           if (left > time && q + 1 < path.length) {
             left -= time;
             continue;
@@ -854,6 +1053,25 @@ export class MicroSim {
     for (let k = 0; k < plan.exits.length; k++) {
       along(k + 1, plan.gateOut.link, plan.gateOut.x + 8, leave * (plan.exitCum[k] - (k ? plan.exitCum[k - 1] : 0)));
     }
+    // En el patio ya hay autos estacionados: los que llegaron hace poco y los que están por salir.
+    const settle = (drive: Driveway | null, lane: AccessLane | null, rate: number, out: boolean) => {
+      if (!drive || !lane || rate <= 0) return;
+      const mean = Math.min(Math.max(PARK_STOCK / rate, PARK_MIN_S), PARK_MAX_S);
+      const n = out ? Math.floor(rate * mean + this.rand()) : PARK_STOCK;
+      for (let k = 0; k < n; k++) {
+        const bay = this.takeBay(drive);
+        if (bay < 0) return;
+        const p = this.parker(this.drivePath(drive, lane, bay, out), out ? this.pick(plan.exitCum) + 1 : -1, 0);
+        if (!out) p.s = p.cum[p.cum.length - 1];
+        p.lot = drive;
+        p.bay = bay;
+        p.rest = out ? PARK_FADE_S + this.rand() * mean : Infinity;
+        p.age = PARK_FADE_S + this.rand() * mean;
+        this.parkers.push(p);
+      }
+    };
+    settle(plan.driveIn, plan.laneIn, arrive, false);
+    settle(plan.driveOut, plan.laneOut, leave, true);
   }
 
   /** Buses por segundo que salen por el tramo de recorrido `r` a esta hora. */
@@ -909,6 +1127,7 @@ export class MicroSim {
     this.alive.fill(0);
     this.freeIds.length = 0;
     this.ghosts.length = 0;
+    this.parkers.length = 0;
     this.top = 0;
     this.count = 0;
     this.boxCount.fill(0);
@@ -1455,7 +1674,9 @@ export class MicroSim {
         this.passes[this.link[i]]++;
       }
       this.detach(i);
-      this.retire(i, stuck ? 0 : this.sinkSide[i]);
+      const plan = this.project;
+      if (!stuck && this.dest[i] === 0 && plan?.driveIn && plan.laneIn) this.park(i, plan.driveIn, plan.laneIn);
+      else this.retire(i, stuck ? 0 : this.sinkSide[i]);
     }
 
     const dem = this.dem;
@@ -1489,6 +1710,7 @@ export class MicroSim {
     }
 
     if (this.carsOn) this.spawnProject(h);
+    if (this.parkers.length) this.stepParkers(h);
 
     for (let r = 0; this.busesOn && r < this.runs.length; r++) {
       this.busDue[r] += this.busRate(r) * h;
@@ -1654,6 +1876,8 @@ export class MicroSim {
 
   /** Opacidad de un auto: sube al entrar al tránsito. */
   fade(i: number): number {
+    // El auto del proyecto que sale a la calle ya venía a la vista por dentro del terreno.
+    if (this.dest[i] > 0 && this.project?.driveOut) return 1;
     const age = this.t - this.born[i];
     return age >= FADE_S ? 1 : Math.max(0, age / FADE_S);
   }
@@ -1672,6 +1896,34 @@ export class MicroSim {
     out.du = (g.du - g.dv * lean) / norm;
     out.dv = (g.dv + g.du * lean) / norm;
     return 1 - f;
+  }
+
+  private alongPath(p: Parker, s: number, out: PointOnLine) {
+    const { path, cum } = p;
+    let k = 1;
+    while (k < cum.length - 1 && cum[k] <= s) k++;
+    const span = cum[k] - cum[k - 1];
+    const f = span > 0 ? Math.min(Math.max((s - cum[k - 1]) / span, 0), 1) : 1;
+    const a = 2 * (k - 1);
+    out.u = path[a] + (path[a + 2] - path[a]) * f;
+    out.v = path[a + 1] + (path[a + 3] - path[a + 1]) * f;
+  }
+
+  /** Dónde va un auto por dentro del terreno; devuelve su opacidad: el estacionado se pierde de vista al rato y el que va a salir aparece en su lugar. */
+  parkerPose(p: Parker, out: PointOnLine): number {
+    const total = p.cum[p.cum.length - 1];
+    const s = Math.min(Math.max(p.s, 0), total);
+    // El rumbo mira un poco atrás y adelante, para que el auto doble de a poco en cada quiebre del camino.
+    this.alongPath(p, Math.max(s - PARK_TURN_M, 0), poseA);
+    this.alongPath(p, Math.min(s + PARK_TURN_M, total), poseB);
+    const du = poseB.u - poseA.u;
+    const dv = poseB.v - poseA.v;
+    const norm = Math.hypot(du, dv) || 1;
+    this.alongPath(p, s, out);
+    out.du = du / norm;
+    out.dv = dv / norm;
+    if (p.dest < 0) return s < total ? 1 : Math.min(1, Math.max(p.rest, 0) / PARK_FADE_S);
+    return Math.min(1, p.age / PARK_FADE_S);
   }
 
   /** Posición y rumbo del auto en el mapa: sobre su pista, o sobre la curva que cruza la intersección. */

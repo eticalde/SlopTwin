@@ -20,7 +20,7 @@ const CAPA_TO_LABEL: Record<CapaMovilidad, string> = {
 };
 
 /** Capa que pinta las calles del mapa. */
-export type MapLayerShown = { kind: "speed" } | { kind: "diff" } | { kind: "capa"; capa: CapaMovilidad } | { kind: "fit" };
+export type MapLayerShown = { kind: "speed" } | { kind: "diff" } | { kind: "capa"; capa: CapaMovilidad };
 
 interface Props {
   /** Escenario que pinta el mapa; null antes de simular, cuando el mapa muestra el tránsito de hoy. */
@@ -44,7 +44,6 @@ function periodAt(periodos: Record<string, [number, number]>, hour: number) {
 function layerText(layer: MapLayerShown) {
   if (layer.kind === "capa") return CAPA_TO_LABEL[layer.capa];
   if (layer.kind === "diff") return "Cambio de velocidad";
-  if (layer.kind === "fit") return "Dónde cabe";
   return "Velocidad";
 }
 
