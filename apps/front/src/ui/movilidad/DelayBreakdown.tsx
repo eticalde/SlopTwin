@@ -180,9 +180,8 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
         </button>
       </p>
       <p className="movilidad-foot">
-        Demora del tránsito que ya circula, en el día: su flujo de hoy a las velocidades con proyecto. Los buses van a la velocidad de
-        los autos en cada tramo. {formatPesos(demora.valor_tiempo_clp_h)} por hora de cada persona ({demora.fuente_valor_tiempo}). La
-        ocupación no tiene fuente oficial urbana: ajústala.
+        Demora del tránsito que ya circula: flujo de hoy a las velocidades con proyecto; los buses van a la velocidad de los autos.{" "}
+        {formatPesos(demora.valor_tiempo_clp_h)} por hora de cada persona ({demora.fuente_valor_tiempo}). La ocupación no tiene fuente oficial urbana: ajústala.
       </p>
     </div>
   );

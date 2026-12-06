@@ -2108,7 +2108,7 @@ button {
 }
 
 .before-after-label {
-  width: 96px;
+  width: 56px;
   flex: none;
   font-size: var(--t-xs);
   font-weight: 600;
@@ -2117,7 +2117,7 @@ button {
 
 .before-after-track {
   flex: 1;
-  height: 10px;
+  height: 6px;
   background: var(--plano);
 }
 
@@ -2137,7 +2137,7 @@ button {
 
 .before-after-value {
   flex: none;
-  font-size: var(--t-xs);
+  font-size: 11px;
   font-weight: 600;
   color: var(--tinta);
   font-variant-numeric: tabular-nums;
@@ -2635,7 +2635,10 @@ button {
 
 .spark {
   flex: none;
+  padding: 0;
+  border: 0;
   background: var(--plano);
+  cursor: pointer;
 }
 
 .spark polyline {
@@ -2826,48 +2829,6 @@ button {
   height: 6px;
 }
 
-.kpi-select {
-  position: relative;
-  display: flex;
-}
-
-.kpi-select > .kpi {
-  flex: 1;
-  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-
-.kpi-select > button {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.kpi-select:hover > .kpi {
-  transform: translate(-1px, -1px);
-  box-shadow: var(--sombra);
-}
-
-.kpi-select.selected > .kpi {
-  outline: 3px solid var(--marca);
-  outline-offset: -1px;
-}
-
-.kpi-select-tag {
-  position: absolute;
-  right: 8px;
-  bottom: -9px;
-  padding: 1px 6px;
-  background: var(--marca);
-  color: var(--papel);
-  font-size: var(--t-xs);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-}
-
 /* Pestañas de la evaluación: quedan arriba al bajar por el panel */
 
 .evaluation-tabs {
@@ -2916,41 +2877,6 @@ button {
   margin-top: 16px;
   padding-top: 0;
   border-top: 0;
-}
-
-/* Tarjetas de movilidad: dos por fila y una señal de que se pueden abrir */
-
-.movilidad-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (max-width: 560px) {
-  .movilidad-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.movilidad-grid .kpi {
-  padding-bottom: 30px;
-}
-
-.kpi-select-cue {
-  position: absolute;
-  right: 12px;
-  bottom: 9px;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  color: var(--marca);
-  pointer-events: none;
-}
-
-.kpi-select-cue::after {
-  content: " ›";
-}
-
-.kpi-select:hover .kpi-select-cue {
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .movilidad-block .movilidad-subhead {
@@ -5707,8 +5633,137 @@ button {
   color: var(--grafito);
 }
 
+/* Barrio: lista de indicadores, detalle inline y los otros indicadores */
+
+.barrio-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.barrio-row-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.barrio-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius);
+  background: var(--papel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.barrio-row:hover {
+  border-color: var(--tinta);
+}
+
+.barrio-row[aria-pressed="true"] {
+  background: var(--marca-suave);
+  box-shadow: inset 2px 0 0 var(--marca);
+  border-color: var(--marca-clara);
+}
+
+.barrio-row[aria-expanded="true"] {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.barrio-row.empty {
+  cursor: default;
+}
+
+.barrio-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.barrio-row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.barrio-chip {
+  flex: none;
+  padding: 2px var(--s-2);
+  border-radius: var(--radius-pill);
+  background: var(--alerta-suave);
+  color: var(--alerta);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.barrio-chevron {
+  flex: none;
+  color: var(--grafito);
+  font-size: var(--t-sm);
+}
+
+.barrio-row-value {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.barrio-row-value small {
+  margin-left: var(--s-1);
+  font-family: var(--font);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.barrio-row-note {
+  display: block;
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  color: var(--grafito);
+}
+
+.barrio-row-note strong {
+  color: var(--tinta);
+}
+
+.barrio-caption {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.barrio-detail {
+  border: 1px solid var(--linea-fuerte);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--papel);
+  padding: var(--s-3) var(--s-4);
+}
+
 .barrio-periods {
   margin-top: var(--s-5);
+}
+
+.barrio-periods summary {
+  cursor: pointer;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.barrio-periods .scenario-metrics {
+  margin-top: var(--s-2);
 }
 
 /* Hoja ancha: las categorías quedan en un riel junto a la página abierta */
