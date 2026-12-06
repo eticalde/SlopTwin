@@ -3,6 +3,21 @@
     "croma": {
       "type": "http",
       "url": "https://api.croma.run/mcp"
+    },
+    "playwright-test": {
+      "command": "npm",
+      "args": [
+        "exec",
+        "--silent",
+        "--prefix",
+        "apps/front",
+        "--",
+        "playwright",
+        "run-test-mcp-server",
+        "--headless",
+        "-c",
+        "apps/front/playwright.config.ts"
+      ]
     }
   }
 }
