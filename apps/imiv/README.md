@@ -193,6 +193,7 @@ Quedan fuera las tablas de TRANSYT, que identifican el arco con un solo número.
 ### `flujos_saturacion_<zona>.csv`
 
 `informe, cuadro, tipo_pista, flujo_ade_h_pista, nota, pagina, archivo`. Las filas de los cuadros «Flujos de saturación utilizados», «Flujo de saturación básico» y «Flujos de saturación base», en ADE/h por pista. Se toma cada número entre 800 y 3.000 con su etiqueta. Si una fila trae varios flujos, `tipo_pista` es el encabezado de cada columna y la etiqueta de la fila va en `nota`. `nota` dice además si el cuadro es de flujos `utilizado`, `basico` o `base`.
+
 ## TRANSYT, mediciones de calibración y programas UOCT
 
 ```bash
