@@ -50,6 +50,8 @@ export interface ModelStream {
   cumArrivals: Float64Array;
   /** Autos por segundo que llegan en cada bin. */
   rate: Float32Array;
+  /** Segundos entre llegadas en cada bin, 1 / rate; 0 si no llegan autos. */
+  secondsPerArrival: Float32Array;
   /** Cola que el rojo no explica, a la mitad de cada bin: la sobredemanda y la cola aleatoria del modelo. */
   overflow: Float32Array;
   /** Parte de los autos de cada bin que son del proyecto; null si el proyecto no pasa por el tramo. */
@@ -138,6 +140,7 @@ function buildStream(series: ModelSeries, lengthM: number, lanes: number, vfKmh:
   const n = series.demand.length;
   const cumArrivals = new Float64Array(n + 1);
   const rate = new Float32Array(n);
+  const secondsPerArrival = new Float32Array(n);
   const overflow = new Float32Array(n);
   const capacity = series.capacity / SECONDS_PER_HOUR;
   const saturation = green ? (capacity * green.cycle) / green.length : capacity;
@@ -145,6 +148,7 @@ function buildStream(series: ModelSeries, lengthM: number, lanes: number, vfKmh:
   let projectShare: Float32Array | null = null;
   for (let b = 0; b < n; b++) {
     rate[b] = series.demand[b] / SECONDS_PER_HOUR;
+    secondsPerArrival[b] = rate[b] > 0 ? 1 / rate[b] : 0;
     cumArrivals[b + 1] = cumArrivals[b] + rate[b] * binS;
     // La cola del rojo que el modelo suma a la suya, q·r / (1 − q/s): aquí la arma el ciclo del semáforo.
     const q = Math.min(rate[b], capacity);
@@ -159,7 +163,7 @@ function buildStream(series: ModelSeries, lengthM: number, lanes: number, vfKmh:
       projectShare[b] = Math.min(1, added / series.demand[b]);
     }
   }
-  return { lengthM, lanes: Math.max(1, lanes), vfMs: vfKmh * KMH_TO_MS, binS, cumArrivals, rate, overflow, projectShare, green, saturation, capacity };
+  return { lengthM, lanes: Math.max(1, lanes), vfMs: vfKmh * KMH_TO_MS, binS, cumArrivals, rate, secondsPerArrival, overflow, projectShare, green, saturation, capacity };
 }
 
 /** Curvas sin proyecto de cada tramo, en caché por red. */
@@ -299,7 +303,7 @@ export type CarVisitor = (k: number, x: number, stopped: boolean, project: boole
  *   visit: recibe cada auto.
  */
 export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisitor): void {
-  const { lengthM: L, lanes, vfMs, binS, cumArrivals, rate, projectShare, green, saturation } = stream;
+  const { lengthM: L, lanes, vfMs, binS, cumArrivals, rate, secondsPerArrival, projectShare, green, saturation } = stream;
   const n = rate.length;
   const departed = departures(stream, t);
   const lastK = arrivals(stream, t + L / vfMs);
@@ -322,7 +326,7 @@ export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisito
   }
   for (; k < lastK; k++) {
     while (b < n - 1 && cumArrivals[b + 1] <= k) b++;
-    const arrivalS = rate[b] > 0 ? b * binS + (k - cumArrivals[b]) / rate[b] : b * binS;
+    const arrivalS = b * binS + (k - cumArrivals[b]) * secondsPerArrival[b];
     const free = L - vfMs * (arrivalS - t);
     let held: number;
     let moving = false;
