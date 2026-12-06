@@ -1,0 +1,1609 @@
+{
+ "commune": "Conchalí",
+ "instrument": {
+  "name": "Plan Regulador Comunal de Conchalí (Actualizacion 2013) - Ordenanza Local y plano PRC-CONCHALI-01",
+  "approved_by": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchalí (informe tecnico favorable SEREMI MINVU RM Ord. N° 5272 de 30.11.2012)",
+  "published": "2013-05-04",
+  "last_modification": null,
+  "ordinance_url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+  "plan_url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/Plan%20regulador%20actual.pdf",
+  "leychile_url": "https://www.bcn.cl/leychile/navegar?idNorma=1050767",
+  "note": "Fecha D.O. 04.05.2013 confirmada en Ley Chile (idNorma 1050767; solo reproduce el decreto, no la Ordenanza) y en atributos P_DO/N_DOC de la capa MINVU. No se encontraron modificaciones posteriores publicadas (no verificado exhaustivamente). En tramite: Actualizacion PRC, anteproyecto marzo 2026 (NO vigente; zonas con otra nomenclatura): https://conchali.cl/plan-regulador/ y https://conchali.cl/wp-content/uploads/2026/04/OL-PRC-DE-CONCHALI-Mar26-7.pdf . Un resultado de busqueda sugiere una resolucion 2026 en Diario Oficial sobre prorroga de postergacion de permisos en Conchalí; no leida. plan_url (19 MB) listado en el directorio municipal pero no abierto."
+ },
+ "geometry": {
+  "available": true,
+  "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+  "format": "ArcGIS REST MapServer (Query; salida JSON, geoJSON, PBF); EPSG:32719; maxRecordCount 2000 (paginar con resultOffset)",
+  "layer": "PRC_Conchalí (id 5) en IPT/PRC_RM_Norte",
+  "licence": null,
+  "note": "Fuente: IDE MINVU (geoide.minvu.cl). 2190 poligonos; campos ZONA, NOM, UPERM, UPROH, P_DO (04/05/2013), N_DOC (292), T_DO. Sin licencia ni fecha de actualizacion declaradas (copyrightText vacio). Ejemplo: https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5/query?where=1%3D1&outFields=*&outSR=4326&resultOffset=0&f=geojson . Los resumenes UPERM de la capa contienen errores evidentes (p.ej. 'actividad productiva peligrosa' como permitida en zonas mixtas): usar la capa para geometria e id de zona y la Ordenanza para normas. El municipio publica ademas cartografia base en shapefile (sin zonificacion): https://www.conchalitransparencia.cl/Plan%20regulador/Shp_base/ . Zonas que intersectan el bbox de estudio segun la capa: todas las listadas en bbox_zones.",
+  "bbox_zones": [
+   "ZR-2",
+   "ZM-2",
+   "ZAV",
+   "ZM-5",
+   "ZEs-1",
+   "ZR-1",
+   "ZM-6",
+   "ZM-4",
+   "Z2",
+   "ZE-1",
+   "ZM-1",
+   "ZEs-2",
+   "ZM-7",
+   "ZM-3",
+   "EP",
+   "ZI",
+   "Z4",
+   "ERD",
+   "AR-1",
+   "Z3",
+   "ZCH-1"
+  ]
+ },
+ "zones": [
+  {
+   "id": "ZM-1",
+   "name": "Zona Mixta Centro Civico",
+   "permitted_uses": [
+    "Residencial (excepto prohibidas)",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller segun art. 1.1.2 OGUC",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Residencial: hogares de acogida y moteles",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 3.0,
+   "ground_occupancy": 0.8,
+   "max_height_m": 53,
+   "max_floors": 15,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-1, pp. 9-11",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "ground_occupancy_notes": "1° y 2° piso: equipamiento 0,8; vivienda 0,6 (0,5 todos los usos en sector Independencia/Dorsal/La Palma).",
+   "notes": "Superficie predial minima 500 m2 (1000 m2 en sector Av. Independencia / Dorsal / La Palma). Ocupacion pisos superiores 0,6."
+  },
+  {
+   "id": "ZM-2",
+   "name": "Zona Mixta Independencia",
+   "permitted_uses": [
+    "Residencial (excepto prohibidas)",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller segun art. 1.1.2 OGUC",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Residencial: hogares de acogida y moteles",
+    "Comercio: centros de servicio automotor y playas de estacionamiento",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 3.0,
+   "ground_occupancy": 1.0,
+   "max_height_m": 42,
+   "max_floors": 12,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-2, pp. 11-12",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-2'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "ground_occupancy_notes": "Equipamiento 1 en primer nivel; vivienda 0,6 (texto OCR parcialmente ilegible).",
+   "notes": "Superficie predial minima 400 m2. Ocupacion pisos superiores 0,6."
+  },
+  {
+   "id": "ZM-3",
+   "name": "Zona Mixta Pericentro",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: industria inofensiva y de impacto similar calificadas inofensivas: taller y almacenamiento (con excepciones)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: discotecas; centros de servicio automotor y playas de estacionamiento",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Actividades productivas que procesen productos quimicos; depositos de vehiculos mayores; depositos de material reciclable",
+    "Infraestructura: estacionamientos en superficie hacia la calle",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 2.8,
+   "ground_occupancy": 0.6,
+   "max_height_m": 28,
+   "max_floors": 8,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-3, pp. 12-13",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-3'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Superficie predial minima leida como '1300' (OCR dudoso). Antejardin minimo 3 m."
+  },
+  {
+   "id": "ZM-4",
+   "name": "Zona Mixta Subcentros Locales",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller segun art. 1.1.2 OGUC",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Salud: cementerios y crematorios",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 3.0,
+   "ground_occupancy": 1.0,
+   "max_height_m": 42,
+   "max_floors": 12,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-4, pp. 13-14",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-4'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "ground_occupancy_notes": "1° piso: equipamiento y talleres 1; vivienda 0,6.",
+   "notes": "Superficie predial minima 160 m2. Antejardin minimo 3 m."
+  },
+  {
+   "id": "ZM-5",
+   "name": "Zona Mixta Ejes Interiores",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller y almacenamiento (excepto prohibidas)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: discotecas",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 2.4,
+   "ground_occupancy": 1.0,
+   "max_height_m": 22,
+   "max_floors": 6,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-5, pp. 14-16",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-5'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "ground_occupancy_notes": "1° piso: equipamiento y talleres 1; vivienda 0,6 (OCR '1 y 0.6').",
+   "notes": "Superficie predial minima 160 m2. Ocupacion pisos superiores leida '04' (0,4). Antejardin 3 m."
+  },
+  {
+   "id": "ZM-6",
+   "name": "Zona Mixta Fundacional Dorsal",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller e industria inofensiva (excepto en predios frente a calles fundacionales Monterrey, Viena, Carlos Spano, Negrete y Los Minerales)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: discotecas; centros de servicio automotor y playas de estacionamiento; venta de maquinaria pesada, motores y/o repuestos; compra y venta de vehiculos",
+    "Culto y cultura: catedrales, templos y santuarios",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": 28,
+   "max_floors": 8,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-6, pp. 16-17",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-6'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Altura: '28 m (hasta 8 pisos) y 22 m (hasta 6 pisos)' segun sector (nota [11]: 28 m en toda la zona con excepciones). Constructibilidad y ocupacion ilegibles en OCR."
+  },
+  {
+   "id": "ZM-7",
+   "name": "Zona Mixta Borde Americo Vespucio",
+   "permitted_uses": [
+    "Residencial (excepto prohibidas)",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: industria inofensiva y de impacto similar inofensivas: taller y almacenamiento",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Residencial: hogares de acogida",
+    "Comercio: expendio de bebidas alcoholicas y botillerias",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Seguridad: carceles y bases militares",
+    "Actividades productivas que procesen productos quimicos",
+    "Infraestructura: estacionamientos en superficie hacia la calle; terminales de locomocion colectiva urbana; vertederos, botaderos, rellenos sanitarios"
+   ],
+   "constructibility": 3.0,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZM-7, pp. 17-18",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZM-7'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Altura maxima 'segun OGUC' (rasantes). Agrupamiento aislado. Superficie predial minima leida '11000' (OCR dudoso; probable 1000). Antejardin 10 m frente a Av. Americo Vespucio y 3 m. Ocupacion pisos superiores '04'."
+  },
+  {
+   "id": "ZR-1",
+   "name": "Zona Preferentemente Residencial Barrio El Carmen",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto, deporte, salud, servicio, social, cultura, esparcimiento y recreacion (con excepciones)",
+    "Actividades productivas: taller (con las prohibiciones indicadas)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: centros comerciales, grandes tiendas, discotecas, cabarets, bares, estaciones de servicio automotriz y playas de estacionamiento",
+    "Culto y cultura: catedrales, santuarios y templos",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Actividades productivas: almacenamiento de industria inofensiva; depositos de vehiculos y de material reciclable; talleres que procesen quimicos, desabolladura y pintura, mecanica",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 2.4,
+   "ground_occupancy": 0.6,
+   "max_height_m": 18,
+   "max_floors": 5,
+   "density_hab_ha": 900,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZR-1, pp. 18-19",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZR-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Superficie predial minima leida '1250' (OCR dudoso). Ocupacion pisos superiores 0,4. Antejardin 3 m. OJO: centros comerciales y grandes tiendas PROHIBIDOS."
+  },
+  {
+   "id": "ZR-2",
+   "name": "Zona Preferentemente Residencial Barrios Residenciales Interiores",
+   "permitted_uses": [
+    "Residencial: vivienda, hospedaje y hogares de acogida",
+    "Equipamiento: comercio, culto y cultura, deporte, educacion, esparcimiento, salud, seguridad, servicios y social (con excepciones)",
+    "Actividades productivas: taller segun art. 1.1.2 OGUC (con prohibiciones)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: centros comerciales, grandes tiendas, discotecas, cabarets, bares, estaciones de servicio automotriz y playas de estacionamiento",
+    "Culto y cultura: catedrales, santuarios y templos",
+    "Educacion: centros de orientacion y rehabilitacion conductual",
+    "Salud: cementerios y crematorios",
+    "Servicios: fondos de pension, administracion publica y otros (texto OCR incompleto)",
+    "Actividades productivas: almacenamiento de industria inofensiva; depositos de vehiculos; otras (ver texto)",
+    "Deporte: estadios, medialunas, centros deportivos, saunas, banos turcos, clubes deportivos y multicanchas",
+    "Esparcimiento: zoologicos, casinos, parques de entretencion, hipodromos, juegos mecanicos",
+    "Seguridad: carceles y bases militares",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 1.8,
+   "ground_occupancy": 0.6,
+   "max_height_m": 14,
+   "max_floors": 4,
+   "density_hab_ha": 450,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZR-2, pp. 19-21",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZR-2'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Densidad bruta maxima 450 hab/ha. Ocupacion pisos superiores 0,4. Tabla de usos partida entre pp. 19-21 con OCR desordenado; la capa MINVU resume como prohibidos 'equipamiento comercial, culto, deporte, educacion, esparcimiento, salud y seguridad; infraestructura de transporte y sanitaria' (mas restrictivo que el texto leido): verificar. OJO: centros comerciales y grandes tiendas PROHIBIDOS."
+  },
+  {
+   "id": "ZE-1",
+   "name": "Zona de Equipamiento Exclusivo",
+   "permitted_uses": [
+    "Residencial: solo vivienda del cuidador",
+    "Equipamiento: deporte, educacion, culto y cultura, salud, servicios y social (con excepciones)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Comercio: centros comerciales, grandes tiendas, discotecas, cabarets, quintas de recreo, bares, estaciones de servicio automotriz y playas de estacionamiento",
+    "Salud: cementerios y crematorios",
+    "Actividades productivas de todo tipo",
+    "Infraestructura: terminales de locomocion colectiva urbana; vertederos, botaderos y rellenos sanitarios"
+   ],
+   "constructibility": 1.8,
+   "ground_occupancy": 0.5,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZE-1, pp. 20-21",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZE-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Altura segun rasante y distanciamientos. Superficie predial minima leida '1400' (OCR dudoso). Ocupacion pisos superiores 0,4. Ruido: sin infraestructura seria Zona II; se asigna III por admitir infraestructura."
+  },
+  {
+   "id": "ZI",
+   "name": "Zona Industrial Exclusiva con Actividades Productivas Molestas (ZI-1; art. 6.1.3.1 PRMS)",
+   "permitted_uses": [
+    "Residencial: solo vivienda del cuidador",
+    "Equipamiento (con restricciones: salud solo ambulatoria; educacion limitada, ver texto)",
+    "Actividades productivas: industria, almacenamiento y actividades de impacto similar al industrial, molestas o inofensivas",
+    "Infraestructura: actividades complementarias a la vialidad y el transporte, molestas o inofensivas"
+   ],
+   "prohibited_uses": [
+    "Residencial (salvo cuidador)",
+    "Infraestructura sanitaria (ver texto)",
+    "Todas las no permitidas"
+   ],
+   "constructibility": null,
+   "ground_occupancy": 0.7,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZI-1, pp. 22-23",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZI'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Normas remitidas al cuadro 'Normas Complementarias' del art. 6.1.3.4 PRMS (PRMS prevalece). Constructibilidad por uso leida en orden: equipamiento 1,0; industria/almacenamiento 2,0; complementarias a vialidad y transporte 1,0; talleres 2,0 (alineacion de columnas OCR no verificada). Altura maxima: libre. Ruido: seria Zona IV si solo admitiera actividades productivas/infraestructura; admite equipamiento, por lo que se asigna III; confirmar criterio SMA."
+  },
+  {
+   "id": "ZEs-1",
+   "name": "Zona Especial Residencial",
+   "permitted_uses": [
+    "Residencial",
+    "Equipamiento (con excepciones)",
+    "Infraestructura (excepto terminales de locomocion colectiva urbana, vertederos, botaderos y rellenos sanitarios)",
+    "Espacio publico (parques, plazas)",
+    "Area verde (art. 2.1.31 OGUC)"
+   ],
+   "prohibited_uses": [
+    "Actividades productivas (prohibidas segun texto; la capa MINVU las lista como permitidas: verificar)",
+    "Comercio, esparcimiento y seguridad: excepciones listadas (OCR incompleto)"
+   ],
+   "constructibility": 1.8,
+   "ground_occupancy": 0.6,
+   "max_height_m": 11,
+   "max_floors": 3,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZEs-1, pp. 23-24",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZEs-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Superficie predial minima 160 m2. Ocupacion pisos superiores 0,4. Ruido: III por admitir infraestructura; II si se confirma que no admite infraestructura ni actividades productivas."
+  },
+  {
+   "id": "ZEs-2",
+   "name": "Zona Especial Canal Pinto Solar",
+   "permitted_uses": [
+    "Area verde y actividades recreativas al aire libre"
+   ],
+   "prohibited_uses": [
+    "Toda clase de actividades no permitidas"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "I",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Zona ZEs-2, p. 24",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZEs-2'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  },
+  {
+   "id": "ZAV",
+   "name": "Areas Verdes Publicas de Bandejones, Plazas y Parques Comunales Consolidados",
+   "permitted_uses": [
+    "Espacio publico y areas verdes (regidos por OGUC)"
+   ],
+   "prohibited_uses": [
+    "Todo uso no mencionado como permitido (capa MINVU)"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "I",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, ZAV, p. 23",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZAV'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  },
+  {
+   "id": "Z2",
+   "name": "Area Verde, equipamiento turistico, recreacional, deportivo, cultural, esparcimiento y comercio",
+   "permitted_uses": [
+    "Area verde",
+    "Equipamiento turistico, recreacional, deportivo, comercio, cultural y de esparcimiento"
+   ],
+   "prohibited_uses": [
+    "Viviendas, oficinas, industria y bodegas de todo tipo"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "II",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, Z2, p. 23",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='Z2'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Referencia a art. 5.2.1.1 PRMS en el texto (no verificado)."
+  },
+  {
+   "id": "ERD",
+   "name": "Equipamiento Recreacional y Deportivo (Estadio Municipal)",
+   "permitted_uses": [
+    "Equipamiento recreacional y deportivo segun art. 5.2.4.1 PRMS"
+   ],
+   "prohibited_uses": [
+    "Sujeto a Ordenanza PRMS"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "II",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, ERD, p. 20",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ERD'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Zona sujeta a las disposiciones del PRMS (PRMS prevalece)."
+  },
+  {
+   "id": "ZCH-1",
+   "name": "Zona de Conservacion Historica (MH Casa Consistorial, Av. Independencia 3499)",
+   "permitted_uses": [
+    "Los de la zona contigua en que se localiza el inmueble"
+   ],
+   "prohibited_uses": [
+    "Los de la zona contigua"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": null,
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 16, ZCH-1, p. 20",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "source_secondary": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='ZCH-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   },
+   "notes": "Rige art. 60 LGUC y Ley 17.288."
+  },
+  {
+   "id": "Z3",
+   "name": "Z3 Zona Mixta - vivienda, comercio, equipamiento, industria inofensiva, oficinas y areas verdes",
+   "permitted_uses": [
+    "Residencial; equipamiento; actividad productiva inofensiva; espacio publico y areas verdes."
+   ],
+   "prohibited_uses": [
+    "Actividad productiva molesta."
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "notes": "Zona presente en la capa IDE MINVU pero NO listada en el art. 15 de la Ordenanza 2013 leida; origen no verificado (posible remanente de instrumento anterior o PRMS). Usos tomados solo de atributos de la capa.",
+   "source": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='Z3'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  },
+  {
+   "id": "Z4",
+   "name": "Z4 Zona Mixta - vivienda, comercio, equipamiento, oficina y talleres artesanales",
+   "permitted_uses": [
+    "Residencial; equipamiento; actividad productiva inofensiva."
+   ],
+   "prohibited_uses": [
+    "Actividad productiva"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "III",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "notes": "Zona presente en la capa IDE MINVU pero NO listada en el art. 15 de la Ordenanza 2013 leida; origen no verificado (posible remanente de instrumento anterior o PRMS). Usos tomados solo de atributos de la capa.",
+   "source": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='Z4'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  },
+  {
+   "id": "AR-1",
+   "name": "AR-1 Area de Resguardo de la Infraestructura Energetica",
+   "permitted_uses": [
+    "Sin informacion."
+   ],
+   "prohibited_uses": [
+    "Sin informacion."
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": null,
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "notes": "Zona presente en la capa IDE MINVU pero NO listada en el art. 15 de la Ordenanza 2013 leida; origen no verificado (posible remanente de instrumento anterior o PRMS). Usos tomados solo de atributos de la capa.",
+   "source": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='AR-1'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  },
+  {
+   "id": "EP",
+   "name": "Espacio Publico",
+   "permitted_uses": [
+    "Espacio Publico"
+   ],
+   "prohibited_uses": [
+    "--"
+   ],
+   "constructibility": null,
+   "ground_occupancy": null,
+   "max_height_m": null,
+   "max_floors": null,
+   "density_hab_ha": null,
+   "noise_zone_derived": "I",
+   "noise_zone_note": "Derivado (no oficial) aplicando criterio de homologacion Res. Ex. SMA 491/2016 a los usos permitidos leidos; requiere validacion SMA/titular.",
+   "notes": "Zona presente en la capa IDE MINVU pero NO listada en el art. 15 de la Ordenanza 2013 leida; origen no verificado (posible remanente de instrumento anterior o PRMS). Usos tomados solo de atributos de la capa.",
+   "source": {
+    "url": "https://geoide.minvu.cl/server/rest/services/IPT/PRC_RM_Norte/MapServer/5",
+    "page_or_article": "Capa PRC_Conchalí, atributos ZONA/NOM/UPERM/UPROH para ZONA='EP'",
+    "document": "IDE MINVU, servicio IPT/PRC_RM_Norte"
+   }
+  }
+ ],
+ "parking": [
+  {
+   "use": "Regla general",
+   "requirement": "Rige art. 2.4.2 OGUC y estandares de arts. 7.1.2.1 a 7.1.2.9 del PRMS (tabla art. 7.1.2.9), salvo vivienda que usa el cuadro local. Se prohibe el uso compartido de la exigencia; cumplimiento en el mismo predio.",
+   "unit": null,
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Vivienda unifamiliar y colectiva acogida a Ley de Copropiedad",
+   "requirement": "1 por unidad de vivienda",
+   "unit": "estac./vivienda",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Vivienda de 0 a 50 m2",
+   "requirement": "1 cada 2 viviendas",
+   "unit": "estac./vivienda",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Vivienda de 50 a 100 m2",
+   "requirement": "1 por vivienda",
+   "unit": "estac./vivienda",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Vivienda de 100 a 150 m2",
+   "requirement": "1,5 por vivienda",
+   "unit": "estac./vivienda",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Vivienda de mas de 150 m2",
+   "requirement": "2 por vivienda",
+   "unit": "estac./vivienda",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Salud: unidades de hospitalizacion",
+   "requirement": "0,1/cama",
+   "unit": "estac./cama",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Salud: unidades de tratamiento",
+   "requirement": "1/180 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Salud: consultas medicas",
+   "requirement": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. OCR literal '11100 m2' interpretado como 1/100 m2 en filas de agrupacion comercial y oficinas.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Educacion: ensenanza tecnica o superior",
+   "requirement": "1/45 alumnos",
+   "unit": "estac./alumno",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Educacion: ensenanza media y basica",
+   "requirement": "1/120 alumnos",
+   "unit": "estac./alumno",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Educacion: preescolar",
+   "requirement": "1/90 alumnos",
+   "unit": "estac./alumno",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: graderias",
+   "requirement": "1/25 espectadores",
+   "unit": "estac./espectador",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: canchas de tenis, bowling",
+   "requirement": "1/cancha",
+   "unit": "estac./cancha",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: multicanchas",
+   "requirement": "1/cancha",
+   "unit": "estac./cancha",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: cancha de futbol, rugby",
+   "requirement": "2/cancha",
+   "unit": "estac./cancha",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: piscinas",
+   "requirement": "1/12 m2",
+   "unit": "estac./m2 de piscina",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Cines, teatros, auditorios",
+   "requirement": "1/75 espectadores",
+   "unit": "estac./espectador",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Restaurante, discoteca",
+   "requirement": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. OCR literal '11100 m2' interpretado como 1/100 m2 en filas de agrupacion comercial y oficinas.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Entretenciones al aire libre, zonas de picnic",
+   "requirement": "1/300 m2",
+   "unit": "estac./m2 de recinto",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Comercio minorista: supermercados, mercados, grandes tiendas, centros comerciales de todo tamano, agrupaciones comerciales de mas de 500 m2 edificados",
+   "requirement": "1/75 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Comercio: agrupacion comercial de 200 a 500 m2 (minimo 3)",
+   "requirement": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. OCR literal '11100 m2' interpretado como 1/100 m2 en filas de agrupacion comercial y oficinas.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Materiales de construccion, ferias, venta de automoviles, estaciones de servicio automotriz (minimo 3)",
+   "requirement": "1/150 m2",
+   "unit": "estac./m2 de recinto",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Venta minorista de combustibles, venta de maquinarias (minimo 3)",
+   "requirement": "1/150 m2",
+   "unit": "estac./m2 de recinto",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Oficinas o agrupaciones de oficinas de mas de 500 m2 edificados (minimo 3)",
+   "requirement": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. OCR literal '11100 m2' interpretado como 1/100 m2 en filas de agrupacion comercial y oficinas.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Oficinas o agrupaciones de oficinas de 200 a 500 m2 edificados (minimo 3)",
+   "requirement": "1/100 m2",
+   "unit": "estac./m2 superficie util",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. OCR literal '11100 m2' interpretado como 1/100 m2 en filas de agrupacion comercial y oficinas.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   },
+   "origin": "Tabla PRMS art. 7.1.2.9 reproducida en la Ordenanza (PRMS prevalece si difiere)"
+  },
+  {
+   "use": "Deporte: casa club, gimnasio",
+   "requirement": null,
+   "unit": "estac./m2 superficie util",
+   "reading_note": "OCR ambiguo: aparecen '1/80 m2' y '1/180 m2' en la misma fila.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "use": "Hotel, apart-hotel, residenciales",
+   "requirement": null,
+   "unit": "estac./cama",
+   "reading_note": "OCR ilegible ('1/12 cama/2 cama').",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Art. 14 Estacionamientos, pp. 6-8",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  }
+ ],
+ "roads": [
+  {
+   "name": "Panamericana Norte / Ruta 5 / Avenida Presidente Eduardo Frei Montalva",
+   "category": "expresa",
+   "prms_code": "E1N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias Expresas del Sistema Vial Metropolitano (art. 7.1.1.1 PRMS), p. 24",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida Américo Vespucio",
+   "category": "expresa",
+   "prms_code": "E14N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias Expresas del Sistema Vial Metropolitano (art. 7.1.1.1 PRMS), p. 24",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Pedro Fontova",
+   "category": "troncal",
+   "prms_code": "T3N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida La Palma",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida El Guanaco",
+   "category": "troncal",
+   "prms_code": "T4N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Cardenal José María Caro",
+   "category": "troncal",
+   "prms_code": "T7N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Alberto González",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Zapadores",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida Diego Silva Henríquez (tramo Alberto González - General Sandino)",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "General Sandino",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida Independencia",
+   "category": "troncal",
+   "prms_code": "T11N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida Fermín Vivaceta",
+   "category": "troncal",
+   "prms_code": "T12N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Roma",
+   "category": "troncal",
+   "prms_code": "T13N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Avenida Dorsal",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Los Acacios",
+   "category": "troncal",
+   "prms_code": "T40N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Barón de Juras Reales",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Costa Rica",
+   "category": "troncal",
+   "prms_code": null,
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original. Codigo PRMS no legible en la fila (via listada dentro del cuadro troncal).",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Perpignan",
+   "category": "troncal",
+   "prms_code": "T41N",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Catorce de la Fama",
+   "category": "troncal",
+   "prms_code": "T42",
+   "level": "metropolitano (PRMS)",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Troncal (art. 7.1.1.2 PRMS), pp. 24-25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Diego Silva Henríquez",
+   "category": "colectora",
+   "segment": "Av. Independencia - Alberto González",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Colectora, p. 25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Diego Silva Henríquez",
+   "category": "colectora",
+   "segment": "General Sandino - Av. El Guanaco",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Colectora, p. 25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "El Cortijo",
+   "category": "colectora",
+   "segment": "Caletera Panamericana Norte - Av. Independencia",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Colectora, p. 25",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Forestal",
+   "category": "servicio",
+   "segment": "Caletera Autopista Central - Av. Independencia",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Huechuraba",
+   "category": "servicio",
+   "segment": "Av. Independencia - Boston",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Huechuraba",
+   "category": "servicio",
+   "segment": "Boston - Horacio Johnson",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Calle G",
+   "category": "servicio",
+   "segment": "Horacio Johnson - Av. El Guanaco",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "La Palmilla",
+   "category": "servicio",
+   "segment": "Av. Dorsal - Teniente Ponce",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "La Palmilla",
+   "category": "servicio",
+   "segment": "Teniente Ponce - Av. Los Zapadores",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "La Palmilla",
+   "category": "servicio",
+   "segment": "Av. Los Zapadores - Principal Ignacio Carrera Pinto",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Caletera Panamericana Norte",
+   "category": "servicio",
+   "segment": "Av. Los Zapadores - Forestal",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vias de Servicio, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Andrés Marambio",
+   "category": "local",
+   "segment": "Aviador Acevedo - Teniente Ponce",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Local, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "José Pérez Cotapos",
+   "category": "local",
+   "segment": "Francisco Hinojosa Robles - Av. El Guanaco",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Local, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Urmeneta",
+   "category": "local",
+   "segment": "La Palmilla - Alberto González",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Local, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Carlos Salas Herrera",
+   "category": "local",
+   "segment": "14 de la Fama - Monterrey",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Local, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  },
+  {
+   "name": "Carlos Salas Herrera",
+   "category": "local",
+   "segment": "Monterrey - Sta. Inés",
+   "level": "comunal",
+   "reading_note": "Leido de capa de texto OCR de PDF escaneado municipal; verificar contra original.",
+   "source": {
+    "url": "https://www.conchalitransparencia.cl/Plan%20regulador/PRC%202013/DE%20292%202013%20Plan%20regulador.pdf",
+    "page_or_article": "Cuadro 'Vialidad Estructurante Comunal', Vialidad Local, p. 26",
+    "document": "Decreto Exento N° 292 de 12.02.2013, Municipalidad de Conchali, Aprueba PRC y Ordenanza Local (PDF escaneado con OCR)",
+    "reading": "OCR"
+   }
+  }
+ ],
+ "prms_overrides": [
+  "Estacionamientos: salvo vivienda, rigen arts. 7.1.2.1-7.1.2.9 PRMS (Ordenanza art. 14).",
+  "Vialidad expresa y troncal: definida por PRMS arts. 7.1.1.1 y 7.1.1.2 (cuadro Vialidad Estructurante).",
+  "Zona ZI-1: normas del art. 6.1.3.4 PRMS; zona industrial exclusiva art. 6.1.3.1 PRMS.",
+  "ERD: art. 5.2.4.1 PRMS. Z2/areas verdes: referencia a art. 5.2.1.1 PRMS.",
+  "Art. 7 Ordenanza: las edificaciones deben respetar LGUC, OGUC y PRMS.",
+  "Capa PRMS disponible en IDE MINVU: https://geoide.minvu.cl/server/rest/services/IPT/PRMS/MapServer (no inspeccionada)."
+ ],
+ "missing": [
+  "Todos los valores de zonas, estacionamientos y vias provienen de OCR de un PDF escaneado: requieren cotejo visual con el original (o con la publicacion D.O. 04.05.2013).",
+  "ZM-6: constructibilidad y ocupacion de suelo ilegibles.",
+  "ZM-7: ocupacion de suelo 1°/2° piso ilegible; altura 'segun OGUC'.",
+  "ZE-1 y ZI: altura maxima no fijada en metros (rasantes / libre).",
+  "Densidad: solo fijada para ZR-1 (900) y ZR-2 (450); resto null.",
+  "ZI: constructibilidad por uso con alineacion de columnas no verificada.",
+  "ZR-2 y ZEs-1: discrepancia entre texto OCR y resumen de usos de la capa MINVU.",
+  "Zonas Z3, Z4, AR-1, EP: en capa MINVU pero no en art. 15 de la Ordenanza; normas desconocidas.",
+  "Estacionamientos: filas 'casa club/gimnasio', 'hotel', talleres, industria y terminales no cargadas o ambiguas; tabla PRMS art. 7.1.2.9 original no leida.",
+  "Vias: codigos PRMS de varias troncales y anchos entre lineas oficiales no cargados; vias no listadas no tienen categoria explicita.",
+  "Plano PRC-CONCHALI-01 (PDF 19 MB) no abierto.",
+  "Modificaciones posteriores a 2013 y resolucion 2026 de postergacion de permisos: no verificadas.",
+  "Licencia de la capa IDE MINVU: no declarada."
+ ],
+ "retrieved_at": "2026-12-06"
+}

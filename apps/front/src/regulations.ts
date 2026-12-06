@@ -1,4 +1,4 @@
-import type { TwinData } from "./data";
+import type { LandUse, TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import type { ProjectResult } from "./project";
 
@@ -91,8 +91,14 @@ function transit(data: TwinData, ring: Point[]): Rule {
   };
 }
 
+/** m² por persona de la OGUC, art. 4.2.4: [más denso, menos denso] según el recinto. Solo usos con tabla directa. */
+const OCCUPANCY_M2: Record<string, [number, number]> = { mall: [10, 14], clinica: [6, 20] };
+const SEIA_PEOPLE = 5_000;
+const SEIA_SMALL = "Si el plan regulador de la comuna no tuvo evaluación ambiental estratégica, los umbrales bajan a 5.000 m² construidos, 800 personas o 200 estacionamientos (letra g.1.2).";
+
 function seia(result: ProjectResult): Rule {
   const norma = "DS 40/2012 MMA, art. 3 letra h.1 (zona saturada)";
+  const nombre = "Evaluación ambiental";
   const site = result.terreno_m2;
   const parking = result.caracteristicas.estacionamientos;
   const reasons = [
@@ -100,17 +106,19 @@ function seia(result: ProjectResult): Rule {
     parking >= SEIA_PARKING && `tiene ${meters.format(parking)} estacionamientos (umbral: 1.000)`,
   ].filter(Boolean);
   if (reasons.length) {
-    return { id: "seia", nombre: "Evaluación ambiental", norma, estado: "tramite", detalle: `Debe ingresar al sistema de evaluación ambiental: ${reasons.join(" y ")}.` };
+    return { id: "seia", nombre, norma, estado: "tramite", detalle: `Debe ingresar al sistema de evaluación ambiental: ${reasons.join(" y ")}.` };
   }
-  const pending = result.tipo === "residencial" ? "el número de viviendas (umbral: 300)" : "la cantidad de personas que recibe (umbral: 5.000)";
-  return {
-    id: "seia",
-    nombre: "Evaluación ambiental",
-    norma,
-    estado: "sin_dato",
-    detalle: `No ingresa por terreno (${hectares.format(site / 10_000)} de 7 ha) ni por estacionamientos (${meters.format(parking)} de 1.000).`,
-    falta: `Falta ${pending}.`,
-  };
+  const detalle = `No ingresa por terreno (${hectares.format(site / 10_000)} de 7 ha) ni por estacionamientos (${meters.format(parking)} de 1.000).`;
+  if (result.tipo === "residencial") {
+    return { id: "seia", nombre, norma, estado: "sin_dato", detalle, falta: `Falta el número de viviendas (umbral: 300). ${SEIA_SMALL}` };
+  }
+  // Rough range only: the official load is computed room by room (corridors, food courts and storage have other factors).
+  const factor = OCCUPANCY_M2[result.tipo];
+  const built = result.caracteristicas.superficie_m2;
+  const estimate = factor
+    ? ` Estimación gruesa: entre ${meters.format(built / factor[1])} y ${meters.format(built / factor[0])} (OGUC art. 4.2.4, sin desglose por recinto).`
+    : "";
+  return { id: "seia", nombre, norma, estado: "sin_dato", detalle, falta: `Falta la cantidad de personas que recibe (umbral: ${meters.format(SEIA_PEOPLE)}).${estimate} ${SEIA_SMALL}` };
 }
 
 function alcohol(data: TwinData, ring: Point[]): Rule {
@@ -151,6 +159,66 @@ function noise(data: TwinData, ring: Point[]): Rule {
   };
 }
 
+const USE_OF_TYPE: Record<string, { use: LandUse; label: string }> = {
+  mall: { use: "comercio", label: "comercio" },
+  clinica: { use: "salud", label: "salud" },
+  jardin: { use: "educacion", label: "educación" },
+  colegio: { use: "educacion", label: "educación" },
+  residencial: { use: "residencial", label: "vivienda" },
+  parque: { use: "area_verde", label: "área verde" },
+};
+
+function insideLine(p: Point, line: { u: ArrayLike<number>; v: ArrayLike<number> }): boolean {
+  let hit = false;
+  for (let i = 0, j = line.u.length - 1; i < line.u.length; j = i++) {
+    const crosses = line.v[i] > p.v !== line.v[j] > p.v;
+    if (crosses && p.u < ((line.u[j] - line.u[i]) * (p.v - line.v[i])) / (line.v[j] - line.v[i]) + line.u[i]) hit = !hit;
+  }
+  return hit;
+}
+
+/** Land use of the zone under the centre of the site; null when the area has no zoning or the type has no use. */
+function landUse(result: ProjectResult, data: TwinData, ring: Point[]): Rule | null {
+  const wanted = USE_OF_TYPE[result.tipo];
+  if (!data.zoning || !wanted) return null;
+  const norma = "Plan regulador comunal (ordenanza local)";
+  const nombre = "Uso de suelo";
+  const centre = { u: ring.reduce((s, p) => s + p.u, 0) / ring.length, v: ring.reduce((s, p) => s + p.v, 0) / ring.length };
+  const id = data.zoning.polygons.find((p) => insideLine(centre, p.line))?.zone;
+  const zone = id ? data.zoning.zones[id] : undefined;
+  if (!id || !zone) {
+    return { id: "suelo", nombre, norma, estado: "sin_dato", detalle: "El terreno no cae en una zona con normas cargadas.", falta: "Falta la norma de esa zona en la ordenanza." };
+  }
+  const where = `zona ${id} (${zone.name})`;
+  const limits = [
+    zone.max_height_m && `altura máxima ${zone.max_height_m} m`,
+    zone.constructibility && `constructibilidad ${String(zone.constructibility).replace(".", ",")}`,
+  ].filter(Boolean);
+  if (!zone.allows[wanted.use]) {
+    return { id: "suelo", nombre, norma, estado: "falla", detalle: `El terreno está en la ${where}, que no admite ${wanted.label}.` };
+  }
+  const allowed = zone.constructibility ? zone.constructibility * result.terreno_m2 : null;
+  const built = result.caracteristicas.superficie_m2;
+  if (allowed !== null && built > allowed) {
+    return {
+      id: "suelo",
+      nombre,
+      norma,
+      estado: "falla",
+      detalle: `La ${where} admite ${wanted.label}, pero solo ${meters.format(allowed)} m² construidos en este terreno (constructibilidad ${String(zone.constructibility).replace(".", ",")}); el proyecto tiene ${meters.format(built)} m².`,
+      falta: "No se descuentan las superficies que la ordenanza excluye del cálculo, como subterráneos.",
+    };
+  }
+  return {
+    id: "suelo",
+    nombre,
+    norma,
+    estado: "cumple",
+    detalle: `La ${where} admite ${wanted.label}${limits.length ? `; ${limits.join(", ")}` : ""}.`,
+    falta: "La ordenanza tiene excepciones por actividad; no se revisan los estacionamientos mínimos.",
+  };
+}
+
 const MISSING_LAYERS: Rule[] = [
   { id: "aire", nombre: "Emisiones al aire", norma: "DS 31/2016 MMA, art. 64", estado: "sin_dato", detalle: "Si ingresa a evaluación ambiental, debe compensar sobre 2,5 t/año de MP10, 2 de MP2,5 u 8 de NOx.", falta: "Falta estimar las emisiones de la obra y del tránsito que atrae." },
   { id: "suelo", nombre: "Uso de suelo y estacionamientos", norma: "Plan regulador comunal", estado: "sin_dato", detalle: "El uso permitido y el mínimo de estacionamientos los fija el plan regulador de la comuna.", falta: "Falta el plan regulador en formato de mapa." },
@@ -167,7 +235,8 @@ export function evaluateRegulations(result: ProjectResult, polygon: [number, num
     !park && seia(result),
     result.tipo === "mall" && alcohol(data, ring),
     noise(data, ring),
-    ...MISSING_LAYERS.filter((r) => !(park && r.id === "aire")),
+    landUse(result, data, ring),
+    ...MISSING_LAYERS.filter((r) => !(park && r.id === "aire") && !(r.id === "suelo" && data.zoning)),
   ].filter((r): r is Rule => Boolean(r));
   return rules.sort((a, b) => ORDER.indexOf(a.estado) - ORDER.indexOf(b.estado));
 }

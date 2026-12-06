@@ -9,6 +9,7 @@ interface Props {
   metroLines?: MetroLine[];
   hasSignals?: boolean;
   hasSensitive?: boolean;
+  hasZones?: boolean;
 }
 
 interface Row {
@@ -20,6 +21,7 @@ interface Row {
   metroOnly?: boolean;
   signalsOnly?: boolean;
   sensitiveOnly?: boolean;
+  zonesOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -86,12 +88,19 @@ const ROWS: Row[] = [
     hint: "Colegios, jardines infantiles y centros de salud, según OpenStreetMap",
     sensitiveOnly: true,
   },
+  {
+    key: "zones",
+    label: "Zonas",
+    icon: <Icon name="zones" />,
+    hint: "Zonas del plan regulador comunal: qué se puede construir en cada una",
+    zonesOnly: true,
+  },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false, hasSensitive = false }: Props) {
+export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false, hasSensitive = false, hasZones = false }: Props) {
   const rows = ROWS.filter(
     (row) =>
-      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly) && (hasSensitive || !row.sensitiveOnly),
+      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly) && (hasSensitive || !row.sensitiveOnly) && (hasZones || !row.zonesOnly),
   );
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">

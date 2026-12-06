@@ -48,6 +48,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   measured: true,
   onlyMeasured: false,
   sensitive: false,
+  zones: false,
 };
 
 const HOME_AREA = "conchali";
@@ -563,7 +564,7 @@ export function App() {
         )}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
-      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasSensitive={data.sensitive.length > 0} />
+      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasSensitive={data.sensitive.length > 0} hasZones={Boolean(data.zoning)} />
       <div className="overlay overlay-right">
         <Inspector
           key={selection ? `${selection.kind}:${selection.id}` : "none"}

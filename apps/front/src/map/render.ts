@@ -38,6 +38,7 @@ export interface LayerVisibility {
   measured: boolean;
   onlyMeasured: boolean;
   sensitive: boolean;
+  zones: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
@@ -649,6 +650,43 @@ function drawSensitive(ctx: CanvasRenderingContext2D, view: View, data: TwinData
   }
 }
 
+/** Zonas del plan regulador: verde si solo admite área verde, marca si admite vivienda, gris el resto. */
+function drawZones(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const zoning = data.zoning;
+  if (!zoning) return;
+  const z = zoomOf(view);
+  ctx.lineWidth = 1;
+  ctx.font = `600 10px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const p of zoning.polygons) {
+    if (!visible(view, p.line.bbox)) continue;
+    const allows = zoning.zones[p.zone]?.allows;
+    const color = !allows ? COLORS.grafito : allows.residencial ? COLORS.marca : allows.area_verde ? COLORS.verde : COLORS.grafito;
+    ctx.beginPath();
+    tracePath(ctx, view, p.line, true);
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (z < 15.5) continue;
+    const [u0, v0, u1, v1] = p.line.bbox;
+    const x = view.tx + (view.k * (u0 + u1)) / 2;
+    const y = view.ty + (view.k * (v0 + v1)) / 2;
+    if ((u1 - u0) * view.k < 60 || collides(boxes, { x, y, r: 26 })) continue;
+    boxes.push({ x, y, r: 26 });
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COLORS.papel;
+    ctx.strokeText(p.zone, x, y);
+    ctx.fillStyle = COLORS.tinta;
+    ctx.fillText(p.zone, x, y);
+    ctx.lineWidth = 1;
+  }
+}
+
 /** Cruces con conteo IMIV, con el ícono de conteo. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
@@ -733,6 +771,7 @@ export function drawLabels(
   drawnCounts.stops = 0;
 
   if (layers.routes) drawRoutes(ctx, view, data);
+  if (layers.zones) drawZones(ctx, view, data, boxes);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);

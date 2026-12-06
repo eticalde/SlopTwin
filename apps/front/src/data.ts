@@ -190,8 +190,27 @@ export interface SensitivePlace {
   v: number;
 }
 
+export type LandUse = "comercio" | "salud" | "educacion" | "residencial" | "area_verde";
+
+export interface ZoneRules {
+  name: string;
+  allows: Record<LandUse, boolean>;
+  noise_zone: string | null;
+  max_height_m: number | null;
+  constructibility: number | null;
+}
+
+/** Zonas del plan regulador comunal: polígonos del MINVU, normas de la ordenanza municipal. */
+export interface Zoning {
+  source: string;
+  ordinance_url: string;
+  zones: Record<string, ZoneRules>;
+  polygons: { zone: string; line: Line }[];
+}
+
 export interface TwinData {
   meta: Meta;
+  zoning: Zoning | null;
   sensitive: SensitivePlace[];
   quality: Quality | null;
   mpu: number;
@@ -260,6 +279,9 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
   const rawSensitive = await getJson<{ places: (Omit<SensitivePlace, "u" | "v"> & { lon: number; lat: number })[] }>(
     `${dir}sensitive.json`,
   ).catch(() => ({ places: [] }));
+  const rawZoning = await getJson<Omit<Zoning, "polygons"> & { polygons: { zone: string; ring: number[] }[] }>(
+    `${dir}zones.json`,
+  ).catch(() => null);
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -315,6 +337,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
 
   return {
     meta,
+    zoning: rawZoning && { ...rawZoning, polygons: rawZoning.polygons.map((p) => ({ zone: p.zone, line: lineFromLonLat(p.ring, mpu) })) },
     sensitive: rawSensitive.places.map(({ lon, lat, ...p }) => ({ ...p, u: lonToU(lon), v: latToV(lat) })),
     quality,
     mpu,
