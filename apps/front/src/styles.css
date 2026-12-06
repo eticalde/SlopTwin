@@ -770,17 +770,35 @@ button {
 
 .field {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 10px;
   font-size: var(--t-sm);
+}
+
+.field > span:first-child {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .field select,
 .field input {
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  padding: 5px 6px 4px;
+  height: 30px;
+  padding: 0 8px;
   border: 1px solid var(--azul);
   border-radius: 0;
   background: var(--papel);
@@ -789,26 +807,49 @@ button {
 }
 
 .field select {
-  max-width: 170px;
+  appearance: none;
+  padding-right: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--papel)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23111b2b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  cursor: pointer;
+}
+
+.field select:disabled {
+  color: var(--grafito);
+  cursor: default;
 }
 
 .field-input {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  position: relative;
+  display: block;
 }
 
 .field-input input {
-  width: 86px;
+  padding-right: 42px;
   text-align: right;
   font-family: var(--font-mono);
   font-size: 12.5px;
+  appearance: textfield;
+}
+
+.field-input input::-webkit-inner-spin-button,
+.field-input input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .field-input small {
-  width: 34px;
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
   font-size: var(--t-xs);
   color: var(--grafito);
+  pointer-events: none;
 }
 
 .scenario-error {
@@ -862,6 +903,7 @@ button {
 
 @media (min-width: 901px) {
   .overlay-right {
+    top: calc(2 * var(--gap) + 38px);
     width: 340px;
     bottom: 132px;
   }
@@ -1287,7 +1329,7 @@ button {
   z-index: 3;
   top: var(--gap);
   left: calc(300px + 2 * var(--gap));
-  right: calc(340px + 2 * var(--gap));
+  right: var(--gap);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1549,6 +1591,7 @@ button {
 }
 
 .field .segmented {
+  height: 30px;
   margin-top: 0;
 }
 
@@ -1750,6 +1793,9 @@ button {
   }
 }
 
-.layer-sub {
-  padding: 3px;
+.layer-filter {
+  display: flex;
+  margin-left: 3px;
+  padding-left: 5px;
+  border-left: 1px solid var(--linea-fuerte);
 }

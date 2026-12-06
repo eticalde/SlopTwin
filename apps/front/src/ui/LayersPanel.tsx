@@ -101,21 +101,21 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
             </button>
           </li>
         ))}
+        {hasMeasured && layers.measured && (
+          <li className="layer-filter">
+            <button
+              type="button"
+              className="layer-toggle"
+              aria-pressed={layers.onlyMeasured}
+              title="Oculta las calles con tránsito estimado"
+              onClick={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })}
+            >
+              <Icon name="filter" />
+              Solo medidas
+            </button>
+          </li>
+        )}
       </ul>
-      {hasMeasured && layers.measured && (
-        <div className="layer-sub panel">
-          <button
-            type="button"
-            className="layer-toggle"
-            aria-pressed={layers.onlyMeasured}
-            title="Oculta las calles con tránsito estimado"
-            onClick={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })}
-          >
-            <Icon name="filter" />
-            Solo calles medidas
-          </button>
-        </div>
-      )}
     </nav>
   );
 }

@@ -288,7 +288,6 @@ export function App() {
       <div className="overlay overlay-left">
         <header className="brand panel">
           <h1 className="logo">INERCIA</h1>
-          <p>Gemelo digital del tránsito para evaluar un proyecto antes de ingresar su IMIV.</p>
           {areas.length > 1 ? (
             <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} />
           ) : (

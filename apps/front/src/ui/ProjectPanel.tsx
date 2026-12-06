@@ -204,7 +204,7 @@ export function ProjectPanel(props: Props) {
         </select>
       </label>
       {parque ? (
-        <>
+        <div className="field-row">
           <NumberField
             label="Área verde"
             unit="m²"
@@ -213,15 +213,15 @@ export function ProjectPanel(props: Props) {
             onChange={(v) => onFeatures({ ...features, area_verde_m2: v })}
           />
           <NumberField
-            label="Baños, kiosco o sede"
+            label="Baños o sede"
             unit="m²"
             step={50}
             value={superficie}
             onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
           />
-        </>
+        </div>
       ) : (
-        <>
+        <div className="field-row">
           <NumberField
             label="Superficie construida"
             unit="m²"
@@ -236,7 +236,7 @@ export function ProjectPanel(props: Props) {
             value={estacionamientos}
             onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
           />
-        </>
+        </div>
       )}
       <label className="field">
         <span>Acceso de autos por</span>
