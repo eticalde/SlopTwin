@@ -55,11 +55,8 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: "M5.6 13.5h4.4a2.5 2.5 0 0 0 0-5H8a2.5 2.5 0 0 1 0-5h4.4" },
   ],
   metro: [
-    { d: rect(4, 2.5, 10, 10.5, 2.5) },
-    { d: "M4 7.5h10" },
-    { d: circle(6.8, 10.3, 0.7), fill: "ink" },
-    { d: circle(11.2, 10.3, 0.7), fill: "ink" },
-    { d: "M6.5 13l-1.8 2.8M11.5 13l1.8 2.8" },
+    { d: rect(1.75, 1.75, 14.5, 14.5, 3.25), fill: "ink" },
+    { d: "M4.6 13.2V4.8h2.2L9 9l2.2-4.2h2.2v8.4h-2V8.4L9.8 11.6H8.2L6.6 8.4v4.8z", fill: "paper", width: 0.3 },
   ],
   signal: [
     { d: rect(5.25, 1.25, 7.5, 15.5, 2.75), fill: "ink" },
