@@ -184,6 +184,7 @@ interface Props {
   error: string | null;
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
+  capa: CapaMovilidad | null;
   onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
   ocupacion: Ocupacion;
   onOcupacion: (ocupacion: Ocupacion) => void;
@@ -309,7 +310,13 @@ export function EvaluationPane(props: Props) {
 
             {props.tab === "movilidad" &&
               (result.movilidad ? (
-                <MovilidadSection result={result} ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} onCapa={props.onCapa} />
+                <MovilidadSection
+                  result={result}
+                  ocupacion={props.ocupacion}
+                  onOcupacion={props.onOcupacion}
+                  capa={props.capa}
+                  onCapa={props.onCapa}
+                />
               ) : (
                 // Un servidor del modelo anterior a los indicadores no los entrega; mejor avisar que botar la app.
                 <p className="scenario-error" role="alert">
