@@ -9,7 +9,7 @@ uv run python3 apps/imiv/informes_asistido.py              # paso 2: modelo, con
 uv run python3 apps/imiv/informes_asistido.py conchali
 ```
 
-Requisitos: `pdftotext` y `pdftoppm` de poppler, `tesseract` con el idioma `spa` (`brew install tesseract tesseract-lang`) y `ocrmypdf`. `ocr.py` corre `uvx --python 3.12 ocrmypdf` (`brew install uv`); la variable `OCRMYPDF` cambia ese comando. Si el comando no corre, `ocr.py` imprime cómo instalarlo y no reescribe los `ocr_<tabla>_<zona>.csv` de la zona con PDF sin OCR.
+Requisitos: `pdftotext`, `pdftoppm` y `pdfseparate` de poppler, `tesseract` con el idioma `spa` (`brew install tesseract tesseract-lang`) y `ocrmypdf`. `ocr.py` corre `uvx --python 3.12 ocrmypdf` (`brew install uv`); la variable `OCRMYPDF` cambia ese comando. Si el comando no corre, `ocr.py` imprime cómo instalarlo y no reescribe los `ocr_<tabla>_<zona>.csv` de la zona con PDF sin OCR.
 
 Sin clave, el paso 2 usa solo el caché: si a algún informe le falta una respuesta, imprime cuáles y deja intactos los CSV de esa zona.
 
@@ -23,25 +23,29 @@ Sin variables, el paso 2 llama a Inkling por la API Responses, lee las páginas 
 | `IMIV_API` | `responses`, `chat` | `responses` en Inkling, `chat` en Mistral | `POST <base>/responses` (OpenAI Responses) o `POST <base>/chat/completions` |
 | `IMIV_BASE_URL` | URL | `INKLING_BASE_URL` o `https://inkling.velum.sh/v1`; `https://api.mistral.ai/v1` | Dirección del proveedor; obligatoria para un proveedor que no es Inkling ni Mistral |
 | `IMIV_MODEL` | nombre del modelo | `INKLING_MODEL` o `inkling-2-mini`; `mistral-small-latest` | Modelo que lee las páginas y, con `IMIV_OCR=vision`, el que las transcribe |
-| `IMIV_OCR` | `tesseract`, `vision` | `tesseract` | Quién lee las páginas escaneadas elegidas (ver «Motores de OCR») |
-| `IMIV_SEGUNDA_LECTURA` | `imagen`, `tesseract`, `vision` | `imagen` con Tesseract; `tesseract` con `vision` | Quién confirma lo leído en texto de OCR (ver «Verificación») |
-| `IMIV_OCR_MAX_PAGINAS` | entero | 8 | Páginas por informe que se mandan a `vision` |
+| `IMIV_OCR` | `tesseract`, `vision`, `mistral` | `tesseract` | Quién lee las páginas escaneadas elegidas (ver «Motores de OCR») |
+| `IMIV_SEGUNDA_LECTURA` | `imagen`, `tesseract`, `vision`, `mistral` | `imagen` con Tesseract; `tesseract` con otro motor | Quién confirma lo leído en texto de OCR (ver «Verificación») |
+| `IMIV_OCR_MAX_PAGINAS` | entero | 8 | Páginas por informe que se mandan a `vision` o `mistral` |
+| `IMIV_OCR_MISTRAL_MODEL` | nombre del modelo | `mistral-ocr-latest` | Modelo de `POST https://api.mistral.ai/v1/ocr` |
 | `IMIV_SALIDA` | carpeta | `data/imiv/asistido/` | Dónde se escriben los CSV de los dos pasos, para probar otra configuración sin tocar los versionados |
 
-Las dos rutas piden temperatura 0. Responses manda la imagen como `input_image` y chat como `image_url` con una URL `data:`.
+Las dos rutas piden temperatura 0. Responses manda la imagen como `input_image` y chat como `image_url` con una URL `data:`. El OCR de Mistral usa la clave de `MISTRAL_API_KEY` o de `~/.config/mistral/env`.
 
 ## Motores de OCR
 
-`ocr.py` siempre corre Tesseract sobre los PDF escaneados. Con `IMIV_OCR=vision`, el paso 2 vuelve a leer algunas páginas y usa su texto en lugar del de Tesseract: renderiza cada página a PNG con `pdftoppm` y le pide al modelo de `IMIV_MODEL` que la transcriba en markdown, sin interpretar.
+`ocr.py` siempre corre Tesseract sobre los PDF escaneados. Con `IMIV_OCR=vision` o `IMIV_OCR=mistral`, el paso 2 vuelve a leer algunas páginas con ese motor y usa su texto en lugar del de Tesseract:
 
-`vision` cobra por cada página que lee, así que solo lee páginas elegidas con el texto de Tesseract:
+- `vision`: renderiza la página a PNG con `pdftoppm` y le pide al modelo de `IMIV_MODEL` que la transcriba en markdown, sin interpretar.
+- `mistral`: separa la página en un PDF de una hoja con `pdfseparate` y la manda a `POST https://api.mistral.ai/v1/ocr` como URL `data:`, sin otras opciones; guarda el markdown que devuelve.
+
+Los dos motores cobran por página, así que solo leen páginas elegidas con el texto de Tesseract:
 
 1. Para cada grupo de datos que la lectura determinista dejó vacío, se puntúan las páginas escaneadas con las mismas señales que eligen las páginas que se mandan al modelo: «edificada» y «superficie» para la ficha, «inducido» con filas de período para el flujo, los títulos de impacto y sus porcentajes, «grado de saturación» con filas de arcos, «GEH» con filas numéricas y las primeras páginas de la resolución.
 2. Si Tesseract no leyó la palabra «edificada» en ninguna página escaneada, se elige la primera página de cada ficha escaneada.
 3. Se toman por rondas la mejor página de cada grupo, después la segunda, hasta dos por grupo. Si el título del cuadro está en la mitad inferior de la página, se agrega la siguiente, porque el cuadro puede seguir ahí.
 4. Se corta en `IMIV_OCR_MAX_PAGINAS` páginas por informe.
 
-Cada página leída se guarda en `data/raw/imiv_ocr_paginas/<motor>/<modelo>/<hash del PDF>/<página>.json` con su uso. Volver a correr no paga de nuevo, y una página que se agrega después se pide sola. Por cada informe el paso 2 imprime las páginas enviadas sobre las escaneadas, cuántas vinieron del caché y los tokens que cobró la API, y al final de la zona el total.
+Cada página leída se guarda en `data/raw/imiv_ocr_paginas/<motor>/<modelo>/<hash del PDF>/<página>.json` con su uso. Volver a correr no paga de nuevo, y una página que se agrega después se pide sola. Por cada informe el paso 2 imprime las páginas enviadas sobre las escaneadas, cuántas vinieron del caché y lo que cobró la API (páginas en Mistral, tokens en `vision`), y al final de la zona el total.
 
 El markdown se pasa a la forma del texto de `pdftotext -layout` antes de leerlo: las celdas de tabla quedan separadas por tres espacios y se quitan los separadores de tabla, el énfasis, los títulos con `#`, los `<br>` y las imágenes. Así `informes.py` y el paso 2 leen el texto de cualquier motor.
 
@@ -52,7 +56,7 @@ Los dos pasos procesan las zonas pedidas, o todas las de `ZONES`, y omiten la qu
 | Paso | Script | Entrada | Salida | Se versiona |
 |---|---|---|---|---|
 | OCR | `ocr.py` | `informes_<zona>.csv` para elegir los informes incompletos; sus PDF escaneados (fichas, resoluciones, oficios, informes) | PDF con capa de texto en `data/raw/imiv_ocr/<zona>/<informe>/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
-| Modelo | `informes_asistido.py` | `informes_<zona>.csv`, `catalogo.csv`, los PDF de `docs/` y los del paso 1 | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas en `data/raw/imiv_llm_cache/` y páginas de `vision` en `data/raw/imiv_ocr_paginas/` | Solo `asistido/` |
+| Modelo | `informes_asistido.py` | `informes_<zona>.csv`, `catalogo.csv`, los PDF de `docs/` y los del paso 1 | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas en `data/raw/imiv_llm_cache/` y páginas de `vision` o `mistral` en `data/raw/imiv_ocr_paginas/` | Solo `asistido/` |
 
 - `ocr_<tabla>_<zona>.csv` trae lo que lee `informes.py` en el texto de Tesseract, para las carpetas con al menos un PDF con OCR. Tiene el esquema de cinco tablas de `informes.py` más la columna `metodo`. Nadie confirma esos valores: el paso 2 no los usa.
 - `modelo_informes_<zona>.csv` trae la fila completa de cada informe con datos nuevos; las otras cuatro tablas, solo las filas nuevas.
@@ -80,6 +84,7 @@ El paso 2 completa solo los datos que faltan y nunca reemplaza un valor que `inf
 | `ocr` | `informes.py` sobre el texto de Tesseract, sin segunda lectura (solo en `ocr_*.csv`) |
 | `modelo_texto` | Modelo sobre la capa de texto del PDF |
 | `ocr+modelo` | Modelo sobre el texto de Tesseract, confirmado por el segundo lector |
+| `ocr_mistral+modelo` | Modelo sobre el texto del OCR de Mistral, confirmado por el segundo lector |
 | `ocr_vision+modelo` | Modelo sobre la transcripción del modelo de imagen, confirmado por el segundo lector |
 | `modelo_imagen` | Modelo sobre la imagen de la página, confirmado por Tesseract |
 
@@ -98,5 +103,7 @@ Tres informes `sin_datos` con PDF escaneados: Ampliación Edificio Corporativo S
 | Por defecto: Tesseract, segunda lectura `imagen` | 0 | Sodimac y Huidobro: dictamen y número de la resolución. Parque Quilicura: la superficie y los usos pasan en el texto, pero la imagen no da 110.567,89 y quedan fuera |
 | `IMIV_OCR=vision`, segunda lectura `tesseract` | 9 de 44 escaneadas; 41.762 tokens | Parque Quilicura pasa a `parcial` con superficie 148.981,18 m² y dos usos, que Tesseract también lee. Huidobro pierde el número de la resolución: la transcripción omite el timbre «003152» que Tesseract lee. Sodimac queda igual |
 | Tesseract, `IMIV_SEGUNDA_LECTURA=vision` | Las mismas páginas, del caché | Mismo resultado que la fila anterior |
+| `IMIV_OCR=mistral` (`mistral-ocr-latest`), segunda lectura `tesseract` | 9 de 44 escaneadas; 9 páginas cobradas | Parque Quilicura pasa a `parcial` con superficie 148.981,18 m² y dos usos, que Tesseract también lee. Huidobro conserva el número de la resolución: el OCR de Mistral lee el timbre «003152». Sodimac queda igual. La fecha de las dos resoluciones falla como en la configuración por defecto |
+| Tesseract, `IMIV_SEGUNDA_LECTURA=mistral` | Las mismas páginas, del caché | Mismo resultado que la fila anterior |
 | `IMIV_API=chat` sobre un informe con texto (Edificio Av. España) | No aplica | Los mismos valores que por Responses: 10 verificaciones `ok`, ninguna falla |
 | `IMIV_PROVEEDOR=mistral` (`mistral-small-latest` por chat) sobre Edificio Av. España | No aplica; 8.511 tokens | Pasa a `completo` con superficie, usos, inducido e impacto. 10 verificaciones `ok` y 7 fallas: el modelo redondea el inducido a un decimal, que no está impreso en la p. 34 pero sí en la p. 164. Da Vivienda 17.959,95 m² en vez de 20.080,30; los dos están impresos en la ficha |

@@ -31,6 +31,7 @@ class Motor(str, Enum):
 
     TESSERACT = "tesseract"
     VISION = "vision"
+    MISTRAL = "mistral"
 
 
 class Formato(str, Enum):
@@ -47,6 +48,10 @@ FORMATO_TO_EXTENSION = {Formato.JPEG: ".jpg", Formato.PNG: ".png"}
 MOTOR = Motor(os.environ.get("IMIV_OCR", Motor.TESSERACT.value))
 # Páginas por informe que se mandan a un motor que cobra por página.
 MAX_PAGINAS_OCR = int(os.environ.get("IMIV_OCR_MAX_PAGINAS", "8"))
+URL_OCR_MISTRAL = "https://api.mistral.ai/v1/ocr"
+MODELO_OCR_MISTRAL = os.environ.get("IMIV_OCR_MISTRAL_MODEL", "mistral-ocr-latest")
+VARIABLE_CLAVE_MISTRAL = "MISTRAL_API_KEY"
+ARCHIVO_CLAVE_MISTRAL = Path.home() / ".config" / "mistral" / "env"
 PAGINAS_PARALELAS = 4
 DPI_IMAGEN = 150
 DPI_TRANSCRIPCION = 200
@@ -287,6 +292,26 @@ def hash_archivo(pdf: Path) -> str:
     return hashlib.sha256(pdf.read_bytes()).hexdigest()
 
 
+def _transcribir_mistral(pdf: Path, pagina: int) -> tuple[str, dict]:
+    """Markdown de una página con el OCR de Mistral, enviando solo esa página como PDF, y las páginas que cobró."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            ["pdfseparate", "-f", str(pagina), "-l", str(pagina), str(pdf), str(Path(tmp) / "p-%d.pdf")],
+            capture_output=True, timeout=TIEMPO_RENDER_S,
+        )
+        hoja = Path(tmp) / f"p-{pagina}.pdf"
+        if not hoja.exists():
+            return "", {}
+        datos = base64.b64encode(hoja.read_bytes()).decode()
+    cuerpo = {
+        "model": MODELO_OCR_MISTRAL,
+        "document": {"type": "document_url", "document_url": "data:application/pdf;base64," + datos},
+    }
+    respuesta = ml.enviar(URL_OCR_MISTRAL, cuerpo, ml.clave(VARIABLE_CLAVE_MISTRAL, ARCHIVO_CLAVE_MISTRAL))
+    paginas_cobradas = respuesta.get("usage_info", {}).get("pages_processed", 0)
+    return "\n\n".join(p.get("markdown", "") for p in respuesta.get("pages", [])), {"pages_processed": paginas_cobradas}
+
+
 def _transcribir_vision(pdf: Path, pagina: int) -> tuple[str, dict]:
     """Transcripción de una página por el modelo configurado, a partir de su imagen PNG."""
     imagen = renderizar(pdf, pagina, Formato.PNG, DPI_TRANSCRIPCION)
@@ -296,18 +321,20 @@ def _transcribir_vision(pdf: Path, pagina: int) -> tuple[str, dict]:
     return ml.responder(PROMPT_TRANSCRIPCION, contenido)
 
 
-MOTOR_TO_TRANSCRIPTOR = {Motor.VISION: _transcribir_vision}
+MOTOR_TO_TRANSCRIPTOR = {Motor.MISTRAL: _transcribir_mistral, Motor.VISION: _transcribir_vision}
 
 
 def modelo_del_motor(motor: Motor) -> str:
     """Modelo que usa un motor de OCR, como parte de la llave de su caché.
 
     Args:
-        motor: `vision`.
+        motor: `vision` o `mistral`.
 
     Returns:
-        Proveedor, ruta y modelo de la configuración del modelo de lenguaje.
+        El modelo de OCR de Mistral, o proveedor, ruta y modelo de la configuración del modelo de lenguaje.
     """
+    if motor == Motor.MISTRAL:
+        return MODELO_OCR_MISTRAL
     return f"{ml.CONFIG.proveedor}-{ml.CONFIG.ruta.value}-{ml.CONFIG.modelo}"
 
 
@@ -324,7 +351,7 @@ def leer_pagina(motor: Motor, pdf: Path, pagina: int) -> LecturaPagina:
     """Lee una página escaneada con un motor que no es Tesseract, con caché por hash del PDF, página, motor y modelo.
 
     Args:
-        motor: `vision`.
+        motor: `vision` o `mistral`.
         pdf: PDF original.
         pagina: número de página, desde 1.
 
@@ -374,7 +401,7 @@ def leer_paginas_con_motor(carpeta: Path, documentos: list, paginas: list, motor
         carpeta: carpeta del informe con los PDF originales.
         documentos: documentos de `documentos_de_carpeta`; no se modifican.
         paginas: pares (nombre del documento, número de página) escaneados.
-        motor: `vision`.
+        motor: `vision` o `mistral`.
 
     Returns:
         Los documentos con las páginas leídas por el motor, {(nombre, página): motor} de las que se reemplazaron

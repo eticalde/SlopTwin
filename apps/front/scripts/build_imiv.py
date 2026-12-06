@@ -19,7 +19,7 @@ DEFAULT_TIPOLOGIA = "mall"
 
 ASSISTED = "asistido"
 # Métodos de lectura asistida que pasaron la verificación contra el texto del informe (los de OCR, con segunda lectura).
-TRUSTED_METHODS = {"modelo_texto", "ocr+modelo", "ocr_vision+modelo"}
+TRUSTED_METHODS = {"modelo_texto", "ocr+modelo", "ocr_mistral+modelo", "ocr_vision+modelo"}
 # Campos de `modelo_informes_<zona>.csv` que completan los vacíos de la lectura determinista.
 ASSISTED_REPORT_FIELDS = (
     "superficie_m2", "usos", "veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab",

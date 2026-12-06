@@ -49,11 +49,12 @@ class Metodo(str, Enum):
     MODELO_TEXTO = "modelo_texto"
     MODELO_IMAGEN = "modelo_imagen"
     OCR_MODELO = "ocr+modelo"
+    OCR_MISTRAL_MODELO = "ocr_mistral+modelo"
     OCR_VISION_MODELO = "ocr_vision+modelo"
 
 
 MOTOR_TO_METODO = {
-    ocr.Motor.TESSERACT: Metodo.OCR_MODELO, ocr.Motor.VISION: Metodo.OCR_VISION_MODELO,
+    ocr.Motor.TESSERACT: Metodo.OCR_MODELO, ocr.Motor.MISTRAL: Metodo.OCR_MISTRAL_MODELO, ocr.Motor.VISION: Metodo.OCR_VISION_MODELO,
 }
 
 
@@ -63,6 +64,7 @@ class SegundoLector(str, Enum):
     IMAGEN = "imagen"
     TESSERACT = "tesseract"
     VISION = "vision"
+    MISTRAL = "mistral"
 
 
 SEGUNDO_LECTOR = SegundoLector(os.environ.get(
