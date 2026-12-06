@@ -8,7 +8,6 @@ import { IMIV_MIN_TRIPS, ImivChecklist, requiresImiv } from "./ImivChecklist";
 import { ImivDraft } from "./ImivDraft";
 import { KpiCard } from "./KpiCard";
 import { MovilidadSection, readBarrio } from "./movilidad/MovilidadSection";
-import { OcupacionFields } from "./movilidad/DelayBreakdown";
 import { AccessSplit } from "./movilidad/AccessSplit";
 import { mapStep, useSheetMap } from "./sheetMap";
 import { looseGaps, NormasList, ruleVerdicts } from "./NormasList";
@@ -32,13 +31,17 @@ function plainWords(text: string) {
   return Object.entries(ACRONYM_TO_WORDS).reduce((acc, [code, words]) => acc.split(code).join(words), withPeriods);
 }
 
-function BienestarCards({ bienestar }: { bienestar: Bienestar }) {
+// Indicador que el modelo calcula con una persona por auto; la tarjeta lo lleva a la ocupación elegida en Barrio.
+const KPI_PER_CAR_OCCUPANT = "tiempo";
+
+function BienestarCards({ bienestar, ocupacion }: { bienestar: Bienestar; ocupacion: Ocupacion }) {
   return (
     <div className="kpi-grid">
       {bienestar.kpis.map((k) => {
         const unit = k.unidad === "%" ? "%" : k.unidad;
+        const value = k.id === KPI_PER_CAR_OCCUPANT ? k.despues * ocupacion.personasPorAuto : k.despues;
         return (
-          <KpiCard key={k.id} title={k.nombre} status="info" value={number.format(k.despues)} unit={unit}>
+          <KpiCard key={k.id} title={k.nombre} status="info" value={number.format(value)} unit={unit}>
             {k.antes !== null && k.antes !== 0 && (
               <>
                 Antes {number.format(k.antes)} {unit}.{" "}
@@ -262,8 +265,6 @@ interface AjustarProps {
   previous: ProjectResult | null;
   fields: ReactNode;
   imiv: ((variant: ImivVariant) => ReactNode) | null;
-  ocupacion: Ocupacion;
-  onOcupacion: (ocupacion: Ocupacion) => void;
   sweep: Sweep | null;
   sweeping: boolean;
   onSweep: () => void;
@@ -283,7 +284,7 @@ function leftOutByTools(result: ProjectResult): string | null {
   return `Calcula sin ${list}, que el mapa sí considera.`;
 }
 
-/** Todo lo que cambia la simulación: el proyecto, los proyectos sumados, la ocupación, el barrido y el optimizador. */
+/** Todo lo que cambia la simulación: el proyecto, los proyectos sumados, el barrido y el optimizador. */
 function AjustarPage(props: AjustarProps) {
   const { result } = props;
   const park = result.tipo === "parque";
@@ -308,13 +309,6 @@ function AjustarPage(props: AjustarProps) {
         <section className="panel-section">
           <h3 className="panel-subhead">Proyectos aprobados en la simulación</h3>
           {props.imiv("sum")}
-        </section>
-      )}
-      {result.movilidad && (
-        <section className="panel-section">
-          <h3 className="panel-subhead">Ocupación de autos y buses</h3>
-          <p className="scenario-hint">Pasa el tiempo perdido en el barrio a horas de personas. No tiene fuente oficial urbana.</p>
-          <OcupacionFields ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} />
         </section>
       )}
       {!park && (
@@ -482,7 +476,7 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
         <MovilidadSection
           result={result}
           ocupacion={props.ocupacion}
-          onChangeOcupacion={() => props.onPush("ajustar")}
+          onOcupacion={props.onOcupacion}
           capa={props.capa}
           onCapa={props.onCapa}
         />
@@ -522,8 +516,6 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
           previous={props.previous}
           fields={props.fields}
           imiv={props.imiv}
-          ocupacion={props.ocupacion}
-          onOcupacion={props.onOcupacion}
           sweep={props.sweep}
           sweeping={props.sweeping}
           onSweep={props.onSweep}
@@ -536,7 +528,7 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
     case "beneficio":
       return result.bienestar ? (
         <>
-          <BienestarCards bienestar={result.bienestar} />
+          <BienestarCards bienestar={result.bienestar} ocupacion={props.ocupacion} />
           {result.bienestar.ganan_acceso.length > 0 && (
             <p className="scenario-hint">
               <span className="chip verde" aria-hidden="true" /> En el mapa, los edificios que ganan un área verde a {result.bienestar.radio_m} m o

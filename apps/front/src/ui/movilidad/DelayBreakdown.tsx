@@ -26,8 +26,7 @@ export function personasHora(demora: Demora, ocupacion: Ocupacion) {
 interface Props {
   demora: Demora;
   ocupacion: Ocupacion;
-  /** Lleva a donde se cambia la ocupación. */
-  onChangeOcupacion: () => void;
+  onOcupacion: (ocupacion: Ocupacion) => void;
 }
 
 function NumberField({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
@@ -58,7 +57,7 @@ function NumberField({ label, value, step, onChange }: { label: string; value: n
  * Returns:
  *   Los dos campos.
  */
-export function OcupacionFields({ ocupacion, onOcupacion }: { ocupacion: Ocupacion; onOcupacion: (ocupacion: Ocupacion) => void }) {
+function OcupacionFields({ ocupacion, onOcupacion }: { ocupacion: Ocupacion; onOcupacion: (ocupacion: Ocupacion) => void }) {
   return (
     <fieldset className="movilidad-assumptions">
       <legend>Ocupación</legend>
@@ -78,8 +77,19 @@ export function OcupacionFields({ ocupacion, onOcupacion }: { ocupacion: Ocupaci
   );
 }
 
-/** Quién paga la demora: personas en auto contra pasajeros de buses, en horas y en pesos, y los recorridos más afectados. */
-export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) {
+/**
+ * Quién paga la demora: personas en auto contra pasajeros de buses, en horas y en pesos, con la ocupación que las convierte,
+ * y los recorridos más afectados.
+ *
+ * Args:
+ *   demora: tiempo que pierde el tránsito que ya circula.
+ *   ocupacion: personas por auto y pasajeros por bus.
+ *   onOcupacion: cambia la ocupación.
+ *
+ * Returns:
+ *   El detalle de la demora.
+ */
+export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
   const ph = personasHora(demora, ocupacion);
   const shareBus = ph.total > 0 ? ph.buses / ph.total : 0;
   const clp = (h: number) => formatPesos(h * demora.valor_tiempo_clp_h);
@@ -115,6 +125,7 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
           </dd>
         </div>
       </dl>
+      <OcupacionFields ocupacion={ocupacion} onOcupacion={onOcupacion} />
       {calles.length > 0 && (
         <>
           <h4 className="movilidad-subhead">Dónde se pierde el tiempo</h4>
@@ -172,13 +183,6 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
           </tbody>
         </table>
       )}
-      <p className="movilidad-foot">
-        Con {decimal.format(ocupacion.personasPorAuto)} {ocupacion.personasPorAuto === 1 ? "persona" : "personas"} por auto y{" "}
-        {integer.format(ocupacion.pasajerosPorBus)} pasajeros por bus.{" "}
-        <button type="button" className="link" onClick={onChangeOcupacion}>
-          Cambiar ›
-        </button>
-      </p>
       <p className="movilidad-foot">
         Demora del tránsito que ya circula: flujo de hoy a las velocidades con proyecto; los buses van a la velocidad de los autos.{" "}
         {formatPesos(demora.valor_tiempo_clp_h)} por hora de cada persona ({demora.fuente_valor_tiempo}). La ocupación no tiene fuente oficial urbana: ajústala.
