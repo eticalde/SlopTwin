@@ -17,6 +17,8 @@ interface Heads {
 const cache = new WeakMap<MicroNet, Heads>();
 const a: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
 const b: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
+// Pares (acceso, estado) de las luces en pantalla en el cuadro actual; se reutiliza entre cuadros.
+let shown = new Int32Array(0);
 
 function headsOf(net: MicroNet): Heads {
   let heads = cache.get(net);
@@ -56,21 +58,23 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
   const bar = Math.max(2, Math.min(0.55 * ppm, 4.5));
   const r = Math.max(2.6, Math.min(1.25 * ppm, 6.5));
   const { tx, ty, k } = view;
-  const shown: number[] = [];
+  if (shown.length < links.length * 2) shown = new Int32Array(links.length * 2);
+  let count = 0;
   for (let q = 0; q < links.length; q++) {
     const x = tx + k * geo[q * STRIDE + 4];
     const y = ty + k * geo[q * STRIDE + 5];
     if (x < -30 || y < -30 || x > view.w + 30 || y > view.h + 30) continue;
     const l = links[q];
-    shown.push(q, signalState(net.signals[net.signal[l]], net.group[l], t));
+    shown[count++] = q;
+    shown[count++] = signalState(net.signals[net.signal[l]], net.group[l], t);
   }
-  if (!shown.length) return 0;
+  if (!count) return 0;
 
   ctx.lineCap = "butt";
   for (let pass = 0; pass < 4; pass++) {
     // Primero el borde de tinta de todas las líneas, después cada color.
     ctx.beginPath();
-    for (let n = 0; n < shown.length; n += 2) {
+    for (let n = 0; n < count; n += 2) {
       if (pass > 0 && shown[n + 1] !== pass - 1) continue;
       const g = shown[n] * STRIDE;
       ctx.moveTo(tx + k * geo[g], ty + k * geo[g + 1]);
@@ -85,7 +89,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
   ctx.strokeStyle = COLORS.tinta;
   for (let state = 0; state < 3; state++) {
     ctx.beginPath();
-    for (let n = 0; n < shown.length; n += 2) {
+    for (let n = 0; n < count; n += 2) {
       if (shown[n + 1] !== state) continue;
       const g = shown[n] * STRIDE;
       const x = tx + k * geo[g + 4];
@@ -97,5 +101,5 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
     ctx.fill();
     ctx.stroke();
   }
-  return shown.length / 2;
+  return count / 2;
 }
