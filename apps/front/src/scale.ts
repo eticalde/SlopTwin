@@ -17,6 +17,7 @@ export const COLORS = {
   bordeCalle: "#C2CBEA",
   edificioBorde: "#A9B6E6",
   verdeBici: "#3F8F66",
+  verde: "#1E7A4E",
   grilla: "rgba(36, 73, 201, 0.16)",
 };
 

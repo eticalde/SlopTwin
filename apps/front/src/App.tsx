@@ -10,6 +10,7 @@ import {
   type Catalog,
   type Features,
   type ProjectResult,
+  type Promotor,
   type Sweep,
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
@@ -20,6 +21,7 @@ import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { type Escenario, ProjectPanel, Requirements } from "./ui/ProjectPanel";
+import { BienestarSection } from "./ui/BienestarSection";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
 import { SweepChart } from "./ui/SweepChart";
 import { TitleBlock } from "./ui/TitleBlock";
@@ -38,6 +40,15 @@ const HOME_AREA = "conchali";
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 
+function projectLabel(result: ProjectResult) {
+  const owner = result.promotor === "publico" ? " (público)" : "";
+  if (result.tipo === "parque") {
+    const ha = result.caracteristicas.area_verde_m2 / 10_000;
+    return `${result.nombre}, ${decimal2.format(ha)} ha${owner}`;
+  }
+  return `${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²${owner}`;
+}
+
 export function App() {
   const [data, setData] = useState<TwinData | null>(null);
   const [areas, setAreas] = useState<AreaInfo[]>([]);
@@ -51,6 +62,7 @@ export function App() {
   const [polygon, setPolygon] = useState<[number, number][]>([]);
   const [drawing, setDrawing] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [promotor, setPromotor] = useState<Promotor>("privado");
   const [tipo, setTipo] = useState("mall");
   const [features, setFeatures] = useState<Features>({});
   const [requested, setRequested] = useState(false);
@@ -71,8 +83,11 @@ export function App() {
       sitio: result ? at(result.sitio) : null,
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
       accesos: result ? result.accesos.map(at) : [],
+      verde: tipo === "parque",
+      ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
+      radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
     };
-  }, [isHome, polygon, drawing, result]);
+  }, [isHome, polygon, drawing, result, tipo, data]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const hasResults = isHome && Boolean(result);
   const diff = escenario === "diferencia" && Boolean(result);
@@ -90,7 +105,7 @@ export function App() {
       () => {
         setLoading(true);
         setSimError(null);
-        simulateProject({ tipo, poligono: polygon, caracteristicas: features }, controller.signal)
+        simulateProject({ tipo, promotor, poligono: polygon, caracteristicas: features }, controller.signal)
           .then((r) => {
             setResult(r);
             setLoading(false);
@@ -108,7 +123,7 @@ export function App() {
       controller.abort();
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
-  }, [requested, closed, polygon, tipo, features]);
+  }, [requested, closed, polygon, tipo, promotor, features]);
 
   useEffect(() => {
     setSweep(null);
@@ -117,7 +132,7 @@ export function App() {
   const runSweep = () => {
     setSweeping(true);
     setSimError(null);
-    sweepProject({ tipo, poligono: polygon, caracteristicas: features })
+    sweepProject({ tipo, promotor, poligono: polygon, caracteristicas: features })
       .then(setSweep)
       .catch((err: Error) => setSimError(err.message))
       .finally(() => setSweeping(false));
@@ -155,6 +170,11 @@ export function App() {
   const chooseTipo = (next: string) => {
     setTipo(next);
     setFeatures((f) => ({ acceso: f.acceso }));
+  };
+  const choosePromotor = (next: Promotor) => {
+    setPromotor(next);
+    const allowed = catalog?.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(next)) ?? [];
+    if (allowed.length && !allowed.some((t) => t.id === tipo)) chooseTipo(allowed[0].id);
   };
   const simulate = () => {
     setRequested(true);
@@ -262,6 +282,8 @@ export function App() {
             onStartDraw={startDraw}
             onCloseDraw={closeDraw}
             onCancelDraw={cancelDraw}
+            promotor={promotor}
+            onPromotor={choosePromotor}
             tipo={tipo}
             onTipo={chooseTipo}
             features={features}
@@ -279,14 +301,17 @@ export function App() {
       <div className="overlay overlay-right">
         {isHome && result && (
           <ResultsPanel
-            heading={`${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²`}
+            heading={projectLabel(result)}
+            publico={result.promotor === "publico"}
+            lead={result.bienestar && <BienestarSection bienestar={result.bienestar} />}
             periodos={result.periodos}
             criterios={result.criterios}
             metricas={result.metricas}
             supuestos={result.supuestos}
             loading={loading}
             basis={
-              result.base_viajes && (
+              result.base_viajes &&
+              result.caracteristicas.superficie_m2 > 0 && (
                 <>
                   Supuesto: {decimal2.format(result.base_viajes.tasa_veh_h_100m2)} autos/h por cada 100 m² ×{" "}
                   {integer.format(result.caracteristicas.superficie_m2)} m² × {Math.round(result.base_viajes.factor_auto * 100)} %
@@ -295,6 +320,7 @@ export function App() {
               )
             }
           >
+            {result.tipo !== "parque" && (
             <details className="results-section" open>
               <summary>Cuánto proyecto cabe</summary>
               {sweep ? (
@@ -310,6 +336,7 @@ export function App() {
                 </>
               )}
             </details>
+            )}
             <Requirements result={result} />
           </ResultsPanel>
         )}
@@ -326,7 +353,8 @@ export function App() {
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
         <TitleBlock
           area={data.meta.area}
-          project={result ? `${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²` : null}
+          project={result ? projectLabel(result) : null}
+          population={result?.bienestar ? "Censo 2024, 121.587" : undefined}
           synthetic={data.meta.synthetic_traffic}
           transit={data.meta.sources.transit}
         />

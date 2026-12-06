@@ -397,23 +397,50 @@ function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   ctx.setLineDash([]);
 }
 
+/** Franja de `radio` alrededor del terreno: el trazo ancho con esquinas redondas es el buffer exacto. */
+function drawReach(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+  if (!marks.radio || marks.terrenoAbierto || marks.terreno.length < 3) return;
+  const pts = marks.terreno.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 2 * marks.radio * view.k;
+  ctx.strokeStyle = "rgba(30, 122, 78, 0.09)";
+  ctx.stroke();
+  ctx.restore();
+  for (const g of marks.ganan) {
+    const x = view.tx + view.k * g.u;
+    const y = view.ty + view.k * g.v;
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.verde;
+    ctx.fill();
+    ctx.strokeStyle = COLORS.papel;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
 function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   const pts = marks.terreno.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
   if (!pts.length) return;
+  const ink = marks.verde ? COLORS.verde : COLORS.naranja;
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   if (!marks.terrenoAbierto) {
     ctx.closePath();
-    ctx.fillStyle = "rgba(185, 69, 14, 0.08)";
+    ctx.fillStyle = marks.verde ? "rgba(30, 122, 78, 0.12)" : "rgba(185, 69, 14, 0.08)";
     ctx.fill();
-    ctx.fillStyle = pattern(ctx, "trama") ?? "rgba(185, 69, 14, 0.12)";
+    ctx.fillStyle = pattern(ctx, marks.verde ? "parque" : "trama") ?? "rgba(185, 69, 14, 0.12)";
     ctx.fill();
   }
   ctx.lineJoin = "round";
   ctx.strokeStyle = COLORS.papel;
   ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.strokeStyle = COLORS.naranja;
+  ctx.strokeStyle = ink;
   ctx.lineWidth = 2.5;
   if (marks.terrenoAbierto) ctx.setLineDash([6, 4]);
   ctx.stroke();
@@ -422,15 +449,15 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
   pts.forEach(([x, y], i) => {
     ctx.beginPath();
     ctx.arc(x, y, i === 0 ? 6 : 4, 0, Math.PI * 2);
-    ctx.fillStyle = i === 0 ? COLORS.naranja : COLORS.papel;
+    ctx.fillStyle = i === 0 ? ink : COLORS.papel;
     ctx.fill();
-    ctx.strokeStyle = COLORS.naranja;
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 2;
     ctx.stroke();
   });
 }
 
-function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string) {
+function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, ink: string = COLORS.naranja) {
   const text = label.toUpperCase();
   ctx.save();
   ctx.translate(x, y - 30);
@@ -441,12 +468,12 @@ function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: s
   const h = 26;
   ctx.fillStyle = "rgba(251, 250, 246, 0.88)";
   ctx.fillRect(-w / 2, -h / 2, w, h);
-  ctx.strokeStyle = COLORS.naranja;
+  ctx.strokeStyle = ink;
   ctx.lineWidth = 2.5;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
   ctx.lineWidth = 1;
   ctx.strokeRect(-w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7);
-  ctx.fillStyle = COLORS.naranja;
+  ctx.fillStyle = ink;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   let cx = -w / 2 + 10;
@@ -458,12 +485,13 @@ function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: s
   ctx.beginPath();
   ctx.moveTo(x, y - 17);
   ctx.lineTo(x, y - 4);
-  ctx.strokeStyle = COLORS.naranja;
+  ctx.strokeStyle = ink;
   ctx.lineWidth = 2;
   ctx.stroke();
 }
 
 function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
+  drawReach(ctx, view, marks);
   drawTerrain(ctx, view, marks);
   for (const a of marks.accesos) {
     const x = view.tx + view.k * a.u;
@@ -481,7 +509,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
     ctx.fill();
   }
   if (!marks.sitio || !marks.etiqueta) return;
-  drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta);
+  drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.naranja);
 }
 
 export function drawLabels(

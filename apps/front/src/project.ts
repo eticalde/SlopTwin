@@ -6,7 +6,10 @@ export const SHORT_LABEL: Record<string, string> = {
   jardin: "Jardín",
   colegio: "Colegio",
   residencial: "Edificio",
+  parque: "Parque",
 };
+
+export type Promotor = "privado" | "publico";
 
 export interface Permiso {
   nombre: string;
@@ -30,6 +33,7 @@ export interface ProjectType {
   nombre: string;
   constructibilidad: number;
   estacionamientos_por_100m2: number;
+  promotor: Promotor[];
 }
 
 export interface Catalog {
@@ -40,10 +44,12 @@ export interface Features {
   superficie_m2?: number;
   estacionamientos?: number;
   acceso?: string;
+  area_verde_m2?: number;
 }
 
 export interface ProjectRequest {
   tipo: string;
+  promotor: Promotor;
   poligono: [number, number][];
   caracteristicas: Features;
 }
@@ -51,6 +57,7 @@ export interface ProjectRequest {
 export interface ProjectResult {
   tipo: string;
   nombre: string;
+  promotor: Promotor;
   sitio: { lon: number; lat: number };
   terreno_m2: number;
   caracteristicas: Required<Features> & { estacionamientos_referencia: number };
@@ -63,8 +70,25 @@ export interface ProjectResult {
   permisos: Permiso[];
   kpis: Kpi[];
   supuestos: string[];
+  bienestar: Bienestar | null;
   overlay: Overlay;
   segundos: number;
+}
+
+export interface BienestarKpi {
+  id: string;
+  nombre: string;
+  antes: number | null;
+  despues: number;
+  unidad: string;
+  meta: string;
+  fuente: string;
+}
+
+export interface Bienestar {
+  radio_m: number;
+  kpis: BienestarKpi[];
+  ganan_acceso: [number, number][];
 }
 
 export interface SweepPoint {

@@ -1,4 +1,4 @@
-import type { Catalog, Features, ProjectResult } from "../project";
+import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import { integer } from "./ResultsPanel";
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
   onStartDraw: () => void;
   onCloseDraw: () => void;
   onCancelDraw: () => void;
+  promotor: Promotor;
+  onPromotor: (promotor: Promotor) => void;
   tipo: string;
   onTipo: (tipo: string) => void;
   features: Features;
@@ -23,6 +25,11 @@ interface Props {
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
+
+const PROMOTORES: { id: Promotor; label: string }[] = [
+  { id: "privado", label: "Privado" },
+  { id: "publico", label: "Público" },
+];
 
 const ESCENARIOS: { id: Escenario; label: string }[] = [
   { id: "base", label: "Sin proyecto" },
@@ -137,8 +144,13 @@ export function Requirements({ result }: { result: ProjectResult }) {
   );
 }
 
+function shownPark(result: ProjectResult | null, tipo: string) {
+  return result?.tipo === tipo ? result.caracteristicas.area_verde_m2 : 0;
+}
+
 export function ProjectPanel(props: Props) {
-  const { catalog, closed, tipo, onTipo, features, onFeatures, onSimulate, result, loading, error, escenario, onEscenario } = props;
+  const { catalog, closed, promotor, onPromotor, tipo, onTipo, features, onFeatures, onSimulate, result, loading, error, escenario, onEscenario } =
+    props;
   if (!catalog) {
     return (
       <section className="scenarios panel" aria-labelledby="project-title">
@@ -150,8 +162,16 @@ export function ProjectPanel(props: Props) {
     );
   }
   const type = catalog.tipos.find((t) => t.id === tipo);
+  const tipos = catalog.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(promotor));
+  const parque = tipo === "parque";
+  const areaVerde = features.area_verde_m2 ?? (shownPark(result, tipo) || Math.round(props.areaM2) || undefined);
   const shown = result?.tipo === tipo ? result.caracteristicas : null;
-  const estimate = type && props.areaM2 ? Math.max(100, Math.round((props.areaM2 * type.constructibilidad) / 100) * 100) : undefined;
+  const estimate =
+    type && !type.constructibilidad
+      ? 0
+      : type && props.areaM2
+        ? Math.max(100, Math.round((props.areaM2 * type.constructibilidad) / 100) * 100)
+        : undefined;
   const superficie = features.superficie_m2 ?? shown?.superficie_m2 ?? estimate;
   const estacionamientos =
     features.estacionamientos ??
@@ -163,30 +183,61 @@ export function ProjectPanel(props: Props) {
     <section className="scenarios panel" aria-labelledby="project-title">
       <h2 id="project-title">Proyecto nuevo</h2>
       <Terrain {...props} />
+      <div className="field">
+        <span id="promotor-label">Quién lo promueve</span>
+        <div className="segmented" role="radiogroup" aria-labelledby="promotor-label">
+          {PROMOTORES.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={promotor === p.id} onClick={() => onPromotor(p.id)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="field">
         <span>Qué es</span>
         <select value={tipo} onChange={(e) => onTipo(e.target.value)}>
-          {catalog.tipos.map((t) => (
+          {tipos.map((t) => (
             <option key={t.id} value={t.id}>
               {t.nombre}
             </option>
           ))}
         </select>
       </label>
-      <NumberField
-        label="Superficie construida"
-        unit="m²"
-        step={500}
-        value={superficie}
-        onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
-      />
-      <NumberField
-        label="Estacionamientos"
-        unit="autos"
-        step={50}
-        value={estacionamientos}
-        onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
-      />
+      {parque ? (
+        <>
+          <NumberField
+            label="Área verde"
+            unit="m²"
+            step={500}
+            value={areaVerde}
+            onChange={(v) => onFeatures({ ...features, area_verde_m2: v })}
+          />
+          <NumberField
+            label="Baños, kiosco o sede"
+            unit="m²"
+            step={50}
+            value={superficie}
+            onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
+          />
+        </>
+      ) : (
+        <>
+          <NumberField
+            label="Superficie construida"
+            unit="m²"
+            step={500}
+            value={superficie}
+            onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
+          />
+          <NumberField
+            label="Estacionamientos"
+            unit="autos"
+            step={50}
+            value={estacionamientos}
+            onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
+          />
+        </>
+      )}
       <label className="field">
         <span>Acceso de autos por</span>
         <select

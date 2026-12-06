@@ -50,9 +50,21 @@ export interface MapMarks {
   accesos: MapPoint[];
   terreno: MapPoint[];
   terrenoAbierto: boolean;
+  verde: boolean;
+  ganan: MapPoint[];
+  radio: number;
 }
 
-export const NO_MARKS: MapMarks = { sitio: null, etiqueta: "", accesos: [], terreno: [], terrenoAbierto: false };
+export const NO_MARKS: MapMarks = {
+  sitio: null,
+  etiqueta: "",
+  accesos: [],
+  terreno: [],
+  terrenoAbierto: false,
+  verde: false,
+  ganan: [],
+  radio: 0,
+};
 
 export function applyOverlay(data: TwinData, overlay: Overlay | null): void {
   const byId = new Map(overlay?.segments.map((s) => [s.id, s]));

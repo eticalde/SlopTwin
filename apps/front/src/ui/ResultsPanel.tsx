@@ -154,10 +154,24 @@ interface Props {
   supuestos: string[];
   loading?: boolean;
   basis?: ReactNode;
+  publico?: boolean;
+  lead?: ReactNode;
   children?: ReactNode;
 }
 
-export function ResultsPanel({ heading, periodos, criterios, metricas, supuestos, loading = false, basis, children }: Props) {
+export function ResultsPanel({
+  heading,
+  periodos,
+  criterios,
+  metricas,
+  supuestos,
+  loading = false,
+  basis,
+  publico = false,
+  lead,
+  children,
+}: Props) {
+  const verdict = publico ? (metricas.cumple ? "Suma" : "Resta") : metricas.cumple ? "Cumple" : "No cumple";
   const imiv = metricas.viajes_auto_punta >= 20 ? `IMIV ${metricas.categoria_imiv}` : "No requiere IMIV";
   return (
     <section className="results panel" aria-labelledby="results-title" aria-busy={loading}>
@@ -170,10 +184,11 @@ export function ResultsPanel({ heading, periodos, criterios, metricas, supuestos
           </p>
           {basis && <p className="basis">{basis}</p>}
         </div>
-        <span className={metricas.cumple ? "verdict big ok" : "verdict big fail"}>{metricas.cumple ? "Cumple" : "No cumple"}</span>
+        <span className={metricas.cumple ? "verdict big ok" : "verdict big fail"}>{verdict}</span>
       </header>
+      {lead}
       <Criteria periodos={periodos} criterios={criterios} metricas={metricas} />
-      <details className="results-section" open>
+      <details className="results-section" open={!publico}>
         <summary>Indicadores por período</summary>
         <div className="scenario-metrics">
           <MetricsTable periodos={periodos} criterios={criterios} metricas={metricas} />

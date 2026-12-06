@@ -6,12 +6,16 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from bienestar import Bienestar
 from metricas import area_influencia, categoria_imiv, metricas
 from red import Red, distancia_m
 from simular import Escenario
 
 AQUI = Path(__file__).parent
 DATA_FRONT = AQUI.parent / "front" / "public" / "data"
+DATA_RAW = AQUI.parent.parent / "data"
+POBLACION = 121_587
+FUENTE_POBLACION = "Censo 2024 (121.587 personas)"
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
@@ -64,6 +68,13 @@ class Modelo:
         self.tipos = {t["id"]: t for t in self.catalogo["tipos"]}
         centro = self.red.nodos[0]
         self.base = Escenario(self.red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
+        self.bienestar = Bienestar(
+            DATA_RAW / "raw" / "conchali" / "osm_base.json",
+            DATA_RAW / "conchali_limite.geojson",
+            DATA_FRONT / "stops.json",
+            POBLACION,
+            FUENTE_POBLACION,
+        )
         print(f"Modelo listo en {time.time() - inicio:.1f} s: {len(self.red.tramos)} tramos")
 
     def preparar(self, pedido):
@@ -74,7 +85,11 @@ class Modelo:
             raise ValueError("El terreno necesita al menos tres vértices")
         terreno_m2, sitio = area_y_centroide(poligono)
         pedidas = pedido.get("caracteristicas", {})
-        superficie = pedidas.get("superficie_m2") or max(100, round(terreno_m2 * tipo["constructibilidad"], -2))
+        superficie = pedidas.get("superficie_m2")
+        if superficie is None:
+            superficie = max(100, round(terreno_m2 * tipo["constructibilidad"], -2)) if tipo["constructibilidad"] else 0
+        area_verde = (pedidas.get("area_verde_m2") or round(terreno_m2)) if tipo["id"] == "parque" else 0
+        promotor = pedido.get("promotor") if pedido.get("promotor") in tipo["promotor"] else tipo["promotor"][0]
         referencia = round(superficie * tipo["estacionamientos_por_100m2"] / 100)
         estacionamientos = pedidas.get("estacionamientos", referencia)
         calles = calles_cercanas(self.red, sitio)
@@ -85,6 +100,9 @@ class Modelo:
         factor_auto = min(max(estacionamientos / referencia, 0.5), 1.2) ** 0.5 if referencia else 1.0
         return {
             "tipo": tipo,
+            "promotor": promotor,
+            "poligono": poligono,
+            "area_verde": area_verde,
             "sitio": sitio,
             "terreno_m2": terreno_m2,
             "superficie": superficie,
@@ -148,9 +166,27 @@ class Modelo:
             if permiso["nombre"] == "IMIV":
                 permiso["resultado"] = f"IMIV {resumen['categoria_imiv']}" if resumen["viajes_auto_punta"] >= 20 else "No requiere IMIV"
             permisos.append(permiso)
+        supuestos = [
+            tipo.get("nota_viajes")
+            or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT.",
+            "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde.",
+        ]
+        if tipo["constructibilidad"]:
+            supuestos[1:1] = [
+                f"Superficie construida inicial = terreno × {tipo['constructibilidad']}.",
+                f"Con {datos['estacionamientos']} estacionamientos, frente a {datos['referencia']} de referencia, los viajes en auto quedan al {round(datos['factor_auto'] * 100)} %.",
+            ]
+        else:
+            supuestos.insert(1, f"Área verde de {datos['area_verde']} m² y {datos['superficie']} m² de edificaciones complementarias.")
+        bienestar = None
+        if datos["promotor"] == "publico":
+            veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
+            bienestar = self.bienestar.medir(datos["poligono"], datos["area_verde"], veh_h)
+            supuestos.append(f"La población comunal sale del {FUENTE_POBLACION}; las áreas verdes y los edificios, de OpenStreetMap.")
         respuesta = {
             "tipo": tipo["id"],
             "nombre": tipo["nombre"],
+            "promotor": datos["promotor"],
             "sitio": spec["sitio"],
             "terreno_m2": round(datos["terreno_m2"]),
             "caracteristicas": {
@@ -158,6 +194,7 @@ class Modelo:
                 "estacionamientos": datos["estacionamientos"],
                 "estacionamientos_referencia": datos["referencia"],
                 "acceso": datos["acceso"],
+                "area_verde_m2": datos["area_verde"],
             },
             "calles_cercanas": datos["calles"],
             "periodos": spec["periodos"],
@@ -168,12 +205,8 @@ class Modelo:
             "area_influencia": [self.red.tramos[i].id for i in area],
             "permisos": permisos,
             "kpis": kpis,
-            "supuestos": [
-                f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT.",
-                f"Superficie construida inicial = terreno × {tipo['constructibilidad']}.",
-                f"Con {datos['estacionamientos']} estacionamientos, frente a {datos['referencia']} de referencia, los viajes en auto quedan al {round(datos['factor_auto'] * 100)} %.",
-                "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde.",
-            ],
+            "supuestos": supuestos,
+            "bienestar": bienestar,
             "overlay": esc.overlay(),
             "segundos": round(time.time() - inicio, 2),
         }

@@ -67,6 +67,18 @@
       "umbral": "lo menor posible",
       "norma": "Criterio del proyecto",
       "simulable": false
+    },
+    "area_verde": {
+      "nombre": "Área verde por habitante",
+      "umbral": "10 m²/hab",
+      "norma": "Estándar CNDU, medido por el INE en el SIEDU",
+      "simulable": true
+    },
+    "cercania_verde": {
+      "nombre": "Vecinos a 400 m o menos de un área verde",
+      "umbral": "400 m a una plaza",
+      "norma": "Estándar CNDU, medido por el INE en el SIEDU",
+      "simulable": true
     }
   },
   "permisos_comunes": [
@@ -128,6 +140,9 @@
         "emisiones",
         "ruido",
         "peatones"
+      ],
+      "promotor": [
+        "privado"
       ]
     },
     {
@@ -181,6 +196,10 @@
         "ambulancias",
         "ruido",
         "peatones"
+      ],
+      "promotor": [
+        "privado",
+        "publico"
       ]
     },
     {
@@ -218,6 +237,10 @@
         "pct_local",
         "peatones",
         "ruido"
+      ],
+      "promotor": [
+        "privado",
+        "publico"
       ]
     },
     {
@@ -254,6 +277,10 @@
         "pct_local",
         "peatones",
         "ruido"
+      ],
+      "promotor": [
+        "privado",
+        "publico"
       ]
     },
     {
@@ -307,6 +334,55 @@
         "pct_local",
         "vel_buses",
         "ruido"
+      ],
+      "promotor": [
+        "privado"
+      ]
+    },
+    {
+      "id": "parque",
+      "nombre": "Parque o plaza",
+      "promotor": [
+        "publico"
+      ],
+      "constructibilidad": 0,
+      "estacionamientos_por_100m2": 0,
+      "tasa_veh_h_100m2": 2.5,
+      "perfil": {
+        "10": 0.35,
+        "11": 0.5,
+        "12": 0.65,
+        "13": 0.75,
+        "14": 0.65,
+        "15": 0.6,
+        "16": 0.65,
+        "17": 0.8,
+        "18": 0.95,
+        "19": 1.0,
+        "20": 0.8,
+        "21": 0.5,
+        "22": 0.15
+      },
+      "periodos": [
+        "PMd-L",
+        "PT-L"
+      ],
+      "nota_viajes": "Sin edificaciones no genera autos. Las edificaciones complementarias (baños, kiosco, sede) se estiman con la tasa del comercio, como pide el DS 30, art. 1.2.3 letra p; tasa por calibrar.",
+      "permisos": [
+        {
+          "nombre": "Financiamiento con aportes al espacio público",
+          "organismo": "Municipalidad",
+          "norma": "DFL 458/1975, Ley General de Urbanismo y Construcciones, arts. 176 y 179",
+          "cuando": "Si el parque está en el plan comunal de inversiones en movilidad y espacio público, puede pagarse con los aportes de proyectos privados.",
+          "estado": "verificado"
+        }
+      ],
+      "kpis": [
+        "area_verde",
+        "cercania_verde",
+        "costo_social",
+        "saturacion",
+        "peatones"
       ]
     }
   ]
