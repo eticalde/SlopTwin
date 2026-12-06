@@ -302,7 +302,7 @@ function AjustarPage(props: AjustarProps) {
           {props.sweep ? (
             <>
               <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
-              <AccessSplit sweep={props.sweep} superficie={result.caracteristicas.superficie_m2} />
+              <AccessSplit sweep={props.sweep} superficie={result.caracteristicas.superficie_m2} acceso={result.caracteristicas.acceso} />
             </>
           ) : (
             <>

@@ -10,8 +10,18 @@ const GROUPS: { id: GrupoCalle; label: string; color: string }[] = [
   { id: "local", label: "Calles de barrio", color: COLORS.lento },
 ];
 
-/** Por qué tipo de calle viajan los autos del proyecto con cada acceso, al tamaño actual. */
-export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: number }) {
+/**
+ * Por qué tipo de calle viajan los autos del proyecto con cada acceso, al tamaño actual.
+ *
+ * Args:
+ *   sweep: el barrido de tamaños y accesos.
+ *   superficie: superficie del proyecto simulado.
+ *   acceso: calle de acceso del proyecto simulado, que se marca como actual.
+ *
+ * Returns:
+ *   Una barra por acceso con su reparto por tipo de calle.
+ */
+export function AccessSplit({ sweep, superficie, acceso: actual }: { sweep: Sweep; superficie: number; acceso: string }) {
   const rows = sweep.accesos.map((acceso) => {
     const points = sweep.puntos.filter((p) => p.acceso === acceso);
     const closest = points.reduce((a, b) => (Math.abs(b.superficie_m2 - superficie) < Math.abs(a.superficie_m2 - superficie) ? b : a));
@@ -26,7 +36,7 @@ export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: n
             <div className="movilidad-row">
               <strong>
                 {acceso}
-                {acceso === sweep.acceso_actual && " (actual)"}
+                {acceso === actual && " (actual)"}
               </strong>
               <span className="num">{decimal.format(point.reparto_pct.local)} % local en el día</span>
             </div>
