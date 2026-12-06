@@ -83,6 +83,10 @@ export interface TripPlan {
   /** Pista de los que entran y pista de los que salen. */
   laneIn: AccessLane | null;
   laneOut: AccessLane | null;
+  /** La entrada vista desde el sentido contrario de su calle, por donde entran virando a la izquierda; null si la calle va en un solo sentido. */
+  gateFar: TripGate | null;
+  /** Punto de la calle, antes del portón de entrada, desde donde parten los autos que llegan de cerca. */
+  approach: { link: number; x: number; side: number } | null;
   /** Por destino, el arco que sigue desde cada arco. El destino 0 es la entrada del proyecto; los demás, salidas de la red. */
   hops: Int32Array[];
   /** Entradas a la red desde las que se llega al proyecto, con su peso acumulado. */
@@ -102,6 +106,11 @@ const LEFT_TURN_S = 12;
 const MAX_EXITS = 40;
 // Un portón más lejos del terreno que esto no tiene camino hacia adentro.
 const DRIVE_REACH_M = 90;
+// Ancho de calle que cruza a lo más el auto que entra desde el sentido contrario.
+const FACING_REACH_M = 30;
+// Calle que recorren antes del portón los autos que llegan de cerca, y lo mínimo para que partan de su misma cuadra.
+const APPROACH_M = 130;
+const APPROACH_MIN_M = 35;
 // Cuánto se internan los autos en el terreno antes de estacionar.
 const PARK_DEPTH_M = 32;
 // Estacionamientos del patio: el ancho de cada uno, medio largo de un auto, lo que distan del eje del pasillo,
@@ -286,13 +295,58 @@ function placeGate(net: MicroNet, trips: ProjectTrips, spot: GateSpot | null = n
   return gate;
 }
 
-/** Arco que sigue desde cada arco para llegar a `dest` por el camino más rápido; NONE donde no se llega. */
-function hopsTo(net: MicroNet, preds: Int32Array[], time: Float64Array, dest: number): Int32Array {
+/** La entrada vista desde el sentido contrario de su calle: el punto de enfrente, en la pista del centro. */
+function facingGate(net: MicroNet, gate: TripGate): TripGate | null {
+  const segs = net.data.segments;
+  const mpu = net.data.mpu;
+  const own = segs[net.seg[gate.link]];
+  if (own.oneway) return null;
+  let best: TripGate | null = null;
+  let bestAway = FACING_REACH_M;
+  for (let l = 0; l < net.nLinks; l++) {
+    const seg = segs[net.seg[l]];
+    if (l === gate.link || seg.oneway || seg.osm_id !== own.osm_id) continue;
+    const hi = net.len[l] - net.b[l] - 10;
+    for (let x = net.a[l] + 6; x <= hi; x += GATE_STEP_M) {
+      pointAt(seg.laneLines[0], net.s0[l] + x, p);
+      if (p.du * gate.du + p.dv * gate.dv > -0.5) continue;
+      const away = Math.hypot(gate.u - p.u, gate.v - p.v) * mpu;
+      if (away >= bestAway) continue;
+      bestAway = away;
+      best = { link: l, x, side: -1, u: p.u, v: p.v, du: p.du, dv: p.dv };
+    }
+  }
+  return best;
+}
+
+/** Desde dónde parten los autos que llegan de cerca: la cuadra del portón o, si el portón queda a su entrada, la anterior. */
+function approachOf(net: MicroNet, preds: Int32Array[], toGate: Int32Array, gate: TripGate, xIn: number): TripPlan["approach"] {
+  const room = xIn - net.a[gate.link] - 2;
+  if (room >= APPROACH_MIN_M) return { link: gate.link, x: xIn - Math.min(room, APPROACH_M), side: gate.side };
+  let before = NONE;
+  const list = preds[gate.link];
+  for (let q = 0; q < list.length; q += 2) {
+    const l = list[q];
+    if (toGate[l] === gate.link && (before === NONE || net.len[l] > net.len[before])) before = l;
+  }
+  if (before === NONE) return null;
+  const end = net.len[before] - net.b[before] - 2;
+  const start = Math.max(net.a[before] + 2, end - APPROACH_M);
+  return end - start >= APPROACH_MIN_M ? { link: before, x: start, side: 1 } : null;
+}
+
+/** Arco que sigue desde cada arco para llegar a `dest`, o a `also` si queda más cerca, por el camino más rápido; NONE donde no se llega. */
+function hopsTo(net: MicroNet, preds: Int32Array[], time: Float64Array, dest: number, also = NONE): Int32Array {
   const cost = new Float64Array(net.nLinks).fill(Infinity);
   const hop = new Int32Array(net.nLinks).fill(NONE);
   const heapCost: number[] = [0];
   const heapLink: number[] = [dest];
   cost[dest] = 0;
+  if (also !== NONE && also !== dest) {
+    heapCost.push(0);
+    heapLink.push(also);
+    cost[also] = 0;
+  }
   while (heapLink.length) {
     const c = heapCost[0];
     const j = heapLink[0];
@@ -373,7 +427,9 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
   }
   const preds = incoming.map((list) => Int32Array.from(list));
 
-  const toGate = hopsTo(net, preds, time, gate.link);
+  // Al proyecto se entra por su portón o, desde el sentido contrario, virando a la izquierda frente a él.
+  const gateFar = facingGate(net, gate);
+  const toGate = hopsTo(net, preds, time, gate.link, gateFar?.link ?? NONE);
   const entries: number[] = [];
   for (let l = 0; l < net.nLinks; l++) if (net.entry[l] && toGate[l] !== NONE) entries.push(l);
 
@@ -397,14 +453,17 @@ export function planTrips(net: MicroNet, trips: ProjectTrips, v0: Float32Array):
   const shared = !!driveIn && !!other && gateOut === gate && other.door.u === driveIn.door.u && other.door.v === driveIn.door.v;
   const driveOut = shared ? driveIn : other;
   if (driveIn && driveOut && !shared) keepApart(driveIn, driveOut, mpu);
+  const laneIn = driveIn ? accessLane(gate, driveIn, shared ? 1 : 0, mpu) : null;
   return {
     trips,
     gate,
     gateOut,
     driveIn,
     driveOut,
-    laneIn: driveIn ? accessLane(gate, driveIn, shared ? 1 : 0, mpu) : null,
+    laneIn,
     laneOut: driveOut ? accessLane(gateOut, driveOut, shared ? -1 : 0, mpu) : null,
+    gateFar,
+    approach: approachOf(net, preds, toGate, gate, laneIn?.x ?? gate.x),
     hops,
     entries: Int32Array.from(entries),
     entryCum: cumulative(entries.map((l) => daily[l] + 1)),

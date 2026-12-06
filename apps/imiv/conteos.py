@@ -5,6 +5,7 @@ import sys
 import unicodedata
 import warnings
 from collections import Counter, defaultdict
+from enum import Enum
 from pathlib import Path
 
 import openpyxl
@@ -17,6 +18,7 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "data" / "imiv" / "docs"
 OUT = ROOT / "data" / "imiv"
+CONVENCIONES_CSV = OUT / "convenciones_acceso.csv"
 
 COLUMNS = [
     "zona", "informe", "archivo", "hoja", "cruce", "calle_1", "calle_2", "fecha", "dia_tipo",
@@ -53,6 +55,19 @@ PALABRAS_SITUACION_PROYECTADA = ("situacion base", "con proyecto", "proyectad", 
 PUNTO_CARDINAL_TO_LETRA = {"norte": "N", "sur": "S", "oriente": "O", "poniente": "P"}
 # Celda de leyenda que da el punto cardinal de un acceso numérico: «1_NORTE», «Acceso 2: Oriente».
 LEYENDA_ACCESO_RE = re.compile(r"^(?:acceso\s*)?(\d)\s*[_.:-]?\s*(norte|sur|oriente|poniente)$")
+
+
+class ConvencionAcceso(Enum):
+    """Numeración de accesos de un informe cuyas planillas no dicen el punto cardinal de cada dígito."""
+
+    HORARIA = "horaria"
+    ALTERNA = "alterna"
+
+
+CONVENCION_TO_DIGITO_LETRA = {
+    ConvencionAcceso.HORARIA: {"1": "N", "2": "O", "3": "S", "4": "P"},
+    ConvencionAcceso.ALTERNA: {"1": "N", "2": "S", "3": "P", "4": "O"},
+}
 
 MINUTOS_CUARTO = 15
 CODIGOS_CUARTO = range(1, 5)
@@ -542,16 +557,19 @@ def cruces_solo_proyectados(zona, medidos, proyectados):
     return list(pendientes.values())
 
 
-def traducir_accesos(records, informe_to_leyenda):
-    """Cambia cada acceso numérico por la letra que le da la leyenda de su informe.
+def traducir_accesos(records, informe_to_leyenda, informe_to_convencion):
+    """Cambia cada acceso numérico por su letra, según la leyenda o la convención de su informe.
 
     Cada informe numera sus accesos a su manera (unos 1 norte y 2 sur, otros 1 norte y 2
-    oriente), así que solo vale la leyenda de sus propias planillas. Un dígito que la leyenda
-    no nombra, o al que le da más de una letra, queda como está.
+    oriente), así que vale la leyenda de sus propias planillas. Un dígito que la leyenda no
+    nombra, o al que le da más de una letra, queda como está. La convención de
+    `convenciones_acceso.csv` se usa solo en un informe cuyas planillas no traen ningún punto
+    cardinal, ni en una leyenda ni en un sentido.
 
     Args:
         records: registros con `informe` y `acceso`; se modifican en el lugar.
         informe_to_leyenda: pares (dígito, letra) de las leyendas de cada informe.
+        informe_to_convencion: convención de accesos de los informes que la tienen.
 
     Returns:
         None.
@@ -562,6 +580,14 @@ def traducir_accesos(records, informe_to_leyenda):
         for digito, letra in pares:
             digito_to_letras[digito].add(letra)
         informe_to_digito_letra[informe] = {d: min(ls) for d, ls in digito_to_letras.items() if len(ls) == 1}
+    informes = {rec["informe"] for rec in records}
+    informes_con_sentido = {rec["informe"] for rec in records if rec["acceso"] and not rec["acceso"].isdigit()}
+    for informe in sorted(informes & informe_to_convencion.keys()):
+        convencion = informe_to_convencion[informe]
+        if informe_to_leyenda.get(informe) or informe in informes_con_sentido:
+            print(f"  {informe}: sus planillas dicen los puntos cardinales, se ignora la convención {convencion.value}")
+            continue
+        informe_to_digito_letra[informe] = CONVENCION_TO_DIGITO_LETRA[convencion]
     for rec in records:
         digito_to_letra = informe_to_digito_letra.get(rec["informe"], {})
         rec["acceso"] = digito_to_letra.get(rec["acceso"], rec["acceso"])
@@ -586,10 +612,25 @@ def accesos_sin_letra(zona, rows):
             "zona": zona,
             "informe": informe,
             "archivo": archivo,
-            "motivo": f"acceso numérico sin leyenda en las planillas del informe ({', '.join(sorted(digitos))})",
+            "motivo": f"acceso numérico sin leyenda ni convención del informe ({', '.join(sorted(digitos))})",
         }
         for (informe, archivo), digitos in archivo_to_digitos.items()
     ]
+
+
+def leer_convenciones(path: Path):
+    """Convención de accesos de cada informe, según una tabla validada a mano.
+
+    Args:
+        path: CSV con columnas `informe`, `convencion` y `evidencia`.
+
+    Returns:
+        Diccionario de carpeta de informe a ConvencionAcceso; vacío si el archivo no existe.
+    """
+    if not path.exists():
+        return {}
+    with open(path, newline="", encoding="utf-8") as fh:
+        return {row["informe"]: ConvencionAcceso(row["convencion"]) for row in csv.DictReader(fh)}
 
 
 def wanted(path: Path) -> bool:
@@ -607,6 +648,7 @@ def main(zonas):
     read_ok = Counter()
     procesadas = set()
     informe_to_leyenda = defaultdict(set)
+    informe_to_convencion = leer_convenciones(CONVENCIONES_CSV)
     for zona in zonas:
         if not (DOCS / zona).is_dir():
             print(
@@ -646,7 +688,7 @@ def main(zonas):
     for zona, records in by_zone.items():
         corregir_cuartos(records)
         fill_lengths(records)
-        traducir_accesos(records, informe_to_leyenda)
+        traducir_accesos(records, informe_to_leyenda, informe_to_convencion)
         seen = set()
         rows = []
         for rec in records:

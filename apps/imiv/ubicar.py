@@ -34,7 +34,7 @@ ALIAS = {"alameda": "libertador bernardo o higgins"}
 # Letras que necesita alguna palabra del nombre para identificar la calle: «Calle G» o «Pasaje 1» no las tienen.
 MIN_LETRAS_NOMBRE = 2
 
-# Acceso numérico que su informe no traduce a letra: se lee con la numeración más común de los IMIV.
+# Acceso numérico sin leyenda en su informe ni convención en convenciones_acceso.csv: se lee con la numeración más común de los IMIV.
 ACCESO_NUMERICO_TO_LETRA = {"1": "N", "2": "S", "3": "P", "4": "O"}
 # Hacia dónde queda el acceso visto desde el cruce, en (este, norte).
 SIDE = {"N": (0, 1), "S": (0, -1), "P": (-1, 0), "O": (1, 0)}

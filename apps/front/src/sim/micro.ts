@@ -64,6 +64,18 @@ const PARK_MAX_S = 240;
 const PARKER_GONE = -2;
 // Los viajes del proyecto tardan en la simulación cerca del doble que a velocidad libre más la espera media de cada cruce.
 const TRIP_SLOW = 2;
+// Atraso de llegadas al portón que se acumula a lo más, y adelanto con el que dejan de partir autos de cerca.
+const DOOR_DUE_MAX = 8;
+const DOOR_DUE_MIN = -2;
+// Distancia al portón del primero de los autos que ya vienen llegando al partir, y separación mínima y máxima entre ellos.
+const APPROACH_FIRST_M = 24;
+const APPROACH_GAP_MIN_M = 16;
+const APPROACH_GAP_MAX_M = 95;
+const APPROACH_V = 8;
+// Hueco en el tránsito de frente que espera el que vira a la izquierda hacia el portón, y velocidad a la que llega si el portón queda pasado el cruce.
+const LEFT_IN_GAP_S = 4;
+const LEFT_IN_NEAR_M = 40;
+const LEFT_IN_V = 5;
 const LANE_CHANGE_S = 2.4;
 const NONE = -1;
 const UNPLANNED = -2;
@@ -256,6 +268,10 @@ export class MicroSim {
   private tripNeedIn = 1;
   private tripDueOut = 0;
   private tripNeedOut = 1;
+  // Llegadas que ya debieran haber entrado al terreno y todavía no lo hacen.
+  private doorDue = 0;
+  // Última vez que un auto esperó para virar a la izquierda hacia el portón.
+  private leftHeldAt = -Infinity;
   private stepNo = 0;
   private lastReal = 0;
   private aim = 0;
@@ -331,6 +347,8 @@ export class MicroSim {
     this.parkers.length = 0;
     this.tripDueIn = 0;
     this.tripDueOut = 0;
+    this.doorDue = 0;
+    this.leftHeldAt = -Infinity;
     if (this.seeded) this.seedProject();
   }
 
@@ -607,6 +625,15 @@ export class MicroSim {
         this.wantHi[i] = gateLane;
         return;
       }
+      // Por el sentido contrario entra virando a la izquierda, desde la pista del centro.
+      const far = trip.gateFar;
+      if (far && l === far.link && far.x > this.x[i] + 3) {
+        this.sinkX[i] = far.x;
+        this.sinkSide[i] = far.side;
+        this.wantLo[i] = 0;
+        this.wantHi[i] = 0;
+        return;
+      }
       // Se pasó del portón: da la vuelta a la manzana.
       n1 = this.draw(l, true);
       this.next[i] = n1;
@@ -651,6 +678,9 @@ export class MicroSim {
     this.sinkX[i] = Infinity;
     this.wantLo[i] = net.turnLo[slot];
     this.wantHi[i] = net.turnHi[slot];
+    // El que va a virar hacia el portón apenas pase el cruce lo cruza despacio.
+    const farIn = trip && this.dest[i] === 0 ? trip.gateFar : null;
+    if (farIn && n1 === farIn.link && farIn.x < LEFT_IN_NEAR_M) this.turnV[i] = Math.min(this.turnV[i], LEFT_IN_V);
     if (this.route[i] >= 0) {
       // El bus va por la pista derecha, salvo cuando tiene que virar a la izquierda.
       if (kind !== TURN_LEFT) {
@@ -705,8 +735,9 @@ export class MicroSim {
       const dest = this.dest[i];
       const goal = trip ? (dest === 0 ? trip.gate.link : trip.exits[dest - 1]) : NONE;
       const hop = trip ? trip.hops[dest][l] : NONE;
+      const facing = dest === 0 && l === trip?.gateFar?.link;
       // Si desde aquí ya no se llega al destino, sigue como un auto cualquiera.
-      if (hop === NONE && l !== goal) this.dest[i] = -1;
+      if (hop === NONE && l !== goal && !facing) this.dest[i] = -1;
       else n1 = hop;
     }
     this.plan(i, l, lane, n1, born);
@@ -839,7 +870,8 @@ export class MicroSim {
     const plan = this.project;
     if (!plan) return;
     const hour = Math.floor(this.t / 3600) % 24;
-    this.tripDueIn += (plan.trips.arrive[hour] / 3600) * h;
+    const arrive = plan.trips.arrive[hour] / 3600;
+    this.tripDueIn += arrive * h;
     while (this.tripDueIn >= this.tripNeedIn) {
       if (!this.spawn(plan.entries[this.pick(plan.entryCum)], 0)) {
         this.tripDueIn = Math.min(this.tripDueIn, this.tripNeedIn + 3);
@@ -847,6 +879,12 @@ export class MicroSim {
       }
       this.tripDueIn -= this.tripNeedIn;
       this.tripNeedIn = -Math.log(1 - this.rand());
+    }
+    // Los que vienen desde la orilla tardan y se atrasan en las colas: si al portón llegan menos que su ritmo, parte uno de más cerca.
+    if (plan.approach) {
+      this.doorDue = Math.min(this.doorDue + arrive * h, DOOR_DUE_MAX);
+      // Mientras alguien espera para virar hacia el portón no parten más, para dejarle un hueco.
+      if (Math.abs(this.t - this.leftHeldAt) > 2 && this.doorDue - this.approaching(plan) >= 1) this.leaveGate(plan.approach, 0);
     }
     this.tripDueOut += (plan.trips.leave[hour] / 3600) * h;
     if (this.tripDueOut < this.tripNeedOut) return;
@@ -858,6 +896,21 @@ export class MicroSim {
     } else {
       this.tripDueOut = Math.min(this.tripDueOut, this.tripNeedOut + 3);
     }
+  }
+
+  /** Autos del proyecto que ya vienen por la cuadra del portón, por la de enfrente o por la anterior si parten de ahí. */
+  private approaching(plan: TripPlan): number {
+    const net = this.net;
+    let n = 0;
+    const count = (l: number, upTo: number) => {
+      for (let lane = 0; lane < net.lanes[l]; lane++) {
+        for (const i of this.laneVeh[net.laneBase[l] + lane]) if (this.dest[i] === 0 && this.x[i] < upTo) n++;
+      }
+    };
+    count(plan.gate.link, plan.laneIn?.x ?? plan.gate.x);
+    if (plan.gateFar) count(plan.gateFar.link, plan.gateFar.x);
+    if (plan.approach && plan.approach.link !== plan.gate.link) count(plan.approach.link, Infinity);
+    return n;
   }
 
   private parker(path: number[], dest: number, s: number): Parker {
@@ -1024,7 +1077,8 @@ export class MicroSim {
             continue;
           }
           const lo = q === 0 ? Math.max(x0, net.a[l] + 1) : net.a[l] + 1;
-          const hi = dest === 0 && q === path.length - 1 ? plan.gate.x - 12 : net.len[l] - net.b[l] - 1;
+          const door = l === plan.gateFar?.link ? plan.gateFar.x : plan.gate.x;
+          const hi = dest === 0 && q === path.length - 1 ? door - 12 : net.len[l] - net.b[l] - 1;
           const xNew = (left / time) * net.len[l];
           if (xNew < lo || xNew > hi) break;
           const lane = Math.floor(this.rand() * net.lanes[l]);
@@ -1048,6 +1102,24 @@ export class MicroSim {
     for (let k = 0; k < plan.exits.length; k++) {
       along(k + 1, plan.gateOut.link, plan.gateOut.x + 8, leave * (plan.exitCum[k] - (k ? plan.exitCum[k - 1] : 0)));
     }
+    // Por la cuadra del portón ya vienen llegando, a la distancia que deja su ritmo.
+    const near = plan.approach;
+    if (near && near.link === plan.gate.link && arrive > 0) {
+      const l = near.link;
+      const lane = near.side > 0 ? net.lanes[l] - 1 : 0;
+      const gap = Math.min(Math.max(APPROACH_V / arrive, APPROACH_GAP_MIN_M), APPROACH_GAP_MAX_M);
+      for (let x = (plan.laneIn?.x ?? plan.gate.x) - APPROACH_FIRST_M; x > near.x; x -= gap * (0.7 + 0.6 * this.rand())) {
+        let free = true;
+        for (const j of this.laneVeh[net.laneBase[l] + lane]) if (Math.abs(this.x[j] - x) < CAR_LEN + 3) free = false;
+        if (!free) continue;
+        const i = this.create(CAR_LEN);
+        this.x[i] = x;
+        this.v[i] = Math.min(this.linkV0[l] * this.v0f[i] * 0.6, APPROACH_V);
+        this.dest[i] = 0;
+        this.enter(i, l, lane);
+      }
+    }
+    this.doorDue = this.approaching(plan);
     // En el patio ya hay autos estacionados: los que llegaron hace poco y los que están por salir.
     const settle = (drive: Driveway | null, lane: AccessLane | null, rate: number, out: boolean) => {
       if (!drive || !lane || rate <= 0) return;
@@ -1315,6 +1387,23 @@ export class MicroSim {
       }
     }
     this.facing[l] = gap;
+    return gap;
+  }
+
+  /** Segundos que tarda en llegar al portón el primer auto que viene por su sentido; 0 si uno lo tapa e Infinity si no viene ninguno. */
+  private gateGap(gate: { link: number; x: number }): number {
+    const net = this.net;
+    const { x, v, len } = this;
+    let gap = Infinity;
+    for (let lane = 0; lane < net.lanes[gate.link]; lane++) {
+      for (const j of this.laneVeh[net.laneBase[gate.link] + lane]) {
+        const d = gate.x - x[j] - len[j] / 2;
+        if (d < -len[j] - 2) continue;
+        if (d <= 0) return 0;
+        if (v[j] > 0.5) gap = Math.min(gap, d / v[j]);
+        else if (d < 6) return 0;
+      }
+    }
     return gap;
   }
 
@@ -1599,6 +1688,17 @@ export class MicroSim {
               }
             }
           }
+          const plot = this.project;
+          if (this.sinkSide[i] && this.dest[i] === 0 && plot && l === plot.gateFar?.link) {
+            // El que entra al proyecto virando a la izquierda espera un hueco en el tránsito de frente.
+            const at = this.sinkX[i] + half - 0.5;
+            const accept = this.wait[i] < 20 ? LEFT_IN_GAP_S : this.wait[i] < 45 ? LEFT_IN_GAP_S / 2 : 0;
+            if (at < wall && this.gateGap(plot.gate) < accept) {
+              wall = at;
+              why = 4;
+              if (this.sinkX[i] - xi < 15) this.leftHeldAt = this.t;
+            }
+          }
           this.wall[i] = wall;
 
           // Euler: primero la velocidad, después la posición con la velocidad nueva.
@@ -1664,8 +1764,12 @@ export class MicroSim {
         this.stats.stuck++;
       } else {
         this.stats.arrived++;
-        if (this.dest[i] === 0) this.stats.projectIn++;
-        else this.stats.toGates++;
+        if (this.dest[i] === 0) {
+          this.stats.projectIn++;
+          this.doorDue = Math.max(this.doorDue - 1, DOOR_DUE_MIN);
+        } else {
+          this.stats.toGates++;
+        }
         this.passes[this.link[i]]++;
       }
       this.detach(i);
