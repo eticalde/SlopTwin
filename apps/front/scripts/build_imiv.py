@@ -86,7 +86,9 @@ USE_CATEGORIES = sorted(set(USE_KEYWORD_TO_CATEGORY.values()))
 # Categoría de uso de cada tipo de `tipologias.json`, para los estudios cuya ficha no trae usos.
 TIPOLOGIA_TO_CATEGORY = {
     "residencial": "vivienda", "mall": "comercio", "colegio": "educacion", "jardin": "educacion", "clinica": "servicios",
+    "parque": "esparcimiento",
 }
+VECTOR_DIGITS = 4
 SIMILAR_MAX = 5
 SIMILAR_DIGITS = 3
 
@@ -678,19 +680,18 @@ def name_mix(nombre):
     return use_mix({folded: 1})
 
 
-def similar_studies(details):
-    """Estudios con un proyecto parecido a cada uno, por similitud coseno.
+def study_vectors(details):
+    """Vector estandarizado de cada estudio con usos legibles, en la ficha o en el nombre.
 
-    Cada estudio con usos legibles, en la ficha o en el nombre, es un vector con la mezcla de usos, el log de la superficie y el log de los autos
-    en punta tarde. Cada columna se estandariza; un dato que falta queda en el promedio (0), así no empuja.
+    El vector es la mezcla de usos, el log de la superficie y el log de los autos en punta tarde. Cada columna se
+    estandariza; un dato que falta queda en el promedio (0), así no empuja.
 
     Args:
-        details: archivos de detalle, con `id`, `grupo`, `usos`, `superficie_m2` y `veh_h_pt`.
+        details: archivos de detalle, con `id`, `nombre`, `usos`, `superficie_m2` y `veh_h_pt`.
 
     Returns:
-        Id de cada estudio a sus `SIMILAR_MAX` más parecidos de otros grupos, como `{"id", "score"}` de mayor a menor.
+        Promedio y desviación de cada columna, para estandarizar otro proyecto igual, e id de cada estudio a su vector.
     """
-    # ponytail: O(n²) en Python puro, suficiente para cientos de estudios; numpy si pasan de miles.
     rows = {}
     for d in details:
         mix = use_mix(d["usos"]) or name_mix(d["nombre"])
@@ -709,6 +710,20 @@ def similar_studies(details):
         study_id: [(v - mean) / sd if v is not None else 0 for v, (mean, sd) in zip(row, stats)]
         for study_id, row in rows.items()
     }
+    return stats, vectors
+
+
+def similar_studies(details):
+    """Estudios con un proyecto parecido a cada uno, por similitud coseno de los vectores de `study_vectors`.
+
+    Args:
+        details: archivos de detalle, con `id`, `grupo`, `nombre`, `usos`, `superficie_m2` y `veh_h_pt`.
+
+    Returns:
+        Id de cada estudio a sus `SIMILAR_MAX` más parecidos de otros grupos, como `{"id", "score"}` de mayor a menor.
+    """
+    # ponytail: O(n²) en Python puro, suficiente para cientos de estudios; numpy si pasan de miles.
+    _, vectors = study_vectors(details)
     id_to_group = {d["id"]: d["grupo"] for d in details}
     id_to_norm = {i: math.hypot(*v) for i, v in vectors.items()}
     result = {}
@@ -783,6 +798,17 @@ def build(imiv_dir, out):
             for s in id_to_similar.get(d["id"], [])
         ]
         write_json(out / f"{d['id']}.json", d)
+    # Para que el front compare el proyecto dibujado con los estudios, en la misma escala.
+    stats, vectors = study_vectors(details)
+    write_json(out / "vectores.json", {
+        "categorias": USE_CATEGORIES,
+        "tipologia_categoria": TIPOLOGIA_TO_CATEGORY,
+        "columnas": [[round(mean, VECTOR_DIGITS), round(sd, VECTOR_DIGITS)] for mean, sd in stats],
+        "estudios": [
+            {"id": d["id"], "grupo": d["grupo"], "nombre": d["nombre"], "v": [round(x, VECTOR_DIGITS) for x in vectors[d["id"]]]}
+            for d in details if d["id"] in vectors
+        ],
+    })
     size = write_json(out / "index.json", {"estudios": [e for e, _, _ in entries]})
     print(f"index.json: {len(entries)} estudios, {size / 1e3:.0f} kB; {len(details)} archivos de detalle, {len(id_to_similar)} con similares")
     return len(entries), len(details)

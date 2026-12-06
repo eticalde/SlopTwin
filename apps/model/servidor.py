@@ -724,6 +724,30 @@ def redactar(datos):
         raise ValueError(f"No se pudo consultar al agente: {error}") from error
 
 
+MAX_PARECIDOS = 5
+
+
+def parecidos(pedido):
+    """Le pide al modelo de lenguaje por qué el proyecto dibujado se parece a cada IMIV que el front encontró parecido.
+
+    Args:
+        pedido: `proyecto` (nombre, superficie_m2, veh_h_pt) e `ids` de los IMIV parecidos.
+
+    Returns:
+        `por_que`: id de cada IMIV a su frase.
+    """
+    if str(AQUI.parent / "imiv") not in sys.path:
+        sys.path.insert(0, str(AQUI.parent / "imiv"))
+    import similares_asistido
+
+    proyecto = {k: pedido["proyecto"].get(k) for k in ("nombre", "superficie_m2", "veh_h_pt")}
+    detalles = [similares_asistido.leer_detalle(str(i)) for i in pedido["ids"][:MAX_PARECIDOS]]
+    try:
+        return {"por_que": similares_asistido.explicar_pares({**proyecto, "tipo": "Proyecto en evaluación"}, detalles)}
+    except (OSError, RuntimeError) as error:
+        raise ValueError(f"No se pudo consultar al modelo de lenguaje: {error}") from error
+
+
 def _celda(tarea):
     return MODELO.celda(*tarea)
 
@@ -760,6 +784,7 @@ def servir(modelo, puerto, pool):
                 "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
                 "/api/explicar": explicar,
                 "/api/redactar": redactar,
+                "/api/parecidos": parecidos,
             }
             if self.path not in rutas:
                 self._responder(404, {"error": "No existe"})

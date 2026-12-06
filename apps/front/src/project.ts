@@ -282,6 +282,19 @@ export interface DraftProse {
   supuestos: string;
 }
 
+/** Por qué el proyecto se parece a cada IMIV, escrito por el modelo de lenguaje. */
+export function explainSimilar(
+  data: { proyecto: { nombre: string; superficie_m2: number; veh_h_pt: number }; ids: string[] },
+  signal?: AbortSignal,
+): Promise<{ por_que: Record<string, string> }> {
+  return api("parecidos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal,
+  });
+}
+
 /** La prosa del borrador del IMIV, escrita por el agente redactor. */
 export function draftProse(data: unknown, signal?: AbortSignal): Promise<DraftProse> {
   return api<DraftProse>("redactar", {

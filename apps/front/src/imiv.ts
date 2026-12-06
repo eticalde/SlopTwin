@@ -203,6 +203,54 @@ export async function loadImivIndex(): Promise<ImivStudy[]> {
   }
 }
 
+/** Vectores de `build_imiv.py`: mezcla de usos, log de la superficie y log de los autos en punta, estandarizados. */
+export interface ImivVectors {
+  categorias: string[];
+  tipologia_categoria: Record<string, string>;
+  /** Promedio y desviación de cada columna. */
+  columnas: [number, number][];
+  estudios: { id: string; grupo: string; nombre: string; v: number[] }[];
+}
+
+export interface SimilarStudy {
+  id: string;
+  nombre: string;
+  score: number;
+}
+
+export const SIMILAR_MAX = 5;
+
+let vectorsPending: Promise<ImivVectors | null> | null = null;
+
+export function loadImivVectors(): Promise<ImivVectors | null> {
+  vectorsPending ??= getJson<ImivVectors>("imiv/vectores.json").catch(() => null);
+  return vectorsPending;
+}
+
+/**
+ * Los IMIV con el perfil más parecido a un proyecto, por similitud coseno, uno por grupo de versiones.
+ * El proyecto entra con todo su uso en la categoría de su tipología, igual que un estudio que solo dice su uso en el nombre.
+ */
+export function similarToProject(vectors: ImivVectors, tipo: string, superficieM2: number, vehPunta: number): SimilarStudy[] {
+  const category = vectors.tipologia_categoria[tipo];
+  const raw = [...vectors.categorias.map((c) => (c === category ? 1 : 0)), superficieM2 > 0 ? Math.log10(superficieM2) : null, vehPunta > 0 ? Math.log10(vehPunta) : null];
+  const v = raw.map((x, i) => (x === null ? 0 : (x - vectors.columnas[i][0]) / vectors.columnas[i][1]));
+  const norm = Math.hypot(...v);
+  if (!norm) return [];
+  const scored = vectors.estudios
+    .map((s) => ({ s, score: s.v.reduce((sum, x, i) => sum + x * v[i], 0) / (Math.hypot(...s.v) * norm || 1) }))
+    .sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  const result: SimilarStudy[] = [];
+  for (const { s, score } of scored) {
+    if (seen.has(s.grupo)) continue;
+    seen.add(s.grupo);
+    result.push({ id: s.id, nombre: s.nombre, score });
+    if (result.length === SIMILAR_MAX) break;
+  }
+  return result;
+}
+
 /** El build escribe un archivo de detalle solo para los estudios con superficie o algún dato leído. */
 export function hasDetail(study: ImivStudy): boolean {
   return study.superficie_m2 !== null || Object.values(study.tiene).some(Boolean);
