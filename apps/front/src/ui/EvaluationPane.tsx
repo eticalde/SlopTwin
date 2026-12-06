@@ -293,7 +293,10 @@ function AjustarPage(props: AjustarProps) {
       )}
       <section className="panel-section">
         <h3 className="panel-subhead">Proyecto</h3>
-        <p className="scenario-hint">Cada cambio vuelve a simular. La entrada y la salida de autos, los semáforos y las calles nuevas se marcan en la barra de accesos y obras, sobre el mapa.</p>
+        <p className="scenario-hint">
+          Cada cambio vuelve a simular. «Público» suma los indicadores de beneficio público y no cambia los viajes. La entrada y la salida de autos, los
+          semáforos y las calles nuevas se marcan en la barra de accesos y obras, sobre el mapa.
+        </p>
         <div className="evaluation-fields">{props.fields}</div>
       </section>
       {props.imiv && requiresImiv(result) && (
