@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from bienestar import Bienestar
+from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
+from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas
 from red import Red, distancia_m
 from simular import Escenario
@@ -78,6 +80,7 @@ class Modelo:
             POBLACION,
             FUENTE_POBLACION,
         )
+        self.recorridos = emparejar_recorridos(self.red, DATA_FRONT / "buses.json")
         print(f"Modelo listo en {time.time() - inicio:.1f} s: {len(self.red.tramos)} tramos")
 
     def preparar(self, pedido):
@@ -143,7 +146,7 @@ class Modelo:
 
     def punto(self, tipo_id, sitio, superficie, factor_auto, acceso):
         """Resumen corto de una combinación, para el barrido."""
-        _, _, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
+        _, esc, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
         periodos = resumen["periodos"].values()
         resultado = {
             "acceso": acceso,
@@ -153,6 +156,7 @@ class Modelo:
             "tramos_sobre_tope": max(len(p["arcos_sobre_85"]) for p in periodos),
             "tramos_nuevos": max(sum(f["tipo"] == "nuevo" for f in p["arcos_sobre_85"]) for p in periodos),
             "pct_local_max": max(p["pct_local"] for p in periodos),
+            "reparto_pct": reparto_por_clase(self.red, esc),
             "cumple": resumen["cumple"],
         }
         return resultado
@@ -183,6 +187,15 @@ class Modelo:
             ]
         else:
             supuestos.insert(1, f"Área verde de {datos['area_verde']} m² y {datos['superficie']} m² de edificaciones complementarias.")
+        contexto = Contexto(
+            red=self.red,
+            base=self.base,
+            esc=esc,
+            periodos=spec["periodos"],
+            criterios=spec["criterios"],
+            recorridos=self.recorridos,
+        )
+        movilidad = calcular_movilidad(contexto)
         bienestar = None
         if datos["promotor"] == "publico":
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -212,6 +225,7 @@ class Modelo:
             "kpis": kpis,
             "supuestos": supuestos,
             "bienestar": bienestar,
+            "movilidad": movilidad,
             "overlay": esc.overlay(),
             "segundos": round(time.time() - inicio, 2),
         }

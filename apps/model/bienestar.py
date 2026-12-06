@@ -2,14 +2,14 @@ import json
 import math
 from pathlib import Path
 
+from indicadores.parametros import FUENTE_VALOR_TIEMPO, VALOR_TIEMPO_CLP_H
+
 RADIO_PLAZA_M = 400
 AREA_MIN_PLAZA_M2 = 450
 META_VERDE_M2_HAB = 10
-VST_VEHICULO_CLP_H = 3126
-VST_TEXTO = f"{VST_VEHICULO_CLP_H:,}".replace(",", ".")
+VST_TEXTO = f"{VALOR_TIEMPO_CLP_H:,}".replace(",", ".")
 RESIDENCIAL = {"house", "apartments", "residential", "detached", "terrace"}
 FUENTE_CNDU = "Estándar CNDU, medido por el INE en el SIEDU"
-FUENTE_VST = "Valor social del tiempo urbano 2025, SNI, tabla 2.1"
 
 
 class Plano:
@@ -162,10 +162,10 @@ class Bienestar:
                 "id": "tiempo",
                 "nombre": "Costo del tiempo que pierden los que ya circulan, en las puntas",
                 "antes": None,
-                "despues": round(max(veh_h_adicionales, 0) * VST_VEHICULO_CLP_H),
+                "despues": round(max(veh_h_adicionales, 0) * VALOR_TIEMPO_CLP_H),
                 "unidad": "CLP por día laboral, como mínimo",
                 "meta": "Lo menor posible",
-                "fuente": f"Veh·h adicionales del modelo × 1 persona por auto × {VST_TEXTO} CLP/h. {FUENTE_VST}. La ocupación real es mayor y está por calibrar",
+                "fuente": f"Veh·h adicionales del modelo × 1 persona por auto × {VST_TEXTO} CLP/h. {FUENTE_VALOR_TIEMPO}. La ocupación real es mayor y está por calibrar",
             }
         )
         resultado = {
