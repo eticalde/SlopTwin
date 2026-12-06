@@ -316,15 +316,19 @@ export function MapCanvas({
       // La simulación avanza hasta la hora del reloj justo antes de dibujar los autos.
       let simBusy = false;
       if (dirty.current.has("vehicles")) {
+        // Con autos en pantalla, los trenes usan la hora de la simulación de autos, que a velocidades
+        // altas va atrasada respecto del reloj; así no corren más rápido que los autos.
+        let trainT = t;
         if ((lv.vehicles || lv.buses) && vehiclesVisible(view)) {
           const now = clock.get();
           const sim = simOf(data);
           sim.show(lv.vehicles, lv.buses);
           simBusy = sim.advance(now.t, now.rate, now.playing);
+          if (sim.ready) trainT = sim.t;
         }
         drawVehicles(ctx.vehicles, view, data, t, lv);
         drawnCounts.trains = 0;
-        if (lv.metro && data.metro) drawTrains(ctx.vehicles, view, data.metro, t);
+        if (lv.metro && data.metro) drawTrains(ctx.vehicles, view, data.metro, trainT);
       }
       if (dirty.current.has("labels")) {
         drawLabels(

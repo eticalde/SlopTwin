@@ -11,7 +11,10 @@ const CAR_M = 18;
 const CARS: Record<string, number> = { L3: 6, L4A: 3, L6: 6 };
 const DEFAULT_CARS = 7;
 // Fracción del tramo entre estaciones que el tren pasa acelerando, y la misma frenando.
-const ACCEL = 0.25;
+const ACCEL = 0.3;
+// Fracción del tiempo programado entre estaciones que el tren pasa andando; el resto lo espera en el
+// andén de llegada. Sube la velocidad máxima sin salirse del horario.
+const RUN = 0.88;
 const SAMPLE_M = 6;
 const MIN_TRAIN_PX = 28;
 
@@ -65,7 +68,9 @@ export function frontAt(stops: Stop[], at: number[], length: number, rel: number
     if (rel <= a.dep) return { s: at[a.i] * length, moving: false };
     const b = stops[k + 1];
     if (rel < b.arr) {
-      const f = ease((rel - a.dep) / (b.arr - a.dep));
+      const run = (b.arr - a.dep) * RUN;
+      if (rel - a.dep >= run) return { s: at[b.i] * length, moving: false };
+      const f = ease((rel - a.dep) / run);
       return { s: (at[a.i] + (at[b.i] - at[a.i]) * f) * length, moving: true };
     }
   }
