@@ -1,8 +1,9 @@
 {
- "fuente": "Etapas bip! de abril de 2026 (DTPM, ADATRAP) en Santa Lucía: mediana ponderada del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
+ "fuente": "Etapas bip! de noviembre de 2025 (DTPM, ADATRAP) en Santa Lucía: mediana, en rutas de 3 a 15 km, del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
  "factor": {
-  "am": 3.56,
-  "mediodia": 3.35,
-  "pm": 3.82
+  "am": 3.54,
+  "mediodia": 3.4,
+  "pm": 3.42,
+  "noche": 2.69
  }
 }

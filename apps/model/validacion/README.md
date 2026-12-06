@@ -28,7 +28,7 @@ python3 apps/model/validacion/buses.py --celdas data/raw/adatrap/celdas
 
 **`conteos.py`.** Por cada estudio IMIV, vuelve a calibrar el flujo de hoy de su zona sin sus conteos, con `hourly_counts`, `calibrate` y `finish_segments` de `build_demo_data.py` y el método de la zona en `areas.json`, y compara el flujo de sus tramos con lo que contó. La demanda estimada sale de pasar los tramos de `network.json` por `build_segments` con la semilla de la construcción; al partir, el script informa cuántos tramos reconstruidos dan el flujo publicado.
 
-**`buses.py`.** Une los pares de paraderos en rutas de 3 a 15 km, ajusta el factor de bus por zona y período en un corte (`--ajuste`, noviembre 2025 por defecto) y cuenta en cada corte las rutas dentro de 15 % o 1 minuto del tiempo observado. El techo usa como predicción el tiempo observado de los mismos pares en el corte de ajuste.
+**`buses.py`.** Une los pares de paraderos en rutas de 3 a 15 km, ajusta el factor de bus por zona y período en un corte (`--ajuste`, noviembre 2025 por defecto) y cuenta en cada corte las rutas dentro de 15 % o 1 minuto del tiempo observado. El techo usa como predicción el tiempo observado de los mismos pares en el corte de ajuste. Con `--escribir-factor`, escribe además el `factor_bus.json` de cada zona con el factor del corte de ajuste, medido sobre la velocidad de `network.json`, que es la que el modelo multiplica por el factor.
 
 ## Datos bip!
 

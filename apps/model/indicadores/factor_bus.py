@@ -2,7 +2,7 @@
 
 El factor de cada zona se lee de `factor_bus.json`, junto a su `network.json`:
 
-    {"fuente": "...", "factor": {"am": 3.3, "mediodia": 2.78, "pm": 3.16, "noche": 2.62}}
+    {"fuente": "...", "factor": {"am": 3.12, "mediodia": 2.79, "pm": 2.79, "noche": 2.46}}
 
 Cada valor es el tiempo de bus observado sobre el tiempo de auto de `network.json` en los mismos tramos. Incluye
 paradas y la diferencia entre la velocidad del modelo y la real. Sin archivo, o con un período que falta, se usa
@@ -16,11 +16,11 @@ from dataclasses import dataclass
 # Hora del día de cada período del factor; las horas sin medición toman el período más cercano.
 PERIODO_A_HORAS = {"noche": (21, 22, 23, 0, 1, 2, 3, 4, 5), "am": (6, 7, 8, 9), "mediodia": tuple(range(10, 17)), "pm": (17, 18, 19, 20)}
 HORA_A_PERIODO = {hora: periodo for periodo, horas in PERIODO_A_HORAS.items() for hora in horas}
-# Mediana por período de los factores de Conchalí, Santa Lucía y El Cortijo: tiempo de bus de las etapas bip! de abril
-# de 2026 (DTPM, ADATRAP) sobre el tiempo de auto de `network.json`.
-PERIODO_A_FACTOR_POR_DEFECTO = {"am": 3.3, "mediodia": 2.78, "pm": 3.16, "noche": 2.91}
+# Mediana por período de los factores de Conchalí, Santa Lucía y El Cortijo: tiempo de bus de las etapas bip! de
+# noviembre de 2025 (DTPM, ADATRAP) sobre el tiempo de auto de `network.json`.
+PERIODO_A_FACTOR_POR_DEFECTO = {"am": 3.54, "mediodia": 3.02, "pm": 3.19, "noche": 2.46}
 FUENTE_POR_DEFECTO = (
-    "Mediana de Conchalí, Santa Lucía y El Cortijo: tiempo de bus de las etapas bip! de abril de 2026 (DTPM, ADATRAP) "
+    "Mediana de Conchalí, Santa Lucía y El Cortijo: tiempo de bus de las etapas bip! de noviembre de 2025 (DTPM, ADATRAP) "
     "sobre el tiempo de auto del modelo"
 )
 

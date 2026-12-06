@@ -1,9 +1,9 @@
 {
- "fuente": "Etapas bip! de abril de 2026 (DTPM, ADATRAP) en El Cortijo: mediana ponderada del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
+ "fuente": "Etapas bip! de noviembre de 2025 (DTPM, ADATRAP) en El Cortijo – Quilicura: mediana, en rutas de 3 a 15 km, del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
  "factor": {
-  "am": 1.99,
-  "mediodia": 2.7,
-  "pm": 2.08,
-  "noche": 2.91
+  "am": 3.76,
+  "mediodia": 3.02,
+  "pm": 3.19,
+  "noche": 2.42
  }
 }
