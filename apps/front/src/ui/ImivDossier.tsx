@@ -399,10 +399,14 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
           </div>
         </>
       )}
-      {detail && detail.similares.length > 0 && (
+      {detail && (
         <div className="imiv-block">
           <h3 className="imiv-subhead">Proyectos parecidos</h3>
-          <p className="scenario-hint">Por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están.</p>
+          <p className="scenario-hint">
+            {detail.similares.length
+              ? "Por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están."
+              : "Ni la ficha ni el nombre del informe dicen sus usos, así que no se puede comparar."}
+          </p>
           <ol className="imiv-reasons">
             {detail.similares.map((s) => (
               <li key={s.id}>

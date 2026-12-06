@@ -1,4 +1,4 @@
-from build_imiv import USE_CATEGORIES, similar_studies, use_mix
+from build_imiv import USE_CATEGORIES, name_mix, similar_studies, use_mix
 
 
 def test_use_mix_splits_mixed_uses():
@@ -8,9 +8,15 @@ def test_use_mix_splits_mixed_uses():
     assert use_mix({"No aplica": 10}) is None
 
 
+def test_name_mix_reads_use_from_name():
+    mix = dict(zip(USE_CATEGORIES, name_mix("IMIV Mayor Colegios Hellens y San Martín - DESISTIDO")))
+    assert mix["educacion"] == 1
+    assert name_mix("IMIV Edificio Matta") is None
+
+
 def test_similar_studies_ranks_same_profile_first_and_skips_own_group():
     def study(i, grupo, usos, m2):
-        return {"id": i, "grupo": grupo, "usos": usos, "superficie_m2": m2, "veh_h_pt": None}
+        return {"id": i, "nombre": i, "grupo": grupo, "usos": usos, "superficie_m2": m2, "veh_h_pt": None}
 
     details = [
         study("mall", "a", {"Comercio": 20000}, 20000),
@@ -28,5 +34,6 @@ def test_similar_studies_ranks_same_profile_first_and_skips_own_group():
 
 if __name__ == "__main__":
     test_use_mix_splits_mixed_uses()
+    test_name_mix_reads_use_from_name()
     test_similar_studies_ranks_same_profile_first_and_skips_own_group()
     print("ok")

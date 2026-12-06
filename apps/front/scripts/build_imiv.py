@@ -83,6 +83,10 @@ USE_KEYWORD_TO_CATEGORY = {
     "deporte": "esparcimiento", "esparcimiento": "esparcimiento", "gimnasio": "esparcimiento",
 }
 USE_CATEGORIES = sorted(set(USE_KEYWORD_TO_CATEGORY.values()))
+# Categoría de uso de cada tipo de `tipologias.json`, para los estudios cuya ficha no trae usos.
+TIPOLOGIA_TO_CATEGORY = {
+    "residencial": "vivienda", "mall": "comercio", "colegio": "educacion", "jardin": "educacion", "clinica": "servicios",
+}
 SIMILAR_MAX = 5
 SIMILAR_DIGITS = 3
 
@@ -658,10 +662,26 @@ def use_mix(usos):
     return [category_to_m2[c] / total for c in USE_CATEGORIES] if total else None
 
 
+def name_mix(nombre):
+    """Mezcla de usos deducida del nombre del estudio, para cuando la ficha no trae usos.
+
+    Args:
+        nombre: nombre del estudio, o None.
+
+    Returns:
+        Como `use_mix`: todo en la categoría que nombra, o None si el nombre no dice el uso.
+    """
+    folded = _fold(nombre or "")
+    for keyword, tipologia in NAME_KEYWORD_TO_TIPOLOGIA.items():
+        if keyword in folded:
+            return [float(c == TIPOLOGIA_TO_CATEGORY[tipologia]) for c in USE_CATEGORIES]
+    return use_mix({folded: 1})
+
+
 def similar_studies(details):
     """Estudios con un proyecto parecido a cada uno, por similitud coseno.
 
-    Cada estudio con usos legibles es un vector con la mezcla de usos, el log de la superficie y el log de los autos
+    Cada estudio con usos legibles, en la ficha o en el nombre, es un vector con la mezcla de usos, el log de la superficie y el log de los autos
     en punta tarde. Cada columna se estandariza; un dato que falta queda en el promedio (0), así no empuja.
 
     Args:
@@ -673,7 +693,7 @@ def similar_studies(details):
     # ponytail: O(n²) en Python puro, suficiente para cientos de estudios; numpy si pasan de miles.
     rows = {}
     for d in details:
-        mix = use_mix(d["usos"])
+        mix = use_mix(d["usos"]) or name_mix(d["nombre"])
         if mix is None:
             continue
         size = [math.log10(d[k]) if d[k] else None for k in ("superficie_m2", "veh_h_pt")]
