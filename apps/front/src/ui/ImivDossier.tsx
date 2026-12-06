@@ -406,7 +406,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
           </h3>
           <p className="scenario-hint">
             {detail.similares.length
-              ? "Los más parecidos por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están."
+              ? "Similares en base a sus características."
               : "Ni la ficha ni el nombre del informe dicen sus usos, así que no se puede comparar."}
           </p>
           <ul className="imiv-list">

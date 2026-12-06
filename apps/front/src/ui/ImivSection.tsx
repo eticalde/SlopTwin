@@ -237,7 +237,7 @@ function ProjectSimilar({ result, onOpen }: { result: ProjectResult; onOpen: (id
       <h3 className="imiv-subhead">
         IMIV parecidos a tu proyecto {current && Object.keys(current).length > 0 && <AssistedMark />}
       </h3>
-      <p className="scenario-hint">Por uso, superficie y autos en punta, en toda la base de informes, sin importar dónde están.</p>
+      <p className="scenario-hint">Similares en base a sus características.</p>
       <ul className="imiv-list">
         {similar.map((s) => (
           <li key={s.id}>
