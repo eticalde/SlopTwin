@@ -17,15 +17,14 @@ export const COLORS = {
   fluido: "#2F9E64",
   rapido: "#2C6FB7",
   agua: "#D6DCEC",
-  bordeCalle: "#D7D8E4",
-  edificioBorde: "#D3D4E0",
+  bordeCalle: "#C9CAD6",
+  edificioBorde: "#C3C4D4",
   verdeBici: "#3F8F66",
   verde: "#1E7A4E",
   ok: "#196B44",
   mal: "#B42D1B",
   neutro: "#C9C9D6",
   gris: "#8B8EA6",
-  grilla: "rgba(67, 56, 202, 0.06)",
 };
 
 /** Un color de la paleta con transparencia, para rellenos del canvas. */

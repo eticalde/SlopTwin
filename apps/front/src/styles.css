@@ -363,14 +363,6 @@ button {
   color: var(--papel);
 }
 
-.zoom-readout {
-  min-width: 36px;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  color: var(--grafito);
-}
-
 .status {
   display: grid;
   place-content: center;
@@ -1378,20 +1370,15 @@ button {
   transform: translateX(-50%);
 }
 
-.scale-bar-ticks {
+.scale-bar-line {
   position: absolute;
   top: 0;
-  display: flex;
-  height: 6px;
-  border: 1px solid var(--linea-fuerte);
-}
-
-.scale-bar-ticks i {
-  flex: 1;
-}
-
-.scale-bar-ticks i:first-child {
-  background: var(--tinta);
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-bottom: 1px solid var(--grafito);
+  border-left: 1px solid var(--grafito);
+  border-right: 1px solid var(--grafito);
 }
 
 .field .segmented {
@@ -1676,7 +1663,6 @@ button {
 }
 
 .map-controls button:active {
-  transform: translate(2px, 2px);
   box-shadow: none;
 }
 
@@ -5743,15 +5729,6 @@ button {
   stroke-linecap: round;
 }
 
-.zoom-readout {
-  padding: 2px 6px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--papel) 90%, transparent);
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  color: var(--grafito);
-}
-
 .scale-bar {
   position: absolute;
   z-index: 2;
@@ -5759,8 +5736,8 @@ button {
   bottom: calc(2 * var(--gap) + var(--dock-h) + var(--s-2));
   height: 22px;
   font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  color: var(--tinta);
+  font-size: 12px;
+  color: var(--grafito);
   pointer-events: none;
 }
 
@@ -6247,7 +6224,6 @@ button {
     transform: none;
   }
 
-  .zoom-readout,
   .scale-bar {
     display: none;
   }

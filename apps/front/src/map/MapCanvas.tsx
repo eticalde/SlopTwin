@@ -839,9 +839,6 @@ export function MapCanvas({
         <button type="button" onClick={() => zoomBy(1)} aria-label="Acercar" title="Acercar">
           +
         </button>
-        <span className="zoom-readout" aria-label={`Zoom ${zoomLevel.toFixed(1)}`}>
-          z{zoomLevel.toFixed(1)}
-        </span>
         <button type="button" onClick={() => zoomBy(-1)} aria-label="Alejar" title="Alejar">
           −
         </button>
@@ -864,10 +861,7 @@ function ScaleBar({ metersPerPx }: { metersPerPx: number }) {
   const label = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
   return (
     <div className="scale-bar" style={{ width }} aria-label={`Escala: la barra mide ${label}`}>
-      <span className="scale-bar-ticks" style={{ width }}>
-        <i />
-        <i />
-      </span>
+      <span className="scale-bar-line" />
       <span className="scale-bar-label">0</span>
       <span className="scale-bar-label" style={{ left: width }}>
         {label}

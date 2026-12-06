@@ -1,5 +1,5 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
+import { type Line, latToV, lonToU, pointAt, type PointOnLine } from "../geo";
 import type { Segment, SourceKind, TwinData } from "../data";
 import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
@@ -54,8 +54,6 @@ const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
 export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
-const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
-
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
 
 export function pxPerMeter(view: View): number {
@@ -84,7 +82,7 @@ function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close 
 
 const buildingShade = scaleLinear<string>()
   .domain([0, 4, 16])
-  .range(["#E9E9EF", "#E4E4EB", "#D8D8E3"])
+  .range(["#E3E3EB", "#D9D9E4", "#CFCFDC"])
   .interpolate(interpolateLab)
   .clamp(true);
 
@@ -118,65 +116,6 @@ function pattern(ctx: CanvasRenderingContext2D, key: "parque" | "trama"): Canvas
   const made = ctx.createPattern(tile, "repeat");
   patterns.set(key, made);
   return made;
-}
-
-const GRID_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1];
-
-function gridStep(view: View): number {
-  const pxPerDeg = view.k / 360;
-  return GRID_STEPS.find((s) => s * pxPerDeg >= 140) ?? 0.1;
-}
-
-function formatDeg(value: number, step: number, pos: string, neg: string): string {
-  const digits = step < 0.01 ? 3 : 2;
-  return `${Math.abs(value).toFixed(digits).replace(".", ",")}° ${value < 0 ? neg : pos}`;
-}
-
-function drawGrid(ctx: CanvasRenderingContext2D, view: View) {
-  const step = gridStep(view);
-  const lon0 = uToLon(-view.tx / view.k);
-  const lon1 = uToLon((view.w - view.tx) / view.k);
-  const lat0 = vToLat((view.h - view.ty) / view.k);
-  const lat1 = vToLat(-view.ty / view.k);
-  ctx.strokeStyle = COLORS.grilla;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
-    const x = Math.round(view.tx + view.k * lonToU(lon)) + 0.5;
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, view.h);
-  }
-  for (let lat = Math.ceil(lat0 / step) * step; lat <= lat1; lat += step) {
-    const y = Math.round(view.ty + view.k * latToV(lat)) + 0.5;
-    ctx.moveTo(0, y);
-    ctx.lineTo(view.w, y);
-  }
-  ctx.stroke();
-}
-
-function drawGridLabels(ctx: CanvasRenderingContext2D, view: View) {
-  const step = gridStep(view);
-  const lon0 = uToLon(-view.tx / view.k);
-  const lon1 = uToLon((view.w - view.tx) / view.k);
-  const lat0 = vToLat((view.h - view.ty) / view.k);
-  const lat1 = vToLat(-view.ty / view.k);
-  const sc = screenOf(view);
-  const insetX = sc.x0 + (sc.x1 - sc.x0 > 900 ? 330 : 8);
-  ctx.font = `400 10px ${FONT_MONO}`;
-  ctx.fillStyle = COLORS.marca;
-  ctx.textBaseline = "top";
-  ctx.textAlign = "left";
-  for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
-    const x = Math.round(view.tx + view.k * lonToU(lon));
-    if (x < insetX || x > sc.x1) continue;
-    ctx.fillText(formatDeg(lon, step, "E", "O"), x + 4, sc.y0 + 4);
-  }
-  ctx.textBaseline = "bottom";
-  for (let lat = Math.ceil(lat0 / step) * step; lat <= lat1; lat += step) {
-    const y = Math.round(view.ty + view.k * latToV(lat));
-    if (y < sc.y0 + 24 || y > sc.y1) continue;
-    ctx.fillText(formatDeg(lat, step, "N", "S"), insetX, y - 3);
-  }
 }
 
 const ROAD_MIN_PX: Record<number, number> = { 6: 6, 5: 5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
@@ -266,7 +205,17 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   for (const g of data.base.waterways) if (visible(view, g.bbox)) tracePath(ctx, view, g);
   ctx.stroke();
 
-  drawGrid(ctx, view);
+  if (layers.buildings && z >= 14) {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = COLORS.edificioBorde;
+    for (const [shade, list] of groupsOf(data)) {
+      ctx.fillStyle = shade;
+      ctx.beginPath();
+      for (const b of list) if (visible(view, b.bbox, 0)) tracePath(ctx, view, b, true);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 
   if (z >= 15) {
     const minor: Record<string, { color: string; meters: number; minPx: number; dash?: number[] }> = {
@@ -308,18 +257,6 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
       ctx.stroke();
     }
   }
-
-  if (layers.buildings && z >= 14) {
-    ctx.lineWidth = 0.75;
-    ctx.strokeStyle = COLORS.edificioBorde;
-    for (const [shade, list] of groupsOf(data)) {
-      ctx.fillStyle = shade;
-      ctx.beginPath();
-      for (const b of list) if (visible(view, b.bbox, 0)) tracePath(ctx, view, b, true);
-      ctx.fill();
-      if (z >= 16) ctx.stroke();
-    }
-  }
 }
 
 const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
@@ -355,12 +292,26 @@ function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): 
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
+// Calles rápidas se retiran para que las lentas destaquen; las demás según jerarquía.
+const RATIO_RECEDE = 0.75;
+const ALPHA_RECEDE = 0.5;
+const ALPHA_LOCAL = 0.65;
+const ALPHA_MID = 0.8;
+const ALPHA_HIGH = 0.9;
+const ALPHA_DIFF_UNCHANGED = 0.4;
+const ALPHA_DIFF_CHANGED = 0.9;
+const RANK_MID_MAX = 3;
+
 function streetAlpha(seg: Segment, bin: number, mode: StreetMode, rank: number, binS: number) {
   if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
   if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
   if (mode === "colas" || mode === "demora") return 0.3;
-  const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-  return unchanged ? 0.25 : mode === "diff" ? 0.9 : rank === 1 ? 0.75 : 0.85;
+  if (mode === "diff") {
+    const unchanged = Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
+    return unchanged ? ALPHA_DIFF_UNCHANGED : ALPHA_DIFF_CHANGED;
+  }
+  const ratio = seg.speed[bin] / seg.vf;
+  return ratio >= RATIO_RECEDE ? ALPHA_RECEDE : rank === 1 ? ALPHA_LOCAL : rank <= RANK_MID_MAX ? ALPHA_MID : ALPHA_HIGH;
 }
 
 /** Traza los últimos `meters` metros de la línea, que es donde se forma la cola antes del cruce. */
@@ -541,7 +492,7 @@ export function drawStreets(
     const line = high ? selected.band : selected.center;
     const width = high ? Math.max(2, selected.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[CLASS_RANK[selected.cls] ?? 1];
     ctx.strokeStyle = COLORS.tinta;
-    ctx.lineWidth = width + 5;
+    ctx.lineWidth = width + 2;
     ctx.beginPath();
     tracePath(ctx, view, line);
     ctx.stroke();
@@ -1277,7 +1228,6 @@ export function drawLabels(
   else routesInView = [];
   if (layers.zones) drawZones(ctx, view, data, boxes);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
-  drawGridLabels(ctx, view);
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
