@@ -1,0 +1,115 @@
+import type { ProjectResult } from "../project";
+import type { Rule } from "../regulations";
+import { PERIOD_LABEL } from "./ResultsPanel";
+
+type Periodos = Record<string, [number, number]>;
+
+/** Un período del análisis, con su nombre en palabras y sus horas. */
+export interface Period {
+  name: string;
+  label: string;
+  h0: number;
+  h1: number;
+}
+
+/**
+ * Nombre en palabras de un período, en minúsculas: «punta tarde».
+ *
+ * Args:
+ *   name: código del período que usa el modelo.
+ *
+ * Returns:
+ *   El nombre.
+ */
+export function periodLabel(name: string): string {
+  return (PERIOD_LABEL[name] ?? name).toLowerCase();
+}
+
+/**
+ * El período del análisis con el mayor puntaje.
+ *
+ * Args:
+ *   periodos: períodos del análisis, en horas [inicio, fin).
+ *   score: puntaje de cada período por su nombre.
+ *
+ * Returns:
+ *   El período, con su nombre en minúsculas.
+ */
+export function worstPeriod(periodos: Periodos, score: (name: string) => number): Period {
+  const names = Object.keys(periodos);
+  const name = names.reduce((a, b) => (score(b) > score(a) ? b : a), names[0]);
+  return { name, label: periodLabel(name), h0: periodos[name][0], h1: periodos[name][1] };
+}
+
+/**
+ * Período en que el proyecto más sube la demora total en la zona, el que decide el veredicto.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   El período.
+ */
+export function worstCostPeriod(result: ProjectResult): Period {
+  return worstPeriod(result.periodos, (n) => result.metricas.periodos[n].costo_social_delta_pct);
+}
+
+/**
+ * Período en que el proyecto suma más autos a la red: su hora punta.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   El período.
+ */
+export function projectPeakPeriod(result: ProjectResult): Period {
+  return worstPeriod(result.periodos, (n) => result.metricas.periodos[n].veh_h_adicionales);
+}
+
+/**
+ * Por qué el tránsito cumple o no los dos criterios del DS 30.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   Una frase.
+ */
+export function trafficReason(result: ProjectResult): string {
+  const { metricas: m, criterios, periodos } = result;
+  const cost = worstCostPeriod(result);
+  const costFail = m.periodos[cost.name].costo_social_delta_pct > criterios.costo_social_max_pct;
+  const sat = worstPeriod(periodos, (n) => m.periodos[n].arcos_sobre_85.length);
+  const n = m.periodos[sat.name].arcos_sobre_85.length;
+  const reasons = [
+    costFail && `la demora total en la zona sube más de ${criterios.costo_social_max_pct} %`,
+    n > 0 && `${n === 1 ? "una cuadra queda" : `${n} cuadras quedan`} al límite de su capacidad`,
+  ].filter(Boolean);
+  if (!reasons.length) return "pasa sus dos criterios: demora total en la zona y cuadras al límite.";
+  return `${reasons.join(" y ")} con el proyecto.`;
+}
+
+/**
+ * Respuesta de la evaluación en una frase; nunca mezcla las categorías en un puntaje.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *   rules: normas evaluadas.
+ *   barrioToReview: puntos del barrio que pasan una referencia del modelo.
+ *
+ * Returns:
+ *   La frase: la primera que aplica entre una norma que falla, el tránsito que no cumple y el barrio con algo que revisar.
+ */
+export function answerSentence(result: ProjectResult, rules: Rule[], barrioToReview: number): string {
+  const failing = rules.filter((r) => r.estado === "falla").map((r) => r.nombre.toLowerCase());
+  const traffic = result.metricas.cumple ? "El tránsito cumple." : "El tránsito tampoco cumple.";
+  if (failing.length) {
+    const names = failing.length > 1 ? `${failing.slice(0, -1).join(", ")} y ${failing.at(-1)}` : failing[0];
+    return `No se puede construir aquí tal como está: no cumple ${names}. ${traffic}`;
+  }
+  if (!result.metricas.cumple) return `El IMIV no pasaría: ${trafficReason(result)}`;
+  if (barrioToReview === 1) return "Cumple, con un punto a revisar en el barrio.";
+  if (barrioToReview > 1) return `Cumple, con ${barrioToReview} puntos a revisar en el barrio.`;
+  return "Cumple.";
+}

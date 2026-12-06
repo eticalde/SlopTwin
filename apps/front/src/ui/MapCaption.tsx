@@ -31,6 +31,8 @@ interface Props {
   /** Si el mapa sigue a la hoja; null cuando no hay pasos que seguir o el movimiento está reducido. */
   following: boolean | null;
   onFollow: (follow: boolean) => void;
+  /** Capas que encendió la página abierta, en palabras; null si no encendió ninguna. */
+  overlay?: string | null;
 }
 
 function periodAt(periodos: Record<string, [number, number]>, hour: number) {
@@ -55,11 +57,12 @@ function layerText(layer: MapLayerShown) {
  *   periodos: períodos del análisis para nombrar la hora.
  *   following: si el mapa sigue a la hoja; null oculta el interruptor.
  *   onFollow: enciende o apaga el seguimiento.
+ *   overlay: capas que encendió la página abierta.
  *
  * Returns:
  *   El rótulo sobre el mapa.
  */
-export function MapCaption({ escenario, layer, periodos, following, onFollow }: Props) {
+export function MapCaption({ escenario, layer, periodos, following, onFollow, overlay = null }: Props) {
   const t = useClockStep(CAPTION_STEP_S);
   const hour = Math.floor(t / SECONDS_PER_HOUR);
   const period = periodAt(periodos, hour) ?? `${String(hour).padStart(2, "0")}:00 h`;
@@ -68,6 +71,7 @@ export function MapCaption({ escenario, layer, periodos, following, onFollow }: 
     <div className="map-caption">
       <p className="map-caption-text">
         <span className="map-caption-kicker">Mostrando</span> {scenario} · {period} · {layerText(layer)}
+        {overlay && ` y ${overlay}`}
       </p>
       {following !== null && (
         <button

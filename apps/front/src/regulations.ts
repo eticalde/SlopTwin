@@ -1,6 +1,7 @@
 import type { LandUse, TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import type { ProjectResult } from "./project";
+import type { Criteria, Metrics } from "./scenarios";
 
 /** Orden de la lista: primero lo que no cumple. */
 export type RuleStatus = "falla" | "tramite" | "cumple" | "sin_dato";
@@ -14,6 +15,15 @@ export interface Rule {
   detalle: string;
   /** Qué dato falta para poder evaluarla. */
   falta?: string;
+}
+
+/** Lo que piden las normas del proyecto; antes de simular no hay métricas y el tránsito queda sin evaluar. */
+export interface RuleProject {
+  tipo: string;
+  terreno_m2: number;
+  caracteristicas: Pick<ProjectResult["caracteristicas"], "superficie_m2" | "estacionamientos">;
+  metricas: Metrics | null;
+  criterios: Criteria | null;
 }
 
 const STOP_RADIUS_M = 640;
@@ -57,9 +67,12 @@ function distanceToSite(p: Point, ring: Point[], mpu: number): number {
   return best * mpu;
 }
 
-function traffic(result: ProjectResult): Rule {
+function traffic(result: RuleProject): Rule {
   const m = result.metricas;
   const norma = "DS 30/2017 MTT, art. 3.6.11";
+  if (!m || !result.criterios) {
+    return { id: "transito", nombre: "Impacto vial", norma, estado: "sin_dato", detalle: "Depende de los autos que atrae el proyecto.", falta: "Se evalúa al simular." };
+  }
   if (m.viajes_auto_punta < 20) {
     return { id: "transito", nombre: "Impacto vial", norma: "DS 30/2017 MTT, art. 1.2.6", estado: "cumple", detalle: `Atrae ${m.viajes_auto_punta} autos por hora en su punta; bajo 20 no requiere informe.` };
   }
@@ -68,11 +81,11 @@ function traffic(result: ProjectResult): Rule {
   const cost = Math.max(...periods.map((p) => p.costo_social_delta_pct));
   const limit = result.criterios.costo_social_max_pct;
   if (m.cumple) {
-    return { id: "transito", nombre: "Impacto vial", norma, estado: "cumple", detalle: `Informe ${m.categoria_imiv.toLowerCase()}. Ninguna calle nueva pasa de 85 % y el costo social sube ${cost} % (máximo ${limit} %).` };
+    return { id: "transito", nombre: "Impacto vial", norma, estado: "cumple", detalle: `Informe ${m.categoria_imiv.toLowerCase()}. Ninguna cuadra nueva pasa el 85 % de su capacidad y la demora total en la zona sube ${cost} % (máximo ${limit} %).` };
   }
   const problems = [
-    streets.size > 0 && `${streets.size} ${streets.size === 1 ? "calle pasa" : "calles pasan"} el límite de 85 % de saturación (${[...streets].slice(0, 3).join(", ")}${streets.size > 3 ? "…" : ""})`,
-    cost > limit && `el costo social sube ${cost} % (máximo ${limit} %)`,
+    streets.size > 0 && `${streets.size} ${streets.size === 1 ? "calle pasa" : "calles pasan"} el 85 % de su capacidad (${[...streets].slice(0, 3).join(", ")}${streets.size > 3 ? "…" : ""})`,
+    cost > limit && `la demora total en la zona sube ${cost} % (máximo ${limit} %)`,
   ].filter(Boolean);
   return { id: "transito", nombre: "Impacto vial", norma, estado: "falla", detalle: `Informe ${m.categoria_imiv.toLowerCase()}: ${problems.join("; ")}.` };
 }
@@ -96,7 +109,7 @@ const OCCUPANCY_M2: Record<string, [number, number]> = { mall: [10, 14], clinica
 const SEIA_PEOPLE = 5_000;
 const SEIA_SMALL = "Si el plan regulador de la comuna no tuvo evaluación ambiental estratégica, los umbrales bajan a 5.000 m² construidos, 800 personas o 200 estacionamientos (letra g.1.2).";
 
-function seia(result: ProjectResult): Rule {
+function seia(result: RuleProject): Rule {
   const norma = "DS 40/2012 MMA, art. 3 letra h.1 (zona saturada)";
   const nombre = "Evaluación ambiental";
   const site = result.terreno_m2;
@@ -116,7 +129,7 @@ function seia(result: ProjectResult): Rule {
   const factor = OCCUPANCY_M2[result.tipo];
   const built = result.caracteristicas.superficie_m2;
   const estimate = factor
-    ? ` Estimación gruesa: entre ${meters.format(built / factor[1])} y ${meters.format(built / factor[0])} (OGUC art. 4.2.4, sin desglose por recinto).`
+    ? ` Estimación gruesa: entre ${meters.format(built / factor[1])} y ${meters.format(built / factor[0])} (Ordenanza de Urbanismo, sin desglose por recinto).`
     : "";
   return { id: "seia", nombre, norma, estado: "sin_dato", detalle, falta: `Falta la cantidad de personas que recibe (umbral: ${meters.format(SEIA_PEOPLE)}).${estimate} ${SEIA_SMALL}` };
 }
@@ -185,7 +198,7 @@ function zoneAt(data: TwinData, ring: Point[]): string | undefined {
 }
 
 /** Land use of the zone under the centre of the site; null when the area has no zoning or the type has no use. */
-function landUse(result: ProjectResult, data: TwinData, ring: Point[]): Rule | null {
+function landUse(result: RuleProject, data: TwinData, ring: Point[]): Rule | null {
   const wanted = USE_OF_TYPE[result.tipo];
   if (!data.zoning || !wanted) return null;
   const norma = "Plan regulador comunal (ordenanza local)";
@@ -231,44 +244,8 @@ const MISSING_LAYERS: Rule[] = [
   { id: "patrimonio", nombre: "Patrimonio y áreas protegidas", norma: "Ley 17.288, art. 30; Ley 19.300, art. 10 p", estado: "sin_dato", detalle: "Construir en zona típica, monumento, área protegida o humedal urbano exige autorización previa.", falta: "Faltan las capas de monumentos y de áreas protegidas." },
 ];
 
-/** Normas que aplican al proyecto, evaluadas solo con datos; las que no se pueden evaluar dicen qué falta. */
-export function evaluateRegulations(result: ProjectResult, polygon: [number, number][], data: TwinData): Rule[] {
-  const ring = polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
-  const park = result.tipo === "parque";
-  const rules = [
-    traffic(result),
-    transit(data, ring),
-    !park && seia(result),
-    result.tipo === "mall" && alcohol(data, ring),
-    noise(data, ring),
-    landUse(result, data, ring),
-    ...MISSING_LAYERS.filter((r) => !(park && r.id === "aire") && !(r.id === "suelo" && data.zoning)),
-  ].filter((r): r is Rule => Boolean(r));
-  return rules.sort((a, b) => ORDER.indexOf(a.estado) - ORDER.indexOf(b.estado));
-}
-
-/** Whether a regulation reaches the project: yes, or only if a condition still unknown holds. */
-export type Applies = "si" | "depende";
-
-export interface Applicable {
-  id: string;
-  nombre: string;
-  norma: string;
-  aplica: Applies;
-  /** Why it applies, or what decides it. */
-  motivo: string;
-}
-
-export interface ProjectDraft {
-  tipo: string;
-  superficie_m2?: number;
-  estacionamientos?: number;
-  terreno_m2: number;
-  polygon: [number, number][];
-}
-
 const EQUIPMENT = new Set(["mall", "clinica", "jardin", "colegio"]);
-/** OGUC art. 2.1.36: occupancy load -> scale and the lowest road category that may front the site. */
+/** Ordenanza de Urbanismo, art. 2.1.36: carga de ocupación, escala y la calle de menor categoría que puede enfrentar el terreno. */
 const SCALES = [
   { upTo: 250, label: "básico", road: "local" },
   { upTo: 1_000, label: "menor", road: "de servicio" },
@@ -276,91 +253,48 @@ const SCALES = [
   { upTo: Infinity, label: "mayor", road: "troncal o expresa" },
 ];
 
-/**
- * Regulations a project must meet, known before simulating. Each rule is decided by three things only:
- * the project type, its size (built area, parking, site area) and where it is (zone and neighbours).
- * Rules that cannot reach the project are left out.
- */
-export function applicableRegulations(draft: ProjectDraft, data: TwinData): Applicable[] {
-  const { tipo, terreno_m2: site } = draft;
-  const parking = draft.estacionamientos ?? 0;
-  const built = draft.superficie_m2 ?? 0;
-  const ring = draft.polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
-  const zone = zoneAt(data, ring);
-  const park = tipo === "parque";
-  const bySize = site >= SEIA_SITE_M2 || parking >= SEIA_PARKING;
-  const factor = OCCUPANCY_M2[tipo];
+/** Calle que enfrenta un equipamiento: su escala sale de las personas que recibe; la categoría de la calle no está cargada. */
+function frontage(result: RuleProject): Rule | null {
+  if (!EQUIPMENT.has(result.tipo)) return null;
+  const factor = OCCUPANCY_M2[result.tipo];
+  const built = result.caracteristicas.superficie_m2;
   const scale = factor && built > 0 ? SCALES.find((s) => built / factor[0] <= s.upTo) : undefined;
-  const near = ring.length >= 3 ? data.sensitive.filter((p) => distanceToSite(p, ring, data.mpu) <= ALCOHOL_RADIUS_M).length : null;
+  return {
+    id: "escala",
+    nombre: "Calle que lo enfrenta",
+    norma: "Ordenanza General de Urbanismo y Construcciones, art. 2.1.36",
+    estado: "sin_dato",
+    detalle: scale
+      ? `Por su tamaño (escala ${scale.label}) debe enfrentar una calle ${scale.road} o mayor.`
+      : "A más personas, mayor categoría de calle exigida.",
+    falta: "Falta la categoría de la calle de acceso en el plan regulador.",
+  };
+}
 
-  const rules: (Applicable | false)[] = [
-    {
-      id: "traffic",
-      nombre: "Impacto vial",
-      norma: "DS 30/2017 MTT",
-      aplica: park ? "depende" : "si",
-      motivo: park ? "Solo si atrae 20 autos por hora o más." : "Por los autos que atrae; el tipo de informe sale de la simulación.",
-    },
-    {
-      id: "suelo",
-      nombre: "Uso de suelo",
-      norma: "Plan regulador comunal",
-      aplica: "si",
-      motivo: zone ? `El terreno está en la zona ${zone}.` : "Según la zona donde quede el terreno.",
-    },
-    EQUIPMENT.has(tipo) && {
-      id: "escala",
-      nombre: "Calle que lo enfrenta",
-      norma: "OGUC, art. 2.1.36",
-      aplica: "si",
-      motivo: scale ? `Por su tamaño (escala ${scale.label}) debe enfrentar una calle ${scale.road} o mayor.` : "A más personas, mayor categoría de calle exigida.",
-    },
-    !park && {
-      id: "seia",
-      nombre: "Evaluación ambiental",
-      norma: "DS 40/2012 MMA, art. 3",
-      aplica: bySize ? "si" : "depende",
-      motivo: bySize
-        ? site >= SEIA_SITE_M2
-          ? "El terreno pasa las 7 ha."
-          : "Pasa los 1.000 estacionamientos."
-        : tipo === "residencial"
-          ? "Desde 300 viviendas, 7 ha o 1.000 estacionamientos."
-          : "Desde 5.000 personas, 7 ha o 1.000 estacionamientos.",
-    },
-    !park && {
-      id: "aire",
-      nombre: "Emisiones al aire",
-      norma: "DS 31/2016 MMA, art. 64",
-      aplica: "depende",
-      motivo: "Solo si ingresa a evaluación ambiental.",
-    },
-    {
-      id: "ruido",
-      nombre: "Ruido de obra y operación",
-      norma: "DS 38/2011 MMA",
-      aplica: "si",
-      motivo: "La obra es fuente regulada; el límite lo fija la zona de cada vecino.",
-    },
-    tipo === "mall" && {
-      id: "alcohol",
-      nombre: "Venta de alcohol",
-      norma: "Ley 19.925, art. 8",
-      aplica: "depende",
-      motivo:
-        near === null
-          ? "Si tendrá locales con patente: ninguno a menos de 100 m de colegios o salud."
-          : near > 0
-            ? `Si tendrá locales con patente: hay ${near} colegio${near > 1 ? "s" : ""} o centro${near > 1 ? "s" : ""} de salud a menos de 100 m.`
-            : "Si tendrá locales con patente; no hay colegios ni salud a 100 m.",
-    },
-    {
-      id: "patrimonio",
-      nombre: "Patrimonio y áreas protegidas",
-      norma: "Ley 17.288; Ley 19.300",
-      aplica: "depende",
-      motivo: "Solo si el terreno toca una zona protegida.",
-    },
-  ];
-  return rules.filter((r): r is Applicable => Boolean(r));
+/**
+ * Normas que aplican al proyecto, evaluadas solo con datos; las que no se pueden evaluar dicen qué falta. Antes de simular
+ * sale la misma lista, con el impacto vial sin evaluar.
+ *
+ * Args:
+ *   result: el proyecto, con sus métricas si ya se simuló.
+ *   polygon: esquinas del terreno, `lon,lat`.
+ *   data: la red y las capas de la zona.
+ *
+ * Returns:
+ *   Las normas, primero las que no cumplen.
+ */
+export function evaluateRegulations(result: RuleProject, polygon: [number, number][], data: TwinData): Rule[] {
+  const ring = polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
+  const park = result.tipo === "parque";
+  const rules = [
+    traffic(result),
+    ring.length >= 3 && transit(data, ring),
+    !park && seia(result),
+    result.tipo === "mall" && ring.length >= 3 && alcohol(data, ring),
+    ring.length >= 3 && noise(data, ring),
+    landUse(result, data, ring),
+    frontage(result),
+    ...MISSING_LAYERS.filter((r) => !(park && r.id === "aire") && !(r.id === "suelo" && data.zoning)),
+  ].filter((r): r is Rule => Boolean(r));
+  return rules.sort((a, b) => ORDER.indexOf(a.estado) - ORDER.indexOf(b.estado));
 }

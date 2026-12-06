@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 /**
  * Estado del mapa que lleva cada sección de la hoja. «keep» marca las secciones que dejan el mapa como está.
  */
-export type MapStep = "terreno" | "proyecto" | "base" | "veredicto" | "movilidad" | "keep";
+export type MapStep = "terreno" | "proyecto" | "base" | "veredicto" | "transito" | "movilidad" | "normas" | "tramite" | "calculo" | "keep";
 
 /** Atributo con que una sección de la hoja declara su estado del mapa. */
 export const MAP_STEP_ATTR = "data-map-step";
