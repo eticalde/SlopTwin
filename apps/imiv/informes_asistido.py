@@ -1,6 +1,7 @@
 import base64
 import concurrent.futures as cf
 import csv
+import functools
 import json
 import math
 import os
@@ -10,12 +11,14 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from enum import Enum
 from pathlib import Path
 
 import informes as inf
 import modelo_lenguaje as ml
 import ocr
+import ubicar
 from fetch import ZONES
 
 # Si el razonamiento agota los tokens sin responder, se pide una vez más con este esfuerzo.
@@ -24,6 +27,16 @@ INFORMES_PARALELOS = 6
 
 MAX_PAGINAS_GRUPO = 5
 MAX_PAGINAS_RESOLUCION = 12
+MAX_PAGINAS_MEDIDAS = 15
+# Algunas resoluciones firmadas traen la capa de texto con letras cambiadas («Miraíores», «semahoriJado»): la
+# descripción se acepta si casi todas sus palabras aparecen en orden, cada una parecida a la impresa.
+MINIMO_PALABRAS_EN_ORDEN = 0.85
+PARECIDO_MINIMO_PALABRA = 0.75
+# Los nombres propios y los números de una descripción aproximada deben estar impresos, con poco margen para la letra cambiada.
+PARECIDO_MINIMO_NOMBRE = 0.8
+LARGO_MINIMO_NOMBRE = 3
+LARGO_MINIMO_PALABRA = 4
+DISTANCIA_MAXIMA_PALABRAS = 40
 MAX_CARACTERES_PAGINA = 9000
 MAX_PAGINAS_IMAGEN = 3
 # Páginas por grupo faltante que se mandan al motor de OCR, sin contar la siguiente cuando el cuadro sigue en ella.
@@ -81,6 +94,7 @@ class Grupo(str, Enum):
     SATURACION = "saturacion"
     GEH = "geh"
     RESOLUCION = "resolucion"
+    MEDIDAS = "medidas"
 
 
 class Resultado(str, Enum):
@@ -98,7 +112,15 @@ GRUPO_TO_CLAVES = {
     Grupo.SATURACION: ["saturacion"],
     Grupo.GEH: ["geh"],
     Grupo.RESOLUCION: ["resolucion", "resolucion_numero", "resolucion_fecha", "razones"],
+    Grupo.MEDIDAS: ["medidas"],
 }
+TIPOS_MEDIDA = ("semaforo", "demarcacion", "senalizacion", "paradero", "pista", "cruce_peatonal", "ensanche", "seguridad_vial", "otro")
+COLUMNAS_MEDIDAS = [
+    "informe", "resolucion_numero", "n", "escenario", "tipo", "descripcion", "ubicacion", "codigo_paradero", "etapa", "plazo",
+    "lon", "lat", "ubicacion_metodo", "verificacion", "archivo", "pagina", "metodo",
+]
+DECIMALES_COORDENADA = 6
+RUTAS_PARADEROS = (inf.ROOT / "apps/front/public/data/stops.json", *sorted((inf.ROOT / "apps/front/public/data/areas").glob("*/stops.json")))
 COLUMNAS_VERIFICACION = ["informe", "grupo", "campo", "valor", "archivo", "pagina", "metodo", "resultado", "motivo"]
 COLUMNAS_CAMBIOS = [
     "informe", "nombre", "tipo", "lon", "lat", "distancia_referencia_km", "estado_antes", "estado_ocr",
@@ -119,6 +141,8 @@ GRUPO_TO_TITULO = {
     Grupo.SATURACION: inf.TITULO_SATURACION_RE, Grupo.GEH: inf.TITULO_GEH_RE,
 }
 RESOLUCION_DOC_RE = re.compile(r"aprueb|rechaz|desist")
+MEDIDAS_ARCHIVO_RE = re.compile(r"medidas|minuta_?mm|(^|[^a-z])mm([^a-z]|$)", re.I)
+PLANO_ARCHIVO_RE = re.compile(r"plano|lamina", re.I)
 FECHA_ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
 NO_ALFANUMERICO_RE = re.compile(r"[^a-z0-9]+")
@@ -159,6 +183,12 @@ JSON: {"tablas": [{"periodo_titulo": "Punta Mañana", "archivo": "...", "pagina"
 fecha va en formato AAAA-MM-DD; fecha_impresa es la fecha tal como está impresa.
 JSON: {"dictamen": "rechazado", "numero": "1234", "fecha": "2024-01-11", "fecha_impresa": "Santiago, 11/01/2024", "archivo": "...", "pagina": 1,
 "razones": [{"n": 1, "texto": "...", "pagina": 2}]}""",
+    Grupo.MEDIDAS: """Extrae las medidas de mitigación que el titular queda obligado a ejecutar según la resolución que aprueba el informe o la minuta de medidas: obligatorias y adicionales, una fila por medida numerada.
+No incluyas condiciones generales, normas de diseño ni trámites. descripcion es el texto de la medida copiado tal como está impreso, sin resumir.
+tipo es uno de: semaforo, demarcacion, senalizacion, paradero, pista, cruce_peatonal, ensanche, seguridad_vial, otro.
+n es el número o código de la medida tal como está impreso (por ejemplo «3» o «A.3»). Si la resolución lista medidas para alternativas o escenarios distintos, escenario es el nombre de la alternativa; si no, null.
+ubicacion es la calle, el cruce o el tramo tal como está impreso; codigo_paradero es el código del paradero si lo trae (por ejemplo PA159), o null. etapa y plazo van como están impresos, o null.
+JSON: {"medidas": [{"n": "1", "escenario": null, "tipo": "paradero", "descripcion": "...", "ubicacion": "Av. X con Calle Y", "codigo_paradero": "PA159", "etapa": "Etapa 1", "plazo": null, "archivo": "...", "pagina": 3}]}""",
 }
 
 
@@ -613,6 +643,106 @@ def _verificar_resolucion(ctx, salida, fuente_de, metodo, fila):
     return verificado if verificado.valores else None
 
 
+@functools.cache
+def _paraderos() -> dict:
+    """Código de cada paradero de los stops.json del front a su (lon, lat)."""
+    codigo_to_punto = {}
+    for ruta in RUTAS_PARADEROS:
+        if ruta.exists():
+            for parada in json.loads(ruta.read_text(encoding="utf-8"))["stops"]:
+                if parada.get("code"):
+                    codigo_to_punto[parada["code"].upper()] = (parada["lon"], parada["lat"])
+    return codigo_to_punto
+
+
+def _palabras_en_orden(descripcion: str, normal: str) -> float:
+    """Parte de las palabras largas de la descripción que aparecen en la página en el mismo orden, cada una parecida a la impresa y cerca de la anterior."""
+    buscadas = [w for w in _normalizado(descripcion).split() if len(w) >= LARGO_MINIMO_PALABRA]
+    impresas = normal.split()
+    if not buscadas:
+        return 0.0
+    parecida = lambda a, b: SequenceMatcher(None, a, b).ratio() >= PARECIDO_MINIMO_PALABRA
+    mejor = 0
+    # Cada aparición de la primera palabra es un inicio posible: frases como «Se construirán» se repiten en la página.
+    for inicio in (i for i, impresa in enumerate(impresas) if parecida(buscadas[0], impresa)):
+        encontradas, desde = 1, inicio + 1
+        for palabra in buscadas[1:]:
+            for i in range(desde, min(len(impresas), desde + DISTANCIA_MAXIMA_PALABRAS)):
+                if parecida(palabra, impresas[i]):
+                    encontradas, desde = encontradas + 1, i + 1
+                    break
+        mejor = max(mejor, encontradas)
+    return mejor / len(buscadas)
+
+
+def _nombres_y_numeros_impresos(descripcion: str, normal: str) -> bool:
+    """Si cada nombre propio y cada número de la descripción está en la página: los números exactos, los nombres parecidos."""
+    impresas = set(normal.split())
+    for palabra in re.findall(r"\w+", descripcion):
+        if palabra.isdigit():
+            if palabra not in impresas:
+                return False
+        elif palabra[0].isupper() and len(palabra) >= LARGO_MINIMO_NOMBRE:
+            nombre = _normalizado(palabra)
+            if nombre not in impresas and not any(SequenceMatcher(None, nombre, w).ratio() >= PARECIDO_MINIMO_NOMBRE for w in impresas):
+                return False
+    return True
+
+
+def _verificacion_medida(medida, texto, siguiente):
+    """Cómo pasa una medida (`exacta` o `aproximada`) o por qué no: texto de la página, tipo conocido y código de paradero impreso.
+
+    Returns:
+        Tupla (verificacion, motivo); motivo vacío si pasa.
+    """
+    if texto is None:
+        return "", "pagina no encontrada"
+    descripcion = str(medida.get("descripcion") or "")
+    codigo = re.sub(r"\s", "", str(medida.get("codigo_paradero") or "")).upper()
+    normal = _normalizado(texto + "\n" + (siguiente or ""))
+    if medida.get("tipo") not in TIPOS_MEDIDA:
+        return "", f"tipo desconocido: {medida.get('tipo')}"
+    if not descripcion.strip():
+        return "", "sin descripcion"
+    if all(a in normal for a in _anclas_razon(descripcion)):
+        verificacion = "exacta"
+    elif _palabras_en_orden(descripcion, normal) >= MINIMO_PALABRAS_EN_ORDEN and _nombres_y_numeros_impresos(descripcion, normal):
+        verificacion = "aproximada"
+    else:
+        return "", "texto no aparece en la pagina"
+    if codigo and codigo.lower() not in normal.replace(" ", ""):
+        return "", "paradero no aparece en la pagina"
+    return verificacion, ""
+
+
+def _verificar_medidas(ctx, salida, fuente_de, metodo, fila):
+    """Medidas de la resolución aprobatoria cuyo texto, tipo y código de paradero se comprueban en la página citada (o la siguiente)."""
+    verificado = Verificado({}, metodo)
+    medidas = []
+    # La resolución y la minuta de medidas suelen repetir las mismas medidas.
+    vistas = set()
+    for medida in _dicts(salida.get("medidas")):
+        archivo, pagina = medida.get("archivo"), medida.get("pagina")
+        siguiente = fuente_de(archivo, int(pagina) + 1) if str(pagina).isdigit() else None
+        verificacion, motivo = _verificacion_medida(medida, fuente_de(archivo, pagina), siguiente)
+        if not ctx.anotar(Grupo.MEDIDAS, f"medida.{medida.get('n')}", medida.get("descripcion"), archivo, pagina, metodo, motivo):
+            continue
+        clave = _normalizado(str(medida["descripcion"]))
+        if clave in vistas:
+            continue
+        vistas.add(clave)
+        medidas.append({
+            "n": str(medida.get("n") or ""), "escenario": medida.get("escenario") or "", "tipo": medida["tipo"], "descripcion": re.sub(r"\s+", " ", str(medida["descripcion"])).strip(),
+            "ubicacion": medida.get("ubicacion") or "", "codigo_paradero": re.sub(r"\s", "", str(medida.get("codigo_paradero") or "")).upper(),
+            "etapa": medida.get("etapa") or "", "plazo": medida.get("plazo") or "", "verificacion": verificacion,
+            "archivo": archivo, "pagina": pagina,
+        })
+        verificado.citar(archivo, pagina, *(float(d) for d in re.findall(r"\d+", str(medida.get("n") or ""))))
+    if medidas:
+        verificado.valores["medidas"] = medidas
+    return verificado if verificado.valores else None
+
+
 GRUPO_TO_VERIFICADOR = {
     Grupo.FICHA: _verificar_ficha,
     Grupo.INDUCIDO: _verificar_inducido,
@@ -620,6 +750,7 @@ GRUPO_TO_VERIFICADOR = {
     Grupo.SATURACION: _verificar_saturacion,
     Grupo.GEH: _verificar_geh,
     Grupo.RESOLUCION: _verificar_resolucion,
+    Grupo.MEDIDAS: _verificar_medidas,
 }
 
 
@@ -641,6 +772,8 @@ def _falta(fila: dict, grupo: Grupo) -> bool:
     """Si a la fila de un informe le falta el grupo de datos."""
     if grupo == Grupo.RESOLUCION:
         return not fila.get("resolucion") or (fila.get("resolucion") == "rechazado" and not fila.get("razones"))
+    if grupo == Grupo.MEDIDAS:
+        return fila.get("resolucion") == "aprobado" and not fila.get("medidas")
     return not any(_tiene(fila.get(clave)) for clave in GRUPO_TO_CLAVES[grupo])
 
 
@@ -675,6 +808,13 @@ def _seleccionar_paginas(ctx: Contexto, grupo: Grupo) -> list:
             and RESOLUCION_DOC_RE.search(inf._plano(d.paginas[0] if d.paginas else ""))
         ]
         return [(d, n) for d in resoluciones for n in range(1, min(len(d.paginas), MAX_PAGINAS_RESOLUCION) + 1) if d.paginas[n - 1].strip()]
+    if grupo == Grupo.MEDIDAS:
+        documentos = [
+            d for d in con_texto
+            if (d.es_resolucion and (inf.APROBADO_RE.search(Path(d.nombre).name) or _dictamen_pagina(d.paginas[0] if d.paginas else "") == "aprobado"))
+            or (MEDIDAS_ARCHIVO_RE.search(Path(d.nombre).name) and not PLANO_ARCHIVO_RE.search(Path(d.nombre).name))
+        ]
+        return [(d, n) for d in documentos for n in range(1, min(len(d.paginas), MAX_PAGINAS_MEDIDAS) + 1) if d.paginas[n - 1].strip()]
     candidatos = []
     for doc in con_texto:
         if doc.es_resolucion:
@@ -862,13 +1002,13 @@ def _candidatas_ocr(ctx: Contexto, grupo: Grupo) -> list:
     return paginas[:MAX_PAGINAS_OCR_GRUPO]
 
 
-def _paginas_para_ocr(ctx: Contexto, fila: dict) -> list:
+def _paginas_para_ocr(ctx: Contexto, fila: dict, grupos: tuple) -> list:
     """Páginas escaneadas [(documento, n)] que se mandan al motor de OCR, elegidas con el texto de Tesseract.
 
     Por rondas, la mejor página de cada grupo que falta (`_candidatas_ocr`), más la siguiente si el cuadro sigue
     en ella; hasta `MAX_PAGINAS_OCR_GRUPO` por grupo y `ocr.MAX_PAGINAS_OCR` por informe.
     """
-    grupo_to_paginas = {grupo: _candidatas_ocr(ctx, grupo) for grupo in Grupo if _falta(fila, grupo)}
+    grupo_to_paginas = {grupo: _candidatas_ocr(ctx, grupo) for grupo in grupos if _falta(fila, grupo)}
     elegidas = []
     for ronda in range(MAX_PAGINAS_OCR_GRUPO):
         for grupo, paginas in grupo_to_paginas.items():
@@ -881,9 +1021,9 @@ def _paginas_para_ocr(ctx: Contexto, fila: dict) -> list:
     return elegidas[:ocr.MAX_PAGINAS_OCR]
 
 
-def _leer_con_motor(ctx: Contexto, fila: dict) -> ocr.Costo:
+def _leer_con_motor(ctx: Contexto, fila: dict, grupos: tuple) -> ocr.Costo:
     """Reemplaza en el contexto el texto de Tesseract de las páginas elegidas por la lectura del motor configurado e imprime su costo."""
-    paginas = _paginas_para_ocr(ctx, fila)
+    paginas = _paginas_para_ocr(ctx, fila, grupos)
     ctx.documentos, ctx.pagina_to_motor, costo = ocr.leer_paginas_con_motor(ctx.carpeta, ctx.documentos, paginas, ocr.MOTOR)
     costo.paginas_escaneadas = sum(len(d.paginas) for d in ctx.documentos if d.nombre in ctx.con_ocr)
     print(f"  {ctx.carpeta.name}: {ocr.MOTOR.value}, {costo.resumen()}")
@@ -934,13 +1074,14 @@ def distancia_km(lon: float, lat: float, origen: tuple) -> float:
     return 2 * RADIO_TIERRA_KM * math.asin(math.sqrt(a))
 
 
-def procesar_informe(zona: str, nombre: str, catalogo: dict) -> dict:
-    """Completa un informe incompleto con el modelo, verificando cada valor contra la fuente.
+def procesar_informe(zona: str, nombre: str, catalogo: dict, grupos: tuple = tuple(Grupo)) -> dict:
+    """Completa un informe con el modelo, verificando cada valor contra la fuente.
 
     Args:
         zona: nombre de la zona.
         nombre: carpeta del informe.
         catalogo: fila del catálogo de la carpeta.
+        grupos: grupos de datos que se buscan; por defecto, todos los que le faltan.
 
     Returns:
         Diccionario con la fila fusionada (`fila`), el resumen de cambios (`cambio`), las verificaciones,
@@ -952,10 +1093,10 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict) -> dict:
     documentos, con_ocr = ocr.documentos_de_carpeta(zona, carpeta, originales)
     ctx = Contexto(zona, carpeta, documentos, con_ocr, documentos_tesseract=documentos)
     fila = {**antes, "impacto": list(antes["impacto"]), "saturacion": list(antes["saturacion"]), "geh": list(antes["geh"])}
-    costo = _leer_con_motor(ctx, fila) if con_ocr and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
+    costo = _leer_con_motor(ctx, fila, grupos) if con_ocr and ocr.MOTOR != ocr.Motor.TESSERACT else ocr.Costo()
     estado_ocr = inf.leer_informe(carpeta, ctx.documentos)["estado"] if con_ocr else antes["estado"]
     grupo_to_verificado = {}
-    for grupo in Grupo:
+    for grupo in grupos:
         if not _falta(fila, grupo):
             continue
         verificado = _extraer_grupo_texto(ctx, grupo, fila) or _extraer_grupo_imagen(ctx, grupo, fila)
@@ -969,8 +1110,9 @@ def procesar_informe(zona: str, nombre: str, catalogo: dict) -> dict:
     cambio = {
         "informe": nombre, "nombre": catalogo.get("nombre", ""), "tipo": catalogo.get("tipo", ""), "lon": lon, "lat": lat,
         "distancia_referencia_km": distancia, "estado_antes": antes["estado"], "estado_ocr": estado_ocr,
-        "estado_despues": fila["estado"], "metodos": ",".join(sorted({v.metodo.value for v in grupo_to_verificado.values()})),
-        "grupos_nuevos": ",".join(g.value for g in grupo_to_verificado),
+        "estado_despues": fila["estado"],
+        "metodos": ",".join(sorted({v.metodo.value for g, v in grupo_to_verificado.items() if g != Grupo.MEDIDAS})),
+        "grupos_nuevos": ",".join(g.value for g in grupo_to_verificado if g != Grupo.MEDIDAS),
     }
     return {"fila": fila, "cambio": cambio, "verificaciones": ctx.verificaciones, "grupos": grupo_to_verificado, "costo": costo}
 
@@ -992,6 +1134,58 @@ def _filas_nuevas(nombre: str, resultado: dict, catalogo: dict) -> dict:
     return tablas
 
 
+def informes_aprobados(zona: str) -> list[str]:
+    """Carpetas de la zona con resolución `aprobado` en informes_<zona>.csv, a las que se les buscan las medidas comprometidas.
+
+    Args:
+        zona: nombre de la zona.
+
+    Returns:
+        Nombres de carpeta, ordenados.
+    """
+    with open(inf.IMIV / f"informes_{zona}.csv", encoding="utf-8") as fh:
+        return sorted(r["informe"] for r in csv.DictReader(fh) if r["resolucion"] == "aprobado")
+
+
+@functools.cache
+def _calles_de_zona(zona: str) -> list:
+    """Calles con nombre de la red del gemelo de la zona, en el formato de `ubicar.locate`."""
+    ruta = ubicar.NETWORKS.get(ubicar.ZONA_TO_AREA.get(zona, zona))
+    if not ruta or not ruta.exists():
+        return []
+    segmentos = json.loads(ruta.read_text(encoding="utf-8"))["segments"]
+    return [{"name": s["name"], "pts": list(zip(s["coords"][0::2], s["coords"][1::2]))} for s in segmentos if s.get("name")]
+
+
+def _ubicar_medida(medida: dict, zona: str, ancla) -> tuple:
+    """Punto de una medida: el de su paradero si trae uno; si no, el cruce de las calles de su ubicación más cercano al proyecto."""
+    if medida["codigo_paradero"] in _paraderos():
+        lon, lat = _paraderos()[medida["codigo_paradero"]]
+        return lon, lat, "paradero"
+    calles = _calles_de_zona(zona)
+    if calles and ancla:
+        for parte in medida["ubicacion"].split(";"):
+            punto, _, _, _ = ubicar.locate(parte, calles, ancla, ancla[1])
+            if punto:
+                return punto[0], punto[1], "cruce"
+    return None, None, ""
+
+
+def _filas_medidas(nombre: str, resultado: dict, zona: str, catalogo: dict) -> list:
+    """Filas de modelo_medidas_<zona>.csv de un informe, con el punto de cada medida y su método."""
+    verificado = resultado["grupos"][Grupo.MEDIDAS]
+    ancla = (float(catalogo["lon"]), float(catalogo["lat"])) if catalogo.get("lon") and catalogo.get("lat") else None
+    filas = []
+    for medida in verificado.valores["medidas"]:
+        lon, lat, como = _ubicar_medida(medida, zona, ancla)
+        filas.append({
+            "informe": nombre, "resolucion_numero": resultado["fila"].get("resolucion_numero", ""), **medida,
+            "lon": f"{lon:.{DECIMALES_COORDENADA}f}" if lon is not None else "", "lat": f"{lat:.{DECIMALES_COORDENADA}f}" if lat is not None else "",
+            "ubicacion_metodo": como, "metodo": verificado.metodo.value,
+        })
+    return filas
+
+
 def _resumir(zona: str, cambios: list, verificaciones: list) -> None:
     """Imprime los cambios de estado por método, las verificaciones por resultado y los informes con datos nuevos cerca de la zona de referencia."""
     movimientos = Counter((c["estado_antes"], c["estado_despues"], c["metodos"] or "-") for c in cambios)
@@ -1005,19 +1199,21 @@ def _resumir(zona: str, cambios: list, verificaciones: list) -> None:
         print(f"  con datos nuevos a menos de {radio} km de {ZONA_REFERENCIA}: {len(cerca)}")
 
 
-def _procesar_o_omitir(zona: str, nombre: str, catalogo: dict):
+def _procesar_o_omitir(zona: str, nombre: str, catalogo: dict, grupos: tuple):
     """Resultado de `procesar_informe`, o None si alguna respuesta falta en caché y no hay clave."""
     try:
-        return procesar_informe(zona, nombre, catalogo)
+        return procesar_informe(zona, nombre, catalogo, grupos)
     except ml.SinClave:
         return None
 
 
 def procesar_zona(zona: str) -> list:
-    """Procesa los informes incompletos de una zona y escribe los CSV asistidos.
+    """Procesa los informes incompletos y los aprobados de una zona y escribe los CSV asistidos.
 
     Escribe en data/imiv/asistido/: modelo_<tabla>_<zona>.csv (informes con datos nuevos y solo las filas nuevas),
-    verificacion_<zona>.csv (cada valor revisado, con su resultado) y cambios_<zona>.csv (estado antes y después).
+    modelo_medidas_<zona>.csv (medidas comprometidas en las resoluciones aprobatorias, con su punto),
+    verificacion_<zona>.csv (cada valor revisado, con su resultado) y cambios_<zona>.csv (estado antes y después
+    de los informes incompletos).
     Sin clave del modelo usa solo el caché; si a algún informe le falta una respuesta, lo nombra y no reescribe
     los CSV de la zona.
 
@@ -1028,9 +1224,14 @@ def procesar_zona(zona: str) -> list:
         Las filas de cambios_<zona>.csv, o vacío si no se escribieron.
     """
     carpeta_to_catalogo = inf._catalogo(zona)
-    nombres = ocr.informes_incompletos(zona)
+    incompletos = set(ocr.informes_incompletos(zona))
+    nombres = sorted(incompletos | set(informes_aprobados(zona)))
     with cf.ThreadPoolExecutor(INFORMES_PARALELOS) as pool:
-        resultados = list(pool.map(lambda n: _procesar_o_omitir(zona, n, carpeta_to_catalogo.get(n, {})), nombres))
+        # Los aprobados completos solo se leen para sus medidas.
+        resultados = list(pool.map(
+            lambda n: _procesar_o_omitir(zona, n, carpeta_to_catalogo.get(n, {}), tuple(Grupo) if n in incompletos else (Grupo.MEDIDAS,)),
+            nombres,
+        ))
     omitidos = [n for n, r in zip(nombres, resultados) if r is None]
     if omitidos:
         print(f"{zona}: sin {ml.CONFIG.variable_clave} y sin respuesta en caché para {len(omitidos)} informes; no se reescriben sus CSV:")
@@ -1038,17 +1239,24 @@ def procesar_zona(zona: str) -> list:
             print(f"  {nombre}")
         return []
     tabla_to_filas = defaultdict(list)
-    verificaciones, cambios = [], []
+    verificaciones, cambios, medidas = [], [], []
     for nombre, resultado in zip(nombres, resultados):
         verificaciones += resultado["verificaciones"]
-        cambios.append(resultado["cambio"])
-        if resultado["grupos"]:
-            for tabla, filas in _filas_nuevas(nombre, resultado, carpeta_to_catalogo.get(nombre, {})).items():
+        catalogo = carpeta_to_catalogo.get(nombre, {})
+        if nombre in incompletos:
+            cambios.append(resultado["cambio"])
+        # Las medidas van en su propio CSV; los cinco de informes.py solo reciben los otros grupos.
+        grupos_tablas = {g: v for g, v in resultado["grupos"].items() if g != Grupo.MEDIDAS}
+        if grupos_tablas:
+            for tabla, filas in _filas_nuevas(nombre, {**resultado, "grupos": grupos_tablas}, catalogo).items():
                 tabla_to_filas[tabla] += filas
+        if Grupo.MEDIDAS in resultado["grupos"]:
+            medidas += _filas_medidas(nombre, resultado, zona, catalogo)
     ocr.escribir_tablas("modelo", zona, tabla_to_filas)
     for nombre_csv, columnas, filas in (
         (f"verificacion_{zona}.csv", COLUMNAS_VERIFICACION, verificaciones),
         (f"cambios_{zona}.csv", COLUMNAS_CAMBIOS, cambios),
+        (f"modelo_medidas_{zona}.csv", COLUMNAS_MEDIDAS, medidas),
     ):
         with open(ocr.ASISTIDO / nombre_csv, "w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=columnas)
@@ -1060,6 +1268,7 @@ def procesar_zona(zona: str) -> list:
         for resultado in resultados:
             costo.sumar(resultado["costo"])
         print(f"  {ocr.MOTOR.value}: {costo.resumen()}")
+    print(f"  medidas comprometidas verificadas: {len(medidas)} en {len({m['informe'] for m in medidas})} informes aprobados; {sum(1 for m in medidas if m['lon'])} ubicadas")
     return cambios
 
 
