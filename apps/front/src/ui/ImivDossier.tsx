@@ -401,7 +401,9 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
       )}
       {detail && (
         <div className="imiv-block">
-          <h3 className="imiv-subhead">Proyectos parecidos</h3>
+          <h3 className="imiv-subhead">
+            Proyectos parecidos {detail.similares.some((s) => s.por_que) && <AssistedMark />}
+          </h3>
           <p className="scenario-hint">
             {detail.similares.length
               ? "Los más parecidos por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están."
@@ -413,6 +415,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
                 <button type="button" className="link imiv-similar" onClick={() => onOpenVersion(s.id)}>
                   {s.nombre ?? s.id}
                 </button>
+                {s.por_que && <span className="imiv-meta imiv-similar-reason">{s.por_que}</span>}
               </li>
             ))}
           </ul>

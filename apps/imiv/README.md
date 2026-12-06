@@ -38,6 +38,16 @@ La lectura asistida se configura con variables de entorno; sin ellas usa Inkling
 
 El detalle está en [ASISTIDO.md](ASISTIDO.md).
 
+## Proyectos parecidos
+
+`build_imiv.py` agrega a cada archivo de detalle los cinco estudios más parecidos, por similitud coseno de su mezcla de usos, superficie y autos en punta tarde. `similares_asistido.py` le pide al modelo de lenguaje una frase por par que explica el parecido, con la misma configuración de la lectura asistida, y la guarda en `asistido/modelo_similares.csv`. Como lee los pares del build, se corre entre dos builds:
+
+```bash
+cd apps/front && npm run data:imiv && cd ../..
+python3 apps/imiv/similares_asistido.py
+cd apps/front && npm run data:imiv
+```
+
 ## Agregar una zona o informes nuevos
 
 Primero se agrega la zona a `ZONES` en `fetch.py`, si no existe. Después:

@@ -3736,6 +3736,10 @@ button {
   text-align: left;
 }
 
+.imiv-similar-reason {
+  display: block;
+}
+
 .imiv-reasons {
   margin: var(--s-2) 0 0;
   padding-left: 18px;
