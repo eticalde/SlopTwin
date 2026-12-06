@@ -169,9 +169,11 @@ interface Props {
   result: ProjectResult;
   /** La opción del optimizador que está en uso en el mapa, si la hay. */
   opcion: Candidate | null;
+  /** «button» abre el borrador con un botón; «link» lo abre con un enlace discreto. */
+  variant?: "button" | "link";
 }
 
-export function ImivDraft({ result, opcion }: Props) {
+export function ImivDraft({ result, opcion, variant = "button" }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [prosa, setProsa] = useState<DraftProse | null>(null);
@@ -233,7 +235,7 @@ export function ImivDraft({ result, opcion }: Props) {
 
   return (
     <>
-      <button type="button" className="secondary" onClick={abrir}>
+      <button type="button" className={variant === "link" ? "imiv-draft-link" : "secondary"} onClick={abrir}>
         Generar borrador IMIV
       </button>
       {createPortal(

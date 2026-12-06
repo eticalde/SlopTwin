@@ -170,10 +170,9 @@ export function trafficReason(result: ProjectResult): string {
  */
 export function answerSentence(result: ProjectResult, rules: Rule[], barrioToReview: number): string {
   const failing = rules.filter((r) => r.estado === "falla").map((r) => r.nombre.toLowerCase());
-  const traffic = result.metricas.cumple ? "El tránsito cumple." : "El tránsito tampoco cumple.";
   if (failing.length) {
     const names = failing.length > 1 ? `${failing.slice(0, -1).join(", ")} y ${failing.at(-1)}` : failing[0];
-    return `No se puede construir aquí tal como está: no cumple ${names}. ${traffic}`;
+    return `No se puede construir aquí tal como está: no cumple ${names}.`;
   }
   if (!result.metricas.cumple) return `El IMIV no pasaría: ${trafficReason(result)}`;
   if (barrioToReview === 1) return "Cumple, con un punto a revisar en el barrio.";

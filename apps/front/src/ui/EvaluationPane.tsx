@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useContext, useLayoutEffect, useRef } from "react";
 import type { Rule } from "../regulations";
 import type { Bienestar, Candidate, ProjectResult, Sweep } from "../project";
 import type { CapaMovilidad, Ocupacion } from "../movilidad";
@@ -10,7 +10,7 @@ import { KpiCard } from "./KpiCard";
 import { MovilidadSection, readBarrio } from "./movilidad/MovilidadSection";
 import { OcupacionFields } from "./movilidad/DelayBreakdown";
 import { AccessSplit } from "./movilidad/AccessSplit";
-import { mapStep, MapStepButton } from "./sheetMap";
+import { mapStep, useSheetMap } from "./sheetMap";
 import { NormasList, ruleVerdicts } from "./NormasList";
 import type { ImivVariant, NearbyCounts } from "./ImivSection";
 import { TransitoPage } from "./TransitoPage";
@@ -18,7 +18,8 @@ import { type PageId, PAGE_TO_MAP_STEP, PAGE_TO_TITLE, ROOT_MAP_STEP, ROOT_TITLE
 import { StatusTag, type Verdict, VerdictCounts, worstOf } from "./status";
 import { answerSentence, periodLabel, trafficFigures, worstCostPeriod } from "./verdict";
 import { type Blocker, type ReadinessPoint, readinessBlockers, readinessPoints } from "./readiness";
-import { ReadinessMini, ReadinessSummary } from "./ReadinessSummary";
+import { ReadinessSummary, TallyCounts } from "./ReadinessSummary";
+import { SheetContext } from "./Sheet";
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
@@ -26,93 +27,9 @@ const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 const PERIOD_CODE = /\b(PMd|PM|PT)-(L|F)\b/g;
 const ACRONYM_TO_WORDS: Record<string, string> = { OGUC: "Ordenanza de Urbanismo" };
 
-/** Páginas del riel que queda junto a la página abierta con la hoja ancha, en el orden del resumen. */
-const RAIL_PAGES: PageId[] = ["transito", "beneficio", "barrio", "normas", "tramite", "aprobados", "calculo", "ajustar"];
-
 function plainWords(text: string) {
   const withPeriods = text.replace(PERIOD_CODE, (code) => periodLabel(code));
   return Object.entries(ACRONYM_TO_WORDS).reduce((acc, [code, words]) => acc.split(code).join(words), withPeriods);
-}
-
-/** Menú «⋯» con las acciones que no son parte de la lectura: otro terreno y el ancho de la hoja. */
-function MoreMenu({ wide, onWide, onRedraw }: { wide: boolean; onWide: () => void; onRedraw: () => void }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const run = (action: () => void) => () => {
-    if (ref.current) ref.current.open = false;
-    action();
-  };
-  return (
-    <details ref={ref} className="more-menu">
-      <summary aria-label="Más acciones" title="Más acciones">
-        <span aria-hidden="true">⋯</span>
-      </summary>
-      <div className="more-menu-list">
-        <button type="button" onClick={run(onRedraw)}>
-          Otro terreno
-        </button>
-        <button type="button" className="sheet-widen" aria-pressed={wide} onClick={run(onWide)}>
-          {wide ? "Reducir la hoja" : "Ampliar la hoja"}
-        </button>
-      </div>
-    </details>
-  );
-}
-
-interface ScoreRowProps {
-  page: PageId;
-  title: string;
-  status: ReactNode;
-  lines: ReactNode[];
-  onOpen: (page: PageId) => void;
-  /** Lo que va bajo el título en lugar de las líneas de texto, como la barra del trámite. */
-  children?: ReactNode;
-}
-
-/** Fila del resumen: categoría, estado y su dato clave; abre la página de la categoría. */
-function ScoreRow({ page, title, status, lines, onOpen, children }: ScoreRowProps) {
-  return (
-    <button type="button" className="score-row" data-opens={page} onClick={() => onOpen(page)}>
-      <span className="score-head">
-        <span className="score-title">{title}</span>
-        <span className="score-status">{status}</span>
-      </span>
-      {lines.map((line, i) => (
-        <span key={i} className="score-line">
-          {line}
-        </span>
-      ))}
-      {children}
-      <span className="score-chevron" aria-hidden="true">
-        ›
-      </span>
-    </button>
-  );
-}
-
-/** Fila corta del resumen, para lo que acompaña a las categorías. */
-function SummaryRow({ page, title, value, onOpen }: { page: PageId; title: string; value: string; onOpen: (page: PageId) => void }) {
-  return (
-    <button type="button" className="summary-row" data-opens={page} onClick={() => onOpen(page)}>
-      <span className="summary-row-title">{title}</span>
-      <span className="summary-row-value">{value}</span>
-      <span className="score-chevron" aria-hidden="true">
-        ›
-      </span>
-    </button>
-  );
-}
-
-/** El tránsito en el vocabulario de la hoja; solo su píldora lleva la clase `verdict`. */
-function TrafficPill({ result }: { result: ProjectResult }) {
-  const ok = result.metricas.cumple;
-  return (
-    <span className={ok ? "status-tag status-cumple" : "status-tag status-falla"}>
-      <span className="status-mark" aria-hidden="true">
-        {ok ? "✓" : "✕"}
-      </span>
-      <span className={ok ? "verdict ok" : "verdict fail"}>{ok ? "Cumple" : "No cumple"}</span>
-    </span>
-  );
 }
 
 function BienestarCards({ bienestar }: { bienestar: Bienestar }) {
@@ -135,6 +52,134 @@ function BienestarCards({ bienestar }: { bienestar: Bienestar }) {
   );
 }
 
+interface CategoryRowsProps {
+  result: ProjectResult;
+  rules: Rule[];
+  ocupacion: Ocupacion;
+  points: ReadinessPoint[];
+  imivParts: string[] | null;
+  onOpen: (page: PageId) => void;
+}
+
+/** Las cuatro filas de categorías y el grupo «Más detalle», en la raíz y en el riel. */
+function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: CategoryRowsProps) {
+  const m = result.metricas;
+  const traffic = trafficFigures(result);
+  const barrio = result.movilidad ? readBarrio(result.movilidad, ocupacion, result.overlay.bin_s) : null;
+  const verdicts = ruleVerdicts(rules);
+  const rulesWorst = worstOf(verdicts);
+  const failingRules = rules.filter((r) => r.estado === "falla").map((r) => r.nombre);
+  const requires = requiresImiv(result);
+  const goals = result.bienestar?.kpis.slice(0, 2) ?? [];
+
+  return (
+    <>
+      <h3 className="verdict-list-title">Veredicto por categoría</h3>
+      <section className="verdict-list" aria-label="Veredicto por categoría">
+        <button type="button" className="verdict-row" data-opens="transito" onClick={() => onOpen("transito")}>
+          <span className="verdict-row-status">
+            <StatusTag verdict={m.cumple ? "cumple" : "falla"} />
+          </span>
+          <span className="verdict-row-main">
+            <span className="verdict-row-title">Tránsito · DS 30</span>
+            <span className="verdict-row-data">
+              Demora <span className="mono">{signed.format(traffic.costPct)} %</span> (máx. {traffic.costLimitPct} %) ·{" "}
+              <span className="mono">{traffic.atLimit}</span> {traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite
+            </span>
+          </span>
+          <span className="verdict-row-chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+        {barrio && (
+          <button type="button" className="verdict-row" data-opens="barrio" onClick={() => onOpen("barrio")}>
+            <span className="verdict-row-status">
+              {barrio.toReview ? <StatusTag verdict="revisar" /> : <span className="verdict-plain">Sin puntos a revisar</span>}
+            </span>
+            <span className="verdict-row-main">
+              <span className="verdict-row-title">Barrio</span>
+              <span className="verdict-row-data">{barrio.headline}</span>
+            </span>
+            <span className="verdict-row-chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+        <button type="button" className="verdict-row" data-opens="normas" onClick={() => onOpen("normas")}>
+          <span className="verdict-row-status">{rulesWorst && <StatusTag verdict={rulesWorst} />}</span>
+          <span className="verdict-row-main">
+            <span className="verdict-row-title">Normas y permisos</span>
+            <span className="verdict-row-data">
+              {failingRules.length > 0 && `${failingRules.join(", ")} · `}
+              <VerdictCounts list={verdicts.filter((v) => v !== "falla")} />
+              {result.permisos.length > 0 && ` · ${result.permisos.length} ${result.permisos.length === 1 ? "permiso" : "permisos"} después del IMIV`}
+            </span>
+          </span>
+          <span className="verdict-row-chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+        {requires ? (
+          <button type="button" className="verdict-row" data-opens="tramite" onClick={() => onOpen("tramite")}>
+            <span className="verdict-row-status">
+              <span className="verdict-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>
+            </span>
+            <span className="verdict-row-main">
+              <span className="verdict-row-title">Trámite IMIV</span>
+              <span className="verdict-row-data">
+                <TallyCounts points={points} />
+              </span>
+            </span>
+            <span className="verdict-row-chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        ) : (
+          <div className="verdict-row static">
+            <span className="verdict-row-status">
+              <span className="verdict-plain">No requiere IMIV</span>
+            </span>
+            <span className="verdict-row-main">
+              <span className="verdict-row-title">Trámite IMIV</span>
+              <span className="verdict-row-data">Menos de {IMIV_MIN_TRIPS} autos por hora en su punta.</span>
+            </span>
+          </div>
+        )}
+      </section>
+      <section className="more-detalle" aria-label="Más detalle">
+        <h4 className="more-detalle-title">Más detalle</h4>
+        {result.bienestar && (
+          <button type="button" className="more-detalle-row" data-opens="beneficio" onClick={() => onOpen("beneficio")}>
+            <span className="more-detalle-row-title">Beneficio público</span>
+            <span className="more-detalle-row-value">
+              {goals[0] ? `${goals[0].nombre}: ${number.format(goals[0].despues)} ${goals[0].unidad}` : "Frente a sus metas"}
+            </span>
+            <span className="verdict-row-chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+        {requires && imivParts && (
+          <button type="button" className="more-detalle-row" data-opens="aprobados" onClick={() => onOpen("aprobados")}>
+            <span className="more-detalle-row-title">Proyectos aprobados cerca</span>
+            <span className="more-detalle-row-value">{imivParts[0]} · {imivParts[2]}</span>
+            <span className="verdict-row-chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+        <button type="button" className="more-detalle-row" data-opens="calculo" onClick={() => onOpen("calculo")}>
+          <span className="more-detalle-row-title">Cómo se calculó</span>
+          <span className="more-detalle-row-value">{result.supuestos.length} supuestos</span>
+          <span className="verdict-row-chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+      </section>
+    </>
+  );
+}
+
 interface RootProps {
   result: ProjectResult;
   rules: Rule[];
@@ -148,94 +193,32 @@ interface RootProps {
 /** Resumen en una pantalla: la respuesta y una fila por categoría, cada una con su estado y su dato clave. */
 function Root({ result, rules, ocupacion, imivParts, points, onOpen }: RootProps) {
   const m = result.metricas;
-  const traffic = trafficFigures(result);
   const barrio = result.movilidad ? readBarrio(result.movilidad, ocupacion, result.overlay.bin_s) : null;
   const verdicts = ruleVerdicts(rules);
   const rulesWorst = worstOf(verdicts);
-  const failingRules = rules.filter((r) => r.estado === "falla").map((r) => r.nombre);
   const tone = worstOf([m.cumple ? "cumple" : "falla", rulesWorst ?? "cumple", barrio?.toReview ? "revisar" : "cumple"] as Verdict[]);
-  const requires = requiresImiv(result);
-  const goals = result.bienestar?.kpis.slice(0, 2) ?? [];
+  const blockers = readinessBlockers(result, rules);
+  const { openDetails } = useContext(SheetContext);
 
   return (
     <div className="evaluation-root" {...mapStep(ROOT_MAP_STEP)}>
-      <p className="answer">{answerSentence(result, rules, barrio?.toReview ?? 0)}</p>
-      <section className={`verdict-hero tone-${tone}`} aria-label="Resultado por categoría">
-        <ScoreRow
-          page="transito"
-          title="Tránsito · DS 30"
-          status={<TrafficPill result={result} />}
-          lines={[
-            `Demora total ${signed.format(traffic.costPct)} % (máx. ${traffic.costLimitPct} %)`,
-            `${traffic.atLimit} ${traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite · peor en ${traffic.costPeriod.label}`,
-          ]}
-          onOpen={onOpen}
-        />
-        {result.bienestar && (
-          <ScoreRow
-            page="beneficio"
-            title="Beneficio público"
-            status={<span className="score-plain">Frente a sus metas</span>}
-            lines={goals.map((k) => `${k.nombre}: ${number.format(k.despues)} ${k.unidad} (meta ${k.meta})`)}
-            onOpen={onOpen}
-          />
-        )}
-        {barrio && (
-          <ScoreRow
-            page="barrio"
-            title="Barrio"
-            status={
-              barrio.toReview ? (
-                <StatusTag verdict="revisar" />
-              ) : (
-                <span className="score-plain">Sin puntos a revisar</span>
-              )
-            }
-            lines={[barrio.headline]}
-            onOpen={onOpen}
-          />
-        )}
-        <ScoreRow
-          page="normas"
-          title="Normas y permisos"
-          status={rulesWorst && <StatusTag verdict={rulesWorst} />}
-          lines={[
-            <>
-              {failingRules.length > 0 && `${failingRules.join(", ")} · `}
-              <VerdictCounts list={verdicts.filter((v) => v !== "falla")} />
-            </>,
-            ...(result.permisos.length ? [`${result.permisos.length} permisos después del IMIV`] : []),
-          ]}
-          onOpen={onOpen}
-        />
-        {requires ? (
-          <ScoreRow
-            page="tramite"
-            title="Trámite IMIV"
-            status={<span className="score-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>}
-            lines={[]}
-            onOpen={onOpen}
-          >
-            <ReadinessMini points={points} />
-          </ScoreRow>
-        ) : (
-          <div className="score-row static">
-            <span className="score-head">
-              <span className="score-title">Trámite IMIV</span>
-              <span className="score-status">
-                <span className="score-plain">No requiere IMIV</span>
-              </span>
-            </span>
-            <span className="score-line">Menos de {IMIV_MIN_TRIPS} autos por hora en su punta.</span>
-          </div>
-        )}
-      </section>
-      <div className="summary-rows">
-        {requires && imivParts && (
-          <SummaryRow page="aprobados" title="Proyectos aprobados cerca" value={`${imivParts[0]} · ${imivParts[2]}`} onOpen={onOpen} />
-        )}
-        <SummaryRow page="calculo" title="Cómo se calculó" value={`${result.supuestos.length} supuestos`} onOpen={onOpen} />
+      <div className="verdict-band">
+        <span className={`verdict-dot tone-${tone}`} aria-hidden="true" />
+        <p className="answer">{answerSentence(result, rules, barrio?.toReview ?? 0)}</p>
       </div>
+      {blockers.length > 0 && (
+        <div className="verdict-blockers">
+          {blockers.map((b) => (
+            <button key={b.name} type="button" className="verdict-blocker" onClick={() => onOpen(b.page)}>
+              {b.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <button type="button" className="verdict-more" onClick={openDetails}>
+        Ver detalles
+      </button>
+      <CategoryRows result={result} rules={rules} ocupacion={ocupacion} points={points} imivParts={imivParts} onOpen={onOpen} />
     </div>
   );
 }
@@ -390,7 +373,7 @@ function CalculoPage({ result, onNormas }: { result: ProjectResult; onNormas: ()
 }
 
 /**
- * Pie fijo del resumen: el borrador del IMIV, si corresponde, y la entrada a Ajustar.
+ * Pie fijo del resumen: la entrada a Ajustar, con el borrador del IMIV bajo ella si corresponde.
  *
  * Args:
  *   result: el resultado de la simulación.
@@ -398,15 +381,15 @@ function CalculoPage({ result, onNormas }: { result: ProjectResult; onNormas: ()
  *   onAdjust: abre la página Ajustar.
  *
  * Returns:
- *   Los dos botones.
+ *   El pie.
  */
 export function EvaluationFooter({ result, opcion, onAdjust }: { result: ProjectResult; opcion: Candidate | null; onAdjust: () => void }) {
   return (
     <div className="evaluation-footer">
-      {requiresImiv(result) && <ImivDraft result={result} opcion={opcion} />}
       <button type="button" className="primary" data-opens="ajustar" onClick={onAdjust}>
         Ajustar<span className="footer-long"> proyecto</span> ›
       </button>
+      {requiresImiv(result) && <ImivDraft variant="link" result={result} opcion={opcion} />}
     </div>
   );
 }
@@ -501,9 +484,13 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
             </div>
           )}
           {requiresImiv(result) && props.imiv && props.imivParts && (
-            <div className="summary-rows">
-              <SummaryRow page="aprobados" title="Proyectos aprobados cerca" value={props.imivParts.join(" · ")} onOpen={props.onPush} />
-            </div>
+            <button type="button" className="more-detalle-row" data-opens="aprobados" onClick={() => props.onPush("aprobados")}>
+              <span className="more-detalle-row-title">Proyectos aprobados cerca</span>
+              <span className="more-detalle-row-value">{props.imivParts.join(" · ")}</span>
+              <span className="verdict-row-chevron" aria-hidden="true">
+                ›
+              </span>
+            </button>
           )}
         </>
       );
@@ -544,24 +531,10 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
   }
 }
 
-function Rail({ stack, result, onRail }: { stack: PageId[]; result: ProjectResult; onRail: (page: PageId) => void }) {
-  const shown = RAIL_PAGES.filter(
-    (p) =>
-      (p !== "beneficio" || result.bienestar) &&
-      (p !== "barrio" || result.movilidad) &&
-      ((p !== "tramite" && p !== "aprobados") || requiresImiv(result)),
-  );
+function Rail({ result, rules, ocupacion, points, imivParts, onRail }: { result: ProjectResult; rules: Rule[]; ocupacion: Ocupacion; points: ReadinessPoint[]; imivParts: string[] | null; onRail: (page: PageId) => void }) {
   return (
     <nav className="evaluation-rail" aria-label="Categorías">
-      <ul>
-        {shown.map((p) => (
-          <li key={p}>
-            <button type="button" aria-current={stack.includes(p) ? "page" : undefined} onClick={() => onRail(p)}>
-              {PAGE_TO_TITLE[p]}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <CategoryRows result={result} rules={rules} ocupacion={ocupacion} points={points} imivParts={imivParts} onOpen={onRail} />
     </nav>
   );
 }
@@ -581,6 +554,7 @@ export function EvaluationPane(props: Props) {
   const top = stack.at(-1);
   const ref = useRef<HTMLElement>(null);
   const shownStack = useRef(stack);
+  const { show } = useSheetMap();
 
   // Al abrir una página el foco va a su título; al volver, a la fila que la abrió.
   useLayoutEffect(() => {
@@ -613,15 +587,16 @@ export function EvaluationPane(props: Props) {
         <button type="button" className="page-back" onClick={props.onBack}>
           <span aria-hidden="true">‹</span> {parentTitle}
         </button>
-        <button type="button" className="close" onClick={props.onClose} aria-label="Cerrar la evaluación">
-          ×
-        </button>
+        {top !== "seleccion" && (
+          <button type="button" className="page-map-link" onClick={() => show(PAGE_TO_MAP_STEP[top])}>
+            Ver en el mapa
+          </button>
+        )}
       </div>
       <div className="page-title-row">
         <h2 id="evaluation-page-title" tabIndex={-1} className={top === "seleccion" ? "visually-hidden" : undefined}>
           {PAGE_TO_TITLE[top]}
         </h2>
-        {top !== "seleccion" && <MapStepButton step={PAGE_TO_MAP_STEP[top]} label={PAGE_TO_TITLE[top]} />}
       </div>
       <PageBody page={top} props={props} result={result} readiness={readiness} />
     </div>
@@ -637,10 +612,6 @@ export function EvaluationPane(props: Props) {
             </h2>
             <p className="evaluation-sub">{props.subtitle}</p>
           </div>
-          <MoreMenu wide={props.wide} onWide={props.onWide} onRedraw={props.onRedraw} />
-          <button type="button" className="close" onClick={props.onClose} aria-label="Cerrar la evaluación">
-            ×
-          </button>
         </header>
       )}
 
@@ -661,7 +632,7 @@ export function EvaluationPane(props: Props) {
         </div>
       ) : page && props.wide ? (
         <div className="evaluation-split">
-          <Rail stack={stack} result={result} onRail={props.onRail} />
+          <Rail result={result} rules={props.rules ?? []} ocupacion={props.ocupacion} points={readiness?.points ?? []} imivParts={props.imivParts} onRail={props.onRail} />
           {page}
         </div>
       ) : (
