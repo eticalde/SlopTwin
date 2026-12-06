@@ -4299,26 +4299,25 @@ button {
 }
 
 .sheet-progress {
-  flex: 1 1 auto;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
-  min-width: 0;
+  gap: var(--s-3);
 }
 
 .sheet-progress-line {
-  overflow: hidden;
+  flex: 1;
   font-size: var(--t-xs);
   font-weight: 600;
   white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--grafito);
 }
 
 .sheet-dots {
   display: flex;
-  gap: 2px;
+  gap: 8px;
+  flex: none;
   margin: 0;
   padding: 0;
   list-style: none;

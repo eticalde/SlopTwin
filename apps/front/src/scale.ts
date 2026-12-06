@@ -15,7 +15,7 @@ export const COLORS = {
   lento: "#C8321F",
   medio: "#E5A50A",
   fluido: "#2F9E64",
-  rapido: "#2C6FB7",
+  rapido: "#8FAFD6",
   agua: "#D6DCEC",
   bordeCalle: "#C9CAD6",
   edificioBorde: "#C3C4D4",
