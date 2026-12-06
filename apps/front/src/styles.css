@@ -2735,4 +2735,137 @@ button {
   font-weight: 700;
   letter-spacing: 0.02em;
   pointer-events: none;
+
+.scenarios button.fit-open {
+  margin-top: 6px;
+  padding: 7px 12px 6px;
+  border: 1.5px solid var(--tinta);
+  border-radius: 3px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.scenarios button.fit-open:hover {
+  background: var(--verde-suave);
+}
+
+.fit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fit-head h2 {
+  margin: 0;
+}
+
+.scenarios button.fit-close {
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.scenarios button.fit-close:hover {
+  color: var(--tinta);
+}
+
+.fit-panel .scenario-hint {
+  margin: 4px 0 10px;
+}
+
+.fit-loading .kpi-skeleton {
+  display: block;
+  height: 8px;
+}
+
+.fit-loading p {
+  margin: 8px 0 0;
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.fit-size-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fit-size-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--verde);
+}
+
+.fit-size-row output {
+  min-width: 82px;
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+  font-weight: 700;
+  text-align: right;
+}
+
+.fit-summary {
+  margin: 10px 0 6px;
+  font-size: var(--t-sm);
+}
+
+.fit-summary strong {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+}
+
+.fit-legend {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-sm);
+}
+
+.fit-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fit-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--naranja);
+  background: rgba(185, 69, 14, 0.16);
+}
+
+.fit-swatch.fits {
+  border-color: var(--verde);
+  background: rgba(30, 122, 78, 0.34);
+}
+
+.fit-panel .fit-hint {
+  margin: 10px 0 0;
+}
+
+.fit-cell {
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border-left: 3px solid var(--naranja);
+  background: #fff3eb;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+
+.fit-cell.fits {
+  border-left-color: var(--verde);
+  background: var(--verde-suave);
 }

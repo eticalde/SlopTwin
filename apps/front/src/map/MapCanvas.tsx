@@ -13,15 +13,19 @@ import {
 import type { TwinData } from "../data";
 import type { MapMarks } from "../scenarios";
 import { distanceToLine, latToV, lonToU, scaleFromZoom, uToLon, vToLat, zoomFromScale } from "../geo";
+import { publishView } from "../agentHooks";
 import { clock } from "../sim/clock";
+import { invalidateSim, simOf } from "../sim/micro";
 import { CLASS_RANK } from "../scale";
 import {
   drawBase,
   drawLabels,
+  drawnCounts,
   drawStreets,
   drawVehicles,
   type LayerVisibility,
   type StreetMode,
+  vehiclesVisible,
   type View,
   zoomOf,
 } from "./render";
@@ -45,8 +49,13 @@ interface Props {
   drawing?: boolean;
   onDrawPoint?: (lon: number, lat: number) => void;
   onDrawClose?: () => void;
+  /** Si está, un clic en el mapa entrega el punto en vez de seleccionar calles o paraderos. */
+  onPickPoint?: (lon: number, lat: number) => void;
+  onHoverPoint?: (lon: number, lat: number) => void;
   /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
   insetRight?: number;
+  /** Vista con la que abre el mapa; lo que falte sale del centro de la zona y del zoom inicial. */
+  initialView?: { lon: number | null; lat: number | null; zoom: number | null } | null;
 }
 
 const CLOSE_PX = 12;
@@ -150,7 +159,10 @@ export function MapCanvas({
   drawing = false,
   onDrawPoint,
   onDrawClose,
+  onPickPoint,
+  onHoverPoint,
   insetRight = 0,
+  initialView = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
@@ -198,6 +210,7 @@ export function MapCanvas({
       labels: { tx: 0, ty: 0, k: 1 },
     };
     let gesturing = false;
+    let framesDrawn = 0;
     let settleTimer = 0;
     // Promedio móvil del costo de redibujar las capas estáticas, en ms.
     let staticCost = 0;
@@ -271,7 +284,15 @@ export function MapCanvas({
         }
         markDrawn("streets", view);
       }
-      if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
+      // La simulación avanza hasta la hora del reloj justo antes de dibujar los autos.
+      let simBusy = false;
+      if (dirty.current.has("vehicles")) {
+        if (lv.vehicles && vehiclesVisible(view)) {
+          const now = clock.get();
+          simBusy = simOf(data).advance(now.t, now.rate, now.playing);
+        }
+        drawVehicles(ctx.vehicles, view, data, t, lv);
+      }
       if (dirty.current.has("labels")) {
         drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
         drawContextLabels(ctx.labels, sv, data);
@@ -290,6 +311,17 @@ export function MapCanvas({
         markDrawn("labels", view);
       }
       if (fullStatic) staticCost = staticCost * 0.7 + (performance.now() - t0) * 0.3;
+      if (!lv.speed) drawnCounts.streets = 0;
+      const rect = container.getBoundingClientRect();
+      publishView({
+        zoom: zoomFromScale(view.k),
+        lon: uToLon((view.w / 2 - view.tx) / view.k),
+        lat: vToLat((view.h / 2 - view.ty) / view.k),
+        left: rect.left,
+        top: rect.top,
+        project: (lon, lat) => ({ x: view.tx + view.k * lonToU(lon), y: view.ty + view.k * latToV(lat) }),
+        frames: ++framesDrawn,
+      });
       // Las capas no redibujadas se mueven en la GPU, en el mismo frame que los vehículos.
       for (const name of STATIC) {
         if (dirty.current.has(name)) continue;
@@ -300,6 +332,8 @@ export function MapCanvas({
       }
       dirty.current.clear();
       setZoomLevel(Math.round(zoomFromScale(view.k) * 20) / 20);
+      // Mientras la simulación se pone al día sigue pidiendo cuadros, aunque el reloj esté en pausa.
+      if (simBusy) schedule(["vehicles"]);
     };
 
     const schedule = (names: CanvasName[]) => {
@@ -498,11 +532,13 @@ export function MapCanvas({
       }
     };
     container.addEventListener("wheel", onWheel, { passive: false });
-    const k = scaleFromZoom(INITIAL_ZOOM);
-    const [lon, lat] = data.meta.center;
+    const [centerLon, centerLat] = data.meta.center;
+    const k = scaleFromZoom(initialView?.zoom ?? INITIAL_ZOOM);
+    const lon = initialView?.lon ?? centerLon;
+    const lat = initialView?.lat ?? centerLat;
     selection.call(
       behavior.transform,
-      zoomIdentity.translate(viewRef.current.w / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
+      zoomIdentity.translate((viewRef.current.w - insetRight) / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
     );
 
     const observer = new ResizeObserver(resize);
@@ -544,6 +580,11 @@ export function MapCanvas({
   useEffect(() => {
     scheduleRef.current(["streets", "vehicles", "labels"]);
   }, [selection, mode, marks, version, drawing]);
+
+  // Un proyecto cambia flujos y velocidades: la simulación vuelve a leer su demanda.
+  useEffect(() => {
+    invalidateSim(data);
+  }, [data, version]);
 
   const refFns = useMemo(
     () =>
@@ -638,6 +679,10 @@ export function MapCanvas({
             else onDrawPoint?.(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
             return;
           }
+          if (onPickPoint) {
+            onPickPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
+            return;
+          }
           onSelect(pick(data, view, x, y, layers));
         }}
         onMouseMove={(event) => {
@@ -649,6 +694,12 @@ export function MapCanvas({
             return;
           }
           hoverRef.current = null;
+          if (onHoverPoint && !event.buttons) {
+            const view = viewRef.current;
+            onHoverPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
+            event.currentTarget.style.cursor = "pointer";
+            return;
+          }
           const el = event.currentTarget;
           // Arrastrando: sin pick y sin cursor en línea, para que mande el grabbing del CSS.
           if (event.buttons) {

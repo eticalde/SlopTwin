@@ -1,9 +1,12 @@
 import { interpolateLab, scaleLinear } from "d3";
 import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
-import { forEachVehicle } from "../sim/stream";
+import { forEachVehicle, lerpBins } from "../sim/stream";
+import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
+import { drawFit } from "./fit";
+import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
@@ -39,6 +42,9 @@ export interface LayerVisibility {
 
 export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
+
+/** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
+export const drawnCounts = { streets: 0, cars: 0, buses: 0, lights: 0, signals: 0, stops: 0, measured: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -310,17 +316,6 @@ const LOCAL_RANK = 1;
 const QUEUE_MIN_PX = 4;
 const BUS_DELAY_MIN_MIN = 0.01;
 
-/** Valor interpolado entre los centros de dos bins vecinos; `tb` es el bin fraccional. */
-export function lerpBins(a: ArrayLike<number>, tb: number): number {
-  const n = a.length;
-  const x = tb - 0.5;
-  const i = Math.floor(x);
-  const f = x - i;
-  const i0 = ((i % n) + n) % n;
-  const i1 = (i0 + 1) % n;
-  return a[i0] + (a[i1] - a[i0]) * f;
-}
-
 /** Autos al día que el proyecto suma a una calle local; cero en las demás. */
 function localAddedPerDay(seg: Segment, binS: number): number {
   if (!seg.added || (CLASS_RANK[seg.cls] ?? LOCAL_RANK) !== LOCAL_RANK) return 0;
@@ -419,6 +414,7 @@ export function drawStreets(
     return visible(view, seg.center.bbox);
   });
   list.sort((a, b) => (CLASS_RANK[a.cls] ?? 1) - (CLASS_RANK[b.cls] ?? 1));
+  drawnCounts.streets = list.length;
   ctx.lineCap = "butt";
   ctx.lineJoin = "round";
 
@@ -470,17 +466,26 @@ export function vehiclesVisible(view: View): boolean {
   return pxPerMeter(view) >= VEHICLE_MIN_ZOOM_PX_PER_M;
 }
 
-// Estado compartido de visitCar y visitBus, fijado antes de cada forEachVehicle para no crear un cierre por calle.
-let vLines: Line[];
+// Estado compartido de los visitantes, fijado antes de recorrer para no crear un cierre por calle.
 let vTx = 0;
 let vTy = 0;
 let vK = 0;
-let vSlow = 0;
+let vSim: MicroSim;
 const carPoses: number[] = [];
+// Autos que van apareciendo o desapareciendo, agrupados por opacidad.
+const FADE_STEPS = 4;
+const fading: number[][] = Array.from({ length: FADE_STEPS }, () => []);
+const CAR_POSE_LENGTH = 5;
+const BUS_POSE_LENGTH = 4;
 
-function visitCar(lane: number, along: number) {
-  pointAt(vLines[lane], along, scratch);
-  carPoses.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, vSlow);
+function pushCar(alpha: number, brake: number) {
+  const list = alpha >= 1 ? carPoses : fading[Math.min(FADE_STEPS - 1, Math.floor(alpha * FADE_STEPS))];
+  list.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, brake);
+}
+
+function visitCar(i: number) {
+  vSim.pose(i, scratch);
+  pushCar(vSim.fade(i), vSim.brake[i]);
 }
 
 const busPts = new Map<string, number[]>();
@@ -500,22 +505,30 @@ export function drawVehicles(
   layers: LayerVisibility,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
+  drawnCounts.cars = 0;
+  drawnCounts.buses = 0;
+  drawnCounts.lights = 0;
   if (!vehiclesVisible(view)) return;
   const ppm = pxPerMeter(view);
   vTx = view.tx;
   vTy = view.ty;
   vK = view.k;
+  const sim = simOf(data);
+  const live = layers.vehicles && sim.ready;
 
-  if (layers.vehicles) {
+  // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, live ? sim.t : t);
+
+  if (layers.vehicles && sim.alpha > 0) {
     carPoses.length = 0;
-    for (const seg of data.segments) {
-      if (!visible(view, seg.center.bbox)) continue;
-      const bin = Math.floor(t / data.meta.bin_s) % seg.speed.length;
-      vSlow = seg.speed[bin] / seg.vf < 0.45 ? 1 : 0;
-      vLines = seg.laneLines;
-      forEachVehicle(seg.stream, seg.center.length, seg.lanes, seg.phase, t, visitCar);
-    }
-    drawCars(ctx, carPoses, ppm);
+    for (const list of fading) list.length = 0;
+    vSim = sim;
+    const m = 30 / view.k;
+    sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitCar);
+    for (const g of sim.ghosts) pushCar(Math.min(sim.ghostPose(g, scratch), 0.99), 0);
+    drawCars(ctx, carPoses, ppm, sim.alpha);
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
+    drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
   }
 
   if (layers.buses) {
@@ -529,6 +542,7 @@ export function drawVehicles(
       forEachVehicle(route.stream, route.line.length, 1, route.phase, t, visitBus);
     }
     drawBuses(ctx, busPts, ppm);
+    for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   }
 }
 
@@ -648,7 +662,7 @@ function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number,
   drawIcon(ctx, name, x, y, size - 5, ink, bg);
 }
 
-/** Cruces con semáforo: un punto con poco zoom y, al acercarse, la ficha con su ícono. */
+/** Cruces con semáforo vistos de lejos: un punto y, al acercarse, la ficha con su ícono. De cerca se dibujan sus luces. */
 function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
   const z = zoomOf(view);
   if (z < 14) return;
@@ -656,6 +670,7 @@ function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, 
     const x = view.tx + view.k * s.u;
     const y = view.ty + view.k * s.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    drawnCounts.signals++;
     if (z >= 15.5) {
       drawIconBadge(ctx, "signal", x, y, 18, false);
       boxes.push({ x, y, r: 10 });
@@ -678,6 +693,7 @@ function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData,
     const y = view.ty + view.k * p.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
     drawIconBadge(ctx, "count", x, y, 22, p.id === selectedId);
+    drawnCounts.measured++;
     boxes.push({ x, y, r: 13 });
   }
 }
@@ -749,13 +765,17 @@ export function drawLabels(
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
   const boxes: Box[] = [];
+  drawnCounts.signals = 0;
+  drawnCounts.measured = 0;
+  drawnCounts.stops = 0;
 
   if (layers.routes) drawRoutes(ctx, view, data);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
+  if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
-  if (layers.signals) drawSignals(ctx, view, data, boxes);
+  if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
 
   if (layers.stops && z >= 15) {
@@ -778,6 +798,7 @@ export function drawLabels(
         ctx.textBaseline = "middle";
         ctx.fillText(stop.kind === "brt" ? "T" : "M", x, y + 1);
         boxes.push({ x, y, r: 12 });
+        drawnCounts.stops++;
         if (z >= 15.5) {
           ctx.font = `600 12px ${FONT}`;
           ctx.textAlign = "left";
@@ -790,6 +811,7 @@ export function drawLabels(
       } else if (z >= 16) {
         drawIconBadge(ctx, "stop", x, y, 18, isSelected);
         boxes.push({ x, y, r: 10 });
+        drawnCounts.stops++;
       }
     }
   }

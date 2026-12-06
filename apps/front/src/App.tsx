@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
+  fitMap,
+  type FitCell,
+  type FitMap,
   loadCatalog,
   polygonArea,
   SHORT_LABEL,
@@ -23,11 +27,13 @@ import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/ProjectPanel";
 import { EvaluationPane } from "./ui/EvaluationPane";
+import { FitPanel } from "./ui/FitPanel";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
+import { readUrlState } from "./urlState";
 
 const DEFAULT_LAYERS: LayerVisibility = {
   speed: true,
@@ -35,7 +41,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   buses: true,
   routes: false,
   metro: false,
-  signals: false,
+  signals: true,
   stops: false,
   buildings: true,
   measured: true,
@@ -43,6 +49,9 @@ const DEFAULT_LAYERS: LayerVisibility = {
 };
 
 const HOME_AREA = "conchali";
+// Zoom con el que se abre un terreno, el mismo de la evaluación.
+const PLOT_ZOOM = 16.4;
+const URL_STATE = readUrlState();
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 
@@ -63,10 +72,43 @@ const EXAMPLE = {
   caracteristicas: { superficie_m2: 60_000 },
 };
 
+/** Terreno cuadrado alrededor de un punto, con el área que pide la superficie construida. */
+function squareAround(lon: number, lat: number, areaM2: number): [number, number][] {
+  const half = Math.sqrt(areaM2) / 2;
+  const dlat = half / 110_540;
+  const dlon = half / (111_320 * Math.cos((lat * Math.PI) / 180));
+  return [
+    [lon - dlon, lat + dlat],
+    [lon + dlon, lat + dlat],
+    [lon + dlon, lat - dlat],
+    [lon - dlon, lat - dlat],
+  ];
+}
+
+function nearestLevel(levels: number[], target: number) {
+  return levels.reduce((best, l) => (Math.abs(l - target) < Math.abs(best - target) ? l : best), levels[0]);
+}
+
+function cellAt(fit: FitMap, lon: number, lat: number) {
+  return fit.celdas.find((c) => Math.abs(c.lon - lon) <= fit.celda.lon / 2 && Math.abs(c.lat - lat) <= fit.celda.lat / 2) ?? null;
+}
+
 function centroid(points: [number, number][]) {
   const n = points.length || 1;
   const sum = points.reduce((acc, [lon, lat]) => [acc[0] + lon, acc[1] + lat], [0, 0]);
   return { lon: sum[0] / n, lat: sum[1] / n };
+}
+
+/** Vista pedida en la URL; un terreno sin centro explícito se abre centrado en él. */
+function urlStartView() {
+  const { zoom, lon, lat, plot } = URL_STATE;
+  const plotCenter = plot && lon === null && lat === null ? centroid(plot) : null;
+  if (zoom === null && lon === null && lat === null && !plotCenter) return null;
+  return {
+    lon: lon ?? plotCenter?.lon ?? null,
+    lat: lat ?? plotCenter?.lat ?? null,
+    zoom: zoom ?? (plotCenter ? PLOT_ZOOM : null),
+  };
 }
 
 function projectLabel(result: ProjectResult) {
@@ -83,19 +125,21 @@ export function App() {
   const [areas, setAreas] = useState<AreaInfo[]>([]);
   const [areaId, setAreaId] = useState(HOME_AREA);
   const [error, setError] = useState<string | null>(null);
-  const [layers, setLayers] = useState(DEFAULT_LAYERS);
+  const [layers, setLayers] = useState(URL_STATE.layers ?? DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
-  const [escenario, setEscenario] = useState<Escenario>("proyecto");
+  const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
+  const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [capa, setCapa] = useState<CapaMovilidad | null>(null);
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [polygon, setPolygon] = useState<[number, number][]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [polygon, setPolygon] = useState<[number, number][]>(URL_STATE.plot ?? []);
   const [drawing, setDrawing] = useState(false);
-  const [closed, setClosed] = useState(false);
-  const [promotor, setPromotor] = useState<Promotor>("privado");
-  const [tipo, setTipo] = useState("mall");
+  const [closed, setClosed] = useState(Boolean(URL_STATE.plot));
+  const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
+  const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
   const [features, setFeatures] = useState<Features>({});
-  const [requested, setRequested] = useState(false);
+  const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
@@ -104,7 +148,14 @@ export function App() {
   const [pendingArea, setPendingArea] = useState<string | null>(null);
   const [paneW, setPaneW] = useState(paneWidth);
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
+  const [startView, setStartView] = useState(urlStartView);
   const areaReq = useRef(0);
+  const [fitOpen, setFitOpen] = useState(false);
+  const [fit, setFit] = useState<FitMap | null>(null);
+  const [fitLoading, setFitLoading] = useState(false);
+  const [fitError, setFitError] = useState<string | null>(null);
+  const [fitSize, setFitSize] = useState(40_000);
+  const [fitHover, setFitHover] = useState<FitCell | null>(null);
 
   const isHome = areaId === HOME_AREA;
   const marks = useMemo<MapMarks>(() => {
@@ -120,8 +171,17 @@ export function App() {
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
+      cabe:
+        fitOpen && fit
+          ? {
+              cells: fit.celdas.map((c) => ({ ...at(c), fits: c.max_m2 >= fitSize })),
+              hu: Math.abs(lonToU(fit.celda.lon / 2) - lonToU(0)),
+              hv: Math.abs(latToV(-33.4 + fit.celda.lat / 2) - latToV(-33.4)),
+              hover: fitHover ? at(fitHover) : null,
+            }
+          : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data]);
+  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const split = isHome && requested && closed;
   const diff = escenario === "diferencia" && Boolean(result);
@@ -215,7 +275,7 @@ export function App() {
     setSelection(null);
     setRequested(true);
     setEscenario("diferencia");
-    setFocus({ ...centroid(polygon), zoom: 16.4, key: `open:${Date.now()}` });
+    setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `open:${Date.now()}` });
   };
   const loadExample = () => {
     setSelection(null);
@@ -237,6 +297,56 @@ export function App() {
     // Las capas de movilidad muestran el resultado con proyecto.
     if (next && escenario === "base") setEscenario("proyecto");
   };
+  const openFit = () => {
+    setSelection(null);
+    setFitOpen(true);
+    setFitError(null);
+    const show = (map: FitMap) => {
+      const target = features.superficie_m2 ?? fitSize;
+      setFitSize(nearestLevel(map.niveles, target));
+      const n = map.celdas.length || 1;
+      const lon = map.celdas.reduce((acc, c) => acc + c.lon, 0) / n;
+      const lat = map.celdas.reduce((acc, c) => acc + c.lat, 0) / n;
+      setFocus({ lon, lat, zoom: 14.6, key: `fit:${Date.now()}` });
+    };
+    if (fit?.tipo === tipo) {
+      show(fit);
+      return;
+    }
+    setFit(null);
+    setFitLoading(true);
+    fitMap(tipo)
+      .then((map) => {
+        setFit(map);
+        show(map);
+      })
+      .catch((err: Error) => setFitError(err.message))
+      .finally(() => setFitLoading(false));
+  };
+  const pickFitCell = (lon: number, lat: number) => {
+    if (!fit) return;
+    const cell = cellAt(fit, lon, lat);
+    if (!cell) return;
+    setFitHover(null);
+    const type = catalog?.tipos.find((t) => t.id === tipo);
+    const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
+    const terrain = squareAround(cell.lon, cell.lat, area);
+    setFitOpen(false);
+    setPolygon(terrain);
+    setClosed(true);
+    setDrawing(false);
+    setFeatures({ superficie_m2: fitSize, acceso: cell.acceso });
+    setResult(null);
+    setSweep(null);
+    setSimError(null);
+    setRequested(true);
+    setEscenario("diferencia");
+    setFocus({ lon: cell.lon, lat: cell.lat, zoom: 16.4, key: `fitcell:${Date.now()}` });
+  };
+  const hoverFitCell = (lon: number, lat: number) => {
+    const cell = fit ? cellAt(fit, lon, lat) : null;
+    setFitHover((prev) => (prev === cell ? prev : cell));
+  };
   const closeEvaluation = () => {
     setCapa(null);
     setRequested(false);
@@ -245,7 +355,7 @@ export function App() {
     setSimError(null);
     setLoading(false);
     setEscenario("proyecto");
-    setFocus({ ...centroid(polygon), zoom: 16.4, key: `close:${Date.now()}` });
+    setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `close:${Date.now()}` });
   };
   const redraw = () => {
     closeEvaluation();
@@ -269,6 +379,7 @@ export function App() {
         setSelection(null);
         setDrawing(false);
         setEscenario("proyecto");
+        setStartView(null);
         setAreaId(id);
         setData(twin);
         setPendingArea(null);
@@ -287,15 +398,50 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadCatalog().then(setCatalog);
-    loadAreas().then(setAreas);
-    loadTwin()
-      .then((twin) => {
-        setData(twin);
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) clock.play();
-      })
+    loadCatalog().then((loaded) => {
+      setCatalog(loaded);
+      setCatalogLoaded(true);
+    });
+    const areasLoaded = loadAreas();
+    areasLoaded.then(setAreas);
+    const urlArea = URL_STATE.area
+      ? areasLoaded.then((list) => list.find((a) => a.id === URL_STATE.area) ?? null)
+      : Promise.resolve(null);
+    urlArea
+      .then((area) =>
+        loadTwin(area?.path).then((twin) => {
+          if (area) setAreaId(area.id);
+          setData(twin);
+          if (URL_STATE.time !== null) clock.setTime(URL_STATE.time);
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!URL_STATE.paused && !reduced) clock.play();
+        }),
+      )
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    publishApp({
+      loaded: Boolean(data) && !pendingArea,
+      area: areaId,
+      layers,
+      selection: selection && { kind: selection.kind, id: selection.id },
+      drawing,
+      plot: polygon,
+      catalog: !catalogLoaded ? "loading" : catalog ? "ready" : "down",
+      evaluation: split
+        ? {
+            loading,
+            error: simError,
+            escenario,
+            tipo: result?.tipo ?? null,
+            carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
+            imivCategory: result?.metricas.categoria_imiv ?? null,
+            meetsCriteria: result?.metricas.cumple ?? null,
+          }
+        : null,
+    });
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -354,8 +500,11 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
+        onPickPoint={fitOpen && fit ? pickFitCell : undefined}
+        onHoverPoint={fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         insetRight={split ? paneW : 0}
+        initialView={startView}
       />
       <div className="overlay overlay-left">
         <header className="brand panel">
@@ -367,13 +516,29 @@ export function App() {
           )}
           {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </header>
-        {isHome && !drawing && !split && (
+        {isHome && fitOpen && !drawing && !split && (
+          <FitPanel
+            tipoNombre={catalog?.tipos.find((t) => t.id === tipo)?.nombre ?? "proyecto"}
+            fit={fit?.tipo === tipo ? fit : null}
+            loading={fitLoading}
+            error={fitError}
+            size={fitSize}
+            onSize={setFitSize}
+            hover={fitHover}
+            onClose={() => {
+              setFitOpen(false);
+              setFitHover(null);
+            }}
+          />
+        )}
+        {isHome && !fitOpen && !drawing && !split && (
           <ProjectPanel
             catalog={catalog}
             areaM2={areaM2}
             closed={closed}
             onStartDraw={startDraw}
             onExample={loadExample}
+            onFit={openFit}
             promotor={promotor}
             onPromotor={choosePromotor}
             tipo={tipo}

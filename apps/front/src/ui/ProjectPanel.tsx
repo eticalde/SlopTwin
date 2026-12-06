@@ -18,6 +18,7 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   closed: boolean;
   onStartDraw: () => void;
   onExample: () => void;
+  onFit: () => void;
   onSimulate: () => void;
   loading: boolean;
   error: string | null;
@@ -239,6 +240,7 @@ export function ProjectFields(props: FieldsProps) {
 
 export function ProjectPanel(props: Props) {
   const { catalog, closed, onSimulate, loading, error } = props;
+  const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
   if (!catalog) {
     return (
       <section className="scenarios panel" aria-labelledby="project-title">
@@ -257,6 +259,11 @@ export function ProjectPanel(props: Props) {
       <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
         {loading ? "Simulando…" : "Simular"}
       </button>
+      {byArea && (
+        <button type="button" className="fit-open wide" onClick={props.onFit}>
+          Ver dónde cabe en la comuna
+        </button>
+      )}
       {error && (
         <p className="scenario-error" role="alert">
           {error}
