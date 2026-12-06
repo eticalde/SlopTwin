@@ -1590,10 +1590,9 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
     if (!near) continue;
     const name = GATE_LABEL[gate.lado];
     const cars = gate.lado === "entrada" ? arriving : gate.lado === "salida" ? leaving : arriving + leaving;
-    const rate = cars >= 1 ? `${Math.round(cars)} autos/h` : "";
+    let rate = cars >= 1 ? `${Math.round(cars)} autos/h` : "";
     const nameW = ctx.measureText(name).width + 14;
-    const rateW = rate ? ctx.measureText(rate).width + 14 : 0;
-    const w = nameW + rateW;
+    let w = nameW + (rate ? ctx.measureText(rate).width + 14 : 0);
     // La ficha queda del lado del terreno, para no tapar la calle ni los autos que entran.
     const away = Math.hypot(cx - sx, cy - sy) || 1;
     let ax = (cx - sx) / away;
@@ -1609,20 +1608,54 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
         ax = (px - qx) / deep;
         ay = (py - qy) / deep;
       }
-      const side = patioHalf + 7 + (Math.abs(ay) * w) / 2 + (Math.abs(ax) * GATE_PILL_H) / 2;
-      const inward = 3 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
-      const options = [1, -1].map((sign) => ({ x: qx - sign * ay * side + ax * inward, y: qy + sign * ax * side + ay * inward, w }));
-      const cost = (q: { x: number; y: number }) =>
-        (inPlot(q.x, q.y) ? 0 : 2) + (pills.some((o) => Math.abs(o.x - q.x) < (o.w + w) / 2 + 4 && Math.abs(o.y - q.y) < GATE_PILL_H + 3) ? 1 : 0);
-      pill = cost(options[0]) <= cost(options[1]) ? options[0] : options[1];
+      // El mejor lugar para una ficha de ancho `wide`: sin tapar ningún patio, dentro del terreno y sin otra ficha encima.
+      const beside = (wide: number) => {
+        const side = patioHalf + 7 + (Math.abs(ay) * wide) / 2 + (Math.abs(ax) * GATE_PILL_H) / 2;
+        const inward = 3 + (Math.abs(ax) * wide) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
+        const onPatio = (q: { x: number; y: number }) =>
+          ways.some((o) => {
+            const [dx, dy] = at(o.drive.door);
+            const [ex, ey] = at(o.drive.park);
+            for (let t = 0; t <= 1; t += 0.25) {
+              if (Math.abs(dx + (ex - dx) * t - q.x) < wide / 2 + patioHalf + 3 && Math.abs(dy + (ey - dy) * t - q.y) < GATE_PILL_H / 2 + patioHalf + 3) return true;
+            }
+            return false;
+          });
+        let found = { x: 0, y: 0, w: wide };
+        let cost = Infinity;
+        for (const sign of [1, -1]) {
+          const q = { x: qx - sign * ay * side + ax * inward, y: qy + sign * ax * side + ay * inward, w: wide };
+          const c =
+            (onPatio(q) ? 4 : 0) +
+            (inPlot(q.x, q.y) ? 0 : 2) +
+            (pills.some((o) => Math.abs(o.x - q.x) < (o.w + wide) / 2 + 4 && Math.abs(o.y - q.y) < GATE_PILL_H + 3) ? 1 : 0);
+          if (c < cost) {
+            cost = c;
+            found = q;
+          }
+        }
+        return { pill: found, cost };
+      };
+      let spot = beside(w);
+      if (spot.cost > 0 && rate) {
+        // Si con el flujo no cabe al lado de su patio, la ficha queda solo con el nombre.
+        const short = beside(nameW);
+        if (short.cost < spot.cost) {
+          spot = short;
+          rate = "";
+          w = nameW;
+        }
+      }
+      pill = spot.pill;
       if (patioHalf * 2 < PATIO_LABEL_PX) {
         // De lejos el patio es más chico que su ficha: va por fuera, hacia la calle, y no lo tapa.
         const out = 10 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
         pill = { x: qx - ax * out, y: qy - ay * out, w };
       }
     }
-    // Dos fichas marcadas muy cerca se apilan en vez de taparse.
-    while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += GATE_PILL_H + 4;
+    // Dos fichas marcadas muy cerca se apilan en vez de taparse, alejándose de su patio.
+    const stack = paved && pill.y < at(paved.drive.door)[1] ? -(GATE_PILL_H + 4) : GATE_PILL_H + 4;
+    while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += stack;
     pills.push(pill);
     const left = Math.round(pill.x - w / 2);
     const top = Math.round(pill.y - GATE_PILL_H / 2);
