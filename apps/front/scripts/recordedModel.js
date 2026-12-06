@@ -11,8 +11,12 @@ function readBody(req) {
   });
 }
 
-function fixtureFor(route, tipo) {
+function fixtureFor(route, tipo, query) {
   if (route === "tipologias") return new URL("tipologias.json", FIXTURES);
+  if (route === "base") {
+    const own = new URL(`base-${new URLSearchParams(query).get("area")}.json`, FIXTURES);
+    return existsSync(own) ? own : null;
+  }
   if (route !== "proyecto" && route !== "barrido") return null;
   const own = new URL(`${route}-${tipo}.json`, FIXTURES);
   return existsSync(own) ? own : new URL(`${route}-${FALLBACK_TIPO}.json`, FIXTURES);
@@ -24,10 +28,10 @@ export function recordedModel() {
     name: "recorded-model",
     configureServer(server) {
       server.middlewares.use("/api", async (req, res) => {
-        const route = (req.url ?? "").replace(/^\//, "").split("?")[0];
+        const [route, query = ""] = (req.url ?? "").replace(/^\//, "").split("?");
         const body = req.method === "POST" ? await readBody(req) : "";
         const tipo = body ? JSON.parse(body).tipo : undefined;
-        const file = fixtureFor(route, tipo);
+        const file = fixtureFor(route, tipo, query);
         res.setHeader("X-Recorded-Model", "1");
         res.setHeader("Content-Type", "application/json");
         if (!file) {

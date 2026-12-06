@@ -54,6 +54,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
 | `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
+| `render` | `engine` | Autos del motor de agentes en vez de los del modelo, como la capa «Autos como agentes» |
 | `tab` | `movilidad` | Nombre anterior de `page`: `imiv` abre el trámite, `movilidad` el barrio y `ajustar` Ajustar |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
@@ -62,9 +63,11 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 - `state()`: zona, vista, reloj, capas, selección, terreno, estado del catálogo (`loading`, `ready` o `down`), resultado de la evaluación y cuántas marcas dibujó cada capa en el último cuadro (`drawn`).
 - `errors()`: errores no capturados de la página.
 - `toPage(lon, lat)`: posición en la página de un punto, para hacer clic en el mapa.
-- `setTime("18:00")` y `pause()`. El reloj de `state()` va en `HH:MM:SS`.
+- `setTime("18:00")` o `setTime("18:00:30")`, y `pause()`. El reloj de `state()` va en `HH:MM:SS`.
+- `state().cars`: si el último cuadro dibujó los autos del modelo (`model`) o los del motor de agentes (`engine`); `state().modelCarsMs`, cuánto tardó en ubicar y pintar los del modelo.
+- `queueOn(tramo)`: la cola que el último cuadro dibujó sobre un tramo con los autos del modelo, en autos, y la hora del cuadro, para compararla con la tarjeta de colas.
 
-**Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público y el barrido del mall, sin importar el terreno dibujado.
+**Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público, el barrido del mall, sin importar el terreno dibujado, y las series sin proyecto de Conchalí.
 
 **Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199 (fuera de CI reutiliza el que ya escuche en ese puerto; con `CI=1` siempre levanta el suyo), abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
 
@@ -74,7 +77,21 @@ Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con
 
 ## Simulación
 
-Los autos y los buses del mapa son agentes: cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
+### Autos del modelo
+
+Cuando el modelo responde, los autos del mapa siguen sus números. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
+
+- **Llegadas y salidas.** Cada tramo lleva la curva de autos que llegan a su línea de detención y la de los que salen; la diferencia es la cola. Un auto va a velocidad libre hasta su puesto en la cola, a 7,5 m por auto y pista.
+- **Semáforos.** La cola sigue el verde que dibuja la capa de luces: crece en rojo y se descarga en verde a flujo de saturación. Con el verde, la cola parte desde adelante y cada auto sale cuando la onda de partida llega a su puesto, así la cola crece por atrás un rato más. Lo más larga que llega en el ciclo es la cola del modelo; al final del verde queda la que el modelo arrastra al ciclo siguiente.
+- **Cola que no cabe.** Sigue en la cuadra anterior de la misma calle, detrás de la cola propia de esa cuadra, hasta unas pocas cuadras atrás.
+- **Autos del proyecto.** En cada tramo, la parte de autos que agrega el proyecto se pinta en índigo.
+- **Colas destacadas.** La tarjeta y la lista de colas, y la capa de colas del mapa, ordenan por cuánto crece la cola con el proyecto; el mapa destaca solo las primeras.
+
+Si el modelo no responde, o simula otra zona, el mapa usa el motor de agentes que sigue. La capa «Autos como agentes» o `render=engine` en la URL lo eligen a mano. Los buses siempre son agentes.
+
+### Motor de agentes
+
+En el motor de agentes, los autos y los buses son agentes: cada uno decide por su cuenta, mirando al de adelante, la luz del semáforo y el cruce que viene. El código está en `src/sim/`.
 
 - **Cómo avanza cada vehículo.** Sigue al de adelante con el modelo de conductor inteligente (IDM): una ecuación diferencial por vehículo, que se integra con el método de Euler. El paso es de 0,25 s a ×1, de 0,5 s hasta ×60 y de 1 s a ×300. Al partir y después de un salto de hora se simulan hasta 80 s antes de mostrar los autos, para que las colas de los semáforos ya estén formadas.
 - **Dónde nacen los autos.** Entran por la orilla de la red y salen de las fuentes (capa «Accesos»): estacionamientos y recintos grandes, cada uno con un portón sobre su calle y un ritmo que depende de su tipo y de la hora. Por los mismos lugares terminan su viaje.
