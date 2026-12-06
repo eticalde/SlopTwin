@@ -37,6 +37,7 @@ export interface LayerVisibility {
   buildings: boolean;
   measured: boolean;
   onlyMeasured: boolean;
+  sensitive: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
@@ -615,6 +616,39 @@ function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, 
   }
 }
 
+/** Colegios, jardines y centros de salud: un punto con poco zoom, la ficha al acercarse y el nombre de cerca. */
+function drawSensitive(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const z = zoomOf(view);
+  ctx.font = `600 11px ${FONT}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const p of data.sensitive) {
+    const x = view.tx + view.k * p.u;
+    const y = view.ty + view.k * p.v;
+    if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    if (z < 14.5) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.azul;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.stroke();
+      continue;
+    }
+    if (collides(boxes, { x, y, r: 11 })) continue;
+    drawIconBadge(ctx, p.kind === "salud" ? "health" : "school", x, y, 20, false);
+    boxes.push({ x, y, r: 11 });
+    if (z < 16.5) continue;
+    const label = p.name || p.type;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COLORS.papel;
+    ctx.strokeText(label, x + 14, y);
+    ctx.fillStyle = COLORS.tinta;
+    ctx.fillText(label, x + 14, y);
+  }
+}
+
 /** Cruces con conteo IMIV, con el ícono de conteo. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
@@ -706,6 +740,7 @@ export function drawLabels(
   if (marks) drawMarks(ctx, view, marks);
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
+  if (layers.sensitive) drawSensitive(ctx, view, data, boxes);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

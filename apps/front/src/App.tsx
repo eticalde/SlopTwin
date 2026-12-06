@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
-import { latToV, lonToU } from "./geo";
+import { latToV, lonToU, zoomFromScale } from "./geo";
 import {
   fitMap,
   type FitCell,
@@ -30,6 +30,9 @@ import { FitPanel } from "./ui/FitPanel";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MetroLegend } from "./ui/MetroLegend";
+import { QualityLegend } from "./ui/QualityLegend";
+import { RegulationsPanel } from "./ui/RegulationsPanel";
+import { evaluateRegulations } from "./regulations";
 import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 
@@ -44,6 +47,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   buildings: true,
   measured: true,
   onlyMeasured: false,
+  sensitive: false,
 };
 
 const HOME_AREA = "conchali";
@@ -116,6 +120,15 @@ function projectLabel(result: ProjectResult) {
     return `${result.nombre}, ${decimal2.format(ha)} ha${owner}`;
   }
   return `${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²${owner}`;
+}
+
+const AREA_MARGIN = 0.8;
+const MIN_AREA_ZOOM = 13;
+
+/** Cámara que deja toda la zona en pantalla, para que se vea su contorno. */
+function wholeArea([w, s, e, n]: [number, number, number, number], id: string) {
+  const fit = Math.min(window.innerWidth / (lonToU(e) - lonToU(w)), window.innerHeight / (latToV(s) - latToV(n))) * AREA_MARGIN;
+  return { lon: (w + e) / 2, lat: (s + n) / 2, zoom: Math.max(zoomFromScale(fit), MIN_AREA_ZOOM), key: `area:${id}:${Date.now()}` };
 }
 
 export function App() {
@@ -373,6 +386,7 @@ export function App() {
         setAreaId(id);
         setData(twin);
         setPendingArea(null);
+        setFocus(wholeArea(twin.meta.bbox, id));
       })
       .catch((err: Error) => {
         if (req !== areaReq.current) return;
@@ -549,7 +563,7 @@ export function App() {
         )}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
-      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} />
+      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasSensitive={data.sensitive.length > 0} />
       <div className="overlay overlay-right">
         <Inspector
           key={selection ? `${selection.kind}:${selection.id}` : "none"}
@@ -572,6 +586,7 @@ export function App() {
           error={simError}
           escenario={escenario}
           onEscenario={setEscenario}
+          regulations={result && <RegulationsPanel rules={evaluateRegulations(result, polygon, data)} />}
           fields={
             <ProjectFields
               catalog={catalog}
@@ -596,6 +611,7 @@ export function App() {
       <div className="overlay overlay-bottom">
         <div className="bottom-legends">
           {diff && <Legend diffLabel="el proyecto" />}
+          {layers.measured && data.quality && <QualityLegend quality={data.quality} />}
           {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
         </div>
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />

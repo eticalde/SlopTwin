@@ -148,9 +148,35 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
   ctx.fillRect(0, 0, view.w, view.h);
   ctx.restore();
 
+  drawAreaOutline(ctx, x0, y0, x1, y1);
+}
+
+const CORNER_PX = 26;
+
+/** Contorno de la zona elegida: marco de tinta con sombra dura y escuadras azules en las esquinas. */
+function drawAreaOutline(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  ctx.lineJoin = "miter";
+  ctx.strokeStyle = "rgba(17, 27, 43, 0.14)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x0 + 4, y0 + 4, x1 - x0, y1 - y0);
   ctx.strokeStyle = COLORS.tinta;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 2.5;
   ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+  const arm = Math.min(CORNER_PX, (x1 - x0) / 4, (y1 - y0) / 4);
+  const gap = 5;
+  ctx.strokeStyle = COLORS.azul;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  for (const [cx, sx] of [[x0 - gap, 1], [x1 + gap, -1]] as const) {
+    for (const [cy, sy] of [[y0 - gap, 1], [y1 + gap, -1]] as const) {
+      ctx.moveTo(cx + sx * arm, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * arm);
+    }
+  }
+  ctx.stroke();
 }
 
 /** Nombres de las vías principales fuera del área, y el rótulo del límite. */
@@ -200,9 +226,12 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
     ctx.restore();
   }
 
+  const name = data.meta.area.toUpperCase();
   const label = "Fuera de este marco no se simula el tránsito";
+  ctx.font = `700 11px ${FONT}`;
+  const nameW = ctx.measureText(name).width + 12;
   ctx.font = `600 11px ${FONT}`;
-  const tw = ctx.measureText(label).width;
+  const tw = ctx.measureText(label).width + nameW;
   const pad = 6;
   const bw = tw + 2 * pad;
   const sc = screenOf(view);
@@ -226,10 +255,17 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
     ctx.strokeStyle = COLORS.tinta;
     ctx.lineWidth = 1;
     ctx.strokeRect(bx + 0.5, by + 0.5, tw + 2 * pad - 1, 17);
-    ctx.fillStyle = COLORS.tinta;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, bx + pad, by + 9.5);
+    // Nombre de la zona en una pestaña azul, pegada al rótulo.
+    ctx.fillStyle = COLORS.azul;
+    ctx.fillRect(bx, by, nameW, 18);
+    ctx.font = `700 11px ${FONT}`;
+    ctx.fillStyle = COLORS.papel;
+    ctx.fillText(name, bx + pad, by + 9.5);
+    ctx.font = `600 11px ${FONT}`;
+    ctx.fillStyle = COLORS.tinta;
+    ctx.fillText(label, bx + nameW + pad, by + 9.5);
   }
 }
 

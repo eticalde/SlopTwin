@@ -8,6 +8,7 @@ interface Props {
   hasMeasured?: boolean;
   metroLines?: MetroLine[];
   hasSignals?: boolean;
+  hasSensitive?: boolean;
 }
 
 interface Row {
@@ -18,6 +19,7 @@ interface Row {
   measuredOnly?: boolean;
   metroOnly?: boolean;
   signalsOnly?: boolean;
+  sensitiveOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -77,12 +79,19 @@ const ROWS: Row[] = [
     hint: "Cruces con conteo de un estudio de impacto vial aprobado",
     measuredOnly: true,
   },
+  {
+    key: "sensitive",
+    label: "Sensibles",
+    icon: <Icon name="school" />,
+    hint: "Colegios, jardines infantiles y centros de salud, según OpenStreetMap",
+    sensitiveOnly: true,
+  },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false }: Props) {
+export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false, hasSensitive = false }: Props) {
   const rows = ROWS.filter(
     (row) =>
-      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly),
+      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly) && (hasSensitive || !row.sensitiveOnly),
   );
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">

@@ -168,8 +168,32 @@ export interface Signal {
   v: number;
 }
 
+/** Calidad del tránsito base en los puntos de validación; la escribe apps/validacion/calidad.py. */
+export interface Quality {
+  measured_segments: number;
+  junctions: number;
+  years: string[];
+  hours_compared: number;
+  total_ratio: number;
+  typical_error_pct: number;
+  close_pct: number;
+  close_threshold_pct: number;
+}
+
+/** Lugar sensible para las normas de ruido, ambiental y de alcoholes: educación o salud. */
+export interface SensitivePlace {
+  id: string;
+  kind: "educacion" | "salud";
+  type: string;
+  name: string;
+  u: number;
+  v: number;
+}
+
 export interface TwinData {
   meta: Meta;
+  sensitive: SensitivePlace[];
+  quality: Quality | null;
   mpu: number;
   segments: Segment[];
   buses: BusRoute[];
@@ -225,13 +249,17 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     getJson<{ stops: Omit<Stop, "u" | "v">[] }>(`${dir}stops.json`),
     getJson<RawBase>(`${dir}base.json`),
   ]);
-  const [rawContext, rawMetro] = await Promise.all([
+  const [rawContext, rawMetro, quality] = await Promise.all([
     getJson<RawContext>(`${dir}context.json`).catch(() => null),
     getJson<RawMetro>(`${dir}metro.json`).catch(() => null),
+    getJson<Quality>(`${dir}quality.json`).catch(() => null),
   ]);
   const rawSignals = await getJson<{ signals: (Omit<Signal, "u" | "v"> & { lon: number; lat: number })[] }>(
     `${dir}signals.json`,
   ).catch(() => ({ signals: [] }));
+  const rawSensitive = await getJson<{ places: (Omit<SensitivePlace, "u" | "v"> & { lon: number; lat: number })[] }>(
+    `${dir}sensitive.json`,
+  ).catch(() => ({ places: [] }));
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -287,6 +315,8 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
 
   return {
     meta,
+    sensitive: rawSensitive.places.map(({ lon, lat, ...p }) => ({ ...p, u: lonToU(lon), v: latToV(lat) })),
+    quality,
     mpu,
     segments,
     buses: busRoutes,

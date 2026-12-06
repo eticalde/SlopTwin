@@ -1669,6 +1669,123 @@ button {
   font-weight: 600;
 }
 
+.rules-bar {
+  display: flex;
+  height: 8px;
+  gap: 2px;
+  margin: 8px 0 6px;
+}
+
+.rules-bar span { background: currentColor; }
+
+.rules-summary {
+  margin: 0 0 10px;
+  font-size: var(--t-sm);
+}
+
+.rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1.5px solid var(--tinta);
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta);
+}
+
+.rule-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.rule p { margin: 0; }
+
+.rule-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+  font-size: var(--t-md);
+}
+
+.rule-status {
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rule-detail {
+  font-size: var(--t-sm);
+  margin-top: 2px;
+}
+
+.rule-missing,
+.rule-source {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+  margin-top: 3px;
+}
+
+.rule-source { font-family: var(--font-mono); }
+
+.rule-falla .rule-mark { background: var(--naranja); border-color: var(--naranja); color: var(--papel); }
+.rule-falla .rule-status, span.rule-falla { color: var(--naranja); }
+.rule-falla { background: linear-gradient(90deg, var(--durazno) 0 4px, transparent 4px); padding-left: 10px; }
+.rule-tramite .rule-mark, .rule-tramite .rule-status, span.rule-tramite { color: var(--azul); }
+.rule-cumple .rule-mark, .rule-cumple .rule-status, span.rule-cumple { color: var(--verde); }
+.rule-sin-dato .rule-mark, .rule-sin-dato .rule-status, span.rule-sin-dato { color: var(--grafito); }
+.rule-sin-dato .rule-detail { color: var(--grafito); }
+
+.quality {
+  margin: 0;
+  padding: 8px 12px 9px;
+  width: 248px;
+}
+
+.quality figcaption {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+  margin-bottom: 6px;
+}
+
+.quality dl {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.quality dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.quality dt {
+  font-size: var(--t-sm);
+}
+
+.quality dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
 .metro-legend {
   display: grid;
   grid-template-columns: repeat(2, auto);

@@ -229,6 +229,7 @@ interface Props {
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
   fields: ReactNode;
+  regulations?: ReactNode;
   sweep: Sweep | null;
   sweeping: boolean;
   onSweep: () => void;
@@ -314,6 +315,8 @@ export function EvaluationPane(props: Props) {
               {result.bienestar.radio_m} m o menos. La franja verde es el alcance de {result.bienestar.radio_m} m.
             </p>
           )}
+
+          {props.regulations}
 
           <ImivChecklist result={result} />
 

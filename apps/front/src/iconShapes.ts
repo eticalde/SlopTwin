@@ -4,7 +4,7 @@ export interface IconStroke {
   width?: number;
 }
 
-export type IconName = "speed" | "car" | "bus" | "route" | "metro" | "signal" | "stop" | "building" | "count" | "filter";
+export type IconName = "speed" | "car" | "bus" | "route" | "metro" | "signal" | "stop" | "building" | "count" | "filter" | "school" | "health";
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
@@ -59,6 +59,8 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: "M6.2 7.5v5M8.2 7.5v5M10.2 7.5v5M5.4 11.6l6-3.2" },
   ],
   filter: [{ d: "M2.5 3.5h13l-5 6v5l-3 1.5v-6.5z" }],
+  school: [{ d: "M2.5 8.5l6.5-5 6.5 5" }, { d: "M4 7.5v7.5h10V7.5" }, { d: "M7.5 15v-4h3v4" }],
+  health: [{ d: "M7 3h4v4h4v4h-4v4H7v-4H3V7h4z" }],
 };
 
 const cache = new Map<string, Path2D>();
