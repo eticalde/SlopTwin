@@ -10,7 +10,7 @@ export interface ClockState {
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
-let state: ClockState = { t: 7.5 * 3600, playing: false, rate: 60 };
+let state: ClockState = { t: 7.5 * 3600, playing: false, rate: 1 };
 let lastFrame = 0;
 let frame = 0;
 
