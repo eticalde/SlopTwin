@@ -1,8 +1,20 @@
 import math
 
-from red import ARTERIALES, BINS, LOCALES, SIN_OBRAS, bpr, distancia_m, flujo_pista
+from red import (
+    ARTERIALES,
+    BINS,
+    ESPACIO_COLA_M,
+    LOCALES,
+    SIN_OBRAS,
+    capacidad_pista,
+    distancia_m,
+    fisica,
+    tiempo_por_auto_s,
+    tiempo_ruta,
+)
 
 INCREMENTOS = 4
+SEGUNDOS_HORA = 3600
 # Visitas por hora del día laboral relativas a la hora punta; el mall abre de 10:00 a 22:00.
 PERFIL_MALL = {10: 0.35, 11: 0.5, 12: 0.65, 13: 0.75, 14: 0.65, 15: 0.6, 16: 0.65, 17: 0.8, 18: 0.95, 19: 1.0, 20: 0.8, 21: 0.5, 22: 0.15}
 DISTRIBUCION = {"externa": 0.7, "sur": 0.35, "oriente": 0.2, "poniente": 0.15, "norte": 0.3}
@@ -107,6 +119,7 @@ class Escenario:
         self.salen_hora = {}
         for op in escenario.get("intervenciones", []):
             getattr(self, "_" + op["tipo"])(op)
+        self.planes = [t.plan for t in red.tramos]
         self.tocados = {i for i in range(n) if self.pistas[i] != red.tramos[i].pistas or self.cap_pct[i]}
         for generador in self.generadores:
             self._asignar(generador)
@@ -265,27 +278,43 @@ class Escenario:
 
     def capacidad(self, i):
         tramo = self.red.tramos[i]
-        return tramo.cap_pista * self.pistas[i] * (1 + self.cap_pct[i] / 100)
+        return capacidad_pista(tramo.cls, self.planes[i]) * self.pistas[i] * (1 + self.cap_pct[i] / 100)
+
+    def demanda_de(self, i, b):
+        """Autos por hora que quieren pasar por el tramo i en el bin b: los de hoy y los del proyecto.
+
+        Args:
+            i: índice del tramo.
+            b: bin de 15 minutos.
+
+        Returns:
+            La demanda en autos por hora.
+        """
+        return self.red.tramos[i].demanda_base[b] + self.agregado[i][b]
 
     def _x(self, i, b, extra=0.0):
-        tramo = self.red.tramos[i]
-        demanda = tramo.x_base[b] * tramo.capacidad()
-        return (demanda + self.agregado[i][b] + extra) / self.capacidad(i)
+        return (self.demanda_de(i, b) + extra) / self.capacidad(i)
+
+    def _s_por_m_hoy(self, hora):
+        """Segundos por metro de cada tramo en la red de hoy en esa hora; se calcula una vez por hora y red."""
+        bins = range(hora * 4, hora * 4 + 4)
+        cache = self.red.__dict__.setdefault("_s_por_m", {})
+        if hora not in cache:
+            cache[hora] = [
+                tiempo_ruta(t.largo, t.vf, t.capacidad(), t.plan, sum(t.x_base[b] for b in bins) / 4) / max(t.largo, 1)
+                for t in self.red.tramos
+            ]
+        return cache[hora]
 
     def _tiempos(self, hora, extra):
         bins = range(hora * 4, hora * 4 + 4)
-        velocidad = []
+        s_por_m = list(self._s_por_m_hoy(hora))
         for i, tramo in enumerate(self.red.tramos):
             if i in self.tocados or extra[i] or any(self.agregado[i][b] for b in bins):
                 x = sum(self._x(i, b, extra[i]) for b in bins) / 4
-                velocidad.append(bpr(tramo.vf, x))
-            else:
-                velocidad.append(sum(tramo.vel_base[b] for b in bins) / 4)
+                s_por_m[i] = tiempo_ruta(tramo.largo, tramo.vf, self.capacidad(i), self.planes[i], x) / max(tramo.largo, 1)
         penalidad = self._penalidades()
-        tiempos = [
-            largo / (velocidad[ti] / 3.6) * penalidad[ai]
-            for ai, (_, _, ti, largo) in enumerate(self.red.arcos)
-        ]
+        tiempos = [largo * s_por_m[ti] * penalidad[ai] for ai, (_, _, ti, largo) in enumerate(self.red.arcos)]
         return tiempos
 
     def _penalidades(self):
@@ -344,22 +373,66 @@ class Escenario:
                         self.agregado[i][b] += f
 
     def _resultado(self):
-        self.velocidad = []
-        self.flujo = []
-        self.x = []
+        """Física de cada tramo con la demanda del escenario, y luego el límite de almacenamiento y el derrame de colas."""
+        red = self.red
+        self.demanda = []
+        crudos = []
         self.cambiados = set(self.tocados)
-        for i, tramo in enumerate(self.red.tramos):
+        for i, tramo in enumerate(red.tramos):
             if i not in self.tocados and not any(self.agregado[i]):
-                self.velocidad.append(tramo.vel_base)
-                self.flujo.append(tramo.flujo_base)
-                self.x.append(tramo.x_base)
+                crudos.append(tramo.base_crudo)
+                self.demanda.append(tramo.demanda_base)
+            else:
+                self.cambiados.add(i)
+                demanda = [self.demanda_de(i, b) for b in range(BINS)]
+                self.demanda.append(demanda)
+                crudos.append(fisica(demanda, self.capacidad(i), self.planes[i], tramo.largo, tramo.vf))
+        if self.cambiados:
+            almacen = [t.largo * self.pistas[i] / ESPACIO_COLA_M for i, t in enumerate(red.tramos)]
+            capacidades = [self.capacidad(i) for i in range(len(red.tramos))]
+            derrame = red.derramar(crudos, self.demanda, capacidades, almacen, self.planes)
+        else:
+            derrame = red.base_derrame
+        for i in set(derrame) | set(red.base_derrame):
+            if i not in self.cambiados and derrame.get(i, crudos[i])["cola"] != red.tramos[i].base["cola"]:
+                self.cambiados.add(i)
+        self.velocidad, self.flujo, self.x, self.cola, self.cola_fin = [], [], [], [], []
+        self.cola_cadena, self.no_cabe, self.demanda_entra, self.tiempo_s = [], [], [], []
+        for i, crudo in enumerate(crudos):
+            f = derrame.get(i, crudo)
+            self.tiempo_s.append(tiempo_por_auto_s(red.tramos[i].largo, red.tramos[i].vf, f["demora_s"]))
+            self.velocidad.append(f["velocidad"])
+            self.flujo.append([round(v) for v in f["flujo"]])
+            self.x.append(f["x"])
+            self.cola.append(f["cola"])
+            self.cola_fin.append(f["cola_fin"])
+            self.cola_cadena.append(f.get("cola_cadena", f["cola"]))
+            self.no_cabe.append(f.get("no_cabe", [0.0] * BINS))
+            self.demanda_entra.append(f.get("demanda_entra", self.demanda[i]))
+        self._sumar_cola_roja()
+
+    def _sumar_cola_roja(self):
+        """Suma a la cola informada de cada tramo con semáforo la que se forma en el rojo, q·r / (1 − y).
+
+        q es la llegada hasta la capacidad, r el rojo e y = q / flujo de saturación. La cola sobre el tramo (`cola`) no
+        pasa de su almacenamiento; la de la cadena (`cola_cadena`) sí. Solo cambia las colas que se informan: la demora,
+        el derrame y el costo social no la usan.
+        """
+        for i, tramo in enumerate(self.red.tramos):
+            plan = self.planes[i]
+            capacidad = self.capacidad(i)
+            if plan.get("ctrl") != "signal" or capacidad <= 0:
                 continue
-            self.cambiados.add(i)
-            xs = [self._x(i, b) for b in range(BINS)]
-            cap_pista = tramo.cap_pista * (1 + self.cap_pct[i] / 100)
-            self.x.append(xs)
-            self.velocidad.append([round(bpr(tramo.vf, x), 1) for x in xs])
-            self.flujo.append([round(flujo_pista(cap_pista, x) * self.pistas[i]) for x in xs])
+            verde_sobre_ciclo = plan["green"] / plan["cycle"]
+            rojo_s = plan["cycle"] - plan["green"]
+            saturacion = capacidad / verde_sobre_ciclo
+            almacen = tramo.largo * self.pistas[i] / ESPACIO_COLA_M
+            roja = []
+            for demanda in self.demanda_entra[i]:
+                llegan = min(demanda, capacidad)
+                roja.append(llegan / SEGUNDOS_HORA * rojo_s / (1 - llegan / saturacion))
+            self.cola[i] = [min(c + r, max(c, almacen)) for c, r in zip(self.cola[i], roja)]
+            self.cola_cadena[i] = [c + r for c, r in zip(self.cola_cadena[i], roja)]
 
     def overlay(self):
         segmentos = [
@@ -370,6 +443,9 @@ class Escenario:
                 "speed": self.velocidad[i],
                 "flow": self.flujo[i],
                 "added": [round(v) for v in self.agregado[i]],
+                "demand": [round(v) for v in self.demanda_entra[i]],
+                "capacity": round(self.capacidad(i)),
+                "queue_veh": [round(q, 2) for q in self.cola[i]],
             }
             for i in sorted(self.cambiados)
         ]

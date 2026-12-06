@@ -1,23 +1,10 @@
 """Horas que pierden los autos que ya circulan y los buses, por el proyecto."""
 
 CLAVE = "demora"
+SEGUNDOS_HORA = 3600
 MINUTOS_POR_HORA = 60
 # Por debajo de esto (unos 20 segundos al día) un tramo no se lista como lugar donde se pierde tiempo.
 MIN_HORAS_TRAMO = 0.005
-
-
-def demora_horas(largo_km, vel_con, vel_sin):
-    """Horas extra que tarda un vehículo en recorrer `largo_km` a `vel_con` en vez de `vel_sin` (km/h).
-
-    Args:
-        largo_km: distancia recorrida, en km.
-        vel_con: velocidad con proyecto, en km/h.
-        vel_sin: velocidad sin proyecto, en km/h.
-
-    Returns:
-        La diferencia de tiempo de viaje en horas; negativa si con proyecto se va más rápido.
-    """
-    return largo_km * (1 / vel_con - 1 / vel_sin)
 
 
 def _por_periodo(serie, contexto):
@@ -26,15 +13,14 @@ def _por_periodo(serie, contexto):
 
 
 def _demora_autos(contexto):
-    """Veh·h que pierde el tránsito que ya circula, por bin y por tramo: su flujo de hoy con las velocidades con proyecto."""
-    red, base, esc = contexto.red, contexto.base, contexto.esc
+    """Veh·h que pierde el tránsito que ya circula, por bin y por tramo: su flujo de hoy con el tiempo de viaje con proyecto."""
+    base, esc = contexto.base, contexto.esc
     horas = contexto.horas_por_bin
     serie = [0.0] * len(base.flujo[0])
     tramo_a_veh_h = {}
     for i in esc.cambiados:
-        largo_km = red.tramos[i].largo / 1000
         for b, flujo in enumerate(base.flujo[i]):
-            veh_h = flujo * horas * demora_horas(largo_km, esc.velocidad[i][b], base.velocidad[i][b])
+            veh_h = flujo * horas * (esc.tiempo_s[i][b] - base.tiempo_s[i][b]) / SEGUNDOS_HORA
             serie[b] += veh_h
             tramo_a_veh_h[i] = tramo_a_veh_h.get(i, 0.0) + veh_h
     return serie, tramo_a_veh_h
@@ -51,7 +37,7 @@ def _demora_recorrido(recorrido, contexto):
     for b, buses_h in enumerate(recorrido.buses_por_hora):
         demora = 0.0
         for ti, largo in tocados:
-            en_tramo = demora_horas(largo / 1000, esc.velocidad[ti][b], base.velocidad[ti][b])
+            en_tramo = (esc.tiempo_s[ti][b] - base.tiempo_s[ti][b]) * largo / max(contexto.red.tramos[ti].largo, 1) / SEGUNDOS_HORA
             demora += en_tramo
             tramo_a_bus_h[ti] = tramo_a_bus_h.get(ti, 0.0) + buses_h * horas * en_tramo
         por_bus.append(demora)

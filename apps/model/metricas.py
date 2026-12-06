@@ -1,6 +1,7 @@
 from red import LOCALES, distancia_m
 
 CORREDORES_BUS = ("independencia", "américo vespucio")
+SEGUNDOS_HORA = 3600
 
 
 def categoria_imiv(veh_h):
@@ -43,17 +44,17 @@ def metricas_periodo(red, base, esc, area, horas, criterios):
                 }
             )
         for b in bins:
-            fb, vb = base.flujo[i][b], base.velocidad[i][b]
-            fe, ve = esc.flujo[i][b], esc.velocidad[i][b]
-            costo_base += fb * largo_km / vb
-            costo_esc += fb * largo_km / ve
-            vh_base += fb * largo_km / vb / 4
-            vh_esc += fe * largo_km / ve / 4
+            fb, tb, te = base.flujo[i][b], base.tiempo_s[i][b], esc.tiempo_s[i][b]
+            costo_base += fb * tb
+            costo_esc += fb * te
+            vh_base += fb * tb / SEGUNDOS_HORA / 4
+            vh_esc += esc.flujo[i][b] * te / SEGUNDOS_HORA / 4
             agregado = esc.agregado[i][b] * largo_km / 4
             km_agregado += agregado
             if tramo.cls in LOCALES:
                 km_local += agregado
             if tramo.cls != "motorway" and any(c in tramo.nombre.lower() for c in CORREDORES_BUS):
+                vb, ve = base.velocidad[i][b], esc.velocidad[i][b]
                 corredor["base"][0] += vb * largo_km
                 corredor["base"][1] += largo_km
                 corredor["esc"][0] += ve * largo_km
