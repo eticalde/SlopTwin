@@ -1,9 +1,9 @@
 import { interpolateLab, scaleLinear } from "d3";
 
 export const COLORS = {
-  plano: "#F3F3F8",
-  planoOut: "#E6E6EF",
-  papel: "#FBFBFE",
+  plano: "#F2F2F5",
+  planoOut: "#E7E7ED",
+  papel: "#FFFFFF",
   tinta: "#151833",
   grafito: "#4B4F66",
   linea: "#DCDCE8",
@@ -14,13 +14,13 @@ export const COLORS = {
   lento: "#C8321F",
   medio: "#E5A50A",
   fluido: "#2F9E64",
-  agua: "#D2D6F4",
-  bordeCalle: "#C6C8EC",
-  edificioBorde: "#ABACE6",
+  agua: "#D6DCEC",
+  bordeCalle: "#D7D8E4",
+  edificioBorde: "#D3D4E0",
   verdeBici: "#3F8F66",
   verde: "#1E7A4E",
   gris: "#8B8EA6",
-  grilla: "rgba(67, 56, 202, 0.16)",
+  grilla: "rgba(67, 56, 202, 0.06)",
 };
 
 export const ratioColor = scaleLinear<string>()

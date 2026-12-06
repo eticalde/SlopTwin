@@ -43,13 +43,13 @@
 
 :root {
   /* Brand: indigo on ink. Never green, yellow or red: those are status colors. */
-  --plano: #ececf4;
-  --papel: #fbfbfe;
-  --papel-fondo: #f4f4f9;
+  --plano: #ededf3;
+  --papel: #ffffff;
+  --papel-fondo: #f2f2f5;
   --tinta: #151833;
   --grafito: #4b4f66;
-  --linea: #dcdce8;
-  --linea-fuerte: #c3c3d6;
+  --linea: #e3e3ec;
+  --linea-fuerte: #c6c7d6;
   --gris: #8b8ea6;
   --marca: #4338ca;
   --marca-profunda: #3730a3;
@@ -68,7 +68,8 @@
   --medio: #e5a50a;
   --fluido: #2f9e64;
   --foco: #4338ca;
-  --sombra: 4px 4px 0 rgba(21, 24, 51, 0.14);
+  --sombra: 0 6px 24px rgba(21, 24, 51, 0.14);
+  --sombra-baja: 0 1px 4px rgba(21, 24, 51, 0.12);
 
   --font: "Inter", system-ui, sans-serif;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
@@ -76,6 +77,7 @@
   /* Type scale: nothing below 12px */
   --t-xs: 12px;
   --t-sm: 14px;
+  --t-body: 15px;
   --t-md: 16px;
   --t-lg: 19px;
   --t-xl: 24px;
@@ -91,9 +93,22 @@
   --s-7: 32px;
   --s-8: 48px;
   --gap: var(--s-3);
-  --control: 36px;
+  --control: 44px;
+  --control-sm: 32px;
   --panel: 336px;
-  --radius: 4px;
+  /* Hoja: tarjeta a la izquierda en escritorio, hoja inferior en el teléfono */
+  --sheet-w: 440px;
+  --sheet-w-wide: 640px;
+  --bar-h: 56px;
+  /* Alto de la hoja inferior del teléfono en cada altura, en porcentaje de la pantalla */
+  --sheet-peek: 30%;
+  --sheet-half: 55%;
+  --sheet-full: 84%;
+  --fab: 44px;
+  --radius: 10px;
+  --radius-card: 12px;
+  --radius-sheet: 16px;
+  --radius-pill: 999px;
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
