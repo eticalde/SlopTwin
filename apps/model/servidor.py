@@ -64,6 +64,9 @@ class Modelo:
     def __init__(self, ruta_red, ruta_tipologias):
         inicio = time.time()
         self.red = Red(ruta_red)
+        meta_path = Path(ruta_red).with_name("meta.json")
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+        self.transito_sintetico = meta.get("synthetic_traffic", True)
         self.catalogo = json.loads(Path(ruta_tipologias).read_text())
         self.tipos = {t["id"]: t for t in self.catalogo["tipos"]}
         centro = self.red.nodos[0]
@@ -169,7 +172,9 @@ class Modelo:
         supuestos = [
             tipo.get("nota_viajes")
             or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT.",
-            "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde.",
+            "El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde."
+            if self.transito_sintetico
+            else "El tránsito de hoy sale de conteos de estudios de impacto vial aprobados; las calles sin conteo, calibradas con ellos por tipo de calle.",
         ]
         if tipo["constructibilidad"]:
             supuestos[1:1] = [

@@ -296,7 +296,13 @@ export function App() {
             onEscenario={setEscenario}
           />
         )}
-        <LayersPanel layers={layers} onChange={setLayers} zoomHint transitSource={data.meta.sources.transit} />
+        <LayersPanel
+          layers={layers}
+          onChange={setLayers}
+          zoomHint
+          transitSource={data.meta.sources.transit}
+          trafficSource={data.meta.synthetic_traffic ? undefined : data.meta.sources.traffic}
+        />
       </div>
       <div className="overlay overlay-right">
         {isHome && result && (
