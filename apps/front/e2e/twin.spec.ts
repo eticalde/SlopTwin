@@ -51,3 +51,24 @@ test("los trenes de Metro corren con el horario de día laboral", async ({ page 
   expect((await twinState(page)).drawn.trains).toBe(0);
   expect([...errors, ...night]).toEqual([]);
 });
+
+test("un semáforo nuevo entra al proyecto y vuelve a pedir el informe", async ({ page }) => {
+  // Cruce de Julio Parra Santos con Arturo Pérez Canto, sin semáforo hoy.
+  const junction: [number, number] = [-70.693029, -33.367336];
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/proyecto")) sent.push(request.postDataJSON().obras_dibujadas ?? null);
+  });
+  const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&zoom=17.5&lon=-70.694169&lat=-33.366696`);
+  await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
+  await page.getByRole("button", { name: "Agregar semáforo" }).click();
+  const spot = await page.evaluate(([lon, lat]) => window.__inercia!.toPage(lon, lat), junction);
+  expect(spot?.covered).toBe(false);
+  await page.mouse.click(spot!.x, spot!.y);
+  await expect(page.locator(".works-list li")).toHaveText(/Semáforo en Julio Parra Santos con Arturo Pérez Canto/);
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[0]).toBeNull();
+  expect(sent[1]).toMatchObject({ semaforos: [{ lon: expect.closeTo(junction[0], 4), lat: expect.closeTo(junction[1], 4) }], calles: [] });
+  await waitForTwin(page, (s) => s.drawn.lights > 0);
+  expect(errors).toEqual([]);
+});

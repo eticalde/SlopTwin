@@ -10,6 +10,10 @@ interface Props {
   onRemove: (id: string) => void;
   /** Dentro del paso «Proyecto» va como un campo más; suelto, como panel propio. */
   embedded?: boolean;
+  /** Por obra, lo que hizo en el último cálculo; vacío si el proyecto no se ha simulado. */
+  effects?: Record<string, string>;
+  /** Si el proyecto ya se simuló: desde ahí el informe se recalcula con cada obra. */
+  evaluated?: boolean;
 }
 
 function steps(tool: WorkTool, draftPoints: number): string {
@@ -19,7 +23,7 @@ function steps(tool: WorkTool, draftPoints: number): string {
 }
 
 /** Semáforos y calles que el proyecto suma a la red, con las herramientas para marcarlos en el mapa. */
-export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false }: Props) {
+export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false, effects = {}, evaluated = false }: Props) {
   const items = [...works.signals, ...works.streets];
   const Frame = embedded ? "div" : "section";
   return (
@@ -44,7 +48,10 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
         <ul className="works-list">
           {items.map((item) => (
             <li key={item.id}>
-              <span>{item.label}</span>
+              <span>
+                {item.label}
+                {effects[item.id] && <small className="works-effect">{effects[item.id]}</small>}
+              </span>
               <button type="button" onClick={() => onRemove(item.id)} aria-label={`Quitar: ${item.label}`}>
                 Quitar
               </button>
@@ -53,7 +60,11 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
         </ul>
       )}
       {items.length > 0 && !tool && (
-        <p className="works-note">Los autos del mapa ya circulan con estas obras. El veredicto del IMIV todavía no las considera.</p>
+        <p className="works-note">
+          {evaluated
+            ? "El informe y los colores de las calles se recalculan con estas obras."
+            : "Los autos del mapa ya circulan con estas obras. Al simular, el informe también las considera."}
+        </p>
       )}
     </Frame>
   );

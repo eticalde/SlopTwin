@@ -33,6 +33,11 @@ NIVELES_ESTAC = 4  # niveles entre lo que se quiere construir y el mínimo legal
 UTIL_SOBRE_CONSTRUIDA = 0.8  # supuesto: el mínimo del PRMS se calcula sobre superficie útil
 ELASTICIDAD_ESTAC = 0.2  # viajes en auto frente a cupos; literatura 0,1 a 0,3 (Litman, Shoup)
 PCT_SEMAFORO_NUEVO = 15
+# Obras marcadas en el mapa que acepta un pedido.
+MAX_SEMAFOROS_DIBUJADOS = 12
+MAX_CALLES_DIBUJADAS = 6
+MAX_PUNTOS_CALLE = 60
+REDES_EN_MEMORIA = 8
 # Punto medio de los rangos referenciales en UF, con ingeniería, obra y recepción.
 COSTO_UF = {"semaforo_nuevo": 2650, "reprogramacion_tramo": 300, "pista_100m": 2250, "ensanche_100m": 4000}
 TIPO_APROBADO_POR_DEFECTO = "mall"
@@ -171,6 +176,8 @@ class Modelo:
         self.celdas, self.dlon, self.dlat = grilla_comuna(DATA_RAW / "conchali_limite.geojson", CELDA_M)
         self.cabe = {}
         self.cabe_lock = threading.Lock()
+        self.redes = {}
+        self.redes_lock = threading.Lock()
         print(f"Modelo listo en {time.time() - inicio:.1f} s: {len(self.red.tramos)} tramos")
 
     def preparar(self, pedido):
@@ -232,7 +239,58 @@ class Modelo:
                 raise ValueError("Obra fuera de rango")
         return obras
 
-    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=()):
+    def validar_dibujadas(self, dibujadas):
+        """Obras marcadas en el mapa: semáforos por su punto y calles nuevas por su trazado.
+
+        Args:
+            dibujadas: valor de `obras_dibujadas` en el pedido, o None.
+
+        Returns:
+            `{"semaforos": [{"id", "lon", "lat"}], "calles": [{"id", "puntos"}]}`. Lanza ValueError si no tiene esa forma.
+        """
+        dibujadas = dibujadas or {}
+        if not isinstance(dibujadas, dict):
+            raise ValueError("obras_dibujadas debe traer listas de semáforos y de calles")
+        semaforos, calles = dibujadas.get("semaforos", []), dibujadas.get("calles", [])
+        if not isinstance(semaforos, list) or not isinstance(calles, list):
+            raise ValueError("obras_dibujadas debe traer listas de semáforos y de calles")
+        if len(semaforos) > MAX_SEMAFOROS_DIBUJADOS or len(calles) > MAX_CALLES_DIBUJADAS:
+            raise ValueError("Demasiadas obras marcadas en el mapa")
+        numero = lambda v: not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+        limpios = []
+        for semaforo in semaforos:
+            if not isinstance(semaforo, dict) or not numero(semaforo.get("lon")) or not numero(semaforo.get("lat")):
+                raise ValueError("Un semáforo marcado necesita lon y lat")
+            limpios.append({"id": str(semaforo.get("id", len(limpios))), "lon": semaforo["lon"], "lat": semaforo["lat"]})
+        limpias = []
+        for calle in calles:
+            puntos = calle.get("puntos") if isinstance(calle, dict) else None
+            if not isinstance(puntos, list) or not isinstance(calle.get("id"), str) or not 2 <= len(puntos) <= MAX_PUNTOS_CALLE:
+                raise ValueError("Una calle marcada necesita un id y su trazado")
+            if any(not isinstance(p, list) or len(p) != 2 or not numero(p[0]) or not numero(p[1]) for p in puntos):
+                raise ValueError("El trazado de una calle marcada son pares lon, lat")
+            if f"{calle['id']}-fwd" in self.red.por_id or any(c["id"] == calle["id"] for c in limpias):
+                raise ValueError("El id de una calle marcada ya está en uso")
+            limpias.append({"id": calle["id"], "puntos": puntos})
+        return {"semaforos": limpios, "calles": limpias}
+
+    def red_con(self, calles):
+        """Red y situación de hoy con las calles nuevas del proyecto; sin calles, las de siempre."""
+        if not calles:
+            return self.red, self.base
+        clave = json.dumps(calles, sort_keys=True)
+        with self.redes_lock:
+            if clave not in self.redes:
+                red = self.red.con_calles(calles)
+                centro = red.nodos[0]
+                base = Escenario(red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
+                if len(self.redes) >= REDES_EN_MEMORIA:
+                    self.redes.pop(next(iter(self.redes)))
+                self.redes[clave] = (red, base)
+            return self.redes[clave]
+
+    def simular(self, tipo_id, sitio, superficie, factor_auto, acceso, obras=(), red=None, base=None):
+        red, base = red or self.red, base or self.base
         tipo = self.tipos[tipo_id]
         punta = superficie / 100 * tipo["tasa_veh_h_100m2"] * factor_auto
         spec = {
@@ -243,9 +301,9 @@ class Modelo:
             "umbral_veh_h": max(5, min(30, punta * 0.1)),
         }
         intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)
-        esc = Escenario(self.red, spec, {"intervenciones": intervenciones})
-        area = area_influencia(self.red, spec, [esc])
-        resumen = metricas(self.red, spec, self.base, esc, area)
+        esc = Escenario(red, spec, {"intervenciones": intervenciones})
+        area = area_influencia(red, spec, [esc])
+        resumen = metricas(red, spec, base, esc, area)
         return spec, intervenciones, esc, area, resumen
 
     def punto(self, tipo_id, sitio, superficie, factor_auto, acceso):
@@ -290,7 +348,7 @@ class Modelo:
             generador["cuota_entrada"] = tipo["cuota_entrada"]
         return generador, calles[0]
 
-    def situacion_base(self, aprobados, spec, intervenciones, area, resumen):
+    def situacion_base(self, aprobados, spec, intervenciones, area, resumen, red=None, hoy=None):
         """Compara el proyecto dibujado con la red de hoy y con la situación base, que suma los proyectos aprobados.
 
         Usa el área de influencia y los períodos del proyecto dibujado en las tres comparaciones.
@@ -301,6 +359,8 @@ class Modelo:
             intervenciones: intervenciones del proyecto dibujado.
             area: tramos del área de influencia del proyecto dibujado.
             resumen: métricas del proyecto dibujado sobre la red de hoy.
+            red: red sobre la que se simuló, si el proyecto le suma calles.
+            hoy: situación de hoy sobre esa red.
 
         Returns:
             Los proyectos aprobados con su acceso y, por período, los indicadores de `solo_proyecto`
@@ -311,14 +371,15 @@ class Modelo:
             generador, acceso = self.generador_aprobado(aprobado)
             generadores.append(generador)
             proyectos.append({"id": aprobado["id"], "nombre": aprobado["nombre"], "veh_h_punta": aprobado["veh_h_punta"], "acceso": acceso})
-        base = Escenario(self.red, spec, {"intervenciones": generadores})
-        acumulado = Escenario(self.red, spec, {"intervenciones": intervenciones}, sobre=base)
+        red, hoy = red or self.red, hoy or self.base
+        base = Escenario(red, spec, {"intervenciones": generadores})
+        acumulado = Escenario(red, spec, {"intervenciones": intervenciones}, sobre=base)
         periodos = {}
         for periodo, horas in spec["periodos"].items():
             periodos[periodo] = {
                 "solo_proyecto": indicadores_situacion(resumen["periodos"][periodo]),
-                "sobre_base": indicadores_situacion(metricas_periodo(self.red, base, acumulado, area, horas, spec["criterios"])),
-                "acumulado": indicadores_situacion(metricas_periodo(self.red, self.base, acumulado, area, horas, spec["criterios"])),
+                "sobre_base": indicadores_situacion(metricas_periodo(red, base, acumulado, area, horas, spec["criterios"])),
+                "acumulado": indicadores_situacion(metricas_periodo(red, hoy, acumulado, area, horas, spec["criterios"])),
             }
         return {"proyectos": proyectos, "periodos": periodos}
 
@@ -328,7 +389,15 @@ class Modelo:
         if pedido.get("situacion_base"):
             validar_situacion_base(pedido["situacion_base"])
         tipo = datos["tipo"]
-        spec, intervenciones, esc, area, resumen = self.simular(tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], datos["obras"])
+        dibujadas = self.validar_dibujadas(pedido.get("obras_dibujadas"))
+        red, hoy = self.red_con(dibujadas["calles"])
+        semaforos = [
+            {"tipo": "editar_semaforo", "id": s["id"], "punto": s, "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo marcado en el mapa"}
+            for s in dibujadas["semaforos"]
+        ]
+        spec, intervenciones, esc, area, resumen = self.simular(
+            tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], list(datos["obras"]) + semaforos, red, hoy
+        )
         kpis = [{"id": k, **self.catalogo["kpis"][k]} for k in tipo["kpis"]]
         permisos = []
         dueños = [("comun", p) for p in self.catalogo["permisos_comunes"]] + [(tipo["id"], p) for p in tipo["permisos"]]
@@ -352,8 +421,8 @@ class Modelo:
         else:
             supuestos.insert(1, f"Área verde de {datos['area_verde']} m² y {datos['superficie']} m² de edificaciones complementarias.")
         contexto = Contexto(
-            red=self.red,
-            base=self.base,
+            red=red,
+            base=hoy,
             esc=esc,
             periodos=spec["periodos"],
             criterios=spec["criterios"],
@@ -362,6 +431,7 @@ class Modelo:
         movilidad = calcular_movilidad(contexto)
         if datos["obras"]:
             supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o["motivo"] for o in datos["obras"]) + ".")
+        supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"])))
         bienestar = None
         if datos["promotor"] == "publico":
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -385,8 +455,8 @@ class Modelo:
             "criterios": spec["criterios"],
             "metricas": resumen,
             "base_viajes": {"tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"], "factor_auto": round(datos["factor_auto"], 3)},
-            "accesos": [{"lon": self.red.nodos[n][0], "lat": self.red.nodos[n][1]} for n in esc.accesos],
-            "area_influencia": [self.red.tramos[i].id for i in area],
+            "accesos": [{"lon": red.nodos[n][0], "lat": red.nodos[n][1]} for n in esc.accesos],
+            "area_influencia": [red.tramos[i].id for i in area],
             "permisos": permisos,
             "kpis": kpis,
             "supuestos": supuestos,
@@ -395,8 +465,10 @@ class Modelo:
             "overlay": esc.overlay(),
             "segundos": round(time.time() - inicio, 2),
         }
+        if semaforos or dibujadas["calles"]:
+            respuesta["obras_dibujadas"] = {"semaforos": esc.semaforos_nuevos, "calles": uso_calles(red, esc, dibujadas["calles"])}
         if pedido.get("situacion_base"):
-            respuesta["situacion_base"] = self.situacion_base(pedido["situacion_base"], spec, intervenciones, area, resumen)
+            respuesta["situacion_base"] = self.situacion_base(pedido["situacion_base"], spec, intervenciones, area, resumen, red, hoy)
             respuesta["segundos"] = round(time.time() - inicio, 2)
         return respuesta
 
@@ -552,6 +624,33 @@ class Modelo:
             "candidatos": len(candidatos),
             "segundos": round(time.time() - inicio, 2),
         }
+
+
+def uso_calles(red, esc, calles):
+    """Cuántos autos del proyecto pasan por cada calle nueva en su hora más cargada."""
+    usos = []
+    for calle in calles:
+        tramos = [red.por_id[t] for t in (f"{calle['id']}-fwd", f"{calle['id']}-bwd") if t in red.por_id]
+        usos.append({"id": calle["id"], "unida": bool(tramos), "veh_h_punta": round(max((max(esc.agregado[i]) for i in tramos), default=0))})
+    return usos
+
+
+def supuestos_dibujadas(semaforos, calles):
+    """Frases que explican cómo entran al cálculo las obras marcadas en el mapa."""
+    frases = []
+    if semaforos:
+        cuantos = "1 semáforo nuevo" if semaforos == 1 else f"{semaforos} semáforos nuevos"
+        mitad = f"{PCT_SEMAFORO_NUEVO / 2:g}".replace(".", ",")
+        frases.append(
+            f"Incluye {cuantos} del mapa: cada uno les da un {PCT_SEMAFORO_NUEVO} % más de capacidad a las calles que llegan "
+            f"a la principal del cruce y a ella le quita un {mitad} %; a media cuadra, la calle pierde ese {mitad} %."
+        )
+    if calles:
+        cuantas = "1 calle nueva" if calles == 1 else f"{calles} calles nuevas"
+        frases.append(
+            f"Incluye {cuantas} del mapa: local, de una pista por lado y 30 km/h, unida a la red por el cruce más cercano de cada extremo."
+        )
+    return frases
 
 
 def factor_estacionamientos(estacionamientos, referencia):

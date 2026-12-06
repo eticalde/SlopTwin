@@ -35,6 +35,13 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 
   La respuesta trae también `movilidad`: autos del proyecto en calles locales, colas, demora de autos y buses, y duración de la congestión. Cómo se calcula cada uno y de dónde salen sus valores está en [docs/INDICADORES.md](../../docs/INDICADORES.md); el código, en `indicadores/`.
 
+  Con `obras_dibujadas`, el proyecto trae semáforos y calles marcados en el mapa: `{semaforos: [{id, lon, lat}], calles: [{id, puntos: [[lon, lat], …]}]}`, con un máximo de 12 semáforos y 6 calles.
+
+  - **Semáforo.** Toma las calles que pasan a menos de 30 m del punto, sin autopistas ni enlaces. La principal, que es la de mayor jerarquía y a igual jerarquía la de más flujo en la punta, pierde un 7,5 % de capacidad; las demás ganan un 15 %. A media cuadra, la única calle pierde el 7,5 %. Ninguna calle baja de la mitad de su capacidad, y un semáforo que no queda sobre una calle no cambia nada.
+  - **Calle nueva.** Entra a una copia de la red como dos tramos locales, uno por sentido, de una pista, 30 km/h y 130 autos por hora en la punta con el perfil del día de la red. Cada extremo se une al cruce más cercano de la calle que toca, a 15 m o menos; el modelo no corta los tramos de hoy. Una calle que no llega a dos cruces distintos no entra. Los viajes del proyecto no nacen ni terminan en ella, y no sirve de acceso.
+
+  La respuesta agrega `obras_dibujadas`, con lo que hizo cada obra: por semáforo, la calle `principal` (`null` si no quedó sobre una calle), las que `ganan` y los porcentajes; por calle, si quedó `unida` y los autos del proyecto que la usan en la punta (`veh_h_punta`). Cada tramo de la capa del mapa trae `cap_pct`, el cambio de capacidad en porcentaje, para que el front pinte la velocidad con la capacidad nueva. `/api/barrido` y `/api/optimizar` no leen las obras dibujadas.
+
 - `POST /api/barrido` con el mismo cuerpo: simula seis tamaños (de 25 % a 150 % de la superficie) con las tres calles de acceso más cercanas, en paralelo, en menos de un segundo. Devuelve por combinación los autos en la punta, el peor costo social, los tramos sobre el tope, la parte por calles locales y el reparto de autos-km por tipo de calle. Mantiene la proporción de estacionamientos.
 
 Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
@@ -75,7 +82,7 @@ Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos si
 |---|---|
 | `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`). Con `sitio` (`{lon, lat}`), busca los accesos y reparte los viajes desde ese punto en vez del sitio del escenario. Con `veh_h_punta`, toma esos autos en la hora punta en vez de superficie × tasa, y `reparto_modal` no los cambia |
 | `editar_tramo` | Suma pistas o capacidad a tramos por `calle` y `radio_m`, o por lista de `tramos` |
-| `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad |
+| `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad. Con `punto` (`{lon, lat}`), pone un semáforo nuevo en ese cruce: la calle principal pierde la mitad de `capacidad_pct` y las que llegan a ella lo ganan |
 | `reparto_modal` | Multiplica los viajes en auto de los generadores con superficie y tasa por `factor_auto` |
 | `restringir_paso` | Los autos del proyecto evitan las calles locales salvo cerca del acceso |
 

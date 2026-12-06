@@ -763,6 +763,13 @@ button {
   flex: 1;
 }
 
+.works-effect {
+  display: block;
+  margin-top: 2px;
+  color: var(--grafito);
+  font-size: var(--t-xs);
+}
+
 .works-list button {
   flex: none;
   padding: 0;

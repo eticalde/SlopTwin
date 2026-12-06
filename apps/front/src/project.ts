@@ -58,11 +58,18 @@ export interface Features {
   area_verde_m2?: number;
 }
 
+/** Obras marcadas en el mapa, como las recibe el modelo. */
+export interface DrawnWorks {
+  semaforos: { id: string; lon: number; lat: number }[];
+  calles: { id: string; puntos: [number, number][] }[];
+}
+
 export interface ProjectRequest {
   tipo: string;
   promotor: Promotor;
   poligono: [number, number][];
   caracteristicas: Features;
+  obras_dibujadas?: DrawnWorks;
   situacion_base?: AprobadoBase[];
 }
 
@@ -74,6 +81,14 @@ export interface ComparisonMetrics {
 export interface SituacionBase {
   proyectos: { id: string; nombre: string; veh_h_punta: number; acceso: string }[];
   periodos: Record<string, { solo_proyecto: ComparisonMetrics; sobre_base: ComparisonMetrics; acumulado: ComparisonMetrics }>;
+}
+
+/** Qué hizo cada obra marcada en el mapa dentro del cálculo. */
+export interface DrawnWorksEffect {
+  /** `principal` es null si el modelo no tiene una calle en ese punto. */
+  semaforos: { id: string; principal: string | null; ganan: string[]; gana_pct: number; pierde_pct: number }[];
+  /** `unida` es false si el modelo no pudo unir la calle a la red por dos cruces distintos. */
+  calles: { id: string; unida: boolean; veh_h_punta: number }[];
 }
 
 export interface ProjectResult {
@@ -95,6 +110,7 @@ export interface ProjectResult {
   bienestar: Bienestar | null;
   movilidad: Movilidad;
   overlay: Overlay;
+  obras_dibujadas?: DrawnWorksEffect;
   situacion_base?: SituacionBase;
   segundos: number;
 }

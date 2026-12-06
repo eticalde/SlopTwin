@@ -37,7 +37,8 @@ export interface Criteria {
 
 export interface Overlay {
   bin_s: number;
-  segments: { id: string; lanes: number; speed: number[]; flow: number[]; added: number[] }[];
+  /** `cap_pct`: cuánto cambia la capacidad del tramo por obras, en porcentaje. */
+  segments: { id: string; lanes: number; cap_pct?: number; speed: number[]; flow: number[]; added: number[] }[];
 }
 
 export interface MapPoint {
@@ -86,7 +87,8 @@ export function applyOverlay(data: TwinData, overlay: Overlay | null): void {
     if (change && overlay) {
       // Los autos de hoy más los del proyecto; la velocidad sale de ese flujo igual que la de hoy.
       const flow = seg.baseFlow.map((f, b) => f + (change.added[b] ?? 0));
-      const speed = data.meta.synthetic_traffic ? change.speed : citySpeeds(seg.vf, seg.cls, change.lanes, flow);
+      const lanes = change.lanes * (1 + (change.cap_pct ?? 0) / 100);
+      const speed = data.meta.synthetic_traffic ? change.speed : citySpeeds(seg.vf, seg.cls, lanes, flow);
       seg.speed = speed;
       seg.flow = flow;
       seg.added = change.added;

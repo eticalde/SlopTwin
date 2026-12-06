@@ -24,19 +24,20 @@ import {
  *   data: el gemelo sobre el que se aplican; null mientras carga.
  *   enabled: si en esta área se pueden agregar obras.
  *   onChange: se llama cuando la red cambió y hay que redibujar.
+ *   shown: si la red del mapa lleva las obras; en el escenario de hoy, sin proyecto, no van.
  */
-export function useWorks(data: TwinData | null, enabled: boolean, onChange: () => void) {
+export function useWorks(data: TwinData | null, enabled: boolean, onChange: () => void, shown = true) {
   const [works, setWorks] = useState<Works>(NO_WORKS);
   const [tool, setTool] = useState<WorkTool | null>(null);
   const [draft, setDraft] = useState<Snap[]>([]);
   const [hint, setHint] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!data || !applyWorks(data, enabled ? works : NO_WORKS)) return;
+    if (!data || !applyWorks(data, enabled && shown ? works : NO_WORKS)) return;
     resetSim(data);
     forgetStreets(data);
     onChange();
-  }, [data, enabled, works, onChange]);
+  }, [data, enabled, shown, works, onChange]);
 
   const choose = useCallback((next: WorkTool | null) => {
     setTool(next);
@@ -86,8 +87,8 @@ export function useWorks(data: TwinData | null, enabled: boolean, onChange: () =
   };
 
   const marks = useMemo<WorkMarks>(
-    () => ({ semaforos: enabled ? works.signals : [], trazo: draft }),
-    [enabled, works, draft],
+    () => ({ semaforos: enabled && shown ? works.signals : [], trazo: draft }),
+    [enabled, shown, works, draft],
   );
 
   return { works: enabled ? works : NO_WORKS, tool, draft, hint, marks, choose, reset, remove, pick };

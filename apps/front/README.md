@@ -82,9 +82,14 @@ Al simular un proyecto, sus viajes en auto también son agentes. El modelo entre
 
 Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
 
-Lo que todavía no hacen:
+Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras.
 
-- El modelo (`apps/model`) no lee las obras, así que el veredicto del IMIV y los indicadores no cambian con ellas.
+Límites:
+
+- Un semáforo cambia la capacidad de las calles de su cruce, no por dónde van los viajes. En el informe mueve sobre todo la saturación de esas calles.
+- El modelo manda los viajes del proyecto por las avenidas, así que una calle local nueva casi nunca cambia los indicadores. La lista dice cuántos autos del proyecto la usan.
+- El modelo une la calle nueva al cruce más cercano de cada extremo, no a media cuadra como el mapa.
+- «Cuánto proyecto cabe» y «Cómo hacer que cumpla» calculan sin las obras dibujadas.
 - Una calle nueva no tiene conteos: lleva un flujo estimado de 130 autos por hora y por sentido en la punta, con el ritmo del día de la red.
 - Las obras no quedan en la URL ni se guardan.
 

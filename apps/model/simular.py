@@ -1,11 +1,16 @@
 import math
 
-from red import ARTERIALES, BINS, LOCALES, bpr, distancia_m, flujo_pista
+from red import ARTERIALES, BINS, LOCALES, SIN_OBRAS, bpr, distancia_m, flujo_pista
 
 INCREMENTOS = 4
 # Visitas por hora del día laboral relativas a la hora punta; el mall abre de 10:00 a 22:00.
 PERFIL_MALL = {10: 0.35, 11: 0.5, 12: 0.65, 13: 0.75, 14: 0.65, 15: 0.6, 16: 0.65, 17: 0.8, 18: 0.95, 19: 1.0, 20: 0.8, 21: 0.5, 22: 0.15}
 DISTRIBUCION = {"externa": 0.7, "sur": 0.35, "oriente": 0.2, "poniente": 0.15, "norte": 0.3}
+# Un semáforo nuevo toma las calles que pasan a esta distancia de su punto.
+RADIO_SEMAFORO_M = 30
+# Un tramo no pierde más que esto de su capacidad por semáforos.
+PISO_CAPACIDAD_PCT = -50
+IMPORTANCIA = {"residential": 1, "unclassified": 1, "tertiary": 2, "secondary": 3, "primary": 4, "trunk": 5}
 
 
 def cuota_entrada(hora, cuota=None):
@@ -47,6 +52,9 @@ def zonas(red, sitio, distribucion):
     internos = []
     for u, v, ti, _ in red.arcos:
         tramo = red.tramos[ti]
+        # Una calle nueva no cambia de dónde vienen ni adónde van los viajes.
+        if tramo.nueva:
+            continue
         for n in (u, v):
             lon, lat = red.nodos[n]
             al_borde = min(
@@ -90,6 +98,7 @@ class Escenario:
         self.factor_auto = 1.0
         self.restringir_locales = None
         self.generadores = []
+        self.semaforos_nuevos = []
         self.accesos = list(sobre.accesos) if sobre else []
         for op in escenario.get("intervenciones", []):
             getattr(self, "_" + op["tipo"])(op)
@@ -120,7 +129,7 @@ class Escenario:
             calle = acceso["calle"].lower()
             nodo = self.red.nodo_cercano(
                 sitio,
-                lambda t, calle=calle, excluir=excluir: calle in t.nombre.lower() and t.cls not in excluir,
+                lambda t, calle=calle, excluir=excluir: not t.nueva and calle in t.nombre.lower() and t.cls not in excluir,
                 radio_m=acceso.get("radio_m", 500),
             )
             if nodo is None:
@@ -139,8 +148,12 @@ class Escenario:
 
         Con "en": "accesos", es un semáforo nuevo en el acceso y suben todos los tramos que llegan.
         Con "tramos": [ids], se le da más verde a esos tramos y los que cruzan pierden la mitad de esa capacidad.
+        Con "punto": {lon, lat}, es un semáforo nuevo marcado en el mapa.
         """
         pct = op["capacidad_pct"]
+        if "punto" in op:
+            self.semaforos_nuevos.append({"id": op.get("id"), **self._semaforo_en(punto(op["punto"]), pct)})
+            return
         if op.get("en") == "accesos":
             for c in self.accesos:
                 centro = self.red.nodos[c]
@@ -153,6 +166,43 @@ class Escenario:
             self.cap_pct[i] += pct
             for j in self.cruces(i):
                 self.cap_pct[j] -= pct / 2
+
+    def _semaforo_en(self, centro, pct):
+        """Semáforo nuevo en un punto del mapa.
+
+        En un cruce ordena el paso: las calles que llegan a la principal ganan capacidad, porque ya no dependen
+        de los huecos que ella deja, y la principal pierde la mitad, por el tiempo que ahora pasa en rojo.
+        A media cuadra es un paso peatonal y la calle solo pierde.
+
+        Returns:
+            La calle `principal`, las que `ganan` y los porcentajes `gana_pct` y `pierde_pct`. Si el punto no
+            queda sobre una calle, `principal` es None y nada cambia.
+        """
+        calles = {}
+        for i, tramo in enumerate(self.red.tramos):
+            if tramo.cls in SIN_OBRAS or tramo.distancia_a(centro, RADIO_SEMAFORO_M) == math.inf:
+                continue
+            calles.setdefault(tramo.nombre or tramo.id.rsplit("-", 1)[0], []).append(i)
+        if not calles:
+            return {"principal": None, "ganan": [], "gana_pct": pct, "pierde_pct": pct / 2}
+
+        def peso(calle):
+            tramos = [self.red.tramos[i] for i in calles[calle]]
+            return max(IMPORTANCIA.get(t.cls, 0) for t in tramos), max(max(t.flujo_base) for t in tramos)
+
+        principal = max(calles, key=peso)
+        for calle, tramos in calles.items():
+            cambio = -pct / 2 if calle == principal else pct
+            for i in tramos:
+                self.cap_pct[i] = max(self.cap_pct[i] + cambio, PISO_CAPACIDAD_PCT)
+        nombre = lambda calle: self.red.tramos[calles[calle][0]].nombre or "calle sin nombre"
+        efecto = {
+            "principal": nombre(principal),
+            "ganan": sorted({nombre(c) for c in calles if c != principal}),
+            "gana_pct": pct,
+            "pierde_pct": pct / 2,
+        }
+        return efecto
 
     def cruces(self, i):
         """Tramos de otras calles que llegan a la misma intersección donde termina el tramo i."""
@@ -270,6 +320,7 @@ class Escenario:
             {
                 "id": self.red.tramos[i].id,
                 "lanes": self.pistas[i],
+                "cap_pct": self.cap_pct[i],
                 "speed": self.velocidad[i],
                 "flow": self.flujo[i],
                 "added": [round(v) for v in self.agregado[i]],

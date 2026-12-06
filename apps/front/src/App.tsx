@@ -38,6 +38,7 @@ import { clock } from "./sim/clock";
 import { setSimProject } from "./sim/micro";
 import { tripsOf } from "./sim/trips";
 import { useWorks } from "./useWorks";
+import { drawnWorks, workEffects, type WorkTool } from "./works";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
@@ -236,7 +237,9 @@ export function App() {
 
   const isHome = areaId === HOME_AREA;
   const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
-  const obras = useWorks(data, isHome, redrawMap);
+  const obras = useWorks(data, isHome, redrawMap, escenario !== "base");
+  const drawn = useMemo(() => drawnWorks(obras.works), [obras.works]);
+  const effects = useMemo(() => workEffects(result?.obras_dibujadas), [result]);
   const addedSignals = obras.works.signals.length;
   // Un semáforo recién agregado se tiene que ver: se prende su capa.
   useEffect(() => {
@@ -335,6 +338,7 @@ export function App() {
             promotor,
             poligono: polygon,
             caracteristicas: features,
+            obras_dibujadas: drawn,
             situacion_base: situacionBase.length ? situacionBase : undefined,
           },
           controller.signal,
@@ -356,7 +360,7 @@ export function App() {
       controller.abort();
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
-  }, [requested, closed, polygon, tipo, promotor, features, situacionBaseKey]);
+  }, [requested, closed, polygon, tipo, promotor, features, drawn, situacionBaseKey]);
 
   useEffect(() => {
     setSweep(null);
@@ -712,14 +716,22 @@ export function App() {
     />
   );
 
+  const chooseWorkTool = (tool: WorkTool | null) => {
+    // Las obras son parte del proyecto: se marcan sobre el mapa con proyecto.
+    if (tool && escenario === "base") setEscenario("proyecto");
+    obras.choose(tool);
+  };
+
   const worksPanel = (embedded: boolean) => (
     <WorksPanel
       embedded={embedded}
+      effects={effects}
+      evaluated={Boolean(result)}
       works={obras.works}
       tool={obras.tool}
       draftPoints={obras.draft.length}
       hint={obras.hint}
-      onTool={obras.choose}
+      onTool={chooseWorkTool}
       onRemove={obras.remove}
     />
   );

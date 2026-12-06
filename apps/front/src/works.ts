@@ -1,5 +1,6 @@
 import { citySpeeds, type RawSegment, segmentFrom, type Segment, type Signal, type TwinData } from "./data";
-import { makeLine } from "./geo";
+import { makeLine, uToLon, vToLat } from "./geo";
+import type { DrawnWorks, DrawnWorksEffect } from "./project";
 
 export interface WorkPoint {
   u: number;
@@ -27,6 +28,30 @@ export interface Works {
 
 export type WorkTool = "signal" | "street";
 
+const percent = (value: number) => value.toLocaleString("es-CL", { maximumFractionDigits: 1 });
+const names = new Intl.ListFormat("es", { type: "conjunction" });
+
+/** Por obra, una frase con lo que hizo en el cálculo del modelo. */
+export function workEffects(effect: DrawnWorksEffect | undefined): Record<string, string> {
+  const texts: Record<string, string> = {};
+  for (const s of effect?.semaforos ?? []) {
+    if (!s.principal) {
+      texts[s.id] = "El modelo no tiene una calle en ese punto: no cambia el informe.";
+      continue;
+    }
+    const loses = `${s.principal} pierde un ${percent(s.pierde_pct)} % de capacidad`;
+    texts[s.id] = s.ganan.length
+      ? `${loses}; ${names.format(s.ganan)} ${s.ganan.length > 1 ? "ganan" : "gana"} un ${percent(s.gana_pct)} %.`
+      : `Paso peatonal: ${loses}.`;
+  }
+  for (const c of effect?.calles ?? []) {
+    if (!c.unida) texts[c.id] = "El modelo no la pudo unir a la red por dos cruces distintos: no cambia el informe.";
+    else if (c.veh_h_punta > 0) texts[c.id] = `La usan ${c.veh_h_punta} autos del proyecto en su hora punta.`;
+    else texts[c.id] = "Los autos del proyecto no la usan: el informe no cambia con ella.";
+  }
+  return texts;
+}
+
 /** Obras sobre el mapa: semáforos nuevos y la calle que se está trazando. */
 export interface WorkMarks {
   semaforos: WorkPoint[];
@@ -34,6 +59,15 @@ export interface WorkMarks {
 }
 
 export const NO_WORKS: Works = { signals: [], streets: [] };
+
+/** Las obras como las pide el modelo, o undefined si no hay ninguna. */
+export function drawnWorks(works: Works): DrawnWorks | undefined {
+  if (!works.signals.length && !works.streets.length) return undefined;
+  return {
+    semaforos: works.signals.map((s) => ({ id: s.id, lon: uToLon(s.u), lat: vToLat(s.v) })),
+    calles: works.streets.map((s) => ({ id: s.id, puntos: s.points.map((p): [number, number] => [uToLon(p.u), vToLat(p.v)]) })),
+  };
+}
 
 const STREET_KMH = 30;
 // Autos por hora y sentido en la punta: lo que lleva hoy una calle local de la comuna.
