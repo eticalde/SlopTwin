@@ -28,13 +28,13 @@ informe,cruce,lon,lat,metodo,confianza
 2016-09-02_EISTU_Edificio_Vivaceta_4330,EL OLIVO /PEDRO FONTOVA,-70.670516,-33.390007,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA / DIEGO SILVA HENRIQUEZ,-70.680097,-33.384757,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA / ZAPADORES,-70.679314,-33.385891,nodo_osm,alta
-2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /RETORNO A INDEPENDENCIA,-70.679592,-33.385489,nodo_osm,alta
+2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /RETORNO A INDEPENDENCIA,-70.677951,-33.388397,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /VECINAL,-70.679860,-33.385039,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,PARRAL / ANDRES MARAMBIO,,,sin_ubicar,
 2016-09-02_EISTU_Edificio_Vivaceta_4330,PARRAL/VIVACETA,-70.677951,-33.388397,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,VECINAL / NUEVA CENTRAL,-70.677124,-33.385244,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / EL COMENDADOR,-70.678688,-33.387209,nodo_osm,alta
-2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / INDEPENDENCIA RETORNO,-70.680171,-33.384871,nodo_osm,alta
+2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / INDEPENDENCIA RETORNO,-70.677951,-33.388397,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,ZAPADORES / BARON JUDAS REALES,-70.684957,-33.388037,nodo_osm,alta
 2016-09-02_EISTU_Edificio_Vivaceta_4330,ZAPADORES / VICTOR GONZALES,-70.682165,-33.387017,nodo_osm,alta
 2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,Camino Lo Ruiz/Puerto Montt,-70.690303,-33.393100,nodo_osm,alta
@@ -82,17 +82,17 @@ informe,cruce,lon,lat,metodo,confianza
 2024-04-30_IMIV_Mayor_El_Olivo,Of. Francisco Puelma/Oficina Lastenia,,,sin_ubicar,
 2024-04-30_IMIV_Mayor_El_Olivo,Oficina lastenia/Oficina Carmela,,,sin_ubicar,
 2024-04-30_IMIV_Mayor_El_Olivo,Pedro Aguirre Cerda/Fluorita,,,sin_ubicar,
-2024-10-23_IMIV_Condominio_Don_Francisco,14 de la Fama/Bajos de Jimenez,,,sin_ubicar,
+2024-10-23_IMIV_Condominio_Don_Francisco,14 de la Fama/Bajos de Jimenez,-70.680990,-33.402771,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Jaime Guzman/Cam. Lo Ruiz,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Jaime Guzman/La Unión,,,sin_ubicar,
-2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/14 de la Fama,,,sin_ubicar,
+2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/14 de la Fama,-70.681668,-33.402960,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Av. Loz Zapadores,-70.689429,-33.389736,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Pto. Montt,-70.689250,-33.391223,nodo_osm,alta
-2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Roma,,,sin_ubicar,
+2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Roma,-70.682058,-33.402309,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/la Unión,-70.687570,-33.393141,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Frente Predial,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Pto. Montt /Cam. Lo Ruiz,-70.690303,-33.393100,nodo_osm,alta
-2024-10-23_IMIV_Condominio_Don_Francisco,Roma/Bajos de Jimenez,,,sin_ubicar,
+2024-10-23_IMIV_Condominio_Don_Francisco,Roma/Bajos de Jimenez,-70.681367,-33.402062,nodo_osm,alta
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Acceso Autopista,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Calle Uno,-70.689478,-33.387521,nodo_osm,alta
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Las Estrellas,,,sin_ubicar,
