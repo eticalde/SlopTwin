@@ -1,0 +1,28 @@
+informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,estado_despues,metodos,grupos_nuevos
+2006-03-30_EISTU_Deposito_y_Terminal_Huechuraba_-_Independencia,EISTU Depósito y Terminal Huechuraba - Independencia,EISTU,-70.681069,-33.365263,1.33,sin_datos,sin_datos,sin_datos,,
+2014-05-30_EISTU_Ampliacion_LTS_Quilicura,EISTU Ampliación LTS Quilicura,EISTU,-70.698242,-33.371265,0.55,sin_datos,sin_datos,sin_datos,modelo_texto,geh
+2016-05-03_EISTU_Edificio_Independencia_Huidobro,EISTU Edificio Independencia Huidobro,EISTU,-70.667001,-33.399887,4.5,sin_datos,sin_datos,sin_datos,ocr+modelo,resolucion
+2016-09-02_EISTU_Edificio_Vivaceta_4330,EISTU Edificio Vivaceta 4330,EISTU,-70.679832,-33.385413,2.5,sin_datos,sin_datos,sin_datos,,
+2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,EISTU Ampliación Edificio Corporativo Sodimac,EISTU,-70.681001,-33.404929,4.42,sin_datos,sin_datos,sin_datos,ocr+modelo,resolucion
+2020-03-20_IVB_Plaza_Quilicura,IVB Plaza Quilicura,IVB,-70.68895,-33.365937,0.59,sin_datos,sin_datos,sin_datos,,
+2022-01-29_IMIV_Intermedio_Terraza_Vivaceta_2648_-_DESISTIDO,IMIV Intermedio Terraza Vivaceta 2648 - DESISTIDO,IMIV Intermedio,-70.671904,-33.400329,4.29,parcial,parcial,parcial,,
+2022-07-20_IMIV_Basico_Edificio_Aviador_Acevedo,IMIV Básico Edificio Aviador Acevedo,IMIV Básico,-70.67379000000001,-33.380567,2.5,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
+2022-09-08_IMIV_Basico_Uni_Kitchens_Independencia,IMIV Básico Uni Kitchens Independencia,IMIV Básico,-70.665594,-33.401259,4.7,parcial,parcial,parcial,,
+2022-10-06_IMIV_Basico_Edificio_Activa_David_Arellano,IMIV Básico Edificio Activa David Arellano,IMIV Básico,-70.669016,-33.400787,4.47,parcial,parcial,parcial,ocr+modelo,resolucion
+2022-10-28_IMIV_Basico_Edificio_Aviador_Acevedo,IMIV Básico Edificio Aviador Acevedo,IMIV Básico,-70.668675,-33.39388,3.87,sin_datos,sin_datos,parcial,"modelo_texto,ocr+modelo","ficha,resolucion"
+2022-11-02_IMIV_Intermedio_Edificio_Negrete,IMIV Intermedio Edificio Negrete,IMIV Intermedio,-70.670022,-33.385283,3.1,parcial,parcial,parcial,modelo_texto,inducido
+2022-11-21_IMIV_Intermedio_Edificio_Jose_Maria_Caro,IMIV Intermedio Edificio José María Caro,IMIV Intermedio,-70.658792,-33.390343,4.26,parcial,parcial,parcial,,
+2022-11-28_IMIV_Basico_Edificio_Vivaceta_2950,IMIV Básico Edificio Vivaceta 2950,IMIV Básico,-70.671904,-33.400329,4.29,parcial,parcial,parcial,modelo_texto,inducido
+2022-12-27_IMIV_Intermedio_Aprueba_Informe_de_Suficiencia_Conjunto_Habitacional_P,IMIV Intermedio Aprueba Informe de Suficiencia Conjunto Habitacional Punta Nogales,IMIV Intermedio,-70.666252,-33.366203,2.69,parcial,parcial,parcial,,
+2023-05-17_IMIV_Mayor_Ampliacion_LTS_Quilicura,IMIV Mayor Ampliación LTS Quilicura,IMIV Mayor,-70.698242,-33.371265,0.55,sin_datos,sin_datos,sin_datos,,
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,IMIV Mayor Colegios Hellens y San Martín - DESISTIDO,IMIV Mayor,-70.67456,-33.388406,3.06,parcial,parcial,completo,modelo_texto,inducido
+2023-07-13_IMIV_Conjunto_Habitacional_Punta_Nogales, IMIV Conjunto Habitacional Punta Nogales,IMIV (s/categoría),-70.666252,-33.366203,2.69,sin_datos,sin_datos,sin_datos,,
+2023-08-09_IMIV_Intermedio_Edificio_Los_Minerales,IMIV Intermedio Edificio Los Minerales,IMIV Intermedio,-70.672962,-33.385139,2.89,parcial,parcial,completo,modelo_texto,inducido
+2023-09-13_IMIV_Intermedio_Informe_de_Suficiencia_Conjunto_Habitacional_Punta_Nog,IMIV Intermedio Informe de Suficiencia Conjunto Habitacional Punta Nogales,IMIV Intermedio,-70.666252,-33.366203,2.69,sin_datos,sin_datos,sin_datos,,
+2023-10-14_IMIV_Intermedio_Agua_Marina,IMIV Intermedio Agua Marina,IMIV Intermedio,-70.68328,-33.365919,1.11,sin_datos,sin_datos,completo,modelo_texto,"ficha,inducido,impacto"
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,IMIV Intermedio El Carmen Oriente,IMIV Intermedio,-70.665094,-33.366893,2.8,parcial,parcial,completo,modelo_texto,ficha
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,IMIV Intermedio Condominio Tipo A DS 49 Miraflores,IMIV Intermedio,-70.703215,-33.400485,3.8,parcial,parcial,completo,modelo_texto,inducido
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,IMIV Mayor Colegios Hellens College y San Martin,IMIV Mayor,-70.662352,-33.389548,3.95,parcial,parcial,completo,modelo_texto,"ficha,inducido"
+2024-04-30_IMIV_Mayor_El_Olivo,IMIV Mayor El Olivo,IMIV Mayor,-70.67301,-33.387515,3.07,parcial,parcial,completo,modelo_texto,"ficha,inducido"
+2024-10-23_IMIV_Condominio_Don_Francisco,IMIV Condominio Don Francisco,IMIV (s/categoría),-70.694891,-33.38146,1.61,sin_datos,parcial,parcial,"modelo_texto,ocr+modelo","ficha,inducido"
+2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,IMIV Centro de Bodegas Puente Verde,IMIV (s/categoría),-70.694891,-33.38146,1.61,sin_datos,sin_datos,parcial,modelo_texto,ficha
