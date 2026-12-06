@@ -36,6 +36,7 @@ export type Selection =
   | { kind: "segment"; id: string }
   | { kind: "stop"; id: string }
   | { kind: "measured"; id: string }
+  | { kind: "route"; id: string }
   | null;
 
 interface Props {
@@ -297,7 +298,7 @@ export function MapCanvas({
         drawVehicles(ctx.vehicles, view, data, t, lv);
       }
       if (dirty.current.has("labels")) {
-        drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
+        drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null, sel?.kind === "route" ? sel.id : null);
         drawContextLabels(ctx.labels, sv, data);
         if (streetMode === "demora") drawLostTimeLabels(ctx.labels, sv, data);
         const last = mapMarks?.terreno.at(-1);

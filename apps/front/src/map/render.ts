@@ -5,6 +5,7 @@ import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
+import { routeIndex } from "../routes";
 import { drawFit } from "./fit";
 import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
@@ -674,20 +675,87 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
 }
 
 /** Trazado de cada recorrido de bus, con su color, bajo los rótulos. */
-function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+const ROUTE_LABEL_GAP_PX = 220;
+const ROUTE_LABEL_CLEAR_PX = 30;
+
+/** Recorridos coloreados por familia; con uno elegido, el resto se apaga y solo él lleva números. */
+function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedRoute: string | null) {
   const z = zoomOf(view);
+  const index = routeIndex(data.buses);
+  const width = z >= 16 ? 3 : z >= 14.5 ? 2.25 : 1.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = z >= 16 ? 2.5 : z >= 14.5 ? 2 : 1.4;
-  for (const route of data.buses) {
-    if (!visible(view, route.line.bbox)) continue;
-    ctx.strokeStyle = route.color;
+  const ordered = selectedRoute
+    ? [...data.buses.filter((b) => b.route !== selectedRoute), ...data.buses.filter((b) => b.route === selectedRoute)]
+    : data.buses;
+  for (const bus of ordered) {
+    if (!visible(view, bus.line.bbox)) continue;
+    const chosen = bus.route === selectedRoute;
+    ctx.globalAlpha = selectedRoute ? (chosen ? 1 : 0.14) : 0.75;
+    ctx.strokeStyle = index.byRoute.get(bus.route)?.color ?? bus.color;
+    ctx.lineWidth = chosen ? width + 2 : width;
+    if (chosen) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.lineWidth = width + 5;
+      ctx.beginPath();
+      tracePath(ctx, view, bus.line);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = index.byRoute.get(bus.route)?.color ?? bus.color;
+    }
     ctx.beginPath();
-    tracePath(ctx, view, route.line);
+    tracePath(ctx, view, bus.line);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  if (z < 14.5) return;
+
+  const placed: { x: number; y: number }[] = [];
+  const routes = selectedRoute ? [index.byRoute.get(selectedRoute)].filter((r) => r !== undefined) : [...index.byRoute.values()];
+  const perRoute = selectedRoute ? 8 : 2;
+  const scr = screenOf(view);
+  ctx.font = `700 10.5px ${FONT_DISPLAY}`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  for (const info of routes) {
+    const { u, v } = info.main.line;
+    if (!visible(view, info.main.line.bbox)) continue;
+    let count = 0;
+    let walked = ROUTE_LABEL_GAP_PX / 2;
+    for (let i = 1; i < u.length && count < perRoute; i++) {
+      const x0 = view.tx + view.k * u[i - 1];
+      const y0 = view.ty + view.k * v[i - 1];
+      const x = view.tx + view.k * u[i];
+      const y = view.ty + view.k * v[i];
+      walked += Math.hypot(x - x0, y - y0);
+      if (walked < ROUTE_LABEL_GAP_PX) continue;
+      if (x < scr.x0 + 30 || y < scr.y0 + 30 || x > scr.x1 - 30 || y > scr.y1 - 30) continue;
+      if (placed.some((p) => Math.abs(p.x - x) < ROUTE_LABEL_CLEAR_PX * 1.4 && Math.abs(p.y - y) < ROUTE_LABEL_CLEAR_PX * 0.6)) continue;
+      drawRouteBadge(ctx, info.route, info.color, x, y);
+      placed.push({ x, y });
+      walked = 0;
+      count++;
+    }
+  }
+}
+
+function drawRouteBadge(ctx: CanvasRenderingContext2D, route: string, color: string, x: number, y: number) {
+  const w = ctx.measureText(route).width + 11;
+  const h = 15;
+  const left = x - w / 2;
+  ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
+  ctx.fillRect(left + 1.5, y - h / 2 + 1.5, w, h);
+  ctx.fillStyle = COLORS.papel;
+  ctx.fillRect(left, y - h / 2, w, h);
+  ctx.strokeStyle = COLORS.tinta;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left + 0.5, y - h / 2 + 0.5, w - 1, h - 1);
+  ctx.fillStyle = color;
+  ctx.fillRect(left + 1, y - h / 2 + 1, 3, h - 2);
+  ctx.fillStyle = COLORS.tinta;
+  ctx.fillText(route, left + 6.5, y + 0.5);
 }
 
 /** Ficha cuadrada con el mismo ícono de la barra de capas; invertida si está seleccionada. */
@@ -828,6 +896,7 @@ export function drawLabels(
   selectedStopId: string | null,
   marks?: MapMarks,
   selectedMeasuredId: string | null = null,
+  selectedRoute: string | null = null,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
@@ -836,7 +905,7 @@ export function drawLabels(
   drawnCounts.measured = 0;
   drawnCounts.stops = 0;
 
-  if (layers.routes) drawRoutes(ctx, view, data);
+  if (layers.routes) drawRoutes(ctx, view, data, selectedRoute);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);

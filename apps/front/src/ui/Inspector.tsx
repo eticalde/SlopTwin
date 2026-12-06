@@ -6,17 +6,19 @@ import { formatClock, useClockStep } from "../sim/clock";
 import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
 import { Icon } from "./icons";
+import { routeIndex } from "../routes";
 
 interface Props {
   data: TwinData;
   selection: Selection;
   onClose: () => void;
+  onSelectRoute?: (route: string) => void;
   compareLabel?: string;
 }
 
 const NEAR_STOP_M = 25;
 
-export function Inspector({ data, selection, onClose, compareLabel = "Sin proyecto" }: Props) {
+export function Inspector({ data, selection, onClose, onSelectRoute, compareLabel = "Sin proyecto" }: Props) {
   const t = useClockStep(60);
   const binS = data.meta.bin_s;
   const bin = Math.floor(t / binS);
@@ -24,6 +26,7 @@ export function Inspector({ data, selection, onClose, compareLabel = "Sin proyec
   const segment = selection?.kind === "segment" ? data.segments.find((s) => s.id === selection.id) : undefined;
   const stop = selection?.kind === "stop" ? data.stops.find((s) => s.id === selection.id) : undefined;
   const point = selection?.kind === "measured" ? data.measured.find((p) => p.id === selection.id) : undefined;
+  const route = selection?.kind === "route" ? routeIndex(data.buses).byRoute.get(selection.id) : undefined;
 
   const stopRoutes = useMemo(() => {
     if (!stop) return [];
@@ -36,12 +39,45 @@ export function Inspector({ data, selection, onClose, compareLabel = "Sin proyec
         near = Math.hypot(u[i] - stop.u, v[i] - stop.v) < maxUnits;
       }
       if (!near) continue;
-      const entry = seen.get(route.route) ?? { route: route.route, color: route.color, ids: [] };
+      const color = routeIndex(data.buses).byRoute.get(route.route)?.color ?? route.color;
+      const entry = seen.get(route.route) ?? { route: route.route, color, ids: [] };
       entry.ids.push(route.id);
       seen.set(route.route, entry);
     }
     return [...seen.values()].sort((a, b) => a.route.localeCompare(b.route, "es", { numeric: true }));
   }, [stop, data]);
+
+  if (route) {
+    const directions = new Map<string, number>();
+    for (const variant of route.variants) {
+      const at = variant.bph[Math.floor(t / (86_400 / variant.bph.length)) % variant.bph.length] ?? 0;
+      directions.set(variant.headsign, (directions.get(variant.headsign) ?? 0) + at);
+    }
+    return (
+      <aside className="inspector panel">
+        <header>
+          <h2 className="with-icon">
+            <span className="route-chip static" style={{ borderLeftColor: route.color }}>
+              {route.route}
+            </span>
+            Recorrido {route.route}
+          </h2>
+          <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
+            ×
+          </button>
+        </header>
+        <p className="inspector-sub">Buses por hora en cada sentido a las {formatClock(t)}</p>
+        <dl className="stats">
+          {[...directions].map(([headsign, bph]) => (
+            <div key={headsign}>
+              <dt>Hacia {headsign.replace(/^© /, "")}</dt>
+              <dd>{number.format(bph)}</dd>
+            </div>
+          ))}
+        </dl>
+      </aside>
+    );
+  }
 
   if (point) {
     const hour = Math.floor(t / 3600) % 24;
@@ -182,8 +218,16 @@ export function Inspector({ data, selection, onClose, compareLabel = "Sin proyec
           </dl>
           <ul className="routes">
             {stopRoutes.map((r) => (
-              <li key={r.route} style={{ borderColor: r.color }}>
-                {r.route}
+              <li key={r.route}>
+                <button
+                  type="button"
+                  className="route-chip"
+                  style={{ borderLeftColor: r.color }}
+                  onClick={() => onSelectRoute?.(r.route)}
+                  disabled={!onSelectRoute}
+                >
+                  {r.route}
+                </button>
               </li>
             ))}
           </ul>

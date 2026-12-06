@@ -286,14 +286,7 @@ button {
 }
 
 .routes li {
-  padding: var(--s-1) var(--s-2) 2px;
-  border: 1px solid var(--linea-fuerte);
-  border-left-width: 4px;
-  border-radius: 1px;
-  background: var(--papel);
-  font-family: var(--font-mono);
-  font-size: var(--t-sm);
-  font-weight: 700;
+  display: flex;
 }
 
 .legend {
@@ -2885,4 +2878,71 @@ button {
   margin: 18px 0 4px;
   font-size: var(--t-sm);
   font-weight: 600;
+}
+
+.routes-legend {
+  max-width: 420px;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+}
+
+.routes-legend-hint {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.routes-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-chip {
+  padding: 3px 6px 2px 5px;
+  border: 1px solid var(--linea-fuerte);
+  border-left-width: 4px;
+  border-radius: 1px;
+  background: var(--papel);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--tinta);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.route-chip:hover:not(:disabled) {
+  background: var(--plano);
+}
+
+.route-chip[aria-pressed="true"] {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.route-chip:disabled {
+  cursor: default;
+}
+
+.route-chip:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+
+.route-chip.static {
+  margin-right: 6px;
+  font-size: var(--t-sm);
+  cursor: default;
+}
+
+.routes .route-chip {
+  font-size: var(--t-sm);
 }

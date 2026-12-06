@@ -33,6 +33,7 @@ import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
+import { RoutesLegend } from "./ui/RoutesLegend";
 import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 
@@ -583,6 +584,10 @@ export function App() {
           data={data}
           selection={selection}
           onClose={() => setSelection(null)}
+          onSelectRoute={(id) => {
+            setLayers((l) => ({ ...l, routes: true }));
+            setSelection({ kind: "route", id });
+          }}
           compareLabel="Sin proyecto"
         />
       </div>
@@ -629,6 +634,13 @@ export function App() {
         <div className="bottom-legends">
           {split && capa ? <MobilityLegend capa={capa} /> : diff && <Legend diffLabel="el proyecto" />}
           {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
+          {layers.routes && data.buses.length > 0 && (
+            <RoutesLegend
+              buses={data.buses}
+              selected={selection?.kind === "route" ? selection.id : null}
+              onSelect={(id) => setSelection(id ? { kind: "route", id } : null)}
+            />
+          )}
         </div>
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
       </div>
