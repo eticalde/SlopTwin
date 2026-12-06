@@ -3261,11 +3261,19 @@ button {
   margin-top: 10px;
 }
 
-/* `.link` va dentro de un texto con margen negativo; en la lista ocupa su propia fila. */
-.link.imiv-similar {
+/* En la lista el nombre es solo texto: sin la píldora ni el margen negativo de `.link`. */
+.link.imiv-similar,
+.link.imiv-similar:hover {
+  min-height: 0;
   margin: 0;
-  padding-block: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
   text-align: left;
+}
+
+.link.imiv-similar:hover {
+  text-decoration: underline;
 }
 
 .imiv-list li:has(.imiv-similar) {
