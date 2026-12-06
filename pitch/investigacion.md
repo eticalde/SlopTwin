@@ -8,7 +8,7 @@ Hallazgos para el pitch de Inercia, el nombre de la app (el repo sigue llamándo
 - **[I] Indirecta:** viene de prensa que cita otra fuente o de un resumen de buscador, sin abrir el original. No va en las láminas sin advertencia.
 - **[E] Estimación propia:** cálculo nuestro a partir de cifras verificadas. Las estimaciones están juntas en la sección 6.
 
-Las láminas usan solo cifras [V] y cálculos simples sobre ellas, como el promedio anual del catálogo o la razón entre dos presupuestos.
+Las láminas usan solo cifras [V] y cálculos simples sobre ellas, como el promedio anual del catálogo o la razón entre dos presupuestos. Las dos láminas de demo (el mall y el parque) muestran resultados del modelo, y lo dicen al pie.
 
 ---
 
@@ -226,6 +226,22 @@ Fuente: [BCN, Reportes Comunales 2026](https://www.bcn.cl/siit/reportescomunales
 - **Vitacura dispone de unas 3,3 veces más presupuesto por habitante que Conchalí** (cálculo nuestro con la tabla).
 - **No encontramos** cuántos profesionales de tránsito tiene cada municipio, ni un estudio de la SUBDERE o del CPLT sobre capacidades técnicas en tránsito.
 - **Lo que significa para Inercia:** la comuna que recibe un mall como El Cortijo es la que menos recursos tiene para revisar su IMIV. Un gemelo que le muestre a la Dirección de Tránsito, y a los vecinos, por qué calles van a pasar los autos empareja esa cancha.
+
+### 2.6 Áreas verdes en Conchalí: lo que muestra el modo público
+
+Cifras que usa el modo público de Inercia, tomadas de `docs/interes-publico.md` del repo.
+
+| Dato | Valor | Fuente | Marca |
+|---|---|---|---|
+| Población de Conchalí (Censo 2024) | 121.587 personas | [BCN, Reportes Comunales](https://www.bcn.cl/siit/reportescomunales/comunas_v.html?idcom=13104) | [V] |
+| Estándar de área verde | 10 m²/hab | CNDU, medido por el INE en el SIEDU ([INE, 16-10-2019](https://www.ine.gob.cl/sala-de-prensa/prensa/general/noticia/2019/10/16/ine-presenta-mapas-que-muestran-comunas-con-mejor-y-peor-acceso-a-%C3%A1reas-verdes-en-el-pa%C3%ADs)) | [V] |
+| Estándar de cercanía | Una plaza a 400 m o menos; un parque a 3.000 m o menos | Mismo informe del INE | [V] |
+| Área verde por habitante en Conchalí | ≈ 2,2 m²/hab: le faltan unas 95 ha para llegar a 10 | Cálculo del equipo: áreas verdes de OpenStreetMap de 450 m² o más dentro del límite comunal (26,8 ha), divididas por la población 2024 | [E] |
+| Edificios residenciales a 400 m o menos de un área verde | 65,9 % de 645 | Cálculo del equipo con OpenStreetMap, en línea recta. El Gran Santiago está en 83 % según el INE (2019) | [E] |
+| Valor social del tiempo urbano 2025 | 3.126 CLP por hora-pasajero en vehículo | [Precios Sociales 2025, SNI](https://sni.gob.cl/wp-content/uploads/Precios_Sociales_2025.pdf), tabla 2.1, p. 8 | [V] |
+
+- **La corrida del deck (5-12-2026):** un parque de 1,82 ha cerca de -70,665 / -33,388 no genera autos, así que no requiere IMIV (DS 30/2017, art. 1.2.3 letra p). 215 edificios residenciales pasan a tener un área verde a 400 m o menos. La cercanía sube de 65,9 % a 99,2 %, y el área verde por habitante, de 2,2 a 2,4 m²/hab. **[E]**, resultado del modelo. Ojo: esos 215 edificios son casi todos de una villa que OpenStreetMap tiene muy bien mapeada.
+- **Los «9 m²/hab de la OMS» no tienen fuente:** el [BID buscó el documento y no lo encontró](https://blogs.iadb.org/ciudades-sostenibles/es/la-ciudades-latinoamericanas-poseen-suficiente-espacio-verde-publico-que-es-suficiente-existe-un-minimo). No los usamos.
 
 ---
 
