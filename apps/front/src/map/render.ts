@@ -82,7 +82,7 @@ function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close 
 
 const buildingShade = scaleLinear<string>()
   .domain([0, 4, 16])
-  .range(["#E8E8F4", "#DDDDF3", "#C9C9EF"])
+  .range(["#E9E9EF", "#E4E4EB", "#D8D8E3"])
   .interpolate(interpolateLab)
   .clamp(true);
 
@@ -94,9 +94,9 @@ function pattern(ctx: CanvasRenderingContext2D, key: "parque" | "trama"): Canvas
   tile.width = tile.height = key === "parque" ? 7 : 8;
   const t = tile.getContext("2d")!;
   if (key === "parque") {
-    t.fillStyle = "#E6EBDF";
+    t.fillStyle = "#E2EBDF";
     t.fillRect(0, 0, 7, 7);
-    t.fillStyle = "rgba(30, 122, 78, 0.55)";
+    t.fillStyle = "rgba(30, 122, 78, 0.3)";
     t.beginPath();
     t.arc(2, 2, 0.9, 0, Math.PI * 2);
     t.arc(5.5, 5.5, 0.9, 0, Math.PI * 2);
@@ -247,7 +247,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   ctx.fillStyle = COLORS.plano;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
-  ctx.fillStyle = pattern(ctx, "parque") ?? "#E6EBDF";
+  ctx.fillStyle = pattern(ctx, "parque") ?? "#E2EBDF";
   ctx.beginPath();
   for (const g of data.base.green) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
@@ -270,8 +270,8 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
     const minor: Record<string, { color: string; meters: number; minPx: number; dash?: number[] }> = {
       service: { color: COLORS.papel, meters: 4, minPx: 1 },
       living_street: { color: COLORS.papel, meters: 5, minPx: 1.2 },
-      pedestrian: { color: "#EDEDF4", meters: 6, minPx: 1.2 },
-      footway: { color: "#9C9CE0", meters: 0, minPx: 1, dash: [2, 3] },
+      pedestrian: { color: "#EEEEF3", meters: 6, minPx: 1.2 },
+      footway: { color: "#B9BAD0", meters: 0, minPx: 1, dash: [2, 3] },
       cycleway: { color: COLORS.verdeBici, meters: 0, minPx: 1.4, dash: [5, 3] },
     };
     for (const [kind, style] of Object.entries(minor)) {
