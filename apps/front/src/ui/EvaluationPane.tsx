@@ -94,7 +94,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         {barrio && (
           <button type="button" className="verdict-row" data-opens="barrio" onClick={() => onOpen("barrio")}>
             <span className="verdict-row-status">
-              {barrio.toReview ? <StatusTag verdict="revisar" /> : <span className="verdict-plain">Sin puntos a revisar</span>}
+              {barrio.toReview ? <StatusTag verdict="revisar" /> : <span className="verdict-row-status-plain">Sin puntos a revisar</span>}
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Barrio</span>
@@ -122,7 +122,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         {requires ? (
           <button type="button" className="verdict-row" data-opens="tramite" onClick={() => onOpen("tramite")}>
             <span className="verdict-row-status">
-              <span className="verdict-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>
+              <span className="verdict-row-status-plain">IMIV {m.categoria_imiv.toLowerCase()}</span>
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Trámite IMIV</span>
@@ -137,7 +137,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
         ) : (
           <div className="verdict-row static">
             <span className="verdict-row-status">
-              <span className="verdict-plain">No requiere IMIV</span>
+              <span className="verdict-row-status-plain">No requiere IMIV</span>
             </span>
             <span className="verdict-row-main">
               <span className="verdict-row-title">Trámite IMIV</span>
