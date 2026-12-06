@@ -131,9 +131,13 @@ function tokenNumber(name: string): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
 }
 
-/** Lo que tapa la hoja: una franja a la izquierda en escritorio o abajo en el teléfono. */
+// En el teléfono, lo que tapan la barra de la zona con el rótulo del mapa y, sobre la hoja, la línea de tiempo.
+const PHONE_TOP_PX = 170;
+const PHONE_DOCK_PX = 120;
+
+/** Lo que tapa la hoja: una franja a la izquierda en escritorio o abajo en el teléfono, con lo que va sobre ella. */
 function sheetInset(phone: boolean, wide: boolean, detent: Detent): MapInset {
-  if (phone) return { left: 0, bottom: (window.innerHeight * tokenNumber(DETENT_TO_TOKEN[detent])) / 100 };
+  if (phone) return { left: 0, top: PHONE_TOP_PX, bottom: (window.innerHeight * tokenNumber(DETENT_TO_TOKEN[detent])) / 100 + PHONE_DOCK_PX };
   return { left: tokenNumber("--gap") + tokenNumber(wide ? "--sheet-w-wide" : "--sheet-w"), bottom: 0 };
 }
 
@@ -171,6 +175,22 @@ function boxAround(lon: number, lat: number, meters: number): [number, number, n
   const dlat = meters / M_PER_DEG_LAT;
   const dlon = meters / (M_PER_DEG_LON * Math.cos((lat * Math.PI) / 180));
   return [lon - dlon, lat - dlat, lon + dlon, lat + dlat];
+}
+
+// El sello con el nombre del proyecto se dibuja sobre su punto, a esta distancia al norte en el zoom del terreno.
+const STAMP_RISE_M = 45;
+// Distancia entre el sello y el acceso desde la que el ícono de los autos ya no lo tapa.
+const STAMP_CLEAR_M = 70;
+
+/**
+ * Punto del terreno bajo el que va el sello del proyecto: el sitio o, si su sello tapa el acceso, donde el mapa
+ * dibuja el ícono de los autos, el vértice cuyo sello queda más lejos de él.
+ */
+function stampAnchor(sitio: { lon: number; lat: number }, plot: [number, number][], access: { lon: number; lat: number } | undefined) {
+  if (!access) return sitio;
+  const stampGap = (p: { lon: number; lat: number }) => distanceM(p.lon, p.lat + STAMP_RISE_M / M_PER_DEG_LAT, access.lon, access.lat);
+  if (stampGap(sitio) >= STAMP_CLEAR_M) return sitio;
+  return [sitio, ...plot.map(([lon, lat]) => ({ lon, lat }))].reduce((best, p) => (stampGap(p) > stampGap(best) ? p : best));
 }
 
 /** Lleva el reloj al centro del período que decide el veredicto, salvo que ya esté en él. */
@@ -314,7 +334,7 @@ export function App() {
       ...NO_MARKS,
       terreno: polygon.map(([lon, lat]) => at({ lon, lat })),
       terrenoAbierto: drawing,
-      sitio: result ? at(result.sitio) : null,
+      sitio: result ? at(stampAnchor(result.sitio, polygon, result.accesos[0])) : null,
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
       accesos: result ? result.accesos.map(at) : [],
       verde: tipo === "parque",
@@ -335,7 +355,9 @@ export function App() {
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const stage: Stage | null = !isHome ? null : split ? (result ? "evaluar" : "simular") : terrainReady ? "proyecto" : "terreno";
-  const detent = detentChoice && detentChoice.stage === stage ? detentChoice.detent : stage ? STAGE_TO_DETENT[stage] : "peek";
+  // En el teléfono la evaluación abre a media altura, para que el terreno siga a la vista sobre la hoja.
+  const stageDetent = stage ? (phone && split ? "half" : STAGE_TO_DETENT[stage]) : "peek";
+  const detent = detentChoice && detentChoice.stage === stage ? detentChoice.detent : stageDetent;
   const sheetWide = wide && split && !phone;
   const inset = sheetInset(phone, sheetWide, detent);
   const nearby = useMemo(
