@@ -1,4 +1,4 @@
-import type { SourceKind, TwinData } from "../data";
+import type { Source, SourceKind, TwinData } from "../data";
 import { latToV, lonToU, pointAt, type PointOnLine } from "../geo";
 import { CLASS_RANK } from "../scale";
 
@@ -48,6 +48,9 @@ const EDGE_M = 80;
 const GATE_SNAP_M = 6;
 const GATE_SPAN_M = 16;
 const GATE_SHIFT_M = 60;
+// Casas: autos por hora que mueve en su punta cada metro de cuadra, y la clase de calle más grande que las lleva.
+const HOUSE_CARS_PER_M = 0.02;
+const HOUSE_RANK = 1;
 // La marca del portón va en la vereda, a esta distancia del eje de la pista del borde.
 export const GATE_MARK_M = 6.5;
 
@@ -115,8 +118,10 @@ export interface Demand {
 
 /** Por dónde entran y salen los autos de una fuente. */
 export interface Gate {
-  /** Índice de la fuente en data.sources. */
+  /** Índice de la fuente entre las de la red. */
   source: number;
+  /** Es el portón de las casas de una cuadra de barrio, y no el de un recinto marcado. */
+  house: boolean;
   link: number;
   /** Posición a lo largo del arco. */
   x: number;
@@ -174,6 +179,8 @@ export interface MicroNet {
   /** Arcos por cuyo inicio entran autos desde la orilla, y por cuyo fin salen. */
   entry: Uint8Array;
   exit: Uint8Array;
+  /** Fuentes de autos: los recintos marcados en los datos y, después, las casas de cada cuadra de barrio. */
+  sources: Source[];
   /** Portones de las fuentes de autos y, por arco, los que dan a él. */
   gates: Gate[];
   gatesOf: (Int32Array | null)[];
@@ -446,6 +453,7 @@ export function buildNet(data: TwinData): MicroNet {
     edge: new Uint8Array(nNodes),
     entry: new Uint8Array(nLinks),
     exit: new Uint8Array(nLinks),
+    sources: [],
     gates: [],
     gatesOf: [],
     turnStart: new Int32Array(nLinks + 1),
@@ -636,7 +644,7 @@ function buildGates(net: MicroNet) {
         const cost = dist + shift + (right || seg.oneway ? 0 : 40);
         if (cost < bestCost) {
           bestCost = cost;
-          best = { source: k, link: l, x, side: right || !seg.oneway ? 1 : -1, u: 0, v: 0 };
+          best = { source: k, house: false, link: l, x, side: right || !seg.oneway ? 1 : -1, u: 0, v: 0 };
         }
       }
     });
@@ -650,7 +658,34 @@ function buildGates(net: MicroNet) {
     byLink[gate.link].push(net.gates.length);
     net.gates.push(gate);
   });
+  net.sources = [...data.sources];
+  // Las casas: en cada cuadra de una calle de barrio, un portón por donde salen y llegan los autos de sus vecinos.
+  for (let l = 0; l < net.nLinks; l++) {
+    if (net.rank[l] > HOUSE_RANK) continue;
+    const span = net.len[l] - net.a[l] - net.b[l];
+    const lo = net.a[l] + Math.max(6, Math.min(30, span / 3));
+    const hi = net.len[l] - net.b[l] - 10;
+    if (span < GATE_SPAN_M || hi < lo) continue;
+    // Siempre en el mismo lugar de la cuadra; en una calle de un sentido, a veces del lado izquierdo.
+    const where = spread(l);
+    const x = lo + (hi - lo) * where;
+    const seg = segs[net.seg[l]];
+    const side = seg.oneway && spread(l + net.nLinks) < 0.5 ? -1 : 1;
+    const lines = seg.laneLines;
+    pointAt(side > 0 ? lines[lines.length - 1] : lines[0], net.s0[l] + x, scratch);
+    const off = (side * GATE_MARK_M) / mpu;
+    const u = scratch.u - scratch.dv * off;
+    const v = scratch.v + scratch.du * off;
+    byLink[l].push(net.gates.length);
+    net.gates.push({ source: net.sources.length, house: true, link: l, x, side, u, v });
+    net.sources.push({ id: `casas-${seg.id}-${l}`, kind: "housing", cars: HOUSE_CARS_PER_M * span, u, v, gateU: scratch.u, gateV: scratch.v });
+  }
   net.gatesOf = byLink.map((list) => (list.length ? Int32Array.from(list) : null));
+}
+
+/** Número entre 0 y 1 que depende solo de `n`, para repartir cosas sin que cambien de una carga a otra. */
+function spread(n: number): number {
+  return (Math.imul(n + 1, 2654435761) >>> 0) / 4294967296;
 }
 
 function buildTurns(net: MicroNet) {
@@ -955,7 +990,7 @@ function startBalance(net: MicroNet, bin: number): Balance {
     const gates = net.gatesOf[l];
     if (!gates) continue;
     for (const k of gates) {
-      const source = net.data.sources[net.gates[k].source];
+      const source = net.sources[net.gates[k].source];
       const trips = source.cars * ACTIVITY[source.kind][hour];
       const out = outShare(source.kind, hour);
       bornGoal[l] += trips * out;

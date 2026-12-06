@@ -874,7 +874,7 @@ export class MicroSim {
     const list = net.gatesOf[l];
     if (!list) return null;
     let total = 0;
-    for (const k of list) if (net.gates[k].x >= from) total += net.data.sources[net.gates[k].source].cars;
+    for (const k of list) if (net.gates[k].x >= from) total += net.sources[net.gates[k].source].cars;
     if (total <= 0) return null;
     let r = this.rand() * total;
     let last: Gate | null = null;
@@ -882,7 +882,7 @@ export class MicroSim {
       const gate = net.gates[k];
       if (gate.x < from) continue;
       last = gate;
-      r -= net.data.sources[gate.source].cars;
+      r -= net.sources[gate.source].cars;
       if (r <= 0) break;
     }
     return last;

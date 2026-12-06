@@ -164,7 +164,7 @@ const ROWS: Row[] = [
     group: "contexto",
     label: "Accesos",
     icon: <Icon name="parking" />,
-    hint: "Estacionamientos, comercio, colegios e industrias por donde entran y salen autos; se ven desde zoom 15,5",
+    hint: "De dónde salen y adónde llegan los autos: estacionamientos, comercio, colegios, salud, industrias y las casas de cada cuadra; se ven desde zoom 15,5",
   },
   {
     key: "buildings",

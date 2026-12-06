@@ -1320,22 +1320,37 @@ const SOURCE_ICONS: Record<SourceKind, IconName> = {
   building: "building",
 };
 
-/** Portones por donde entran y salen autos: una ficha en la vereda con el ícono del tipo de recinto. */
+// Zoom desde el que las casas de cada cuadra llevan su ícono; de más lejos son un punto en la vereda.
+const HOUSE_ICON_ZOOM = 17;
+
+/**
+ * Portones por donde entran y salen autos: una ficha en la vereda con el ícono del tipo de recinto y, más chicas, las
+ * casas de cada cuadra de barrio.
+ */
 function drawSources(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
-  if (zoomOf(view) < 15.5) return;
-  const size = 17;
-  const h = size / 2;
-  for (const gate of simOf(data).net.gates) {
+  const zoom = zoomOf(view);
+  if (zoom < 15.5) return;
+  const net = simOf(data).net;
+  for (const gate of net.gates) {
     const x = view.tx + view.k * gate.u;
     const y = view.ty + view.k * gate.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    drawnCounts.sources++;
+    if (gate.house && zoom < HOUSE_ICON_ZOOM) {
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = COLORS.marca;
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    const size = gate.house ? 13 : 17;
+    const h = size / 2;
     ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
     ctx.fillRect(x - h + 1.5, y - h + 1.5, size, size);
     ctx.fillStyle = COLORS.marca;
     ctx.fillRect(x - h, y - h, size, size);
-    drawIcon(ctx, SOURCE_ICONS[data.sources[gate.source].kind], x, y, size - 5, COLORS.papel, COLORS.marca);
-    boxes.push({ x, y, r: 10 });
-    drawnCounts.sources++;
+    drawIcon(ctx, SOURCE_ICONS[net.sources[gate.source].kind], x, y, size - 5, COLORS.papel, COLORS.marca);
+    if (!gate.house) boxes.push({ x, y, r: 10 });
   }
 }
 
