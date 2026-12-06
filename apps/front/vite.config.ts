@@ -8,6 +8,8 @@ const RECORDED_MODE = "recorded";
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === RECORDED_MODE && recordedModel()],
+  // Two pages: the app and the design system reference.
+  build: { rollupOptions: { input: ["index.html", "design-system.html"] } },
   server: {
     port: 5173,
     host: true,
