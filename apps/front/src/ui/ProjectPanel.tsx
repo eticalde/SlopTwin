@@ -4,7 +4,7 @@ import type { Rule } from "../regulations";
 import { integer } from "./ResultsPanel";
 import { Select } from "./Select";
 import { NormasList, ruleVerdicts } from "./NormasList";
-import { mapStep, MapStepButton } from "./sheetMap";
+import { mapStep } from "./sheetMap";
 import { VerdictCounts } from "./status";
 
 interface FieldsProps {
@@ -17,6 +17,8 @@ interface FieldsProps {
   features: Features;
   onFeatures: (features: Features) => void;
   result: ProjectResult | null;
+  /** En la hoja va compacto: promotor y tipo en una fila, dimensiones plegadas. */
+  compact?: boolean;
 }
 
 interface Props extends Omit<FieldsProps, "catalog"> {
@@ -24,6 +26,8 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   closed: boolean;
   /** Si se están marcando las esquinas del terreno en el mapa. */
   drawing: boolean;
+  /** Esquinas ya marcadas, para la línea de dibujo. */
+  points?: number;
   onStartDraw: () => void;
   onExample: () => void;
   onFit: () => void;
@@ -77,11 +81,12 @@ export function NumberField({
 function Terrain({
   closed,
   drawing,
+  points,
   areaM2,
   onStartDraw,
   onExample,
   onFit,
-}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { onFit?: () => void }) {
+}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { points?: number; onFit?: () => void }) {
   if (closed) {
     return (
       <div className="terrain-actions">
@@ -92,17 +97,18 @@ function Terrain({
       </div>
     );
   }
+  if (drawing) {
+    return (
+      <p className="terrain-marking">
+        Marcando terreno{points ? ` · ${points === 1 ? "1 esquina" : `${points} esquinas`}` : ""}
+      </p>
+    );
+  }
   return (
     <div className="terrain">
-      {drawing ? (
-        <p className="scenario-hint" role="status">
-          Marca cada esquina en el mapa. La barra de arriba cierra o cancela el terreno.
-        </p>
-      ) : (
-        <button type="button" className="primary wide" onClick={onStartDraw}>
-          Dibujar el terreno
-        </button>
-      )}
+      <button type="button" className="primary wide" onClick={onStartDraw}>
+        Dibujar el terreno
+      </button>
       <div className="terrain-alt">
         <button type="button" className="secondary" onClick={onExample}>
           Ver un ejemplo
@@ -147,7 +153,7 @@ function shownPark(result: ProjectResult | null, tipo: string) {
 
 /** Qué es el proyecto y cuánto mide; lo comparten el panel inicial y la evaluación. */
 export function ProjectFields(props: FieldsProps) {
-  const { catalog, promotor, onPromotor, tipo, onTipo, features, onFeatures, result } = props;
+  const { catalog, promotor, onPromotor, tipo, onTipo, features, onFeatures, result, compact = false } = props;
   const type = catalog.tipos.find((t) => t.id === tipo);
   const tipos = catalog.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(promotor));
   const parque = tipo === "parque";
@@ -165,7 +171,7 @@ export function ProjectFields(props: FieldsProps) {
     shown?.estacionamientos ??
     (superficie && type ? Math.round((superficie * type.estacionamientos_por_100m2) / 100) : undefined);
 
-  return (
+  const identity = (
     <>
       <div className="field">
         <span id="promotor-label">Quién lo promueve</span>
@@ -181,8 +187,13 @@ export function ProjectFields(props: FieldsProps) {
         <span id="tipo-label">Qué es</span>
         <Select value={tipo} options={tipos.map((t) => ({ value: t.id, label: t.nombre }))} onChange={onTipo} labelledBy="tipo-label" />
       </div>
+    </>
+  );
+
+  const numbers = (
+    <div className="field-row">
       {parque ? (
-        <div className="field-row">
+        <>
           <NumberField
             label="Área verde"
             unit="m²"
@@ -197,9 +208,9 @@ export function ProjectFields(props: FieldsProps) {
             value={superficie}
             onChange={(v) => onFeatures({ ...features, superficie_m2: v })}
           />
-        </div>
+        </>
       ) : (
-        <div className="field-row">
+        <>
           <NumberField
             label="Superficie construida"
             unit="m²"
@@ -214,8 +225,30 @@ export function ProjectFields(props: FieldsProps) {
             value={estacionamientos}
             onChange={(v) => onFeatures({ ...features, estacionamientos: v })}
           />
-        </div>
+        </>
       )}
+    </div>
+  );
+
+  if (compact) {
+    const summary = parque
+      ? `Ajustar dimensiones · ${integer.format(areaVerde ?? 0)} m² de área verde · ${integer.format(superficie ?? 0)} m² de baños o sede`
+      : `Ajustar dimensiones · ${integer.format(superficie ?? 0)} m² · ${integer.format(estacionamientos ?? 0)} autos`;
+    return (
+      <>
+        <div className="field-inline">{identity}</div>
+        <details className="field-details">
+          <summary>{summary}</summary>
+          {numbers}
+        </details>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {identity}
+      {numbers}
     </>
   );
 }
@@ -262,11 +295,11 @@ export function ProjectPanel(props: Props) {
       <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain" {...mapStep("terreno")}>
         <div className="step-head">
           <h2 id="step-terrain">Terreno</h2>
-          {closed && <MapStepButton step="terreno" label="Terreno" />}
         </div>
         <Terrain
           closed={closed}
           drawing={props.drawing}
+          points={props.points}
           areaM2={props.areaM2}
           onStartDraw={props.onStartDraw}
           onExample={props.onExample}
@@ -281,33 +314,27 @@ export function ProjectPanel(props: Props) {
       >
         <div className="step-head">
           <h2 id="step-project">
-            {!showFields && (
-              <span className="step-n" aria-hidden="true">
-                2
-              </span>
+            {closed ? (
+              "Proyecto"
+            ) : (
+              <button
+                type="button"
+                className="step-head-toggle"
+                aria-expanded={fieldsOpen}
+                aria-controls="step-project-section"
+                onClick={() => {
+                  if (!fieldsOpen) props.onOpenFields?.();
+                  setFieldsOpen(!fieldsOpen);
+                }}
+              >
+                Proyecto
+              </button>
             )}
-            Proyecto
           </h2>
-          {closed ? (
-            <MapStepButton step="proyecto" label="Proyecto" />
-          ) : (
-            <button
-              type="button"
-              className="step-toggle"
-              aria-expanded={fieldsOpen}
-              aria-controls="step-project-section"
-              onClick={() => {
-                if (!fieldsOpen) props.onOpenFields?.();
-                setFieldsOpen(!fieldsOpen);
-              }}
-            >
-              {fieldsOpen ? "Ocultar" : "Elegir ahora"}
-            </button>
-          )}
         </div>
         {showFields ? (
           <>
-            <ProjectFields {...props} catalog={catalog} />
+            <ProjectFields {...props} catalog={catalog} compact={true} />
             {closed && props.works}
             {props.rules && <RulesPreview rules={props.rules} />}
           </>
