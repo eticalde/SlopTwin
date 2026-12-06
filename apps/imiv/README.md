@@ -23,3 +23,24 @@ python3 apps/imiv/publish_docs.py              # copia lo útil a data/imiv/docs
 Las zonas están en `ZONES` dentro de `fetch.py`: Conchalí usa el mismo recuadro que el mapa y Santa Lucía un radio de 1 km alrededor del cerro. Los `.rar`, `.zip` y `.7z` (en general archivos de modelación) se listan pero no se bajan.
 
 Lo más útil para el gemelo son las carpetas de **mediciones**: conteos de flujo por movimiento en cruces reales, hechos por consultoras para cada informe.
+
+## Conteos de flujo
+
+```bash
+uv run --with openpyxl --with xlrd python3 apps/imiv/conteos.py   # ambas zonas
+```
+
+Lee las planillas de mediciones de `data/imiv/docs/<zona>/` y escribe `data/imiv/conteos_<zona>.csv`, con una fila por cruce, movimiento e intervalo. Reconoce dos formatos:
+
+- **Tabla larga:** una fila por intervalo y movimiento, con columnas como `PC`, `INTERSECCION` o `LUGAR`, `FECHA`, `HORA` (o `Cuarto`, o un intervalo `07:00 - 07:15`), `MOV` y una columna por tipo de vehículo.
+- **Láminas por movimiento:** un bloque de columnas por cada `MOVIMIENTO: 20` / `SENTIDO: S - N`, con la intersección y la fecha en el encabezado.
+
+Criterios:
+
+- `veh` suma los vehículos motorizados y deja fuera las bicicletas.
+- `veh_eq` sale solo de la planilla. Si no lo trae, queda vacío.
+- `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
+- Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
+- `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
+
+Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.

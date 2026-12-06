@@ -1,0 +1,452 @@
+import csv
+import datetime as dt
+import re
+import sys
+import unicodedata
+import warnings
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import openpyxl
+import xlrd
+
+warnings.filterwarnings("ignore")
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "data" / "imiv" / "docs"
+OUT = ROOT / "data" / "imiv"
+
+COLUMNS = [
+    "zona", "informe", "archivo", "hoja", "cruce", "calle_1", "calle_2", "fecha", "dia_tipo",
+    "hora_inicio", "minutos", "movimiento", "acceso", "veh", "veh_eq",
+]
+
+# Planillas que no son conteos vehiculares por movimiento.
+EXCLUDE = [
+    "peat", "satura", "fsat", "ciclos", "paradero", "densidad", "cola", "tiempos_de_viaje",
+    "tiempo_de_viaje", "mediciones_de_viaje", "velocidad", "accidente", "inducido", "flujos_proy",
+    "tasas", "pv2", "medicionesx",
+]
+
+MOTOR = ["auto", "liv", "taxi", "tx", "bus", "cam", "moto", "furg", "escolar", "colec"]
+SKIP_CLASS = ["bici", "suma", "total", "veq", "liv+cam", "tte", "period", "%"]
+
+MONTHS = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7,
+    "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+}
+
+TIME_RE = re.compile(r"(\d{1,2}):(\d{2})(?::\d{2})?")
+DATE_RE = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})")
+ISO_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
+def norm(value) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def is_motor(header: str) -> bool:
+    header = header.replace(" ", "")
+    if not header or any(s in header for s in SKIP_CLASS):
+        return False
+    if header in ("veh", "veh/hr", "per", "pc", "mov", "hora", "min"):
+        return False
+    return any(m in header for m in MOTOR)
+
+
+def number(value):
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(str(value).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def read_sheets(path: Path):
+    """Entrega (nombre de hoja, filas) con fechas ya convertidas."""
+    if path.suffix.lower() == ".xls":
+        book = xlrd.open_workbook(str(path))
+        for sheet in book.sheets():
+            rows = []
+            for r in range(sheet.nrows):
+                row = []
+                for c in range(sheet.ncols):
+                    cell = sheet.cell(r, c)
+                    if cell.ctype == xlrd.XL_CELL_DATE:
+                        try:
+                            row.append(xlrd.xldate_as_datetime(cell.value, book.datemode))
+                        except Exception:
+                            row.append(cell.value)
+                    else:
+                        row.append(cell.value)
+                rows.append(row)
+            yield sheet.name, rows
+    else:
+        book = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+        for sheet in book.worksheets:
+            rows = [list(r) for r in sheet.iter_rows(values_only=True)]
+            yield sheet.title, rows
+
+
+def parse_date(value):
+    if isinstance(value, dt.datetime):
+        return value.date() if value.year > 1950 else None
+    if isinstance(value, dt.date):
+        return value
+    text = str(value or "")
+    m = DATE_RE.search(text)
+    if m:
+        d, mo, y = (int(g) for g in m.groups())
+        try:
+            return dt.date(y, mo, d)
+        except ValueError:
+            return None
+    m = ISO_RE.search(text)
+    if m:
+        return dt.date(*(int(g) for g in m.groups()))
+    m = re.search(r"(\d{1,2}) de ([a-z]+) de (\d{4})", norm(text))
+    if m and m.group(2) in MONTHS:
+        return dt.date(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)))
+    return None
+
+
+def parse_time(value):
+    """(minutos desde medianoche, duración del intervalo o None)."""
+    if value is None or value == "":
+        return None, None
+    if isinstance(value, dt.datetime):
+        return value.hour * 60 + value.minute, None
+    if isinstance(value, dt.time):
+        return value.hour * 60 + value.minute, None
+    if isinstance(value, (int, float)):
+        if 0 <= value < 1:
+            minutes = round(value * 24 * 60)
+            return minutes, None
+        if float(value).is_integer() and 0 <= value < 24:
+            return int(value) * 60, None
+        if float(value).is_integer() and 100 <= value < 2400:
+            return int(value) // 100 * 60 + int(value) % 100, None
+        return None, None
+    times = TIME_RE.findall(str(value))
+    if not times:
+        return None, None
+    start = int(times[0][0]) * 60 + int(times[0][1])
+    length = None
+    if len(times) > 1:
+        end = int(times[1][0]) * 60 + int(times[1][1])
+        length = (end - start) % (24 * 60) or None
+    return start, length
+
+
+def parse_quarter(value):
+    """Cuarto «12.3» = hora 12, tercer cuarto."""
+    x = number(value)
+    if x is None:
+        return None
+    hour = int(x)
+    quarter = round((x - hour) * 10)
+    if not 0 <= hour < 24 or not 1 <= quarter <= 4:
+        return None
+    return hour * 60 + (quarter - 1) * 15
+
+
+def day_type(date, *hints):
+    if date:
+        wd = date.weekday()
+        return "sabado" if wd == 5 else "domingo" if wd == 6 else "laboral"
+    for hint in hints:
+        h = norm(hint)
+        if "sab" in h:
+            return "sabado"
+        if "dom" in h:
+            return "domingo"
+        if any(d in h for d in ("lun", "mar", "mie", "jue", "vie", "laboral")):
+            return "laboral"
+    return ""
+
+
+def split_streets(name: str):
+    parts = re.split(r"\s*/\s*|\s+con\s+|\s*-\s*|\s+y\s+", name.strip(), maxsplit=1, flags=re.I)
+    if len(parts) == 2 and all(parts):
+        return parts[0].strip(), parts[1].strip()
+    return "", ""
+
+
+def access_of(mov: str, sentido: str = "") -> str:
+    if sentido:
+        return sentido.split("-")[0].strip()
+    digits = re.sub(r"\D", "", mov)
+    return digits[0] if len(digits) == 2 else ""
+
+
+def clean_cruce(text: str) -> str:
+    text = re.sub(r"^\s*intersecci[oó]n\s*:?\s*", "", str(text), flags=re.I)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def find_header(rows):
+    """Fila de cabecera de una tabla larga, con las columnas que importan."""
+    for i, row in enumerate(rows[:15]):
+        heads = [norm(v) for v in row]
+        cols = {}
+        for j, h in enumerate(heads):
+            if h in ("mov", "movimiento", "mov."):
+                cols.setdefault("mov", j)
+            elif h in ("hora", "hora1", "hora inicio"):
+                cols.setdefault("hora", j)
+            elif h == "min":
+                cols.setdefault("min", j)
+            elif h == "cuarto":
+                cols.setdefault("cuarto", j)
+            elif h == "etiquetas de fila":
+                cols.setdefault("intervalo", j)
+            elif h in ("interseccion", "lugar", "nombre", "nombre pc", "cruce"):
+                cols.setdefault("nombre", j)
+            elif h in ("pc", "punto", "punto de control"):
+                cols.setdefault("pc", j)
+            elif h == "fecha":
+                cols.setdefault("fecha", j)
+            elif h in ("dia", "día"):
+                cols.setdefault("dia", j)
+            elif h in ("veq", "total_veq"):
+                cols.setdefault("veq", j)
+        classes = [j for j, h in enumerate(heads) if is_motor(h)]
+        has_time = any(k in cols for k in ("hora", "cuarto", "intervalo"))
+        if "mov" in cols and has_time and len(classes) >= 2:
+            cols["clases"] = classes
+            return i, cols
+    return None, None
+
+
+def read_long(rows, sheet):
+    start, cols = find_header(rows)
+    if cols is None:
+        return []
+    records = []
+    for row in rows[start + 1:]:
+        def cell(key):
+            j = cols.get(key)
+            return row[j] if j is not None and j < len(row) else None
+
+        mov = cell("mov")
+        if mov is None or str(mov).strip() == "":
+            continue
+        if isinstance(mov, float) and mov.is_integer():
+            mov = int(mov)
+        counts = [number(row[j]) for j in cols["clases"] if j < len(row)]
+        counts = [c for c in counts if c is not None]
+        if not counts:
+            continue
+
+        minute, length = None, None
+        date = parse_date(cell("fecha"))
+        if "intervalo" in cols:
+            minute, length = parse_time(cell("intervalo"))
+            date = date or parse_date(cell("intervalo"))
+        if minute is None and "hora" in cols:
+            minute, length = parse_time(cell("hora"))
+            extra = number(cell("min"))
+            if minute is not None and extra is not None and minute % 60 == 0:
+                minute += int(extra)
+        if minute is None and "cuarto" in cols:
+            minute = parse_quarter(cell("cuarto"))
+        if minute is None:
+            continue
+
+        name = cell("nombre")
+        pc = cell("pc")
+        if isinstance(pc, float) and pc.is_integer():
+            pc = int(pc)
+        cruce = clean_cruce(name) if name not in (None, "") else (f"PC {pc}" if pc not in (None, "") else "")
+        if not cruce:
+            continue
+        veq = number(cell("veq"))
+        records.append({
+            "hoja": sheet,
+            "cruce": cruce,
+            "fecha": date,
+            "dia_tipo": day_type(date, cell("dia"), sheet),
+            "minuto": minute,
+            "minutos": length,
+            "movimiento": str(mov).strip(),
+            "acceso": access_of(str(mov)),
+            "veh": sum(counts),
+            "veh_eq": veq,
+        })
+    return records
+
+
+def read_blocks(rows, sheet):
+    """Formato de láminas: un bloque de columnas por movimiento."""
+    flat = [[str(v) if v is not None else "" for v in row] for row in rows]
+    cruce, date = "", None
+    for row in flat[:12]:
+        for v in row:
+            if not cruce and re.search(r"intersecci[oó]n\s*:", v, re.I):
+                cruce = clean_cruce(v)
+            if date is None and re.search(r"fecha\s*:", v, re.I):
+                date = parse_date(v.split(":", 1)[1])
+    if not cruce:
+        return []
+
+    markers = []
+    for r, row in enumerate(flat):
+        for c, v in enumerate(row):
+            m = re.search(r"movimiento\s*:?\s*([\w.-]+)", v, re.I)
+            if m:
+                markers.append((r, c, m.group(1)))
+    if not markers:
+        return []
+
+    records = []
+    marker_rows = sorted({r for r, _, _ in markers})
+    for r, c, mov in markers:
+        if r + 1 >= len(flat):
+            continue
+        header = [norm(v) for v in flat[r + 1]]
+        hora_cols = [j for j in range(max(0, c - 5), min(len(header), c + 2)) if header[j] == "hora"]
+        if not hora_cols:
+            continue
+        hc = hora_cols[-1] if hora_cols[-1] <= c else hora_cols[0]
+        classes = []
+        for j in range(hc + 1, len(header)):
+            if not header[j] or header[j] == "hora":
+                break
+            if is_motor(header[j]):
+                classes.append(j)
+        if not classes:
+            continue
+        sentido = ""
+        for v in flat[r][c + 1:c + 14]:
+            m = re.search(r"sentido\s*:?\s*(.+)", v, re.I)
+            if m:
+                sentido = m.group(1).strip()
+                break
+        end = next((x for x in marker_rows if x > r), len(flat))
+        for row in rows[r + 2:end]:
+            if hc >= len(row):
+                continue
+            minute, length = parse_time(row[hc])
+            if minute is None or not TIME_RE.search(str(row[hc])):
+                continue
+            counts = [number(row[j]) for j in classes if j < len(row)]
+            counts = [x for x in counts if x is not None]
+            if not counts:
+                continue
+            records.append({
+                "hoja": sheet,
+                "cruce": cruce,
+                "fecha": date,
+                "dia_tipo": day_type(date, sheet),
+                "minuto": minute,
+                "minutos": length,
+                "movimiento": mov,
+                "acceso": access_of(mov, sentido),
+                "veh": sum(counts),
+                "veh_eq": None,
+            })
+    return records
+
+
+def fill_lengths(records):
+    """Duración del intervalo cuando la planilla no la dice: el paso entre conteos seguidos."""
+    groups = defaultdict(set)
+    for rec in records:
+        groups[(rec["archivo"], rec["hoja"], rec["cruce"], rec["movimiento"], rec["fecha"])].add(rec["minuto"])
+    steps = {}
+    for key, minutes in groups.items():
+        ordered = sorted(minutes)
+        diffs = [b - a for a, b in zip(ordered, ordered[1:]) if b > a]
+        steps[key] = min(diffs) if diffs else 15
+    for rec in records:
+        if not rec["minutos"]:
+            step = steps[(rec["archivo"], rec["hoja"], rec["cruce"], rec["movimiento"], rec["fecha"])]
+            rec["minutos"] = step if step in (5, 10, 15, 30, 60) else 15
+
+
+def wanted(path: Path) -> bool:
+    rel = norm(str(path.relative_to(DOCS))).replace(" ", "_")
+    if path.suffix.lower() not in (".xls", ".xlsx", ".xlsm"):
+        return False
+    if not re.search(r"medici|conteo|flujo", rel):
+        return False
+    return not any(x in rel for x in EXCLUDE)
+
+
+def main(zonas):
+    pending = []
+    by_zone = defaultdict(list)
+    read_ok = Counter()
+    for zona in zonas:
+        files = sorted(p for p in (DOCS / zona).rglob("*") if p.is_file() and wanted(p))
+        for path in files:
+            rel = path.relative_to(DOCS / zona)
+            informe = rel.parts[0]
+            archivo = str(rel.relative_to(informe))
+            try:
+                found = []
+                for sheet, rows in read_sheets(path):
+                    if "obsolet" in norm(sheet):
+                        continue
+                    found += read_long(rows, sheet) or read_blocks(rows, sheet)
+            except Exception as exc:
+                pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": f"no se pudo abrir: {exc}"})
+                continue
+            if not found:
+                pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": "formato no reconocido"})
+                continue
+            for rec in found:
+                rec.update(zona=zona, informe=informe, archivo=archivo)
+            by_zone[zona] += found
+            read_ok[zona] += 1
+
+    for zona, records in by_zone.items():
+        fill_lengths(records)
+        seen = set()
+        rows = []
+        for rec in records:
+            key = (rec["informe"], norm(rec["cruce"]), rec["fecha"], rec["minuto"], rec["movimiento"])
+            if key in seen:
+                continue
+            seen.add(key)
+            calle_1, calle_2 = split_streets(rec["cruce"])
+            rows.append({
+                "zona": zona,
+                "informe": rec["informe"],
+                "archivo": rec["archivo"],
+                "hoja": rec["hoja"],
+                "cruce": rec["cruce"],
+                "calle_1": calle_1,
+                "calle_2": calle_2,
+                "fecha": rec["fecha"].isoformat() if rec["fecha"] else "",
+                "dia_tipo": rec["dia_tipo"],
+                "hora_inicio": f"{rec['minuto'] // 60 % 24:02d}:{rec['minuto'] % 60:02d}",
+                "minutos": rec["minutos"],
+                "movimiento": rec["movimiento"],
+                "acceso": rec["acceso"],
+                "veh": f"{rec['veh']:g}",
+                "veh_eq": f"{rec['veh_eq']:g}" if rec["veh_eq"] is not None else "",
+            })
+        with open(OUT / f"conteos_{zona}.csv", "w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows)
+
+        cruces = {(r["informe"], norm(r["cruce"])) for r in rows}
+        hours = Counter(int(r["hora_inicio"][:2]) for r in rows)
+        print(f"{zona}: {read_ok[zona]} archivos leídos, {len(rows)} filas, {len(cruces)} cruces")
+        print("  horas:", " ".join(f"{h}h:{n}" for h, n in sorted(hours.items())))
+
+    with open(OUT / "conteos_pendientes.csv", "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["zona", "informe", "archivo", "motivo"])
+        writer.writeheader()
+        writer.writerows(pending)
+    print(f"pendientes: {len(pending)} archivos (data/imiv/conteos_pendientes.csv)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:] or ["conchali", "santa-lucia"])
