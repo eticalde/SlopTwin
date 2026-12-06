@@ -335,6 +335,8 @@ export function App() {
   const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
   const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
   const [features, setFeatures] = useState<Features>({});
+  // El proyecto que un cambio de promotor reemplazó porque su tipo no lo admitía; vuelve al regresar a ese promotor.
+  const displaced = useRef<{ promotor: Promotor; tipo: string; features: Features } | null>(null);
   // La opción del optimizador que se aplicó; vale mientras sus obras sigan en `features`.
   const [opcion, setOpcion] = useState<Candidate | null>(null);
   // Lo que encontró el optimizador para un proyecto; se conserva al salir de la página y vale mientras el proyecto no cambie.
@@ -576,13 +578,26 @@ export function App() {
     setClosed(false);
   };
   const chooseTipo = (next: string) => {
+    // Elegir un tipo a mano deja atrás el que el promotor había reemplazado.
+    displaced.current = null;
     setTipo(next);
     setFeatures((f) => ({ acceso: f.acceso }));
   };
   const choosePromotor = (next: Promotor) => {
+    if (next === promotor) return;
     setPromotor(next);
+    const back = displaced.current;
+    if (back?.promotor === next) {
+      displaced.current = null;
+      setTipo(back.tipo);
+      setFeatures(back.features);
+      return;
+    }
     const allowed = catalog?.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(next)) ?? [];
-    if (allowed.length && !allowed.some((t) => t.id === tipo)) chooseTipo(allowed[0].id);
+    if (!allowed.length || allowed.some((t) => t.id === tipo)) return;
+    const replaced = { promotor, tipo, features };
+    chooseTipo(allowed[0].id);
+    displaced.current = replaced;
   };
   const simulate = () => {
     setSelection(null);
