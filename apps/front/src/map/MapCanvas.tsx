@@ -13,12 +13,14 @@ import {
 import type { TwinData } from "../data";
 import type { MapMarks } from "../scenarios";
 import { distanceToLine, latToV, lonToU, scaleFromZoom, uToLon, vToLat, zoomFromScale } from "../geo";
+import { publishView } from "../agentHooks";
 import { clock } from "../sim/clock";
 import { invalidateSim, simOf } from "../sim/micro";
 import { CLASS_RANK } from "../scale";
 import {
   drawBase,
   drawLabels,
+  drawnCounts,
   drawStreets,
   drawVehicles,
   type LayerVisibility,
@@ -52,6 +54,8 @@ interface Props {
   onHoverPoint?: (lon: number, lat: number) => void;
   /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
   insetRight?: number;
+  /** Vista con la que abre el mapa; lo que falte sale del centro de la zona y del zoom inicial. */
+  initialView?: { lon: number | null; lat: number | null; zoom: number | null } | null;
 }
 
 const CLOSE_PX = 12;
@@ -158,6 +162,7 @@ export function MapCanvas({
   onPickPoint,
   onHoverPoint,
   insetRight = 0,
+  initialView = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
@@ -205,6 +210,7 @@ export function MapCanvas({
       labels: { tx: 0, ty: 0, k: 1 },
     };
     let gesturing = false;
+    let framesDrawn = 0;
     let settleTimer = 0;
     // Promedio móvil del costo de redibujar las capas estáticas, en ms.
     let staticCost = 0;
@@ -305,6 +311,17 @@ export function MapCanvas({
         markDrawn("labels", view);
       }
       if (fullStatic) staticCost = staticCost * 0.7 + (performance.now() - t0) * 0.3;
+      if (!lv.speed) drawnCounts.streets = 0;
+      const rect = container.getBoundingClientRect();
+      publishView({
+        zoom: zoomFromScale(view.k),
+        lon: uToLon((view.w / 2 - view.tx) / view.k),
+        lat: vToLat((view.h / 2 - view.ty) / view.k),
+        left: rect.left,
+        top: rect.top,
+        project: (lon, lat) => ({ x: view.tx + view.k * lonToU(lon), y: view.ty + view.k * latToV(lat) }),
+        frames: ++framesDrawn,
+      });
       // Las capas no redibujadas se mueven en la GPU, en el mismo frame que los vehículos.
       for (const name of STATIC) {
         if (dirty.current.has(name)) continue;
@@ -515,11 +532,13 @@ export function MapCanvas({
       }
     };
     container.addEventListener("wheel", onWheel, { passive: false });
-    const k = scaleFromZoom(INITIAL_ZOOM);
-    const [lon, lat] = data.meta.center;
+    const [centerLon, centerLat] = data.meta.center;
+    const k = scaleFromZoom(initialView?.zoom ?? INITIAL_ZOOM);
+    const lon = initialView?.lon ?? centerLon;
+    const lat = initialView?.lat ?? centerLat;
     selection.call(
       behavior.transform,
-      zoomIdentity.translate(viewRef.current.w / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
+      zoomIdentity.translate((viewRef.current.w - insetRight) / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
     );
 
     const observer = new ResizeObserver(resize);

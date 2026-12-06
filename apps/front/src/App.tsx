@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
@@ -30,6 +31,7 @@ import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
+import { readUrlState } from "./urlState";
 
 const DEFAULT_LAYERS: LayerVisibility = {
   speed: true,
@@ -45,6 +47,9 @@ const DEFAULT_LAYERS: LayerVisibility = {
 };
 
 const HOME_AREA = "conchali";
+// Zoom con el que se abre un terreno, el mismo de la evaluación.
+const PLOT_ZOOM = 16.4;
+const URL_STATE = readUrlState();
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 
@@ -92,6 +97,18 @@ function centroid(points: [number, number][]) {
   return { lon: sum[0] / n, lat: sum[1] / n };
 }
 
+/** Vista pedida en la URL; un terreno sin centro explícito se abre centrado en él. */
+function urlStartView() {
+  const { zoom, lon, lat, plot } = URL_STATE;
+  const plotCenter = plot && lon === null && lat === null ? centroid(plot) : null;
+  if (zoom === null && lon === null && lat === null && !plotCenter) return null;
+  return {
+    lon: lon ?? plotCenter?.lon ?? null,
+    lat: lat ?? plotCenter?.lat ?? null,
+    zoom: zoom ?? (plotCenter ? PLOT_ZOOM : null),
+  };
+}
+
 function projectLabel(result: ProjectResult) {
   const owner = result.promotor === "publico" ? " (público)" : "";
   if (result.tipo === "parque") {
@@ -106,18 +123,20 @@ export function App() {
   const [areas, setAreas] = useState<AreaInfo[]>([]);
   const [areaId, setAreaId] = useState(HOME_AREA);
   const [error, setError] = useState<string | null>(null);
-  const [layers, setLayers] = useState(DEFAULT_LAYERS);
+  const [layers, setLayers] = useState(URL_STATE.layers ?? DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
-  const [escenario, setEscenario] = useState<Escenario>("proyecto");
+  const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
+  const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [polygon, setPolygon] = useState<[number, number][]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [polygon, setPolygon] = useState<[number, number][]>(URL_STATE.plot ?? []);
   const [drawing, setDrawing] = useState(false);
-  const [closed, setClosed] = useState(false);
-  const [promotor, setPromotor] = useState<Promotor>("privado");
-  const [tipo, setTipo] = useState("mall");
+  const [closed, setClosed] = useState(Boolean(URL_STATE.plot));
+  const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
+  const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
   const [features, setFeatures] = useState<Features>({});
-  const [requested, setRequested] = useState(false);
+  const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
@@ -126,6 +145,7 @@ export function App() {
   const [pendingArea, setPendingArea] = useState<string | null>(null);
   const [paneW, setPaneW] = useState(paneWidth);
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
+  const [startView, setStartView] = useState(urlStartView);
   const areaReq = useRef(0);
   const [fitOpen, setFitOpen] = useState(false);
   const [fit, setFit] = useState<FitMap | null>(null);
@@ -251,7 +271,7 @@ export function App() {
     setSelection(null);
     setRequested(true);
     setEscenario("diferencia");
-    setFocus({ ...centroid(polygon), zoom: 16.4, key: `open:${Date.now()}` });
+    setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `open:${Date.now()}` });
   };
   const loadExample = () => {
     setSelection(null);
@@ -325,7 +345,7 @@ export function App() {
     setSimError(null);
     setLoading(false);
     setEscenario("proyecto");
-    setFocus({ ...centroid(polygon), zoom: 16.4, key: `close:${Date.now()}` });
+    setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `close:${Date.now()}` });
   };
   const redraw = () => {
     closeEvaluation();
@@ -349,6 +369,7 @@ export function App() {
         setSelection(null);
         setDrawing(false);
         setEscenario("proyecto");
+        setStartView(null);
         setAreaId(id);
         setData(twin);
         setPendingArea(null);
@@ -367,15 +388,50 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadCatalog().then(setCatalog);
-    loadAreas().then(setAreas);
-    loadTwin()
-      .then((twin) => {
-        setData(twin);
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) clock.play();
-      })
+    loadCatalog().then((loaded) => {
+      setCatalog(loaded);
+      setCatalogLoaded(true);
+    });
+    const areasLoaded = loadAreas();
+    areasLoaded.then(setAreas);
+    const urlArea = URL_STATE.area
+      ? areasLoaded.then((list) => list.find((a) => a.id === URL_STATE.area) ?? null)
+      : Promise.resolve(null);
+    urlArea
+      .then((area) =>
+        loadTwin(area?.path).then((twin) => {
+          if (area) setAreaId(area.id);
+          setData(twin);
+          if (URL_STATE.time !== null) clock.setTime(URL_STATE.time);
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!URL_STATE.paused && !reduced) clock.play();
+        }),
+      )
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    publishApp({
+      loaded: Boolean(data) && !pendingArea,
+      area: areaId,
+      layers,
+      selection: selection && { kind: selection.kind, id: selection.id },
+      drawing,
+      plot: polygon,
+      catalog: !catalogLoaded ? "loading" : catalog ? "ready" : "down",
+      evaluation: split
+        ? {
+            loading,
+            error: simError,
+            escenario,
+            tipo: result?.tipo ?? null,
+            carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
+            imivCategory: result?.metricas.categoria_imiv ?? null,
+            meetsCriteria: result?.metricas.cumple ?? null,
+          }
+        : null,
+    });
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -438,6 +494,7 @@ export function App() {
         onHoverPoint={fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         insetRight={split ? paneW : 0}
+        initialView={startView}
       />
       <div className="overlay overlay-left">
         <header className="brand panel">

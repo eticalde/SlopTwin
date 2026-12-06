@@ -21,6 +21,35 @@ Abre http://localhost:5173.
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
 
+## Probar con agentes y scripts
+
+**Abrir una vista por URL.** Los parámetros que faltan usan el valor por defecto.
+
+| Parámetro | Ejemplo | Qué hace |
+|---|---|---|
+| `area` | `santa-lucia` | Zona, con el id de `public/data/areas.json` |
+| `zoom`, `lon`, `lat` | `zoom=16.4&lon=-70.65&lat=-33.44` | Vista inicial del mapa |
+| `time` | `18:00` | Hora del reloj |
+| `paused` | `paused` | No echa a andar el reloj |
+| `layers` | `speed,signals,stops` | Capas encendidas; las demás quedan apagadas |
+| `plot` | `-70.696,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675` | Terreno ya cerrado, esquinas `lon,lat` (solo Conchalí) |
+| `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
+| `simulate` | `simulate` | Simula el terreno al abrir |
+
+**Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
+
+- `isReady()`: datos cargados y primer cuadro dibujado.
+- `state()`: zona, vista, reloj, capas, selección, terreno, estado del catálogo (`loading`, `ready` o `down`), resultado de la evaluación y cuántas marcas dibujó cada capa en el último cuadro (`drawn`).
+- `errors()`: errores no capturados de la página.
+- `toPage(lon, lat)`: posición en la página de un punto, para hacer clic en el mapa.
+- `setTime("18:00")` y `pause()`. El reloj de `state()` va en `HH:MM:SS`.
+
+**Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público y el barrido del mall, sin importar el terreno dibujado.
+
+**Prueba de humo.** Con el servidor de desarrollo corriendo, `npm run smoke` abre tres vistas en Chrome sin ventana (Conchalí, semáforos de Santa Lucía y la simulación de un mall), revisa `window.__inercia` y guarda capturas. Termina con código 1 si algo falla. Opciones: `-- --url http://localhost:5173 --out carpeta`; `CHROME_PATH` cambia el Chrome que usa.
+
+Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con `--force-prefers-reduced-motion` el reloj no parte solo y las capturas salen iguales.
+
 ## Datos
 
 Los archivos que lee el mapa vienen en el repo: Conchalí en `public/data/` (es la red que usa `apps/model`) y las otras zonas en `public/data/areas/<zona>/`, con el mismo formato. `public/data/areas.json` es el índice que llena el selector. Las zonas se definen en `scripts/areas.json` (recuadro, centro, polo de empleo, GTFS, horas punta). Para regenerarlas:

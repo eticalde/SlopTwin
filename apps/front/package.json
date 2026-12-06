@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:recorded": "vite --mode recorded",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "data": "python3 -I scripts/build_demo_data.py --raw ../../data/raw --out public/data",
-    "data:fetch": "bash scripts/fetch_raw.sh"
+    "data:fetch": "bash scripts/fetch_raw.sh",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "d3": "^7.9.2",

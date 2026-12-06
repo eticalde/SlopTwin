@@ -41,6 +41,9 @@ export interface LayerVisibility {
 
 export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
+
+/** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
+export const drawnCounts = { streets: 0, cars: 0, buses: 0, lights: 0, signals: 0, stops: 0, measured: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -335,6 +338,7 @@ export function drawStreets(
     return visible(view, seg.center.bbox);
   });
   list.sort((a, b) => (CLASS_RANK[a.cls] ?? 1) - (CLASS_RANK[b.cls] ?? 1));
+  drawnCounts.streets = list.length;
   ctx.lineCap = "butt";
   ctx.lineJoin = "round";
 
@@ -395,6 +399,8 @@ const carPoses: number[] = [];
 // Autos que van apareciendo o desapareciendo, agrupados por opacidad.
 const FADE_STEPS = 4;
 const fading: number[][] = Array.from({ length: FADE_STEPS }, () => []);
+const CAR_POSE_LENGTH = 5;
+const BUS_POSE_LENGTH = 4;
 
 function pushCar(alpha: number, brake: number) {
   const list = alpha >= 1 ? carPoses : fading[Math.min(FADE_STEPS - 1, Math.floor(alpha * FADE_STEPS))];
@@ -423,6 +429,9 @@ export function drawVehicles(
   layers: LayerVisibility,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
+  drawnCounts.cars = 0;
+  drawnCounts.buses = 0;
+  drawnCounts.lights = 0;
   if (!vehiclesVisible(view)) return;
   const ppm = pxPerMeter(view);
   vTx = view.tx;
@@ -432,7 +441,7 @@ export function drawVehicles(
   const live = layers.vehicles && sim.ready;
 
   // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
-  if (layers.signals) drawLights(ctx, view, sim.net, live ? sim.t : t);
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, live ? sim.t : t);
 
   if (layers.vehicles && sim.alpha > 0) {
     carPoses.length = 0;
@@ -443,6 +452,7 @@ export function drawVehicles(
     for (const g of sim.ghosts) pushCar(Math.min(sim.ghostPose(g, scratch), 0.99), 0);
     drawCars(ctx, carPoses, ppm, sim.alpha);
     for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
+    drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
   }
 
   if (layers.buses) {
@@ -456,6 +466,7 @@ export function drawVehicles(
       forEachVehicle(route.stream, route.line.length, 1, route.phase, t, visitBus);
     }
     drawBuses(ctx, busPts, ppm);
+    for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   }
 }
 
@@ -583,6 +594,7 @@ function drawSignals(ctx: CanvasRenderingContext2D, view: View, data: TwinData, 
     const x = view.tx + view.k * s.u;
     const y = view.ty + view.k * s.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    drawnCounts.signals++;
     if (z >= 15.5) {
       drawIconBadge(ctx, "signal", x, y, 18, false);
       boxes.push({ x, y, r: 10 });
@@ -605,6 +617,7 @@ function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData,
     const y = view.ty + view.k * p.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
     drawIconBadge(ctx, "count", x, y, 22, p.id === selectedId);
+    drawnCounts.measured++;
     boxes.push({ x, y, r: 13 });
   }
 }
@@ -676,6 +689,9 @@ export function drawLabels(
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
   const boxes: Box[] = [];
+  drawnCounts.signals = 0;
+  drawnCounts.measured = 0;
+  drawnCounts.stops = 0;
 
   if (layers.routes) drawRoutes(ctx, view, data);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
@@ -706,6 +722,7 @@ export function drawLabels(
         ctx.textBaseline = "middle";
         ctx.fillText(stop.kind === "brt" ? "T" : "M", x, y + 1);
         boxes.push({ x, y, r: 12 });
+        drawnCounts.stops++;
         if (z >= 15.5) {
           ctx.font = `600 12px ${FONT}`;
           ctx.textAlign = "left";
@@ -718,6 +735,7 @@ export function drawLabels(
       } else if (z >= 16) {
         drawIconBadge(ctx, "stop", x, y, 18, isSelected);
         boxes.push({ x, y, r: 10 });
+        drawnCounts.stops++;
       }
     }
   }
