@@ -1884,14 +1884,6 @@ button {
   margin-top: var(--s-4);
 }
 
-.kpi-criteria {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-}
-
-.kpi-criteria .kpi-value {
-  font-size: 40px;
-}
-
 .kpi-reference {
   margin-top: var(--s-3);
 }
@@ -4640,10 +4632,6 @@ button {
   border-radius: var(--radius-card);
 }
 
-.kpi-criteria {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-
 /* Boletín: un resumen con una fila por categoría y una página por categoría encima */
 .evaluation-head {
   align-items: center;
@@ -5262,6 +5250,208 @@ button {
   display: none;
 }
 
+/* Tránsito: un panel con los dos criterios y los períodos detrás de un acordeón */
+.transito-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.transito-page .caption {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.verdict-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.crit-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.crit-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) 0;
+}
+
+.crit-row + .crit-row {
+  border-top: 1px solid var(--linea);
+}
+
+.crit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.crit-head h3 {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.crit-status {
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.crit-status.fail {
+  color: var(--mal);
+}
+
+.crit-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta);
+}
+
+.crit-value small {
+  margin-left: var(--s-1);
+  font-family: var(--font);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--grafito);
+}
+
+.crit-gauge-cap {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.crit-note {
+  margin: 0;
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  color: var(--grafito);
+}
+
+.crit-alborde {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--alerta);
+  font-weight: 600;
+  font-size: var(--t-xs);
+}
+
+.period-compare {
+  border-top: 1px solid var(--linea);
+  padding-top: var(--s-3);
+}
+
+.period-compare summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--marca);
+}
+
+.period-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--s-2);
+  font-size: var(--t-xs);
+}
+
+.period-compare-table th {
+  text-align: left;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+  padding: var(--s-1) 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.period-compare-table td {
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.period-compare-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.period-compare-table tr:hover td {
+  background: var(--plano);
+}
+
+.period-compare-table tr.selected td {
+  background: var(--marca-suave);
+}
+
+.period-compare-table button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.period-compare-table button[aria-pressed="true"] {
+  color: var(--marca);
+}
+
+.period-compare-table small {
+  color: var(--grafito);
+  font-weight: 600;
+}
+
+.transito-page .imiv-line {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--grafito);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.transito-page .imiv-line .link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.page-footer {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.page-footer .source {
+  font-family: var(--font-mono);
+}
+
 .period-chips {
   display: flex;
   flex-wrap: wrap;
@@ -5269,7 +5459,7 @@ button {
 }
 
 .period-chips button {
-  min-height: var(--control-sm);
+  min-height: 40px;
   padding: 0 var(--s-3);
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
@@ -5289,57 +5479,6 @@ button {
   border-color: var(--marca);
   background: var(--marca);
   color: var(--papel);
-}
-
-.period-values {
-  display: grid;
-  gap: 2px;
-  margin: var(--s-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.period-values li {
-  display: grid;
-  grid-template-columns: 9.5em minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s-2);
-  padding: 3px 6px;
-  border-radius: 6px;
-  font-size: var(--t-xs);
-  color: var(--grafito);
-}
-
-.period-values li.selected {
-  background: var(--marca-suave);
-  font-weight: 600;
-  color: var(--tinta);
-}
-
-.period-values-bar {
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--plano);
-}
-
-.period-values-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--marca-clara);
-}
-
-.period-values-bar > span.over {
-  background: var(--mal);
-}
-
-.period-values-num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.period-values-num.bad {
-  color: var(--mal);
 }
 
 .kpi-review .kpi-status {
