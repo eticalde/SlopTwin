@@ -28,9 +28,6 @@ interface Props {
   layer: MapLayerShown;
   /** Períodos del análisis, en horas [inicio, fin); vacío antes de simular. */
   periodos: Record<string, [number, number]>;
-  /** Si el mapa sigue a la hoja; null cuando no hay pasos que seguir o el movimiento está reducido. */
-  following: boolean | null;
-  onFollow: (follow: boolean) => void;
   /** Capas que encendió la página abierta, en palabras; null si no encendió ninguna. */
   overlay?: string | null;
 }
@@ -48,20 +45,18 @@ function layerText(layer: MapLayerShown) {
 }
 
 /**
- * Rótulo «Mostrando» del mapa: escenario, período y capa que se ven, y el interruptor para que el mapa siga la hoja.
+ * Rótulo «Mostrando» del mapa: escenario, período y capa que se ven.
  *
  * Args:
  *   escenario: escenario pintado, o null antes de simular.
  *   layer: capa que pinta las calles.
  *   periodos: períodos del análisis para nombrar la hora.
- *   following: si el mapa sigue a la hoja; null oculta el interruptor.
- *   onFollow: enciende o apaga el seguimiento.
  *   overlay: capas que encendió la página abierta.
  *
  * Returns:
  *   El rótulo sobre el mapa.
  */
-export function MapCaption({ escenario, layer, periodos, following, onFollow, overlay = null }: Props) {
+export function MapCaption({ escenario, layer, periodos, overlay = null }: Props) {
   const t = useClockStep(CAPTION_STEP_S);
   const hour = Math.floor(t / SECONDS_PER_HOUR);
   const period = periodAt(periodos, hour) ?? `${String(hour).padStart(2, "0")}:00`;
@@ -74,18 +69,6 @@ export function MapCaption({ escenario, layer, periodos, following, onFollow, ov
         <span className="map-caption-layer">{layerText(layer)}</span>
         <span className="map-caption-meta">{meta}</span>
       </div>
-      {following !== null && (
-        <button
-          type="button"
-          className="map-follow"
-          aria-pressed={following}
-          title={following ? "El mapa cambia con la sección de la hoja que lees" : "El mapa quedó donde lo dejaste"}
-          onClick={() => onFollow(!following)}
-        >
-          <span className="map-follow-dot" aria-hidden="true" />
-          Seguir<span className="map-follow-more"> el panel</span>
-        </button>
-      )}
     </div>
   );
 }
