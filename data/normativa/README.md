@@ -29,3 +29,12 @@ Textos vigentes al 5 de diciembre de 2026, bajados de Ley Chile (BCN) y de la ba
 | `E370766N23.pdf` | Los municipios pueden convenir aportes voluntarios de mitigación fuera de la Ley 20.958 (2023) |
 | `E311545N23.pdf` | Venció el plazo para tramitar con EISTU; todo pasa al IMIV (2023) |
 | `010005N01.pdf` | La inmobiliaria paga los semáforos que exige su estudio de impacto vial (2001) |
+
+## Tablas del DS 30 (`ds30_tablas.json`)
+
+Los cuadros del DS 30 son imágenes, así que `pdftotext` no los trae. Están transcritos a mano en `ds30_tablas.json`:
+
+- Umbrales de categoría del IMIV (art. 1.2.6): transporte privado en veh/h y otros modos en viajes/h.
+- Tasas de inducción de flujos (art. 1.2.3) de entrada y salida, por período, para comercio, educación, salud y departamentos.
+
+Faltan las demás clases (casas, deporte, culto, servicios y otras); el archivo dice en qué páginas están.

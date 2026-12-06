@@ -118,7 +118,7 @@ Para correr escenarios, llama al modelo (`apps/model`). Cada escenario es un `ne
 
 ## 5. Pendientes
 
-1. Transcribir de las imágenes del art. 1.2.3 la tasa de comercio, y de las del art. 1.2.6 los umbrales de categoría.
+1. ~~Transcribir las tasas del art. 1.2.3 y los umbrales del art. 1.2.6.~~ Hecho en `data/normativa/ds30_tablas.json` para comercio, educación, salud y departamentos. Falta llevarlas a `apps/model/tipologias.json` y sumar el umbral de otros modos (40/160/500 viajes/h) a `categoria_imiv`.
 2. Saber la superficie y los accesos del mall: los mentores de Patagónica.
 3. Indexar el decreto por artículo para `buscar_reglamento`. El texto ya está en `data/normativa/leyes/DS-30-2017-MTT_reglamento-IMIV.pdf`.
 4. Leer los arts. 3.6.4 a 3.6.9 en detalle, para los criterios de peatones y buses.
