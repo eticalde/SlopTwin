@@ -68,7 +68,7 @@ export function countByVerdict(list: Verdict[]): { verdict: Verdict; n: number }
 }
 
 /**
- * Marca y palabra de un estado, nunca solo color.
+ * Palabra de un estado, como sello.
  *
  * Args:
  *   verdict: estado.
@@ -78,14 +78,7 @@ export function countByVerdict(list: Verdict[]): { verdict: Verdict; n: number }
  *   La etiqueta.
  */
 export function StatusTag({ verdict, label }: { verdict: Verdict; label?: string }) {
-  return (
-    <span className={`status-tag status-${verdict}`}>
-      <span className="status-mark" aria-hidden="true">
-        {VERDICT_TO_MARK[verdict]}
-      </span>
-      {label ?? VERDICT_TO_LABEL[verdict]}
-    </span>
-  );
+  return <span className={`status-tag status-${verdict}`}>{label ?? VERDICT_TO_LABEL[verdict]}</span>;
 }
 
 /**
