@@ -1,4 +1,4 @@
-import type { ProjectResult } from "../project";
+import { baseSituationFigures, type ProjectResult } from "../project";
 import type { Rule } from "../regulations";
 import { PERIOD_LABEL } from "./ResultsPanel";
 
@@ -117,6 +117,29 @@ export function trafficFigures(result: ProjectResult): TrafficFigures {
 }
 
 /**
+ * El resultado con el veredicto de tránsito que pide el DS 30: con proyectos aprobados sumados, el proyecto debe cumplir
+ * sobre el tránsito de hoy y también sobre la situación base.
+ *
+ * Args:
+ *   result: el resultado como lo entrega el modelo, con el veredicto sobre el tránsito de hoy.
+ *
+ * Returns:
+ *   El mismo resultado, con el veredicto en «no cumple» si falla sobre la situación base.
+ */
+export function withBaseSituationVerdict(result: ProjectResult): ProjectResult {
+  const base = baseSituationFigures(result.situacion_base, result.criterios);
+  if (!base || base.complies || !result.metricas.cumple) return result;
+  return { ...result, metricas: { ...result.metricas, cumple: false } };
+}
+
+function criteriaReasons(costFail: boolean, atLimit: number, costLimitPct: number): string[] {
+  return [
+    costFail && `la demora total en la zona sube más de ${costLimitPct}\u00a0%`,
+    atLimit > 0 && `${atLimit === 1 ? "una cuadra queda" : `${atLimit} cuadras quedan`} al límite de su capacidad`,
+  ].filter((reason): reason is string => Boolean(reason));
+}
+
+/**
  * ¿Está algún criterio del DS 30 cerca de su límite en su peor período?
  *
  * Args:
@@ -149,12 +172,14 @@ export function trafficReason(result: ProjectResult): string {
   const costFail = m.periodos[cost.name].costo_social_delta_pct > criterios.costo_social_max_pct;
   const sat = worstPeriod(periodos, (n) => m.periodos[n].arcos_sobre_85.length);
   const n = m.periodos[sat.name].arcos_sobre_85.length;
-  const reasons = [
-    costFail && `la demora total en la zona sube más de ${criterios.costo_social_max_pct}\u00a0%`,
-    n > 0 && `${n === 1 ? "una cuadra queda" : `${n} cuadras quedan`} al límite de su capacidad`,
-  ].filter(Boolean);
-  if (!reasons.length) return "pasa sus dos criterios: demora total en la zona y cuadras al límite.";
-  return `${reasons.join(" y ")} con el proyecto.`;
+  const reasons = criteriaReasons(costFail, n, criterios.costo_social_max_pct);
+  if (reasons.length) return `${reasons.join(" y ")} con el proyecto.`;
+  const base = baseSituationFigures(result.situacion_base, result.criterios);
+  if (base && !base.complies) {
+    const baseReasons = criteriaReasons(base.costPct > criterios.costo_social_max_pct, base.atLimit, criterios.costo_social_max_pct);
+    return `con los proyectos aprobados sumados, ${baseReasons.join(" y ")}.`;
+  }
+  return "pasa sus dos criterios: demora total en la zona y cuadras al límite.";
 }
 
 /**

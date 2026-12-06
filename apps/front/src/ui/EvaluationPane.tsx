@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useLayoutEffect, useRef } from "react";
 import type { Rule } from "../regulations";
-import type { Bienestar, Candidate, ProjectResult, Sweep } from "../project";
+import { baseSituationFigures, type Bienestar, type Candidate, type ProjectResult, type Sweep } from "../project";
 import type { CapaMovilidad, Ocupacion } from "../movilidad";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { SweepChart } from "./SweepChart";
@@ -65,6 +65,10 @@ interface CategoryRowsProps {
 function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: CategoryRowsProps) {
   const m = result.metricas;
   const traffic = trafficFigures(result);
+  // Con proyectos aprobados sumados, la fila muestra las cifras sobre la situación base, que es lo que compara el DS 30.
+  const base = baseSituationFigures(result.situacion_base, result.criterios);
+  const costPct = base ? base.costPct : traffic.costPct;
+  const atLimit = base ? base.atLimit : traffic.atLimit;
   const barrio = result.movilidad ? readBarrio(result.movilidad, ocupacion, result.overlay.bin_s) : null;
   const verdicts = ruleVerdicts(rules);
   const rulesWorst = worstOf(verdicts);
@@ -88,8 +92,9 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
           <span className="verdict-row-main">
             <span className="verdict-row-title">Tránsito · DS 30</span>
             <span className="verdict-row-data">
-              Demora <span className="num">{signed.format(traffic.costPct)} %</span> (máx. {traffic.costLimitPct} %) ·{" "}
-              <span className="num">{traffic.atLimit}</span> {traffic.atLimit === 1 ? "cuadra" : "cuadras"} al límite
+              {base && "Con los proyectos sumados: "}
+              {base ? "demora" : "Demora"} <span className="num">{signed.format(costPct)} %</span> (máx. {traffic.costLimitPct} %) ·{" "}
+              <span className="num">{atLimit}</span> {atLimit === 1 ? "cuadra" : "cuadras"} al límite
             </span>
           </span>
           <span className="verdict-row-chevron" aria-hidden="true">

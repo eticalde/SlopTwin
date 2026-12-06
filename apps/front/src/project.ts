@@ -90,6 +90,32 @@ export interface SituacionBase {
   periodos: Record<string, { solo_proyecto: ComparisonMetrics; sobre_base: ComparisonMetrics; acumulado: ComparisonMetrics }>;
 }
 
+/** Las dos cifras del DS 30 del proyecto sobre la situación base: hoy más los proyectos aprobados sumados. */
+export interface BaseSituationFigures {
+  costPct: number;
+  atLimit: number;
+  /** Si el proyecto cumple los dos criterios también sobre la situación base. */
+  complies: boolean;
+}
+
+/**
+ * Las dos cifras del DS 30 sobre la situación base, cada una en el período en que el proyecto más la empeora.
+ *
+ * Args:
+ *   base: la comparación con la situación base que entrega el modelo.
+ *   criterios: los límites del DS 30.
+ *
+ * Returns:
+ *   Las cifras, o null si no hay proyectos aprobados sumados.
+ */
+export function baseSituationFigures(base: SituacionBase | undefined, criterios: Criteria): BaseSituationFigures | null {
+  const periods = Object.values(base?.periodos ?? {}).map((p) => p.sobre_base);
+  if (!periods.length) return null;
+  const costPct = Math.max(...periods.map((p) => p.costo_social_delta_pct));
+  const atLimit = Math.max(...periods.map((p) => p.tramos_sobre_85));
+  return { costPct, atLimit, complies: costPct <= criterios.costo_social_max_pct && atLimit === 0 };
+}
+
 /** Qué hizo cada obra marcada en el mapa dentro del cálculo. */
 export interface DrawnWorksEffect {
   /** `principal` es null si el modelo no tiene una calle en ese punto. */

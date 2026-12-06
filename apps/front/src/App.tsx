@@ -58,7 +58,7 @@ import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel, ProjectsUnavailable, SimulateBar } from "./ui/ProjectPanel";
 import { EvaluationFooter, EvaluationPane } from "./ui/EvaluationPane";
 import { type PageId, stackMapStep } from "./ui/pages";
-import { projectPeakPeriod, worstCostPeriod } from "./ui/verdict";
+import { projectPeakPeriod, withBaseSituationVerdict, worstCostPeriod } from "./ui/verdict";
 import { Optimizer } from "./ui/Optimizer";
 import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection, type ImivVariant, nearbyCounts, nearbySummary } from "./ui/ImivSection";
@@ -506,7 +506,7 @@ export function App() {
         )
           .then((r) => {
             setPrevious(resultRef.current);
-            setResult(r);
+            setResult(withBaseSituationVerdict(r));
             setWorksIgnored(Boolean(drawn) && !r.obras_dibujadas);
             setAccessIgnored(Boolean(marked) && !r.accesos_marcados);
             setLoading(false);
