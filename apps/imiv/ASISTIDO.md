@@ -11,7 +11,39 @@ uv run python3 apps/imiv/informes_asistido.py conchali
 
 Requisitos: `pdftotext` y `pdftoppm` de poppler, `tesseract` con el idioma `spa` (`brew install tesseract tesseract-lang`) y `ocrmypdf`. `ocr.py` corre `uvx --python 3.12 ocrmypdf` (`brew install uv`); la variable `OCRMYPDF` cambia ese comando. Si el comando no corre, `ocr.py` imprime cómo instalarlo y no reescribe los `ocr_<tabla>_<zona>.csv` de la zona con PDF sin OCR.
 
-El paso 2 usa `INKLING_BASE_URL` e `INKLING_MODEL`, como `apps/agent`, y la clave de `INKLING_API_KEY` o, si no está en el entorno, de la línea `export INKLING_API_KEY=...` de `~/.config/inkling/env`. Sin clave usa solo el caché: si a algún informe le falta una respuesta, imprime cuáles y deja intactos los CSV de esa zona.
+Sin clave, el paso 2 usa solo el caché: si a algún informe le falta una respuesta, imprime cuáles y deja intactos los CSV de esa zona.
+
+## Configuración
+
+Sin variables, el paso 2 llama a Inkling por la API Responses, lee las páginas escaneadas con Tesseract y confirma lo leído en ellas con el modelo de imagen.
+
+| Variable | Valores | Por defecto | Qué cambia |
+|---|---|---|---|
+| `IMIV_PROVEEDOR` | `inkling`, `mistral` u otro nombre | `inkling` | Dirección, modelo y ruta por defecto. La clave sale de `<PROVEEDOR>_API_KEY` o, si no está en el entorno, de la línea `export <PROVEEDOR>_API_KEY=...` de `~/.config/<proveedor>/env` |
+| `IMIV_API` | `responses`, `chat` | `responses` en Inkling, `chat` en Mistral | `POST <base>/responses` (OpenAI Responses) o `POST <base>/chat/completions` |
+| `IMIV_BASE_URL` | URL | `INKLING_BASE_URL` o `https://inkling.velum.sh/v1`; `https://api.mistral.ai/v1` | Dirección del proveedor; obligatoria para un proveedor que no es Inkling ni Mistral |
+| `IMIV_MODEL` | nombre del modelo | `INKLING_MODEL` o `inkling-2-mini`; `mistral-small-latest` | Modelo que lee las páginas y, con `IMIV_OCR=vision`, el que las transcribe |
+| `IMIV_OCR` | `tesseract`, `vision` | `tesseract` | Quién lee las páginas escaneadas elegidas (ver «Motores de OCR») |
+| `IMIV_SEGUNDA_LECTURA` | `imagen`, `tesseract`, `vision` | `imagen` con Tesseract; `tesseract` con `vision` | Quién confirma lo leído en texto de OCR (ver «Verificación») |
+| `IMIV_OCR_MAX_PAGINAS` | entero | 8 | Páginas por informe que se mandan a `vision` |
+| `IMIV_SALIDA` | carpeta | `data/imiv/asistido/` | Dónde se escriben los CSV de los dos pasos, para probar otra configuración sin tocar los versionados |
+
+Las dos rutas piden temperatura 0. Responses manda la imagen como `input_image` y chat como `image_url` con una URL `data:`.
+
+## Motores de OCR
+
+`ocr.py` siempre corre Tesseract sobre los PDF escaneados. Con `IMIV_OCR=vision`, el paso 2 vuelve a leer algunas páginas y usa su texto en lugar del de Tesseract: renderiza cada página a PNG con `pdftoppm` y le pide al modelo de `IMIV_MODEL` que la transcriba en markdown, sin interpretar.
+
+`vision` cobra por cada página que lee, así que solo lee páginas elegidas con el texto de Tesseract:
+
+1. Para cada grupo de datos que la lectura determinista dejó vacío, se puntúan las páginas escaneadas con las mismas señales que eligen las páginas que se mandan al modelo: «edificada» y «superficie» para la ficha, «inducido» con filas de período para el flujo, los títulos de impacto y sus porcentajes, «grado de saturación» con filas de arcos, «GEH» con filas numéricas y las primeras páginas de la resolución.
+2. Si Tesseract no leyó la palabra «edificada» en ninguna página escaneada, se elige la primera página de cada ficha escaneada.
+3. Se toman por rondas la mejor página de cada grupo, después la segunda, hasta dos por grupo. Si el título del cuadro está en la mitad inferior de la página, se agrega la siguiente, porque el cuadro puede seguir ahí.
+4. Se corta en `IMIV_OCR_MAX_PAGINAS` páginas por informe.
+
+Cada página leída se guarda en `data/raw/imiv_ocr_paginas/<motor>/<modelo>/<hash del PDF>/<página>.json` con su uso. Volver a correr no paga de nuevo, y una página que se agrega después se pide sola. Por cada informe el paso 2 imprime las páginas enviadas sobre las escaneadas, cuántas vinieron del caché y los tokens que cobró la API, y al final de la zona el total.
+
+El markdown se pasa a la forma del texto de `pdftotext -layout` antes de leerlo: las celdas de tabla quedan separadas por tres espacios y se quitan los separadores de tabla, el énfasis, los títulos con `#`, los `<br>` y las imágenes. Así `informes.py` y el paso 2 leen el texto de cualquier motor.
 
 Los dos pasos procesan las zonas pedidas, o todas las de `ZONES`, y omiten la que no tiene `data/imiv/docs/<zona>/` o `informes_<zona>.csv`, como `informes.py`.
 
@@ -20,7 +52,7 @@ Los dos pasos procesan las zonas pedidas, o todas las de `ZONES`, y omiten la qu
 | Paso | Script | Entrada | Salida | Se versiona |
 |---|---|---|---|---|
 | OCR | `ocr.py` | `informes_<zona>.csv` para elegir los informes incompletos; sus PDF escaneados (fichas, resoluciones, oficios, informes) | PDF con capa de texto en `data/raw/imiv_ocr/<zona>/<informe>/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
-| Modelo | `informes_asistido.py` | `informes_<zona>.csv`, `catalogo.csv`, los PDF de `docs/` y los del paso 1 | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas en `data/raw/imiv_llm_cache/` | Solo `asistido/` |
+| Modelo | `informes_asistido.py` | `informes_<zona>.csv`, `catalogo.csv`, los PDF de `docs/` y los del paso 1 | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas en `data/raw/imiv_llm_cache/` y páginas de `vision` en `data/raw/imiv_ocr_paginas/` | Solo `asistido/` |
 
 - `ocr_<tabla>_<zona>.csv` trae lo que lee `informes.py` en el texto de Tesseract, para las carpetas con al menos un PDF con OCR. Tiene el esquema de cinco tablas de `informes.py` más la columna `metodo`. Nadie confirma esos valores: el paso 2 no los usa.
 - `modelo_informes_<zona>.csv` trae la fila completa de cada informe con datos nuevos; las otras cuatro tablas, solo las filas nuevas.
@@ -39,7 +71,7 @@ El paso 2 completa solo los datos que faltan y nunca reemplaza un valor que `inf
 - Saturación: el código del arco aparece entero en la página citada.
 - Calibración: el GEH recalculado coincide con el impreso (± 0,1).
 - Resolución: el dictamen coincide con el que da el encabezado de la página con la regla de `informes.py`; el número y la fecha aparecen enteros en la página. Las razones se guardan solo si el dictamen es `rechazado`, y su principio, su mitad y su final deben aparecer en el documento.
-- Segunda lectura: lo que viene de texto de OCR pasa además por el modelo de imagen, que lee las mismas páginas y debe dar los mismos números y el mismo dictamen. Los cuadros de flujo inducido e impacto pegados como imagen en un PDF con texto los lee el modelo de imagen, y Tesseract debe leer los mismos números en esa imagen.
+- Segunda lectura: lo que viene de texto de OCR pasa además por un segundo lector, que debe dar los mismos números y el mismo dictamen en las páginas citadas. Con `IMIV_SEGUNDA_LECTURA=imagen`, el modelo de imagen lee esas páginas. Con un motor de OCR, un número cuenta como confirmado si también está en el texto de ese motor, y el dictamen debe salir igual del encabezado. En las páginas que leyó el mismo motor configurado como segundo lector, lee el modelo de imagen. Los cuadros de flujo inducido e impacto pegados como imagen en un PDF con texto los lee el modelo de imagen, y Tesseract debe leer los mismos números en esa imagen.
 
 ## Columna `metodo`
 
@@ -47,11 +79,24 @@ El paso 2 completa solo los datos que faltan y nunca reemplaza un valor que `inf
 |---|---|
 | `ocr` | `informes.py` sobre el texto de Tesseract, sin segunda lectura (solo en `ocr_*.csv`) |
 | `modelo_texto` | Modelo sobre la capa de texto del PDF |
-| `ocr+modelo` | Modelo sobre el texto de Tesseract, confirmado por el modelo de imagen |
+| `ocr+modelo` | Modelo sobre el texto de Tesseract, confirmado por el segundo lector |
+| `ocr_vision+modelo` | Modelo sobre la transcripción del modelo de imagen, confirmado por el segundo lector |
 | `modelo_imagen` | Modelo sobre la imagen de la página, confirmado por Tesseract |
 
 En `modelo_informes_<zona>.csv`, `metodo` lista separados por coma los métodos de los datos nuevos.
 
-El paso 2 guarda cada respuesta del modelo en `data/raw/imiv_llm_cache/`, con una llave que junta la versión del prompt, el modelo, el prompt y las páginas enviadas. Con los mismos PDF, volver a correrlo no llama a la API y escribe los mismos CSV. Un cambio en el prompt, en su versión o en el modelo invalida esas respuestas.
+El paso 2 guarda cada respuesta del modelo en `data/raw/imiv_llm_cache/`, con una llave que junta la versión del prompt, el modelo, la ruta, la dirección, el prompt y las páginas enviadas. Las respuestas de Inkling por Responses en su dirección por defecto no llevan ruta ni dirección en la llave, para que sigan valiendo las guardadas antes de que existieran otras rutas. Con los mismos PDF, volver a correrlo no llama a la API y escribe los mismos CSV. Un cambio en el prompt, en su versión, en el modelo, en la ruta o en la dirección invalida esas respuestas.
 
 La calibración asistida (`modelo_modelo_vs_observado_<zona>.csv`) se escribe como evidencia, pero el front no la usa: la mayoría de sus filas no pasa la comparación del GEH.
+
+## Prueba de motores (2026-12-06)
+
+Tres informes `sin_datos` con PDF escaneados: Ampliación Edificio Corporativo Sodimac y Edificio Independencia Huidobro (Conchalí) y Condominio Parque Quilicura (El Cortijo). El modelo fue `inkling-2-mini`, salvo en la última fila.
+
+| Configuración | Páginas enviadas | Resultado frente a la configuración por defecto |
+|---|---|---|
+| Por defecto: Tesseract, segunda lectura `imagen` | 0 | Sodimac y Huidobro: dictamen y número de la resolución. Parque Quilicura: la superficie y los usos pasan en el texto, pero la imagen no da 110.567,89 y quedan fuera |
+| `IMIV_OCR=vision`, segunda lectura `tesseract` | 9 de 44 escaneadas; 41.762 tokens | Parque Quilicura pasa a `parcial` con superficie 148.981,18 m² y dos usos, que Tesseract también lee. Huidobro pierde el número de la resolución: la transcripción omite el timbre «003152» que Tesseract lee. Sodimac queda igual |
+| Tesseract, `IMIV_SEGUNDA_LECTURA=vision` | Las mismas páginas, del caché | Mismo resultado que la fila anterior |
+| `IMIV_API=chat` sobre un informe con texto (Edificio Av. España) | No aplica | Los mismos valores que por Responses: 10 verificaciones `ok`, ninguna falla |
+| `IMIV_PROVEEDOR=mistral` (`mistral-small-latest` por chat) sobre Edificio Av. España | No aplica; 8.511 tokens | Pasa a `completo` con superficie, usos, inducido e impacto. 10 verificaciones `ok` y 7 fallas: el modelo redondea el inducido a un decimal, que no está impreso en la p. 34 pero sí en la p. 164. Da Vivienda 17.959,95 m² en vez de 20.080,30; los dos están impresos en la ficha |

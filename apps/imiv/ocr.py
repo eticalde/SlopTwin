@@ -1,19 +1,64 @@
+import base64
 import concurrent.futures as cf
 import csv
+import dataclasses
 import functools
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from collections import Counter
+from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 
 import informes as inf
+import modelo_lenguaje as ml
 from fetch import ZONES
 
 OCR = inf.ROOT / "data" / "raw" / "imiv_ocr"
-ASISTIDO = inf.IMIV / "asistido"
+# Lecturas por página de los motores que no son Tesseract.
+CACHE_PAGINAS = inf.ROOT / "data" / "raw" / "imiv_ocr_paginas"
+# IMIV_SALIDA desvía los CSV asistidos a otra carpeta, para probar sin tocar los versionados.
+ASISTIDO = Path(os.environ.get("IMIV_SALIDA", inf.IMIV / "asistido"))
+
+
+class Motor(str, Enum):
+    """Lector de las páginas escaneadas."""
+
+    TESSERACT = "tesseract"
+    VISION = "vision"
+
+
+class Formato(str, Enum):
+    """Formato de imagen de una página renderizada."""
+
+    JPEG = "jpeg"
+    PNG = "png"
+
+
+CALIDAD_JPEG = 85
+FORMATO_TO_OPCIONES = {Formato.JPEG: ["-jpeg", "-jpegopt", f"quality={CALIDAD_JPEG}"], Formato.PNG: ["-png"]}
+FORMATO_TO_EXTENSION = {Formato.JPEG: ".jpg", Formato.PNG: ".png"}
+
+MOTOR = Motor(os.environ.get("IMIV_OCR", Motor.TESSERACT.value))
+# Páginas por informe que se mandan a un motor que cobra por página.
+MAX_PAGINAS_OCR = int(os.environ.get("IMIV_OCR_MAX_PAGINAS", "8"))
+PAGINAS_PARALELAS = 4
+DPI_IMAGEN = 150
+DPI_TRANSCRIPCION = 200
+TIEMPO_RENDER_S = 120
+PROMPT_TRANSCRIPCION = """Transcribe el texto de esta página escaneada de un documento chileno tal como está impreso.
+Usa markdown. Escribe cada tabla con | entre columnas, una fila por línea.
+Copia cada número exactamente, con sus puntos y comas. No resumas, no corrijas, no interpretes y no agregues nada.
+Omite lo que no se lea. Responde solo con la transcripción."""
+SEPARADOR_TABLA_RE = re.compile(r"^\s*\|?(\s*:?-{3,}:?\s*\|?)+\s*$")
+IMAGEN_MD_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+ENFASIS_MD_RE = re.compile(r"\*\*|__|^\s*#+\s+")
+SALTO_HTML_RE = re.compile(r"<br\s*/?>", re.I)
 
 # Se puede reemplazar con la variable OCRMYPDF, por ejemplo «ocrmypdf» si la instalación local funciona.
 OCRMYPDF = os.environ.get("OCRMYPDF", "uvx --python 3.12 ocrmypdf").split()
@@ -181,6 +226,175 @@ def aplicar_ocr(origen: Path, destino: Path) -> bool:
         destino.unlink(missing_ok=True)
         return False
     return True
+
+
+def renderizar(pdf: Path, pagina: int, formato: Formato = Formato.JPEG, dpi: int = DPI_IMAGEN) -> bytes:
+    """Imagen de una página del PDF.
+
+    Args:
+        pdf: ruta del PDF.
+        pagina: número de página, desde 1.
+        formato: JPEG o PNG.
+        dpi: resolución.
+
+    Returns:
+        Los bytes de la imagen, o vacío si no se pudo renderizar.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        prefijo = Path(tmp) / "p"
+        subprocess.run(
+            ["pdftoppm", "-r", str(dpi), "-f", str(pagina), "-l", str(pagina), *FORMATO_TO_OPCIONES[formato],
+             "-singlefile", str(pdf), str(prefijo)],
+            capture_output=True, timeout=TIEMPO_RENDER_S,
+        )
+        salida = prefijo.with_suffix(FORMATO_TO_EXTENSION[formato])
+        return salida.read_bytes() if salida.exists() else b""
+
+
+def texto_de_markdown(markdown: str) -> str:
+    """Markdown de un motor de OCR con la forma del texto de `pdftotext -layout`.
+
+    Las celdas de una tabla quedan separadas por tres espacios, como las columnas que lee informes.py, y se
+    quitan los separadores de tabla, el énfasis, los títulos con #, los saltos <br> y las imágenes.
+
+    Args:
+        markdown: texto de una página.
+
+    Returns:
+        El texto de la página.
+    """
+    lineas = []
+    for linea in markdown.splitlines():
+        if SEPARADOR_TABLA_RE.match(linea):
+            continue
+        linea = IMAGEN_MD_RE.sub("", SALTO_HTML_RE.sub(" ", ENFASIS_MD_RE.sub("", linea)))
+        if linea.strip().startswith("|"):
+            linea = "   ".join(celda.strip() for celda in linea.strip().strip("|").split("|"))
+        lineas.append(linea)
+    return "\n".join(lineas)
+
+
+@functools.cache
+def hash_archivo(pdf: Path) -> str:
+    """SHA-256 del contenido de un archivo.
+
+    Args:
+        pdf: ruta del archivo.
+
+    Returns:
+        El hash en hexadecimal.
+    """
+    return hashlib.sha256(pdf.read_bytes()).hexdigest()
+
+
+def _transcribir_vision(pdf: Path, pagina: int) -> tuple[str, dict]:
+    """Transcripción de una página por el modelo configurado, a partir de su imagen PNG."""
+    imagen = renderizar(pdf, pagina, Formato.PNG, DPI_TRANSCRIPCION)
+    if not imagen:
+        return "", {}
+    contenido = [{"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(imagen).decode()}]
+    return ml.responder(PROMPT_TRANSCRIPCION, contenido)
+
+
+MOTOR_TO_TRANSCRIPTOR = {Motor.VISION: _transcribir_vision}
+
+
+def modelo_del_motor(motor: Motor) -> str:
+    """Modelo que usa un motor de OCR, como parte de la llave de su caché.
+
+    Args:
+        motor: `vision`.
+
+    Returns:
+        Proveedor, ruta y modelo de la configuración del modelo de lenguaje.
+    """
+    return f"{ml.CONFIG.proveedor}-{ml.CONFIG.ruta.value}-{ml.CONFIG.modelo}"
+
+
+@dataclass
+class LecturaPagina:
+    """Texto de una página leído por un motor de OCR, con el uso que cobró la API (vacío si vino del caché)."""
+
+    texto: str
+    uso: dict
+    en_cache: bool
+
+
+def leer_pagina(motor: Motor, pdf: Path, pagina: int) -> LecturaPagina:
+    """Lee una página escaneada con un motor que no es Tesseract, con caché por hash del PDF, página, motor y modelo.
+
+    Args:
+        motor: `vision`.
+        pdf: PDF original.
+        pagina: número de página, desde 1.
+
+    Returns:
+        El texto tal como lo devuelve el motor (markdown) y su uso. Una lectura vacía no se guarda en caché.
+    """
+    modelo = re.sub(r"[^\w.-]+", "_", modelo_del_motor(motor))
+    ruta = CACHE_PAGINAS / motor.value / modelo / hash_archivo(pdf) / f"{pagina}.json"
+    if ruta.exists():
+        guardado = json.loads(ruta.read_text(encoding="utf-8"))
+        return LecturaPagina(guardado["texto"], guardado["uso"], True)
+    texto, uso = MOTOR_TO_TRANSCRIPTOR[motor](pdf, pagina)
+    if texto.strip():
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_suffix(".tmp")
+        temporal.write_text(json.dumps({"texto": texto, "uso": uso}, ensure_ascii=False), encoding="utf-8")
+        temporal.replace(ruta)
+    return LecturaPagina(texto, uso, False)
+
+
+@dataclass
+class Costo:
+    """Páginas escaneadas de un informe, las enviadas a un motor de OCR y lo que cobró la API."""
+
+    paginas_escaneadas: int = 0
+    enviadas: int = 0
+    en_cache: int = 0
+    uso: Counter = field(default_factory=Counter)
+
+    def sumar(self, otro: "Costo") -> None:
+        """Suma otro costo a este."""
+        self.paginas_escaneadas += otro.paginas_escaneadas
+        self.enviadas += otro.enviadas
+        self.en_cache += otro.en_cache
+        self.uso.update(otro.uso)
+
+    def resumen(self) -> str:
+        """Texto con las páginas enviadas sobre las escaneadas y el uso cobrado."""
+        uso = ", ".join(f"{clave} {valor}" for clave, valor in sorted(self.uso.items()))
+        return f"{self.enviadas} de {self.paginas_escaneadas} páginas escaneadas ({self.en_cache} del caché){'; cobro: ' + uso if uso else ''}"
+
+
+def leer_paginas_con_motor(carpeta: Path, documentos: list, paginas: list, motor: Motor) -> tuple[list, dict, Costo]:
+    """Reemplaza el texto de Tesseract de las páginas elegidas por la lectura de otro motor.
+
+    Args:
+        carpeta: carpeta del informe con los PDF originales.
+        documentos: documentos de `documentos_de_carpeta`; no se modifican.
+        paginas: pares (nombre del documento, número de página) escaneados.
+        motor: `vision`.
+
+    Returns:
+        Los documentos con las páginas leídas por el motor, {(nombre, página): motor} de las que se reemplazaron
+        y el costo de la lectura, sin el total de páginas escaneadas.
+    """
+    with cf.ThreadPoolExecutor(PAGINAS_PARALELAS) as pool:
+        lecturas = list(pool.map(lambda par: leer_pagina(motor, carpeta / par[0], par[1]), paginas))
+    costo = Costo(enviadas=len(paginas), en_cache=sum(lec.en_cache for lec in lecturas))
+    for lectura in lecturas:
+        if not lectura.en_cache:
+            costo.uso.update({clave: valor for clave, valor in lectura.uso.items() if isinstance(valor, int)})
+    nombre_to_paginas = {doc.nombre: list(doc.paginas) for doc in documentos}
+    pagina_to_motor = {}
+    for (nombre, n), lectura in zip(paginas, lecturas):
+        if lectura.texto.strip():
+            nombre_to_paginas[nombre][n - 1] = texto_de_markdown(lectura.texto)
+            pagina_to_motor[(nombre, n)] = motor
+    leidos = {nombre for nombre, _ in pagina_to_motor}
+    nuevos = [dataclasses.replace(doc, paginas=nombre_to_paginas[doc.nombre]) if doc.nombre in leidos else doc for doc in documentos]
+    return nuevos, pagina_to_motor, costo
 
 
 def documentos_de_carpeta(zona: str, carpeta: Path, originales: list | None = None) -> tuple[list[inf.Documento], set[str]]:
