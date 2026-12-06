@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, formatClock, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
+import { clock, formatClock, useClockJump, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 
 const RATES = [
@@ -7,6 +7,15 @@ const RATES = [
   { value: 30, label: "×30" },
   { value: 60, label: "×60" },
   { value: 300, label: "×300" },
+];
+
+const HOUR_S = 3600;
+
+// Las horas punta del IMIV: el reloj salta al centro de cada una, como los enlaces de la evaluación.
+const DAY_PEAKS = [
+  { label: "Mañana", reason: "punta mañana", t: 7.5 * HOUR_S },
+  { label: "Mediodía", reason: "punta mediodía", t: 13.5 * HOUR_S },
+  { label: "Tarde", reason: "punta tarde", t: 18.5 * HOUR_S },
 ];
 
 const SHORTCUTS = [
@@ -58,6 +67,43 @@ function ShortcutsHelp() {
           </dl>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Saltos del reloj: las horas punta, «Volver a» la hora de antes del último salto y el aviso de cada salto.
+ *
+ * Returns:
+ *   Los botones de horas punta, el de volver y una región que anuncia el salto.
+ */
+export function ClockJumps() {
+  const jump = useClockJump();
+  return (
+    <div className="clock-jumps" role="group" aria-label="Ir a una hora punta">
+      {DAY_PEAKS.map((p) => (
+        <button
+          key={p.label}
+          type="button"
+          className="peak-chip"
+          aria-label={`${p.label} ${formatClock(p.t)}`}
+          title={`Ir a la ${p.reason}, ${formatClock(p.t)}`}
+          onClick={() => clock.jump(p.t, p.reason)}
+        >
+          {p.label} <span className="peak-time">{formatClock(p.t)}</span>
+        </button>
+      ))}
+      {jump && (
+        <button type="button" className="time-back" onClick={() => clock.undoJump()}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 2.5 7 6 10.5M3 7h6.5a4 4 0 0 1 0 8H8" />
+          </svg>
+          Volver a <span className="mono">{formatClock(jump.from)}</span>
+        </button>
+      )}
+      <p className="visually-hidden" aria-live="polite">
+        {jump ? `Hora: ${formatClock(jump.to)}, ${jump.reason}` : ""}
+      </p>
     </div>
   );
 }

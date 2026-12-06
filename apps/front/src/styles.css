@@ -4677,7 +4677,7 @@ button {
   position: absolute;
   z-index: 2;
   right: calc(var(--gap) + 24px);
-  bottom: calc(var(--gap) + 128px);
+  bottom: calc(var(--gap) + 180px);
   height: 22px;
   font-family: var(--font-mono);
   font-size: var(--t-xs);
@@ -4770,6 +4770,83 @@ button {
   box-shadow: var(--sombra-baja);
 }
 
+/* Saltos del reloj: horas punta y «Volver a», sobre la línea de tiempo */
+.time-dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  max-width: 100%;
+}
+
+.clock-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.peak-chip,
+.time-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-pill);
+  background: var(--papel);
+  box-shadow: var(--sombra-baja);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.peak-chip:hover {
+  background: var(--plano);
+}
+
+.peak-time {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--grafito);
+}
+
+.time-back {
+  border-color: var(--marca-suave);
+  background: var(--marca-suave);
+  color: var(--marca-profunda);
+  animation: fade-in var(--dur-base) var(--ease) both;
+}
+
+.time-back:hover {
+  border-color: var(--marca-clara);
+}
+
+.time-back svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.time-back .mono {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
 .timeline {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   padding: 6px var(--s-2) 6px 6px;
@@ -4851,6 +4928,7 @@ button {
 
 /* Pantallas medianas: la hoja deja menos mapa, así que la barra de tiempo se simplifica */
 @media (min-width: 901px) and (max-width: 1279px) {
+  .peak-time,
   .rates,
   .command-bar .logo-word,
   .layer-chip-toggle .layer-icon {
@@ -4858,6 +4936,7 @@ button {
   }
 }
 
+.app.wide .peak-time,
 .app.wide .rates {
   display: none;
 }
@@ -4999,6 +5078,25 @@ button {
   .time-dock {
     width: 100%;
     max-width: none;
+  }
+
+  .time-dock-row {
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .clock-jumps {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: -4px;
+    padding: 4px;
+  }
+
+  .peak-time {
+    display: none;
   }
 
   .timeline {

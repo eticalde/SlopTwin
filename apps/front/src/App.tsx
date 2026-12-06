@@ -59,7 +59,7 @@ import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
 import { QualityLegend } from "./ui/QualityLegend";
 import { applicableRegulations, evaluateRegulations } from "./regulations";
-import { Timeline } from "./ui/Timeline";
+import { ClockJumps, Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { type Detent, Sheet, type Stage } from "./ui/Sheet";
 import { ScenarioSwitch } from "./ui/ScenarioSwitch";
@@ -1002,7 +1002,10 @@ export function App() {
       <div className="overlay overlay-bottom">
         <LegendStack key={roomy ? "open" : "closed"} legends={legends} defaultOpen={roomy} />
         <div className="time-dock" data-covers="bottom">
-          {showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />}
+          <div className="time-dock-row">
+            <ClockJumps />
+            {showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />}
+          </div>
           <Timeline profile={data.meta.profile.ratio} traffic={data.meta.profile.flow} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
         </div>
       </div>
