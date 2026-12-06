@@ -1378,7 +1378,7 @@ export function App() {
       </div>
       <div className="time-dock panel" data-covers="bottom">
         <div className="time-dock-row">
-          <ClockJumps />
+          <ClockJumps periods={result?.periodos} />
           {phone && scenarioSwitch}
           {!phone && mapCaption}
         </div>
@@ -1388,6 +1388,7 @@ export function App() {
           meanSpeed={data.meta.profile.speed}
           binS={data.meta.bin_s}
           scenario={!phone && scenarioSwitch}
+          periods={result?.periodos}
         />
       </div>
     </main>

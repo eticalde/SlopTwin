@@ -4,6 +4,15 @@ import { formatClock } from "../sim/clock";
 import { DAY_S } from "../sim/stream";
 import { ratioColor } from "../scale";
 
+interface Band {
+  /** Rótulo corto de la banda, en palabras. */
+  label: string;
+  /** Hora de inicio de la banda, en horas. */
+  h0: number;
+  /** Hora de fin de la banda, en horas. */
+  h1: number;
+}
+
 interface Props {
   /** Razón entre la velocidad y la libre en cada bin: da el color. */
   values: number[];
@@ -14,6 +23,8 @@ interface Props {
   axis?: boolean;
   onScrub?: (t: number) => void;
   label: string;
+  /** Bandas que se dibujan detrás de las barras, en horas [inicio, fin). */
+  bands?: Band[];
 }
 
 function useWidth<T extends HTMLElement>() {
@@ -34,8 +45,26 @@ const HOURS_NARROW = [0, 6, 12, 18, 24];
 const NARROW_PX = 220;
 // Bajo este ancho las 21 h chocan con el rótulo final.
 const CROWDED_PX = 360;
+// Bajo este ancho la banda no lleva rótulo: no entra.
+const MIN_BAND_LABEL_PX = 28;
 
-export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label }: Props) {
+/**
+ * Cinta del día: barras coloreadas por velocidad, altura por tráfico, eje de horas y cabezal.
+ *
+ * Args:
+ *   values: razón entre velocidad y libre en cada bin, que da el color de cada barra.
+ *   heights: autos en cada bin respecto del máximo del día, que da la altura.
+ *   t: hora actual del día, en segundos.
+ *   height: alto de la cinta en píxeles.
+ *   axis: si se dibuja el eje de horas bajo la cinta.
+ *   onScrub: si se pasa, la cinta es arrastrable y llama con la hora en segundos.
+ *   label: rótulo accesible de la cinta.
+ *   bands: bandas de período que se dibujan detrás de las barras, en horas [inicio, fin).
+ *
+ * Returns:
+ *   La cinta del día.
+ */
+export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label, bands }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const x = useMemo(() => scaleLinear().domain([0, DAY_S]).range([0, width]), [width]);
   const binW = width / values.length;
@@ -63,6 +92,20 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
       )),
     [axis, x, width, height],
   );
+
+  const bandRects = bands?.map((b) => {
+    const x0 = x(b.h0 * 3600);
+    return <rect key={b.label} className="ribbon-band" x={x0} y={0} width={x(b.h1 * 3600) - x0} height={height} />;
+  });
+  const bandLabels = bands?.map((b) => {
+    const x0 = x(b.h0 * 3600);
+    if (x(b.h1 * 3600) - x0 < MIN_BAND_LABEL_PX) return null;
+    return (
+      <text key={b.label} className="ribbon-band-label" x={x0 + 4} y={11}>
+        {b.label}
+      </text>
+    );
+  });
 
   const scrubAt = (clientX: number, target: Element) => {
     if (!onScrub) return;
@@ -102,7 +145,9 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
           style={{ cursor: onScrub ? "ew-resize" : undefined, touchAction: "none" }}
         >
           {heights && <rect className="ribbon-track" x={0} y={0} width={width} height={height} />}
+          {bandRects}
           {bars}
+          {bandLabels}
           {ticks}
           <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
             <line y1={-2} y2={height + 2} />

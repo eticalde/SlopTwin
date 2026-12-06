@@ -300,6 +300,22 @@ button {
   fill: var(--plano);
 }
 
+.ribbon-band {
+  fill: var(--marca);
+  opacity: 0.16;
+}
+
+.ribbon-band-label {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  fill: var(--marca-profunda);
+  paint-order: stroke;
+  stroke: var(--papel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 .ribbon-tick {
   stroke: var(--linea-fuerte);
 }
