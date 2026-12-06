@@ -550,16 +550,16 @@ class Modelo:
         ]
         if horizonte != ANO_BASE:
             supuestos.append(
-                f"Evaluado en {horizonte}: el tránsito de hoy ({ANO_BASE}) crece {self.tasa_crecimiento * 100:.1f} % al año, "
+                f"Evaluado en {horizonte}: el tránsito de hoy ({ANO_BASE}) crece {cifra(round(self.tasa_crecimiento * 100, 1))} % al año, "
                 f"× {factor_horizonte(horizonte, self.tasa_crecimiento):.3f}; los viajes del proyecto no cambian."
             )
         if tipo["constructibilidad"]:
             supuestos[1:1] = [
-                f"Superficie construida inicial = terreno × {tipo['constructibilidad']}.",
-                f"Con {datos['estacionamientos']} estacionamientos, frente a {datos['referencia']} de referencia, los viajes en auto quedan al {round(datos['factor_auto'] * 100)} %.",
+                f"Superficie construida inicial = terreno × {cifra(tipo['constructibilidad'])}.",
+                f"Con {cifra(datos['estacionamientos'])} estacionamientos, frente a {cifra(datos['referencia'])} de referencia, los viajes en auto quedan al {round(datos['factor_auto'] * 100)} %.",
             ]
         else:
-            supuestos.insert(1, f"Área verde de {datos['area_verde']} m² y {datos['superficie']} m² de edificaciones complementarias.")
+            supuestos.insert(1, f"Área verde de {cifra(datos['area_verde'])} m² y {cifra(datos['superficie'])} m² de edificaciones complementarias.")
         contexto = Contexto(
             red=red,
             base=hoy,
@@ -892,6 +892,11 @@ def supuestos_criterios(criterios, resumen):
     return frases
 
 
+def cifra(valor):
+    """Un número como se escribe en Chile: punto de miles y coma decimal."""
+    return f"{valor:,g}".translate(str.maketrans(",.", ".,"))
+
+
 def nota_viajes(tipo, norma_tasas):
     """Explica de dónde sale la tasa de viajes en auto del tipo, para la lista de supuestos.
 
@@ -904,8 +909,8 @@ def nota_viajes(tipo, norma_tasas):
     """
     if "ds30" in tipo:
         ds30 = tipo["ds30"]
-        return f"Tasa del {norma_tasas}: {tipo['tasa_veh_h_100m2']:g} autos por hora cada 100 m² en {ds30['periodo_critico']}, entrada más salida. {ds30['supuesto']}"
-    return tipo.get("nota_viajes") or f"Tasa de {tipo['tasa_veh_h_100m2']} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT."
+        return f"Tasa del {norma_tasas}: {cifra(tipo['tasa_veh_h_100m2'])} autos por hora cada 100 m² en {ds30['periodo_critico']}, entrada más salida. {ds30['supuesto']}"
+    return tipo.get("nota_viajes") or f"Tasa de {cifra(tipo['tasa_veh_h_100m2'])} autos por hora cada 100 m² en la hora punta, por calibrar con las tasas del MTT."
 
 
 def factor_estacionamientos(estacionamientos, referencia):

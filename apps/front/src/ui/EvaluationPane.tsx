@@ -11,11 +11,11 @@ import { MovilidadSection, readBarrio } from "./movilidad/MovilidadSection";
 import { OcupacionFields } from "./movilidad/DelayBreakdown";
 import { AccessSplit } from "./movilidad/AccessSplit";
 import { mapStep, useSheetMap } from "./sheetMap";
-import { NormasList, ruleVerdicts } from "./NormasList";
+import { looseGaps, NormasList, ruleVerdicts } from "./NormasList";
 import type { ImivVariant, NearbyCounts } from "./ImivSection";
 import { TransitoPage } from "./TransitoPage";
 import { type PageId, PAGE_TO_MAP_STEP, PAGE_TO_TITLE, ROOT_MAP_STEP, ROOT_TITLE } from "./pages";
-import { StatusTag, type Verdict, VerdictCounts, worstOf } from "./status";
+import { StatusTag, type Verdict, worstOf } from "./status";
 import { answerSentence, periodLabel, trafficFigures, worstCostPeriod } from "./verdict";
 import { type Blocker, type ReadinessPoint, readinessBlockers, readinessPoints } from "./readiness";
 import { ReadinessSummary, TallyCounts } from "./ReadinessSummary";
@@ -69,6 +69,11 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
   const verdicts = ruleVerdicts(rules);
   const rulesWorst = worstOf(verdicts);
   const failingRules = rules.filter((r) => r.estado === "falla").map((r) => r.nombre);
+  const toReview = verdicts.filter((v) => v === "revisar").length;
+  const unevaluated = verdicts.filter((v) => v === "sin_evaluar").length + looseGaps(rules, result.kpis.filter((k) => !k.simulable)).length;
+  const rulesData =
+    [failingRules.join(", "), toReview > 0 && `${toReview} a revisar`, unevaluated > 0 && `${unevaluated} sin evaluar`].filter(Boolean).join(" · ") ||
+    "Todas cumplen";
   const requires = requiresImiv(result);
   const goals = result.bienestar?.kpis.slice(0, 2) ?? [];
 
@@ -109,11 +114,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
           <span className="verdict-row-status">{rulesWorst && <StatusTag verdict={rulesWorst} />}</span>
           <span className="verdict-row-main">
             <span className="verdict-row-title">Normas y permisos</span>
-            <span className="verdict-row-data">
-              {failingRules.length > 0 && `${failingRules.join(", ")} · `}
-              <VerdictCounts list={verdicts.filter((v) => v !== "falla")} />
-              {result.permisos.length > 0 && ` · ${result.permisos.length} ${result.permisos.length === 1 ? "permiso" : "permisos"} después del IMIV`}
-            </span>
+            <span className="verdict-row-data">{rulesData}</span>
           </span>
           <span className="verdict-row-chevron" aria-hidden="true">
             ›

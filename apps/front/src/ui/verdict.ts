@@ -150,7 +150,7 @@ export function trafficReason(result: ProjectResult): string {
   const sat = worstPeriod(periodos, (n) => m.periodos[n].arcos_sobre_85.length);
   const n = m.periodos[sat.name].arcos_sobre_85.length;
   const reasons = [
-    costFail && `la demora total en la zona sube más de ${criterios.costo_social_max_pct} %`,
+    costFail && `la demora total en la zona sube más de ${criterios.costo_social_max_pct}\u00a0%`,
     n > 0 && `${n === 1 ? "una cuadra queda" : `${n} cuadras quedan`} al límite de su capacidad`,
   ].filter(Boolean);
   if (!reasons.length) return "pasa sus dos criterios: demora total en la zona y cuadras al límite.";

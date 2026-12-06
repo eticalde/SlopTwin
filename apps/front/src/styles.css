@@ -951,11 +951,11 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: var(--s-2);
+  column-gap: var(--s-1);
   box-sizing: border-box;
   width: 100%;
   height: 36px;
-  padding: 0 var(--s-3) 0 var(--s-2);
+  padding: 0 var(--s-2);
   font: inherit;
   text-align: left;
   color: var(--tinta);
@@ -2206,8 +2206,9 @@ button {
 }
 
 .before-after-label {
-  width: 56px;
+  width: 76px;
   flex: none;
+  white-space: nowrap;
   font-size: var(--t-xs);
   font-weight: 600;
   color: var(--grafito);
@@ -3395,7 +3396,7 @@ button {
   position: fixed;
   z-index: 20;
   width: 340px;
-  max-height: calc(100vh - 96px);
+  max-height: calc(100vh - 96px - var(--dock-h));
   overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4806,11 +4807,8 @@ button {
 .more-detalle-row-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-size: var(--t-sm);
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .more-detalle-row-value {

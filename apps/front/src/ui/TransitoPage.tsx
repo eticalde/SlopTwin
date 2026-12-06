@@ -46,7 +46,7 @@ export function TransitoPage({ result, onTramite }: Props) {
   const satNear = nearLimit(p.saturacion_max, criterios.saturacion_max);
 
   const reasons: string[] = [];
-  if (costFails) reasons.push(`la demora total sube más de ${costMax} %`);
+  if (costFails) reasons.push(`la demora total sube más de ${costMax}\u00a0%`);
   if (satFails) {
     const n = m.periodos[satWorst].arcos_sobre_85.length;
     reasons.push(`${n === 1 ? "una cuadra queda" : `${n} cuadras quedan`} al límite de su capacidad`);

@@ -35,6 +35,7 @@ const NOISE_SCAN_M = 300;
 const ORDER: RuleStatus[] = ["falla", "tramite", "cumple", "sin_dato"];
 const meters = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
 const hectares = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
 interface Point {
   u: number;
@@ -81,11 +82,11 @@ function traffic(result: RuleProject): Rule {
   const cost = Math.max(...periods.map((p) => p.costo_social_delta_pct));
   const limit = result.criterios.costo_social_max_pct;
   if (m.cumple) {
-    return { id: "transito", nombre: "Impacto vial", norma, estado: "cumple", detalle: `Informe ${m.categoria_imiv.toLowerCase()}. Ninguna cuadra nueva pasa el 85 % de su capacidad y la demora total en la zona sube ${cost} % (máximo ${limit} %).` };
+    return { id: "transito", nombre: "Impacto vial", norma, estado: "cumple", detalle: `Informe ${m.categoria_imiv.toLowerCase()}. Ninguna cuadra nueva pasa el 85 % de su capacidad y la demora total en la zona sube ${percent.format(cost)}\u00a0% (máximo ${limit}\u00a0%).` };
   }
   const problems = [
-    streets.size > 0 && `${streets.size} ${streets.size === 1 ? "calle pasa" : "calles pasan"} el 85 % de su capacidad (${[...streets].slice(0, 3).join(", ")}${streets.size > 3 ? "…" : ""})`,
-    cost > limit && `la demora total en la zona sube ${cost} % (máximo ${limit} %)`,
+    streets.size > 0 && `${streets.size} ${streets.size === 1 ? "calle pasa" : "calles pasan"} el 85\u00a0% de su capacidad (${[...streets].slice(0, 3).join(", ")}${streets.size > 3 ? "…" : ""})`,
+    cost > limit && `la demora total en la zona sube ${percent.format(cost)}\u00a0% (máximo ${limit}\u00a0%)`,
   ].filter(Boolean);
   return { id: "transito", nombre: "Impacto vial", norma, estado: "falla", detalle: `Informe ${m.categoria_imiv.toLowerCase()}: ${problems.join("; ")}.` };
 }

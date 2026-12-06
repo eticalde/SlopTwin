@@ -116,6 +116,12 @@ interface Props {
   showCounts?: boolean;
 }
 
+/** Exigencias que el modelo no simula y que ninguna norma de la lista cubre: cuentan como sin evaluar. */
+export function looseGaps(rules: Rule[], gaps: Kpi[]): Kpi[] {
+  const ruleIds = new Set(rules.map((r) => r.id));
+  return gaps.filter((k) => !ruleIds.has(KPI_TO_RULE[k.id]));
+}
+
 /**
  * Normas y permisos en una lista: lo que no cumple abierto, lo sin evaluar agrupado, lo que cumple plegado y los permisos al final.
  *
@@ -136,7 +142,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
   const passing = byVerdict(["cumple"]);
   const ruleIds = new Set(rules.map((r) => r.id));
   const ruleToGap = new Map(gaps.filter((k) => ruleIds.has(KPI_TO_RULE[k.id])).map((k) => [KPI_TO_RULE[k.id], k]));
-  const loose = gaps.filter((k) => !ruleIds.has(KPI_TO_RULE[k.id]));
+  const loose = looseGaps(rules, gaps);
   const row = (rule: Rule, open: boolean) => (
     <RuleRow key={rule.id + rule.nombre} rule={rule} open={open} gap={ruleToGap.get(rule.id)} onTraffic={onTraffic} />
   );
@@ -144,7 +150,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
     <div className="normas">
       {showCounts && (
         <p className="normas-counts">
-          <VerdictCounts list={ruleVerdicts(rules)} />
+          <VerdictCounts list={[...ruleVerdicts(rules), ...loose.map((): Verdict => "sin_evaluar")]} />
           {permisos.length > 0 && <span> · {permisos.length} permisos después del IMIV</span>}
         </p>
       )}
