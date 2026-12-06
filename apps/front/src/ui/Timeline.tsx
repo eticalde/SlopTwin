@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clock, formatClock, useClockJump, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 import { PERIOD_LABEL } from "./ResultsPanel";
@@ -101,13 +101,13 @@ function ShortcutsHelp() {
 }
 
 /**
- * Saltos del reloj: las horas punta, «Volver a» la hora de antes del último salto y el aviso de cada salto.
+ * Saltos del reloj: las horas punta y el aviso de cada salto.
  *
  * Args:
  *   periods: períodos del análisis, en horas [inicio, fin); los de días hábiles usan sus puntos medios.
  *
  * Returns:
- *   Los botones de horas punta, el de volver y una región que anuncia el salto.
+ *   Los botones de horas punta y una región que anuncia el salto.
  */
 export function ClockJumps({ periods }: { periods?: Periodos }) {
   const jump = useClockJump();
@@ -126,14 +126,6 @@ export function ClockJumps({ periods }: { periods?: Periodos }) {
           {p.label} <span className="peak-time">{formatClock(p.t)}</span>
         </button>
       ))}
-      {jump && (
-        <button type="button" className="time-back" onClick={() => clock.undoJump()}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 3.5 2.5 7 6 10.5M3 7h6.5a4 4 0 0 1 0 8H8" />
-          </svg>
-          Volver a <span className="mono">{formatClock(jump.from)}</span>
-        </button>
-      )}
       <p className="visually-hidden" aria-live="polite">
         {jump ? `Hora: ${formatClock(jump.to)}, ${jump.reason}` : ""}
       </p>
@@ -147,33 +139,26 @@ interface Props {
   traffic: number[];
   meanSpeed: number[];
   binS: number;
-  /** Selector de escenario, junto al reloj, cuando hay resultado. */
-  scenario?: ReactNode;
   /** Períodos del análisis, en horas [inicio, fin); los de días hábiles se dibujan como bandas. */
   periods?: Periodos;
-  /** Interruptor para seguir la hoja, junto al botón de reproducir. */
-  followToggle?: ReactNode;
 }
 
 /**
- * Línea de tiempo del día: reproducir, reloj, escenario, cinta del día, velocidad y atajos.
+ * Línea de tiempo del día: reproducir, reloj, cinta del día, velocidad y atajos.
  *
  * Args:
  *   profile: velocidad de la red en cada bin, respecto del flujo libre.
  *   traffic: autos circulando en cada bin respecto del máximo del día.
  *   meanSpeed: velocidad media en vías principales por bin.
  *   binS: duración de cada bin en segundos.
- *   scenario: selector de escenario que va tras el reloj; se omite antes de simular.
  *   periods: períodos del análisis; los de días hábiles se dibujan como bandas en la cinta.
- *   followToggle: interruptor para seguir la hoja; se omite cuando no hay hoja que seguir.
  *
  * Returns:
  *   La barra de tiempo.
  */
-export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods, followToggle }: Props) {
+export function Timeline({ profile, traffic, meanSpeed, binS, periods }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
-  const jump = useClockJump();
   // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
   const t = useClockStep(rate === 1 ? 1 : 60);
   const bin = Math.floor(t / binS);
@@ -202,17 +187,10 @@ export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods,
           </svg>
         )}
       </button>
-      {followToggle}
       <div className="clock" role="group" aria-label={`Hora actual: ${formatClock(t)}`}>
         <span className="clock-time">{formatClock(t, rate === 1)}</span>
         <span className="clock-sub">{`${meanSpeed[bin].toFixed(0)} km/h en vías`}</span>
       </div>
-      {jump && (
-        <button type="button" className="time-back" onClick={() => clock.undoJump()}>
-          Volver a <span className="mono">{formatClock(jump.from)}</span>
-        </button>
-      )}
-      {scenario}
       <div className="timeline-ribbon" title="Alto: autos circulando. Color: velocidad en las vías principales.">
         <DayRibbon
           values={profile}

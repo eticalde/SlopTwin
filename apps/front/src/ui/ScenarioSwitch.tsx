@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * Escenario que pinta el mapa, junto a la línea de tiempo.
+ * Escenario que pinta el mapa, en la barra de mando.
  *
  * Args:
  *   escenario: el escenario elegido.

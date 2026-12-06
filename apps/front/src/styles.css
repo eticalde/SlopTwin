@@ -5880,46 +5880,6 @@ button {
   color: var(--grafito);
 }
 
-.map-follow {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--linea-fuerte);
-  border-radius: var(--radius-pill);
-  background: var(--papel);
-  font: inherit;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--tinta);
-  cursor: pointer;
-}
-
-.map-follow:hover {
-  background: var(--plano);
-}
-
-.map-follow-dot {
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
-.map-follow[aria-pressed="true"] {
-  border-color: var(--marca-suave);
-  background: var(--marca-suave);
-  color: var(--marca-profunda);
-}
-
-.map-follow[aria-pressed="true"] .map-follow-dot {
-  border-color: var(--marca);
-  background: var(--marca);
-}
-
 .overlay-top .works {
   width: min(400px, 100%);
   padding: var(--s-3) var(--s-4);
@@ -6111,61 +6071,43 @@ button {
   box-shadow: none;
 }
 
-/* La franja se aplana: los controles de Timeline y del dock row son hijos directos de la franja */
+/* La franja se aplana: los controles de Timeline son hijos directos de la franja */
 .time-dock .play {
   order: 1;
 }
 
-.time-dock .follow-toggle {
+.time-dock .clock {
   order: 2;
 }
 
-.time-dock .clock {
+.time-dock .timeline-ribbon {
   order: 3;
 }
 
-.time-dock .time-back {
+.time-dock .rates {
   order: 4;
 }
 
-.time-dock .scenario-switch {
+.time-dock .shortcuts {
   order: 5;
 }
 
-.time-dock .timeline-ribbon {
-  order: 6;
-}
-
-.time-dock .rates {
-  order: 7;
-}
-
-.time-dock .shortcuts {
-  order: 8;
-}
-
-.scenario-switch {
+/* Selector de escenario en la barra de mando, tras «Capas»: alto compacto, borde fino, sin saltos de línea */
+.command-bar .scenario-switch {
   flex: none;
   margin: 0;
-  background: var(--papel);
+  white-space: nowrap;
 }
 
-.scenario-switch button {
-  min-height: var(--control-sm);
-  padding: 0 var(--s-3);
-}
-
-.time-dock-row {
-  display: contents;
-}
-
-.time-dock-row .map-caption {
-  display: none;
+.command-bar .scenario-switch button {
+  min-height: 40px;
+  padding: 0 var(--s-2);
+  font-size: var(--t-sm);
+  white-space: nowrap;
 }
 
 /* Los chips de horas punta viven en la cinta como banderas; el salto se anuncia por la región viva */
-.clock-jumps .peak-chip,
-.clock-jumps .time-back {
+.clock-jumps .peak-chip {
   display: none;
 }
 
@@ -6173,8 +6115,7 @@ button {
   display: contents;
 }
 
-.peak-chip,
-.time-back {
+.peak-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -6205,38 +6146,11 @@ button {
 }
 
 .scenario-long {
-  display: none;
-}
-
-.scenario-short {
   display: inline;
 }
 
-.time-back {
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--marca-suave);
-  color: var(--marca-profunda);
-  animation: fade-in var(--dur-base) var(--ease) both;
-}
-
-.time-back:hover {
-  background: var(--marca-clara);
-}
-
-.time-back svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.time-back .mono {
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
+.scenario-short {
+  display: none;
 }
 
 .clock {
@@ -6255,34 +6169,6 @@ button {
 
 .timeline-ribbon {
   flex: 1 1 auto;
-}
-
-.follow-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--linea-fuerte);
-  border-radius: var(--radius-pill);
-  background: var(--papel);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--tinta);
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease);
-}
-
-.follow-toggle:hover {
-  background: var(--plano);
-}
-
-.follow-toggle[aria-pressed="true"] {
-  background: var(--marca-suave);
-  border-color: var(--marca-clara);
-  color: var(--marca-profunda);
 }
 
 .play {
@@ -6480,24 +6366,19 @@ button {
     align-self: flex-start;
     max-width: 100%;
     margin-left: 0;
-    padding: 2px 2px 2px var(--s-3);
+    padding: 6px var(--s-3);
     border: 1px solid var(--linea);
     border-radius: var(--radius-pill);
     background: var(--papel);
     box-shadow: var(--sombra-baja);
   }
 
-  .map-follow-more {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+  .scenario-long {
+    display: none;
   }
 
-  .map-caption:not(:has(.map-follow)) {
-    padding: 6px var(--s-3);
+  .scenario-short {
+    display: inline;
   }
 
   .overlay-top .works h2 {
@@ -6534,19 +6415,11 @@ button {
     box-shadow: none;
   }
 
-  .time-dock-row .scenario-switch button {
-    min-height: 28px;
-  }
-
   .clock-time {
     font-size: var(--t-md);
   }
 
   .clock-sub {
-    display: none;
-  }
-
-  .follow-toggle {
     display: none;
   }
 

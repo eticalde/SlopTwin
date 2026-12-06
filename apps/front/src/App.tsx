@@ -137,8 +137,6 @@ const URL_ACCESS = urlAccess();
 function toMap(p: { lon: number; lat: number }) {
   return { u: lonToU(p.lon), v: latToV(p.lat) };
 }
-// Movimiento del puntero sobre el mapa que ya cuenta como arrastre y suelta el mapa de la hoja.
-const DRAG_DETACH_PX = 6;
 // Metros por grado de latitud y, en el ecuador, de longitud.
 const M_PER_DEG_LAT = 110_540;
 const M_PER_DEG_LON = 111_320;
@@ -364,12 +362,9 @@ export function App() {
   const areaReq = useRef(0);
   const [routesInView, setRoutesInView] = useState<string[]>([]);
   const reducedMotion = useReducedMotion();
-  // El mapa refleja la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
-  const [following, setFollowing] = useState(true);
   const sheetBody = useRef<HTMLDivElement>(null);
   // Última sección cuyo estado se llevó al mapa, o que ya estaba a la vista al cambiar el contenido de la hoja.
   const lastShown = useRef<MapStep | null>(null);
-  const dragFrom = useRef<[number, number] | null>(null);
   // Capas que encendió el estado del mapa de la página abierta; se apagan al dejarla.
   const stepLayers = useRef<(keyof LayerVisibility)[]>([]);
   const [layerStep, setLayerStep] = useState<MapStep | null>(null);
@@ -656,39 +651,22 @@ export function App() {
     }
     if (move && plotView) setFocus({ ...plotView, key });
   };
-  /** Pedido explícito, como «Ver en el mapa» o un paso: el mapa pasa a la sección y vuelve a seguir la hoja. */
+  /** Pedido explícito, como «Ver en el mapa» o un paso: el mapa pasa a la sección. */
   const showOnMap = (step: MapStep) => {
-    setFollowing(true);
     hold(step);
     showStep(step, true);
   };
-  /** La hoja salta a una sección desde su índice o sus pestañas: el mapa la sigue si no se soltó. */
+  /** La hoja salta a una sección desde su índice o sus pestañas: el mapa la sigue. */
   const reachStep = (step: MapStep) => {
     hold(step);
-    if (following) showStep(step, false);
-  };
-  const followSheet = (follow: boolean) => {
-    setFollowing(follow);
-    if (follow) showStep(reading === "keep" ? lastShown.current : reading, false);
-  };
-  const detachMap = () => {
-    if (sheetLinked && following) setFollowing(false);
+    showStep(step, false);
   };
   const sheetMap: SheetMapLink = { show: showOnMap, reach: reachStep };
 
-  /** Pasa la hoja a otra pila de páginas y el mapa al estado de la de arriba, si sigue la hoja. */
+  /** Pasa la hoja a otra pila de páginas y el mapa al estado de la de arriba. */
   const showStack = (next: PageId[]) => {
     setStack(next);
-    const step = stackMapStep(next);
-    if (following) {
-      reachStep(step);
-      return;
-    }
-    hold(step);
-    // Las capas de movilidad solo se ven con la página del barrio abierta.
-    if (step !== "movilidad" && capa) {
-      setCapa(null);
-    }
+    reachStep(stackMapStep(next));
   };
   /** Abre una página sobre la de arriba; si ya estaba en la pila, vuelve a ella. */
   const pushPage = (page: PageId) => {
@@ -869,7 +847,7 @@ export function App() {
       lastShown.current = reading;
       return;
     }
-    if (!following || reducedMotion || reading === lastShown.current) return;
+    if (reducedMotion || reading === lastShown.current) return;
     showStep(reading, false);
     // Solo cuando cambia la sección leída, no con cada render.
   }, [reading, scrolled]);
@@ -1157,26 +1135,11 @@ export function App() {
       escenario={showScenario ? escenario : null}
       layer={shownLayer}
       periodos={showScenario && result ? result.periodos : {}}
-      following={sheetLinked && !reducedMotion ? following : null}
-      onFollow={followSheet}
       overlay={layerStep && (STEP_TO_LAYERS[layerStep] ?? []).some((k) => layers[k]) ? (STEP_TO_LAYER_LABEL[layerStep] ?? null) : null}
     />
   );
+  // Selector de escenario en la barra de mando, tras «Capas», solo cuando hay resultado.
   const scenarioSwitch = showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />;
-  // Interruptor para que el mapa siga la hoja; vive en la barra de tiempo, junto al botón de reproducir.
-  const followToggle =
-    sheetLinked && !reducedMotion ? (
-      <button
-        type="button"
-        className="follow-toggle"
-        aria-pressed={following}
-        title={following ? "El mapa muestra la sección que lees, sin mover la vista" : "El mapa quedó donde lo dejaste"}
-        onClick={() => followSheet(!following)}
-      >
-        <span className="map-follow-dot" aria-hidden="true" />
-        Seguir el panel
-      </button>
-    ) : undefined;
   // Menú «⋯» de la hoja: solo cuando la evaluación está abierta.
   const sheetMenu = split
     ? [
@@ -1193,22 +1156,6 @@ export function App() {
       className={["app", split ? "split" : "", sheetWide ? "wide" : "", selection && !evaluating ? "has-detail" : ""].filter(Boolean).join(" ")}
       data-detent={detent}
       style={appStyle}
-      onPointerDown={(event) => {
-        dragFrom.current = (event.target as HTMLElement).closest(".map-surface") ? [event.clientX, event.clientY] : null;
-      }}
-      onPointerMove={(event) => {
-        const from = dragFrom.current;
-        if (!from || !event.buttons) return;
-        if (Math.hypot(event.clientX - from[0], event.clientY - from[1]) < DRAG_DETACH_PX) return;
-        dragFrom.current = null;
-        detachMap();
-      }}
-      onWheel={(event) => {
-        if ((event.target as HTMLElement).closest(".map-surface")) detachMap();
-      }}
-      onClickCapture={(event) => {
-        if ((event.target as HTMLElement).closest(".map-controls")) detachMap();
-      }}
     >
       <header className="command-bar panel" data-covers="top">
         <h1 className="logo">
@@ -1240,6 +1187,7 @@ export function App() {
             hasZones={Boolean(data.zoning)}
           />
         )}
+        {scenarioSwitch}
       </header>
       <div className="overlay overlay-left" data-covers={phone ? "bottom" : "left"}>
         <SheetMapContext.Provider value={sheetMap}>
@@ -1300,9 +1248,7 @@ export function App() {
           traffic={data.meta.profile.flow}
           meanSpeed={data.meta.profile.speed}
           binS={data.meta.bin_s}
-          scenario={!phone && scenarioSwitch}
           periods={result?.periodos}
-          followToggle={followToggle}
         />
       </div>
     </main>
