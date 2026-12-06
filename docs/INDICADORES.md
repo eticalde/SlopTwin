@@ -51,12 +51,12 @@ Los indicadores solo suman y comparan esas series; no cambian la simulación. Co
 | | |
 |---|---|
 | Cálculo | Horas sobre el tope = número de intervalos con demanda sobre capacidad mayor que el tope × Δt, sin y con proyecto. Se muestran los tramos que más horas suman. |
-| Valores externos | El tope es la saturación máxima del art. 3.6.11 del DS 30, la misma del criterio de cumplimiento (`criterios` en `tipologias.json`). |
+| Valores externos | El tope es la saturación máxima del art. 3.6.11 del DS 30, la misma del criterio de cumplimiento (`criterios` en `data/normativa/cl.json`). |
 | Uso | Es descriptivo: muestra si la punta se alarga fuera de los períodos que mide el IMIV. No es un criterio de cumplimiento. |
 
 ## Valores externos
 
-Cada valor vive con su fuente en [parametros.py](../apps/model/indicadores/parametros.py), y el resultado del modelo los devuelve para que el panel los muestre.
+Cada valor vive con su fuente en [parametros.py](../apps/model/indicadores/parametros.py), salvo el valor del tiempo, que depende del país y está en [data/normativa/cl.json](../data/normativa/cl.json). El resultado del modelo los devuelve para que el panel los muestre.
 
 | Valor | Fuente |
 |---|---|
