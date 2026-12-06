@@ -60,6 +60,8 @@ const NARROW_PX = 220;
 const CROWDED_PX = 360;
 // Bajo este ancho la banda no lleva rótulo: no entra.
 const MIN_BAND_LABEL_PX = 28;
+// Franja superior del SVG que aloja las banderas de los picos.
+const FLAG_SPACE_PX = 14;
 
 /**
  * Cinta del día: barras coloreadas por velocidad, altura por tráfico, eje de horas y cabezal.
@@ -84,6 +86,7 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
   const x = useMemo(() => scaleLinear().domain([0, DAY_S]).range([0, width]), [width]);
   const binW = width / values.length;
   const axisH = axis ? 16 : 0;
+  const flagSpace = peaks && peaks.length > 0 ? FLAG_SPACE_PX : 0;
 
   // Barras y eje solo cambian con el tamaño o los datos; la hora mueve solo el cabezal
   const bars = useMemo(
@@ -112,7 +115,7 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
     <g
       key={p.label}
       className="ribbon-peak"
-      transform={`translate(${x(p.t)},0)`}
+      transform={`translate(${x(p.t)},${flagSpace})`}
       role="button"
       tabIndex={0}
       aria-label={`Ir a la ${p.reason}, ${formatClock(p.t)}`}
@@ -128,6 +131,7 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
         onPeak?.(p.t, p.reason);
       }}
     >
+      <rect x={-5} y={-11} width={18} height={17} fill="transparent" />
       <line className="ribbon-peak-pole" y1={0} y2={-11} />
       <path className="ribbon-peak-flag" d="M0 -11 L10 -8 L0 -5 Z" />
       <path className="ribbon-peak-triangle" d="M-4 0 L4 0 L0 6 Z" />
@@ -160,7 +164,7 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
       {width > 0 && (
         <svg
           width={width}
-          height={height + axisH}
+          height={height + axisH + flagSpace}
           role={onScrub ? "slider" : "img"}
           aria-label={label}
           aria-valuemin={onScrub ? 0 : undefined}
@@ -186,16 +190,18 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
           }}
           style={{ cursor: onScrub ? "ew-resize" : undefined, touchAction: "none" }}
         >
-          {heights && <rect className="ribbon-track" x={0} y={0} width={width} height={height} />}
-          {bandRects}
-          {bars}
-          {bandLabels}
-          {ticks}
-          {peakFlags}
-          <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
-            <line y1={-2} y2={height + 2} />
-            {onScrub && <rect x={-5} y={height / 2 - 7} width={10} height={14} rx={3} />}
+          <g transform={`translate(0,${flagSpace})`}>
+            {heights && <rect className="ribbon-track" x={0} y={0} width={width} height={height} />}
+            {bandRects}
+            {bars}
+            {bandLabels}
+            {ticks}
+            <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
+              <line y1={-2} y2={height + 2} />
+              {onScrub && <rect x={-5} y={height / 2 - 7} width={10} height={14} rx={3} />}
+            </g>
           </g>
+          {peakFlags}
         </svg>
       )}
     </div>
