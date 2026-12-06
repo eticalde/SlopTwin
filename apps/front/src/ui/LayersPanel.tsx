@@ -7,6 +7,7 @@ interface Props {
   onChange: (layers: LayerVisibility) => void;
   zoomHint: boolean;
   transitSource?: string;
+  trafficSource?: string;
 }
 
 const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode; note?: string }[] = [
@@ -46,7 +47,7 @@ const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode
   },
 ];
 
-export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS DTPM de noviembre 2026" }: Props) {
+export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS DTPM de noviembre 2026", trafficSource }: Props) {
   const [initiallyOpen] = useState(() => window.matchMedia("(min-width: 601px)").matches);
   return (
     <details className="layers panel" open={initiallyOpen}>
@@ -68,7 +69,7 @@ export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS 
         ))}
       </ul>
       <p className="data-note">
-        El tránsito de autos es sintético mientras no esté el modelo. Calles y edificios: OpenStreetMap. Buses,
+        Autos: {trafficSource ?? "tránsito sintético, sin calibrar"}. Calles y edificios: OpenStreetMap. Buses,
         frecuencias y paraderos: {transitSource}.
       </p>
     </details>

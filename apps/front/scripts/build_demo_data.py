@@ -6,6 +6,7 @@ import math
 import random
 import re
 import zipfile
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -124,13 +125,10 @@ def build_segments(roads_path, rng):
         for direction, line, lanes in directions:
             inbound = inbound_component(line)
             jitter = smooth([rng.gauss(0, 0.05) for _ in range(BINS)])
-            speeds = []
-            flows = []
+            demand = []
             for b in range(BINS):
                 hour = (b + 0.5) * BIN_S / 3600
-                x = params["dem"] * segment_noise * demand_shape(hour, inbound) * (1 + jitter[b])
-                speeds.append(round(max(bpr_speed(vf, x), 4.0), 1))
-                flows.append(round(lane_flow(params["cap"], x) * lanes))
+                demand.append(params["dem"] * segment_noise * demand_shape(hour, inbound) * (1 + jitter[b]))
             segments.append(
                 {
                     "id": f"{element['id']}-{direction}",
@@ -142,11 +140,122 @@ def build_segments(roads_path, rng):
                     "lanes": lanes,
                     "vf": vf,
                     "coords": flat(line),
-                    "speed": speeds,
-                    "flow": flows,
+                    "demand": demand,
                 }
             )
     return segments
+
+
+def finish_segments(segments):
+    """Velocidad BPR y flujo por bin a partir de la demanda relativa a la capacidad."""
+    for seg in segments:
+        cap = CLASSES[seg["cls"]]["cap"]
+        demand = seg.pop("demand")
+        speeds = [round(max(bpr_speed(seg["vf"], x), 4.0), 1) for x in demand]
+        flows = [round(lane_flow(cap, x) * seg["lanes"]) for x in demand]
+        seg["speed"] = speeds
+        seg["flow"] = flows
+
+
+def hourly_counts(imiv, area_id):
+    """Autos por hora en día laboral, por tramo de acceso y por cruce, desde los conteos IMIV."""
+    counts_path = imiv / f"conteos_{area_id}.csv"
+    if not counts_path.exists():
+        return {}, []
+    rows = list(csv.DictReader(counts_path.open(encoding="utf-8")))
+    cruces = {(r["informe"], r["cruce"]): r for r in csv.DictReader((imiv / f"cruces_{area_id}.csv").open(encoding="utf-8"))}
+    accesos = {}
+    for r in csv.DictReader((imiv / f"accesos_{area_id}.csv").open(encoding="utf-8")):
+        if r["segmento"]:
+            accesos[(r["informe"], r["cruce"], r["acceso"])] = r["segmento"]
+    cardinal = {"1": "N", "2": "S", "3": "P", "4": "O"}
+
+    # (clave, fecha, hora) -> autos contados y minutos cubiertos
+    sums = defaultdict(float)
+    covered = defaultdict(set)
+    for r in rows:
+        if r["dia_tipo"] != "laboral":
+            continue
+        start = int(r["hora_inicio"][:2]) * 60 + int(r["hora_inicio"][3:])
+        minutes = int(r["minutos"])
+        if minutes > 60:
+            continue
+        hour = start // 60
+        side = cardinal.get(r["acceso"], r["acceso"])
+        for key in (("seg", accesos.get((r["informe"], r["cruce"], side))), ("cruce", (r["informe"], r["cruce"]))):
+            if key[1] is None:
+                continue
+            sums[(key, r["fecha"], hour)] += float(r["veh"])
+            covered[(key, r["fecha"], hour)].update(range(start, start + minutes))
+
+    per_day = defaultdict(lambda: defaultdict(list))
+    for (key, fecha, hour), total in sums.items():
+        minutes = len(covered[(key, fecha, hour)])
+        if minutes >= 45:
+            per_day[key][hour].append(total * 60 / minutes)
+
+    by_segment = {}
+    points = []
+    for key, hours in per_day.items():
+        means = {h: sum(v) / len(v) for h, v in hours.items()}
+        if key[0] == "seg":
+            by_segment[key[1]] = means
+            continue
+        meta = cruces.get(key[1])
+        if not meta or not meta["lon"]:
+            continue
+        informe = key[1][0]
+        fechas = sorted({r["fecha"] for r in rows if (r["informe"], r["cruce"]) == key[1] and r["fecha"]})
+        flow = [round(means[h]) if h in means else None for h in range(24)]
+        points.append({
+            "cruce": key[1][1],
+            "estudio": informe[11:].replace("_", " "),
+            "fecha": fechas[0] if fechas else informe[:10],
+            "lon": float(meta["lon"]),
+            "lat": float(meta["lat"]),
+            "flow": flow,
+        })
+    return by_segment, points
+
+
+def calibrate(segments, measured):
+    """Tramos medidos toman el conteo; el resto escala su demanda con el factor medido/sintético de su clase."""
+    factors = defaultdict(list)
+    by_id = {seg["id"]: seg for seg in segments}
+    for seg_id, hours in measured.items():
+        seg = by_id.get(seg_id)
+        if not seg:
+            continue
+        cap = CLASSES[seg["cls"]]["cap"] * seg["lanes"]
+        target, synthetic = {}, {}
+        for hour, flow in hours.items():
+            bins = range(hour * 4, hour * 4 + 4)
+            target[hour] = min(flow / cap, 1.0)
+            synthetic[hour] = sum(seg["demand"][b] for b in bins) / 4
+        mean_syn = sum(synthetic.values()) / len(synthetic)
+        mean_meas = sum(target.values()) / len(target)
+        if mean_syn <= 0 or mean_meas <= 0:
+            continue
+        scale = mean_meas / mean_syn
+        factors[seg["cls"]].append(scale)
+        demand = [x * scale for x in seg["demand"]]
+        for hour, x in target.items():
+            for b in range(hour * 4, hour * 4 + 4):
+                demand[b] = x
+        seg["demand"] = demand
+        seg["measured"] = True
+        seg["measured_hours"] = sorted(target)
+
+    medians = {cls: sorted(v)[len(v) // 2] for cls, v in factors.items()}
+    every = sorted(f for v in factors.values() for f in v)
+    overall = every[len(every) // 2] if every else 1.0
+    for seg in segments:
+        if seg.get("measured"):
+            continue
+        factor = min(max(medians.get(seg["cls"], overall), 0.3), 3.0)
+        seg["demand"] = [x * factor for x in seg["demand"]]
+        seg["measured"] = False
+    return medians, overall
 
 
 def polyline_length_m(coords):
@@ -370,6 +479,17 @@ def build_boundary(path):
     return boundary
 
 
+def traffic_source(segments, points):
+    if not points:
+        return "Sintético: demanda por hora, punta mañana hacia el centro de empleo y punta tarde de vuelta, velocidad BPR"
+    studies = len({p["estudio"] for p in points})
+    tramos = sum(1 for s in segments if s.get("measured"))
+    return (
+        f"Conteos de {len(points)} cruces de {studies} estudios de impacto vial aprobados ({tramos} tramos medidos); "
+        "el resto, demanda estimada y calibrada con esos conteos por tipo de calle; velocidad BPR"
+    )
+
+
 def write_json(path, payload):
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
@@ -383,6 +503,11 @@ def build_area(area_id, raw, out, seed):
     out.mkdir(parents=True, exist_ok=True)
 
     segments = build_segments(raw / area_id / "osm_roads.json", rng)
+    measured, points = hourly_counts(raw.parent / "imiv", area_id)
+    if measured:
+        medians, overall = calibrate(segments, measured)
+        print(f"{area_id}: {sum(1 for s in segments if s['measured'])} tramos medidos, factor por clase {medians}, general {overall:.2f}")
+    finish_segments(segments)
     ratio, speed = network_profile(segments)
     stops, buses = build_transit(raw / AREA["gtfs"])
     base = build_base(raw / area_id / "osm_base.json")
@@ -405,12 +530,13 @@ def build_area(area_id, raw, out, seed):
             "bins": BINS,
             "bin_s": BIN_S,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "synthetic_traffic": True,
+            "synthetic_traffic": not measured,
             "sources": {
                 "roads": "OpenStreetMap (Overpass)",
                 "transit": AREA["gtfs_label"],
-                "traffic": "Sintético: demanda por hora, punta mañana hacia el centro de empleo y punta tarde de vuelta, velocidad BPR",
+                "traffic": traffic_source(segments, points),
             },
+            "measured_points": points,
             "profile": {"ratio": ratio, "speed": speed},
         },
     )
