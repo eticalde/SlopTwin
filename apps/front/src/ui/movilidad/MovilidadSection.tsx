@@ -177,8 +177,7 @@ function PeriodIndicators({ result }: { result: ProjectResult }) {
 interface Props {
   result: ProjectResult;
   ocupacion: Ocupacion;
-  /** Lleva a donde se cambia la ocupación. */
-  onChangeOcupacion: () => void;
+  onOcupacion: (ocupacion: Ocupacion) => void;
   /** Capa del mapa elegida; su fila queda marcada y su detalle se ve debajo. */
   capa: CapaMovilidad | null;
   /** Cambia la capa del mapa; con `tramo`, también centra el mapa en esa calle. */
@@ -194,7 +193,7 @@ interface Props {
  * Returns:
  *   La página del barrio.
  */
-export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: vista, onCapa }: Props) {
+export function MovilidadSection({ result, ocupacion, onOcupacion, capa: vista, onCapa }: Props) {
   const { colas, demora, duracion } = result.movilidad;
   const desvio = barrioStreets(result.movilidad.desvio_local, result.caracteristicas.acceso);
   const binS = result.overlay.bin_s;
@@ -299,7 +298,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
           empty={ph.total <= 0}
           selected={vista === "demora"}
           onSelect={() => choose("demora")}
-          detail={<DelayBreakdown demora={demora} ocupacion={ocupacion} onChangeOcupacion={onChangeOcupacion} />}
+          detail={<DelayBreakdown demora={demora} ocupacion={ocupacion} onOcupacion={onOcupacion} />}
         />
         <BarrioRow
           id="duracion"
