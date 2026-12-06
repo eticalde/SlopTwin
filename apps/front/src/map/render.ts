@@ -586,6 +586,8 @@ function visitVehicle(i: number) {
 
 // Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
 const MODEL_SPILL_HOPS = 3;
+// Margen en píxeles alrededor de la pantalla para contar un tramo como visible.
+const SEGMENT_MARGIN_PX = 40;
 let vData: TwinData;
 let vSeg: Segment;
 let vStreams: Map<string, ModelStream>;
@@ -662,9 +664,15 @@ function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelSt
   vData = data;
   vStreams = streams;
   vT = t;
+  const m = SEGMENT_MARGIN_PX / view.k;
+  const u0 = -view.tx / view.k - m;
+  const v0 = -view.ty / view.k - m;
+  const u1 = (view.w - view.tx) / view.k + m;
+  const v1 = (view.h - view.ty) / view.k + m;
   for (const seg of data.segments) {
     const stream = streams.get(seg.id);
-    if (!stream || !visible(view, seg.center.bbox)) continue;
+    const bbox = seg.center.bbox;
+    if (!stream || bbox[2] < u0 || bbox[0] > u1 || bbox[3] < v0 || bbox[1] > v1) continue;
     vSeg = seg;
     spillReady = false;
     forEachModelCar(stream, t, visitModelCar);
