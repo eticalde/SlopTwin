@@ -46,7 +46,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 
 **Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público y el barrido del mall, sin importar el terreno dibujado.
 
-**Prueba de humo.** Con el servidor de desarrollo corriendo, `npm run smoke` abre tres vistas en Chrome sin ventana (Conchalí, semáforos de Santa Lucía y la simulación de un mall), revisa `window.__inercia` y guarda capturas. Termina con código 1 si algo falla. Opciones: `-- --url http://localhost:5173 --out carpeta`; `CHROME_PATH` cambia el Chrome que usa.
+**Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199, abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
 
 Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con `--force-prefers-reduced-motion` el reloj no parte solo y las capturas salen iguales.
 
