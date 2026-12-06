@@ -407,7 +407,7 @@ export function MapCanvas({
           ctx.labels.beginPath();
           ctx.labels.moveTo(sv.tx + sv.k * last.u, sv.ty + sv.k * last.v);
           ctx.labels.lineTo(hover[0] + OVERSCAN, hover[1] + OVERSCAN);
-          ctx.labels.strokeStyle = "rgba(28, 36, 48, 0.6)";
+          ctx.labels.strokeStyle = "rgba(21, 24, 51, 0.6)";
           ctx.labels.lineWidth = 2;
           ctx.labels.setLineDash([4, 4]);
           ctx.labels.stroke();

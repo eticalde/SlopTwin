@@ -45,7 +45,7 @@ button {
 .map-surface {
   overflow: hidden;
   cursor: grab;
-  background: #E9E4D8;
+  background: var(--papel-fondo);
 }
 
 .map-surface:active {
@@ -65,46 +65,6 @@ button {
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius);
   box-shadow: var(--sombra);
-}
-
-.swatch {
-  display: block;
-  justify-self: center;
-}
-
-.swatch-line {
-  width: 22px;
-  height: 6px;
-  border-radius: var(--radius);
-}
-
-.swatch-car {
-  width: 12px;
-  height: 5px;
-  border-radius: var(--radius);
-}
-
-.swatch-bus {
-  width: 20px;
-  height: 6px;
-  border-radius: 1px;
-  background: #00929e;
-  box-shadow: 0 0 0 1.5px var(--papel), 0 0 0 2.5px var(--linea-fuerte);
-}
-
-.swatch-stop {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius);
-  background: var(--tinta);
-}
-
-.swatch-building {
-  width: 14px;
-  height: 12px;
-  border-radius: var(--radius);
-  background: #d9dff3;
-  border: 1px solid #a9b6e6;
 }
 
 .data-note {
@@ -1858,7 +1818,7 @@ button {
 }
 
 .verdict-hero.fail {
-  background: #fdeeea;
+  background: var(--mal-suave);
 }
 
 .verdict-hero.ok {
@@ -2411,12 +2371,12 @@ button {
   width: 14px;
   height: 14px;
   border: 1px solid var(--mal);
-  background: rgba(200, 50, 31, 0.16);
+  background: color-mix(in srgb, var(--mal) 16%, transparent);
 }
 
 .fit-swatch.fits {
   border-color: var(--ok);
-  background: rgba(30, 122, 78, 0.34);
+  background: color-mix(in srgb, var(--ok) 34%, transparent);
 }
 
 .fit-panel .fit-hint {
@@ -2427,7 +2387,7 @@ button {
   margin: var(--s-3) 0 0;
   padding: var(--s-2) var(--s-2);
   border-left: 3px solid var(--mal);
-  background: #fdeeea;
+  background: var(--mal-suave);
   font-size: var(--t-sm);
   line-height: 1.4;
 }
@@ -3833,7 +3793,7 @@ button {
 }
 
 .link:hover {
-  background: #d9d7f7;
+  background: color-mix(in srgb, var(--marca) 16%, var(--papel));
 }
 
 .segmented {
@@ -4019,7 +3979,7 @@ button {
 .layer-chip-toggle:hover,
 .layer-chip-caret:hover,
 .layer-chip-caret[aria-expanded="true"] {
-  background: rgba(67, 56, 202, 0.08);
+  background: color-mix(in srgb, var(--marca) 8%, transparent);
 }
 
 .layer-chip-caret .area-chevron,
@@ -5500,7 +5460,7 @@ button {
 .zoom-readout {
   padding: 2px 6px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--papel) 90%, transparent);
   font-family: var(--font-mono);
   font-size: var(--t-xs);
   color: var(--grafito);

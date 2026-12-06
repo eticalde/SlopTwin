@@ -96,7 +96,7 @@ export interface Clase {
 }
 
 /** Gris de las calles sin dato, el mismo del mapa de diferencias. */
-export const NEUTRO = "#C9C9D6";
+export const NEUTRO = COLORS.neutro;
 /** Primer escalón de las escalas de movilidad: más claro que el amarillo y el rojo de la escala de velocidad. */
 export const LEVE = "#F2D48A";
 
