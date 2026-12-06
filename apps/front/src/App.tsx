@@ -996,6 +996,7 @@ export function App() {
       applicable={applicableRegulations({ tipo, ...features, terreno_m2: areaM2, polygon: closed ? polygon : [] }, data)}
       works={worksPanel(true)}
       base={imivSection(false)}
+      onOpenFields={() => detent === "peek" && setDetentChoice({ stage, detent: "half" })}
     />
   );
   const sheetFooter = isHome && !split && !fitOpen && catalog && (
