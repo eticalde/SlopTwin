@@ -190,11 +190,12 @@ export function drawBuses(ctx: CanvasRenderingContext2D, byColor: Map<string, nu
   }
   if (!detailed) return;
 
-  const all = [...byColor.values()].flat();
   ctx.fillStyle = "rgba(21, 24, 51, 0.85)";
-  fillAll(ctx, BUS_WINDSHIELD, all, s, 4);
+  ctx.beginPath();
+  for (const poses of byColor.values()) for (let i = 0; i < poses.length; i += 4) addShape(ctx, BUS_WINDSHIELD, poses, i, s);
+  ctx.fill();
   ctx.fillStyle = "rgba(251, 251, 254, 0.55)";
   ctx.beginPath();
-  for (let i = 0; i < all.length; i += 4) for (const roof of BUS_ROOF) addShape(ctx, roof, all, i, s);
+  for (const poses of byColor.values()) for (let i = 0; i < poses.length; i += 4) for (const roof of BUS_ROOF) addShape(ctx, roof, poses, i, s);
   ctx.fill();
 }
