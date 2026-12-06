@@ -4339,6 +4339,15 @@ button {
   box-shadow: none;
 }
 
+/* El desplegable de un selector flota sobre la hoja: conserva su panel. */
+.sheet .select-list.panel {
+  padding: var(--s-1);
+  border: 1px solid var(--linea);
+  border-radius: var(--radius-card);
+  background: var(--papel);
+  box-shadow: var(--sombra);
+}
+
 .step {
   padding: var(--s-4) 0;
   border-bottom: 1px solid var(--linea);
