@@ -1,4 +1,4 @@
-import { drawnCounts, type LayerVisibility, modelCarFrame, queueDrawnOn } from "./map/render";
+import { drawnCounts, type LayerVisibility, modelCarFrame, modelCarTotals, queueDrawnOn } from "./map/render";
 import { clock } from "./sim/clock";
 
 /** Lo que la app publica para agentes y pruebas: ids y valores esenciales, nunca objetos internos. */
@@ -144,6 +144,11 @@ export function installAgentHooks() {
       clock.setTime(h * SECONDS_PER_HOUR + m * SECONDS_PER_MINUTE + s);
     },
     queueOn: queueDrawnOn,
+    modelCarStats: (reset = false) => {
+      const stats = { frames: modelCarTotals.frames, meanMs: modelCarTotals.frames ? round(modelCarTotals.sumMs / modelCarTotals.frames, 3) : 0, maxMs: round(modelCarTotals.maxMs, 3) };
+      if (reset) Object.assign(modelCarTotals, { frames: 0, sumMs: 0, maxMs: 0 });
+      return stats;
+    },
     pause: () => clock.pause(),
   };
 }
@@ -158,6 +163,7 @@ declare global {
       setTime: (hhmm: string) => void;
       pause: () => void;
       queueOn: (segmentId: string) => { cars: number; t: number } | null;
+      modelCarStats: (reset?: boolean) => { frames: number; meanMs: number; maxMs: number };
     };
   }
 }

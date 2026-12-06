@@ -60,6 +60,9 @@ export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, modelCars: 0, 
 
 /** Si el último cuadro dibujó autos del modelo, a qué hora del día y cuánto tardó en ubicarlos y pintarlos, en ms. */
 export const modelCarFrame = { on: false, t: 0, ms: 0 };
+
+/** Cuadros con autos del modelo desde la última vez que se pidió reiniciar la cuenta: cuántos, su suma y el más lento, en ms. */
+export const modelCarTotals = { frames: 0, sumMs: 0, maxMs: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -742,6 +745,9 @@ export function drawVehicles(
     modelCarFrame.on = true;
     modelCarFrame.t = t;
     modelCarFrame.ms = performance.now() - start;
+    modelCarTotals.frames += 1;
+    modelCarTotals.sumMs += modelCarFrame.ms;
+    modelCarTotals.maxMs = Math.max(modelCarTotals.maxMs, modelCarFrame.ms);
   }
   vOnlyBuses = streams !== null;
   if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
