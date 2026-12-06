@@ -5040,6 +5040,7 @@ button {
 
 .imiv-draft-link {
   justify-self: center;
+  width: auto;
   min-height: 44px;
   padding: 0 var(--s-3);
   border: 0;
