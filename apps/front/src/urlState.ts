@@ -15,6 +15,8 @@ export interface UrlState {
   plot: [number, number][] | null;
   tipo: string | null;
   promotor: Promotor | null;
+  /** Acceso con el que simular, si se pidió en la URL. */
+  acceso: string | null;
   simulate: boolean;
   tab: EvaluationTab | null;
 }
@@ -95,6 +97,7 @@ export function readUrlState(search: string = window.location.search): UrlState 
     plot: parsePlot(params.get("plot")),
     tipo: tipo || null,
     promotor: promotor && PROMOTORES.includes(promotor) ? promotor : null,
+    acceso: params.get("acceso") || null,
     simulate: params.has("simulate"),
     tab: tab && EVALUATION_TABS.includes(tab) ? tab : null,
   };

@@ -66,6 +66,12 @@ export function AccessCompare({ request, current, onPick }: Props) {
       });
   };
 
+  // La comparación arranca sola al abrir la pestaña; en StrictMode el efecto corre dos veces y la corrida anterior se cancela.
+  useEffect(() => {
+    run();
+    // Solo en el montaje; el botón vuelve a correr la comparación a mano.
+  }, []);
+
   const destaque = data?.accesos.find((a) => a.veredicto.clase !== "referencia" && (a.veredicto.clase === "traslada" || a.veredicto.clase === "alivia"));
   const concesion = data?.accesos.find((a) => a.concesion)?.concesion ?? null;
   const concesionAccess = data?.accesos.find((a) => a.concesion);
@@ -74,7 +80,7 @@ export function AccessCompare({ request, current, onPick }: Props) {
     <div className="access-compare">
       <p className="scenario-hint">Mismo proyecto y misma demanda con cada acceso: ¿alivia la fila o la traslada a otras calles?</p>
       <button type="button" className="secondary" disabled={busy} onClick={run}>
-        {busy ? "Comparando…" : "Comparar accesos"}
+        {busy ? "Comparando…" : data ? "Volver a comparar" : "Comparar accesos"}
       </button>
       {error && (
         <p className="scenario-error" role="alert">
@@ -153,8 +159,8 @@ export function AccessCompare({ request, current, onPick }: Props) {
                   <dd>{integer.format(concesion.ingreso_uf_anio)} UF</dd>
                 </div>
                 <div>
-                  <dt>Años hasta el fin</dt>
-                  <dd>{integer.format(Math.max(0, concesion.fin_concesion - new Date().getFullYear()))}</dd>
+                  <dt>Años de peaje hasta el fin de la concesión (desde {concesion.anio_apertura})</dt>
+                  <dd>{integer.format(Math.max(0, concesion.fin_concesion - concesion.anio_apertura))}</dd>
                 </div>
                 <div>
                   <dt>UF hasta el fin</dt>
