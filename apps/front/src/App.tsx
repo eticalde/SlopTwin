@@ -278,7 +278,10 @@ export function App() {
   const [closed, setClosed] = useState(Boolean(URL_STATE.plot));
   const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
   const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
-  const [features, setFeatures] = useState<Features>(URL_STATE.acceso ? { acceso: URL_STATE.acceso } : {});
+  const [features, setFeatures] = useState<Features>({
+    ...(URL_STATE.acceso ? { acceso: URL_STATE.acceso } : {}),
+    ...(URL_STATE.superficie !== null ? { superficie_m2: URL_STATE.superficie } : {}),
+  });
   // La opción del optimizador que se aplicó; vale mientras sus obras sigan en `features`.
   const [opcion, setOpcion] = useState<Candidate | null>(null);
   const [requested, setRequested] = useState(urlSimulates);

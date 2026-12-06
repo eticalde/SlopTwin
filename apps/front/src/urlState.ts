@@ -17,6 +17,8 @@ export interface UrlState {
   promotor: Promotor | null;
   /** Acceso con el que simular, si se pidió en la URL. */
   acceso: string | null;
+  /** Superficie del proyecto, en m², si se pidió en la URL. */
+  superficie: number | null;
   simulate: boolean;
   tab: EvaluationTab | null;
 }
@@ -86,6 +88,7 @@ export function readUrlState(search: string = window.location.search): UrlState 
   const tipo = params.get("tipo");
   const promotor = params.get("promotor") as Promotor | null;
   const tab = params.get("tab") as EvaluationTab | null;
+  const superficie = parseNumber(params.get("superficie"));
   return {
     area: params.get("area"),
     zoom: parseNumber(params.get("zoom")),
@@ -98,6 +101,7 @@ export function readUrlState(search: string = window.location.search): UrlState 
     tipo: tipo || null,
     promotor: promotor && PROMOTORES.includes(promotor) ? promotor : null,
     acceso: params.get("acceso") || null,
+    superficie: superficie !== null && superficie > 0 ? superficie : null,
     simulate: params.has("simulate"),
     tab: tab && EVALUATION_TABS.includes(tab) ? tab : null,
   };
