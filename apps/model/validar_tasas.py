@@ -9,10 +9,13 @@ import json
 import statistics
 from pathlib import Path
 
+from normativa import cargar_perfil
 from tasas_ds30 import veh_h_por_periodo
 
 AQUI = Path(__file__).resolve().parent
 CARPETA_IMIV = AQUI.parents[1] / "data" / "imiv"
+# Los IMIV de data/imiv/ son de Chile.
+PAIS_IMIV = "CL"
 COLUMNAS_FLUJO = ("veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab")
 # La columna de fin de semana de informes.py junta mediodía y tarde; se compara con el mayor de los dos.
 COLUMNA_A_PERIODOS = {"veh_h_pm": ("PM-L",), "veh_h_md": ("PMd-L",), "veh_h_pt": ("PT-L",), "veh_h_sab": ("PMd-F", "PT-F")}
@@ -66,12 +69,13 @@ def _tipo_del_uso(uso):
     return next((tipo for palabra, tipo in PALABRA_A_TIPO.items() if palabra in texto), None)
 
 
-def comparar(filas, tipos):
+def comparar(filas, tipos, ruta_tablas):
     """Predice con el DS 30 los flujos de cada informe de uso dominante conocido y los compara con los declarados.
 
     Args:
         filas: salida de `informes_con_flujos`.
         tipos: diccionario del id de tipo a su entrada de tipologias.json.
+        ruta_tablas: archivo con las tablas transcritas del DS 30.
 
     Returns:
         Lista de comparaciones por informe y período: tipo, superficie, declarado, DS 30 y error relativo.
@@ -84,7 +88,7 @@ def comparar(filas, tipos):
         tipo = _tipo_del_uso(uso)
         if not total or superficie / total < CUOTA_USO_DOMINANTE or tipo not in tipos or "ds30" not in tipos[tipo]:
             continue
-        prediccion = veh_h_por_periodo(tipos[tipo]["ds30"], superficie)
+        prediccion = veh_h_por_periodo(tipos[tipo]["ds30"], superficie, ruta_tablas)
         for columna, periodos in COLUMNA_A_PERIODOS.items():
             if not fila.get(columna):
                 continue
@@ -109,7 +113,7 @@ def main():
     args = parser.parse_args()
     catalogo = json.loads((AQUI / "tipologias.json").read_text())
     tipos = {t["id"]: t for t in catalogo["tipos"]}
-    comparaciones = comparar(informes_con_flujos(args.asistido), tipos)
+    comparaciones = comparar(informes_con_flujos(args.asistido), tipos, cargar_perfil(PAIS_IMIV).tablas_tasas)
     if args.salida:
         with args.salida.open("w", newline="") as archivo:
             escritor = csv.DictWriter(archivo, fieldnames=list(comparaciones[0]) if comparaciones else ["informe"])
