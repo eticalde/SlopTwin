@@ -392,6 +392,23 @@ def read_assisted(assisted_dir, zone):
     return informe_to_assisted
 
 
+def read_measures(assisted_dir, zone):
+    """Lee las medidas de mitigación comprometidas de una zona, solo con filas de métodos confiables.
+
+    Args:
+        assisted_dir: carpeta `data/imiv/asistido/`.
+        zone: nombre de la zona.
+
+    Returns:
+        Diccionario `informe_to_measures` con las filas de `modelo_medidas_<zona>.csv` de cada carpeta.
+    """
+    informe_to_measures = defaultdict(list)
+    for r in read_csv(assisted_dir / f"modelo_medidas_{zone}.csv"):
+        if _trusted(r):
+            informe_to_measures[r["informe"]].append(r)
+    return informe_to_measures
+
+
 def read_zones(imiv_dir):
     """Junta por carpeta de informe los CSV de todas las zonas descargadas, con su lectura asistida.
 
@@ -399,8 +416,8 @@ def read_zones(imiv_dir):
         imiv_dir: carpeta `data/imiv/`.
 
     Returns:
-        Diccionario `informe_to_data` con la fila de `informes`, las filas de cada CSV de esa carpeta y `asistido`,
-        lo que devuelve `read_assisted` para la carpeta.
+        Diccionario `informe_to_data` con la fila de `informes`, las filas de cada CSV de esa carpeta, `asistido`,
+        lo que devuelve `read_assisted` para la carpeta, y `medidas`, sus medidas comprometidas.
     """
     tables = ("impacto", "razones", "saturacion", "modelo_vs_observado", "conteos", "cruces")
     informe_to_data = {}
@@ -411,6 +428,7 @@ def read_zones(imiv_dir):
             for r in read_csv(imiv_dir / f"{table}_{zone}.csv"):
                 table_to_rows[table][r["informe"]].append(r)
         informe_to_assisted = read_assisted(imiv_dir / ASSISTED, zone)
+        informe_to_measures = read_measures(imiv_dir / ASSISTED, zone)
         for row in read_csv(path):
             if row["informe"] in informe_to_data:
                 print(f"{row['informe']} aparece en más de una zona; se usa la primera")
@@ -419,6 +437,7 @@ def read_zones(imiv_dir):
                 "row": row,
                 **{t: table_to_rows[t][row["informe"]] for t in tables},
                 "asistido": informe_to_assisted[row["informe"]],
+                "medidas": informe_to_measures[row["informe"]],
             }
     return informe_to_data
 
@@ -543,6 +562,24 @@ def index_entry(study_id, row, data):
     }
 
 
+def measure(row):
+    """Una medida comprometida para el archivo de detalle, con su punto redondeado como los estudios."""
+    lon, lat = _number(row["lon"]), _number(row["lat"])
+    return {
+        "n": row["n"],
+        "escenario": _text(row["escenario"]),
+        "tipo": row["tipo"],
+        "descripcion": row["descripcion"],
+        "ubicacion": _text(row["ubicacion"]),
+        "etapa": _text(row["etapa"]),
+        "plazo": _text(row["plazo"]),
+        "lon": round(lon, COORD_DIGITS) if lon is not None else None,
+        "lat": round(lat, COORD_DIGITS) if lat is not None else None,
+        "aproximada": row["verificacion"] == "aproximada",
+        "pagina": _number(row["pagina"]),
+    }
+
+
 def detail(entry, row, data):
     """Archivo de detalle de un estudio con datos leídos.
 
@@ -553,7 +590,8 @@ def detail(entry, row, data):
 
     Returns:
         Diccionario con los campos del informe, el impacto, las razones, los arcos que no cumplen,
-        el resumen del modelo, los cruces con conteo y `origen`, lo que vino de la lectura asistida.
+        el resumen del modelo, los cruces con conteo, las medidas comprometidas y `origen`, lo que vino de la
+        lectura asistida.
     """
     fields = report_fields(data["row"])
     fields["fuentes"] += [f for f in data["fuente_asistida"] if f not in fields["fuentes"]]
@@ -581,7 +619,8 @@ def detail(entry, row, data):
         "saturacion": [{"arco": r["arco"], "interseccion": _text(r["interseccion"])} for r in data["saturacion"]],
         "modelo": model_summary(data["modelo_vs_observado"]),
         "cruces": junctions(data["cruces"], data["conteos"]),
-        "origen": data["origen"],
+        "medidas": [measure(r) for r in data["medidas"]],
+        "origen": {**data["origen"], **({"medidas": ASSISTED} if data["medidas"] else {})},
     }
 
 
