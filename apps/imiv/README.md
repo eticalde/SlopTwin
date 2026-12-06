@@ -88,7 +88,7 @@ Lee las planillas de mediciones de `data/imiv/docs/<zona>/` y escribe `data/imiv
 
 Criterios:
 
-- `veh` suma los vehículos motorizados y deja fuera las bicicletas.
+- `veh` suma los vehículos motorizados y deja fuera las bicicletas. Las columnas de clase se leen de izquierda a derecha y terminan en el primer total (`VEQ`, `TOTAL`, `T. VEH`, `LIV + CAM`): lo que viene después no se suma. Cuentan como autos los livianos con cualquier nombre (`AUTOS`, `LIVIANOS`, `VL`, `VEHICULO`); `VEH` solo, al abrir las clases, son los autos, y después de otras clases es su total. Los códigos cortos de las planillas SECTRA también cuentan: `BU`, `BUAR`, `BIU`, `OB`, `C2E`, `C+2E`, `F_ESC`. Una columna `OTROS` no se suma.
 - `veh_eq` sale solo de la planilla. Si no lo trae, queda vacío.
 - `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
 - Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
