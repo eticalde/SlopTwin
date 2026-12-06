@@ -1,6 +1,7 @@
 import argparse
 import functools
 import json
+from collections import OrderedDict
 import math
 import multiprocessing
 import os
@@ -211,6 +212,42 @@ def validar_accesos(marcados):
             raise ValueError(f"La {lado} marcada necesita lon y lat")
         limpios[lado] = {"lon": p["lon"], "lat": p["lat"]}
     return limpios
+
+
+# Cache en memoria del optimizador: respuestas idénticas no se recalculan.
+CACHE_OPTIMIZAR_MAX = 32
+_CACHE_OPTIMIZAR = OrderedDict()
+_CACHE_OPTIMIZAR_LOCK = threading.Lock()
+
+
+def _canonico_optimizar(valor):
+    if isinstance(valor, float):
+        return round(valor, 6)
+    if isinstance(valor, dict):
+        return {k: _canonico_optimizar(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_canonico_optimizar(v) for v in valor]
+    return valor
+
+
+def _clave_optimizar(pedido):
+    return json.dumps(_canonico_optimizar(pedido), sort_keys=True, separators=(",", ":"))
+
+
+def _optimizar_cacheado(modelo, pedido, pool):
+    clave = _clave_optimizar(pedido)
+    with _CACHE_OPTIMIZAR_LOCK:
+        cacheado = _CACHE_OPTIMIZAR.get(clave)
+        if cacheado is not None:
+            _CACHE_OPTIMIZAR.move_to_end(clave)
+            return {**cacheado, "cache": True}
+    respuesta = modelo.optimizar(pedido, pool)
+    with _CACHE_OPTIMIZAR_LOCK:
+        _CACHE_OPTIMIZAR[clave] = respuesta
+        _CACHE_OPTIMIZAR.move_to_end(clave)
+        while len(_CACHE_OPTIMIZAR) > CACHE_OPTIMIZAR_MAX:
+            _CACHE_OPTIMIZAR.popitem(last=False)
+    return respuesta
 
 
 class Modelo:
@@ -1068,7 +1105,7 @@ def servir(modelo, puerto, pool):
             rutas = {
                 "/api/proyecto": lambda pedido: modelo.proyecto(pedido),
                 "/api/barrido": lambda pedido: modelo.barrido(pedido, pool),
-                "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
+                "/api/optimizar": lambda pedido: _optimizar_cacheado(modelo, pedido, pool),
                 "/api/explicar": explicar,
                 "/api/redactar": redactar,
                 "/api/parecidos": parecidos,
