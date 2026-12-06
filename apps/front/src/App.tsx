@@ -63,6 +63,7 @@ import { ClockJumps, Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { type Detent, Sheet, type Stage } from "./ui/Sheet";
 import { ScenarioSwitch } from "./ui/ScenarioSwitch";
+import { MapCaption, type MapLayerShown } from "./ui/MapCaption";
 import { LegendStack } from "./ui/LegendStack";
 import { useMediaQuery } from "./ui/useMediaQuery";
 import { routeIndex } from "./routes";
@@ -112,17 +113,6 @@ const ROOMY_QUERY = "(min-width: 1280px)";
 // Altura que el flujo da a la hoja en cada paso; quien la usa puede cambiarla con el asa.
 const STAGE_TO_DETENT: Record<Stage, Detent> = { terreno: "peek", proyecto: "half", simular: "full", evaluar: "full" };
 const DETENT_TO_TOKEN: Record<Detent, string> = { peek: "--sheet-peek", half: "--sheet-half", full: "--sheet-full" };
-const CAPA_TO_LABEL: Record<CapaMovilidad, string> = {
-  desvio: "autos nuevos en calles de barrio",
-  colas: "la cola más larga",
-  demora: "demora de quienes ya circulan",
-  duracion: "duración de la hora punta",
-};
-const ESCENARIO_TO_BADGE: Record<Escenario, string> = {
-  base: "sin proyecto, el tránsito de hoy",
-  proyecto: "con proyecto",
-  diferencia: "cambio de velocidad con el proyecto",
-};
 
 /** Valor numérico de un token de tokens.css, en píxeles o en porcentaje. */
 function tokenNumber(name: string): number {
@@ -874,11 +864,13 @@ export function App() {
     <SimulateBar closed={closed} drawing={drawing} loading={loading} error={simError} onSimulate={simulate} />
   );
   const showScenario = split && Boolean(result);
-  const badge = !showScenario
-    ? null
+  const shownLayer: MapLayerShown = fitOpen
+    ? { kind: "fit" }
     : split && capa
-      ? `Mapa: ${CAPA_TO_LABEL[capa]}.`
-      : `Mapa: ${ESCENARIO_TO_BADGE[escenario]}.`;
+      ? { kind: "capa", capa }
+      : diff
+        ? { kind: "diff" }
+        : { kind: "speed" };
   const legends = [
     split && capa ? <MobilityLegend key="capa" capa={capa} /> : diff && <Legend key="diff" diffLabel="el proyecto" />,
     split && result && escenario !== "base" && layers.vehicles && <ProjectCarsLegend key="cars" />,
@@ -939,16 +931,16 @@ export function App() {
           {sheetBody}
         </Sheet>
       </div>
-      {(badge || (split && closed && !drawing && !fitOpen)) && (
-        <div className="overlay overlay-top">
-          {badge && (
-            <p className="map-badge" role="status">
-              {badge}
-            </p>
-          )}
-          {split && closed && !drawing && !fitOpen && worksPanel(false)}
-        </div>
-      )}
+      <div className="overlay overlay-top">
+        <MapCaption
+          escenario={showScenario ? escenario : null}
+          layer={shownLayer}
+          periodos={showScenario && result ? result.periodos : {}}
+          following={null}
+          onFollow={() => {}}
+        />
+        {split && closed && !drawing && !fitOpen && worksPanel(false)}
+      </div>
       <div className="overlay overlay-right">
         {selection && (
           <button type="button" className="detail-back" onClick={() => setSelection(null)}>
