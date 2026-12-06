@@ -1,4 +1,4 @@
-import { drawnCounts, type LayerVisibility, modelCarFrame, modelCarTotals, queueDrawnOn } from "./map/render";
+import { drawnCounts, type LayerVisibility, modelCarFrame, modelCarTotals, overlapProbe, queueDrawnOn } from "./map/render";
 import { clock } from "./sim/clock";
 
 /** Lo que la app publica para agentes y pruebas: ids y valores esenciales, nunca objetos internos. */
@@ -68,6 +68,8 @@ interface AgentError {
 const MAX_ERRORS = 50;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
+// El sondeo de superposiciones necesita un cuadro dibujado; con el reloj en pausa puede que no llegue.
+const OVERLAP_TIMEOUT_MS = 2000;
 
 let app: AppSnapshot | null = null;
 let view: ViewSnapshot | null = null;
@@ -149,6 +151,18 @@ export function installAgentHooks() {
       if (reset) Object.assign(modelCarTotals, { frames: 0, sumMs: 0, maxMs: 0 });
       return stats;
     },
+    overlaps: () =>
+      new Promise<number>((resolve) => {
+        overlapProbe.requested = true;
+        overlapProbe.count = -1;
+        const started = performance.now();
+        const poll = () => {
+          if (!overlapProbe.requested) resolve(overlapProbe.count);
+          else if (performance.now() - started > OVERLAP_TIMEOUT_MS) { overlapProbe.requested = false; resolve(-1); }
+          else requestAnimationFrame(poll);
+        };
+        requestAnimationFrame(poll);
+      }),
     pause: () => clock.pause(),
   };
 }
@@ -164,6 +178,7 @@ declare global {
       pause: () => void;
       queueOn: (segmentId: string) => { cars: number; t: number } | null;
       modelCarStats: (reset?: boolean) => { frames: number; meanMs: number; maxMs: number };
+      overlaps: () => Promise<number>;
     };
   }
 }

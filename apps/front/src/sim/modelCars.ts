@@ -9,6 +9,8 @@ import { CTRL_SIGNAL, greenStart } from "./network";
 
 /** Metros que ocupa cada auto detenido en una pista, los mismos del modelo. */
 export const QUEUE_SPACING_M = 7.5;
+// El primer auto en cola queda con su centro medio puesto antes de la línea de detención, para no entrar al cruce.
+const QUEUE_FRONT_OFFSET_M = QUEUE_SPACING_M / 2;
 const SECONDS_PER_HOUR = 3600;
 const KMH_TO_MS = 1 / 3.6;
 // Tope de la corrección entre la cola contada y la que ocupa la calle, para tramos con llegadas casi a velocidad de cola.
@@ -304,6 +306,7 @@ export type CarVisitor = (k: number, x: number, stopped: boolean, project: boole
  */
 export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisitor): void {
   const { lengthM: L, lanes, vfMs, binS, cumArrivals, rate, secondsPerArrival, projectShare, green, saturation } = stream;
+  const front = L - QUEUE_FRONT_OFFSET_M;
   const n = rate.length;
   const departed = departures(stream, t);
   const lastK = arrivals(stream, t + L / vfMs);
@@ -332,14 +335,14 @@ export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisito
     let moving = false;
     if (green) {
       const ahead = k - departedAtGreen;
-      const slotAtGreen = L - QUEUE_SPACING_M * Math.floor(ahead / lanes);
-      const slotAtRed = L - QUEUE_SPACING_M * Math.floor(Math.max(0, k - departedAtRed) / lanes);
-      const rolling = L - vfMs * (ahead / saturation - greenS);
+      const slotAtGreen = front - QUEUE_SPACING_M * Math.floor(ahead / lanes);
+      const slotAtRed = front - QUEUE_SPACING_M * Math.floor(Math.max(0, k - departedAtRed) / lanes);
+      const rolling = front - vfMs * (ahead / saturation - greenS);
       const advanced = Math.min(slotAtRed, rolling);
       held = Math.max(slotAtGreen, advanced);
       moving = held === rolling;
     } else {
-      held = L - QUEUE_SPACING_M * Math.floor((k - departed) / lanes);
+      held = front - QUEUE_SPACING_M * Math.floor((k - departed) / lanes);
     }
     const project = projectShare !== null && (k * GOLDEN_RATIO_FRACTION) % 1 < projectShare[b];
     const keepGoing = free <= held ? visit(k, free, false, project) : visit(k, held, !moving, project);
@@ -354,7 +357,7 @@ const findBack: CarVisitor = (_k, x, stopped) => {
 };
 
 /**
- * Cola que el mapa dibuja sobre un tramo a la hora t: los puestos entre la línea de detención y el último auto detenido,
+ * Cola que el mapa dibuja sobre un tramo a la hora t: los puestos entre medio puesto antes de la línea de detención y el último auto detenido,
  * con los autos que ya partieron desde adelante. Los puestos que la cola empuja a la cuadra anterior no cuentan: un
  * puesto cuenta si su centro queda sobre el tramo, como el almacenamiento del modelo, largo × pistas / 7,5 m.
  *
@@ -369,7 +372,8 @@ export function queuedCars(stream: ModelStream, t: number): number {
   backX = Infinity;
   forEachModelCar(stream, t, findBack);
   if (backX === Infinity) return 0;
-  const lastSlot = Math.floor((stream.lengthM - QUEUE_SPACING_M / 2) / QUEUE_SPACING_M);
-  const backSlot = Math.min(lastSlot, Math.round((stream.lengthM - backX) / QUEUE_SPACING_M));
+  const front = stream.lengthM - QUEUE_FRONT_OFFSET_M;
+  const lastSlot = Math.floor(front / QUEUE_SPACING_M);
+  const backSlot = Math.min(lastSlot, Math.round((front - backX) / QUEUE_SPACING_M));
   return backSlot < 0 ? 0 : stream.lanes * backSlot + 1;
 }
