@@ -42,10 +42,10 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: "M6.5 13l-1.8 2.8M11.5 13l1.8 2.8" },
   ],
   signal: [
-    { d: rect(6, 1.5, 6, 15, 2) },
-    { d: circle(9, 4.7, 1.4), fill: "ink" },
-    { d: circle(9, 9, 1.4) },
-    { d: circle(9, 13.3, 1.4) },
+    { d: rect(5.25, 1.25, 7.5, 15.5, 2.75), fill: "ink" },
+    { d: circle(9, 4.85, 1.75), fill: "paper", width: 0.3 },
+    { d: circle(9, 9, 1.75), fill: "paper", width: 0.3 },
+    { d: circle(9, 13.15, 1.75), fill: "paper", width: 0.3 },
   ],
   stop: [{ d: "M6 16V2.5" }, { d: rect(6, 2.5, 8, 5.5, 0.5), fill: "paper" }, { d: "M8.2 5.2h3.6" }, { d: "M4 16h4" }],
   building: [
