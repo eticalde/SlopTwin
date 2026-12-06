@@ -4,6 +4,7 @@ import type { Segment, SourceKind, TwinData } from "../data";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
+import type { WorkMarks } from "../works";
 import { drawIcon, type IconName } from "../iconShapes";
 import { routeIndex } from "../routes";
 import { drawFit } from "./fit";
@@ -202,6 +203,12 @@ function groupsOf(data: TwinData): [string, Line[]][] {
   groups = [...byShade];
   shadeGroups.set(data, groups);
   return groups;
+}
+
+/** Olvida lo que se guardó de las calles de `data`, para cuando su red cambia. */
+export function forgetStreets(data: TwinData) {
+  baseRoads.delete(data);
+  segmentsEndingAt.delete(data);
 }
 
 function roadsOf(data: TwinData): Segment[] {
@@ -475,6 +482,20 @@ export function drawStreets(
     const group = groups.get(key);
     if (group) group.lines.push(line);
     else groups.set(key, { color, alpha, width, lines: [line] });
+  }
+  // Las calles que agrega el proyecto llevan su color en el borde, sobre un fondo claro donde se ven los autos.
+  for (const [color, extra] of [
+    [COLORS.proyecto, 5],
+    [COLORS.papel, 0],
+  ] as const) {
+    ctx.strokeStyle = color;
+    for (const seg of list) {
+      if (!seg.obra) continue;
+      ctx.lineWidth = (high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[CLASS_RANK[seg.cls] ?? 1]) + extra;
+      ctx.beginPath();
+      tracePath(ctx, view, high ? seg.band : seg.center);
+      ctx.stroke();
+    }
   }
   for (const { color, alpha, width, lines } of groups.values()) {
     ctx.globalAlpha = alpha;
@@ -982,9 +1003,50 @@ function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: s
   ctx.stroke();
 }
 
+/** Obras del proyecto: un anillo en cada semáforo nuevo y el trazo de la calle que se está marcando. */
+function drawWorks(ctx: CanvasRenderingContext2D, view: View, works: WorkMarks) {
+  for (const s of works.semaforos) {
+    const x = view.tx + view.k * s.u;
+    const y = view.ty + view.k * s.v;
+    for (const [color, width] of [
+      [COLORS.papel, 6],
+      [COLORS.proyecto, 2.5],
+    ] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(x, y, 17, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  const pts = works.trazo.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
+  if (!pts.length) return;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = COLORS.papel;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = COLORS.proyecto;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([7, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  pts.forEach(([x, y], i) => {
+    ctx.beginPath();
+    ctx.arc(x, y, i === 0 ? 6 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? COLORS.proyecto : COLORS.papel;
+    ctx.fill();
+    ctx.strokeStyle = COLORS.proyecto;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
 function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   drawReach(ctx, view, marks);
   drawTerrain(ctx, view, marks);
+  if (marks.obras) drawWorks(ctx, view, marks.obras);
   for (const a of marks.accesos) {
     const x = view.tx + view.k * a.u;
     const y = view.ty + view.k * a.v;

@@ -695,6 +695,87 @@ button {
   margin-bottom: var(--s-2);
 }
 
+.works-tools {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.works-tools button {
+  flex: 1;
+  padding: var(--s-2) var(--s-2);
+  border: 1.5px solid var(--tinta);
+  border-radius: 3px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.works-tools button:hover {
+  background: var(--plano);
+}
+
+.works-tools button[aria-pressed="true"] {
+  border-color: var(--marca-profunda);
+  background: var(--marca);
+  color: var(--papel);
+}
+
+.works-tools button:focus-visible,
+.works-list button:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.works-hint {
+  margin: var(--s-2) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--marca);
+  background: var(--plano);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.works-list {
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-sm);
+}
+
+.works-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--linea);
+}
+
+.works-list li > span {
+  flex: 1;
+}
+
+.works-list button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--marca);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.works-note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
 .terrain .scenario-hint {
   margin: 0 0 var(--s-2);
 }

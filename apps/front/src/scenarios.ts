@@ -1,5 +1,6 @@
 import { citySpeeds, type TwinData } from "./data";
 import { makeStream } from "./sim/stream";
+import type { WorkMarks } from "./works";
 
 export interface Falla {
   id: string;
@@ -54,6 +55,7 @@ export interface MapMarks {
   ganan: MapPoint[];
   radio: number;
   cabe: FitMarks | null;
+  obras: WorkMarks | null;
 }
 
 export interface FitMarks {
@@ -74,6 +76,7 @@ export const NO_MARKS: MapMarks = {
   ganan: [],
   radio: 0,
   cabe: null,
+  obras: null,
 };
 
 export function applyOverlay(data: TwinData, overlay: Overlay | null): void {

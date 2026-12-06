@@ -21,7 +21,7 @@ export interface Meta {
   profile: { ratio: number[]; speed: number[]; flow: number[] };
 }
 
-interface RawSegment {
+export interface RawSegment {
   id: string;
   osm_id: number;
   name: string;
@@ -99,6 +99,8 @@ export interface Segment extends Omit<RawSegment, "coords"> {
   laneLines: Line[];
   stream: Stream;
   phase: number;
+  /** Si es una calle que agrega el proyecto. */
+  obra?: boolean;
 }
 
 export interface BusRoute extends Omit<RawBusRoute, "coords"> {
@@ -173,6 +175,8 @@ export interface Signal {
   sound: boolean;
   u: number;
   v: number;
+  /** Si es un semáforo que agrega el proyecto. */
+  obra?: boolean;
 }
 
 export type SourceKind = "parking" | "retail" | "industry" | "school" | "health" | "fuel" | "sport" | "housing" | "building";
@@ -316,6 +320,35 @@ function dayProfile(segments: { cls: string; vf: number; speed: number[]; flow: 
   };
 }
 
+/** Arma un tramo con su eje, su banda y sus pistas a partir de lo que viene en el archivo. */
+export function segmentFrom(raw: Omit<RawSegment, "coords">, center: Line, speed: number[], binS: number, mpu: number): Segment {
+  const bandWidth = raw.lanes * LANE_M;
+  const bandOffset = raw.oneway ? 0 : bandWidth / 2 + 0.3;
+  const band = offsetLine(center, bandOffset, mpu);
+  const laneLines = Array.from({ length: raw.lanes }, (_, i) => {
+    const offset = raw.oneway ? (i - (raw.lanes - 1) / 2) * LANE_M : 0.3 + (i + 0.5) * LANE_M;
+    return offsetLine(center, offset, mpu);
+  });
+  const stream = makeStream(speed, raw.flow, binS);
+  return {
+    ...raw,
+    speed,
+    baseSpeed: speed,
+    baseFlow: raw.flow,
+    baseStream: stream,
+    added: null,
+    queueM: null,
+    extraHours: null,
+    lostTime: null,
+    center,
+    band,
+    bandWidth,
+    laneLines,
+    stream,
+    phase: hashPhase(raw.id),
+  };
+}
+
 function busSpeedKmh(ratio: number): number {
   return 26 * (0.3 + 0.7 * ratio);
 }
@@ -363,36 +396,10 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
-    const center = lineFromLonLat(coords, mpu);
-    const bandWidth = raw.lanes * LANE_M;
-    const bandOffset = raw.oneway ? 0 : bandWidth / 2 + 0.3;
-    const band = offsetLine(center, bandOffset, mpu);
-    const laneLines = Array.from({ length: raw.lanes }, (_, i) => {
-      const offset = raw.oneway
-        ? (i - (raw.lanes - 1) / 2) * LANE_M
-        : 0.3 + (i + 0.5) * LANE_M;
-      return offsetLine(center, offset, mpu);
-    });
     // Donde el flujo viene de conteos, la velocidad sale de ese flujo: la del archivo no baja en las puntas.
     const speed = meta.synthetic_traffic ? raw.speed : citySpeeds(raw.vf, raw.cls, raw.lanes, raw.flow);
-    const stream = makeStream(speed, raw.flow, network.bin_s);
-    return {
-      ...raw,
-      speed,
-      baseSpeed: speed,
-      baseFlow: raw.flow,
-      baseStream: stream,
-      added: null,
-      queueM: null,
-      extraHours: null,
-      lostTime: null,
-      center,
-      band,
-      bandWidth,
-      laneLines,
-      stream,
-      phase: hashPhase(raw.id),
-    };
+    const segment = segmentFrom(raw, lineFromLonLat(coords, mpu), speed, network.bin_s, mpu);
+    return segment;
   });
 
   meta.profile = dayProfile(segments, meta.bins);

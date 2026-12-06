@@ -1768,6 +1768,11 @@ export function invalidateSim(data: TwinData) {
   sims.get(data)?.invalidate();
 }
 
+/** Descarta la simulación de `data`: la próxima se arma de nuevo, con la red como esté. */
+export function resetSim(data: TwinData) {
+  sims.delete(data);
+}
+
 /** Fija el proyecto cuyos autos se simulan sobre la red de `data`, o ninguno. */
 export function setSimProject(data: TwinData, trips: ProjectTrips | null) {
   simOf(data).setProject(trips);

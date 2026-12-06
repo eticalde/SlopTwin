@@ -628,9 +628,10 @@ export function MapCanvas({
     scheduleRef.current(["streets", "vehicles", "labels"]);
   }, [selection, mode, marks, imiv, version, drawing]);
 
-  // Un proyecto cambia flujos y velocidades: la simulación vuelve a leer su demanda.
+  // Un proyecto cambia flujos y velocidades: la simulación vuelve a leer su demanda. Sus obras cambian además las calles del fondo.
   useEffect(() => {
     invalidateSim(data);
+    scheduleRef.current(["base"]);
   }, [data, version]);
 
   const refFns = useMemo(

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU, uToLon, vToLat, zoomFromScale } from "./geo";
@@ -37,6 +37,7 @@ import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { setSimProject } from "./sim/micro";
 import { tripsOf } from "./sim/trips";
+import { useWorks } from "./useWorks";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
@@ -50,6 +51,7 @@ import { ImivSection } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { ProjectCarsLegend } from "./ui/ProjectCarsLegend";
+import { WorksPanel } from "./ui/WorksPanel";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
@@ -104,6 +106,9 @@ const SPLIT_MIN_W = 901;
 const paneWidth = () => (window.innerWidth >= SPLIT_MIN_W ? Math.max(520, Math.round(window.innerWidth / 2)) : 0);
 
 // Mall que no cumple por un tramo de Av. La Palmilla; con 40.000 m² ya cumple.
+// Con una herramienta de obras activa el mapa solo necesita saber que el clic es suyo.
+const NO_HOVER = () => {};
+
 const EXAMPLE = {
   poligono: [
     [-70.667447, -33.395063],
@@ -229,6 +234,8 @@ export function App() {
   const [fitHover, setFitHover] = useState<FitCell | null>(null);
 
   const isHome = areaId === HOME_AREA;
+  const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
+  const obras = useWorks(data, isHome, redrawMap);
   const marks = useMemo<MapMarks>(() => {
     if (!isHome) return NO_MARKS;
     const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
@@ -242,6 +249,7 @@ export function App() {
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
+      obras: obras.marks,
       cabe:
         fitOpen && fit
           ? {
@@ -252,7 +260,7 @@ export function App() {
             }
           : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover]);
+  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const nearby = useMemo(
@@ -305,7 +313,7 @@ export function App() {
     const access = shown?.accesos[0];
     const near = access ? { u: lonToU(access.lon), v: latToV(access.lat) } : null;
     setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near) : null);
-  }, [data, isHome, result, escenario, catalog, polygon]);
+  }, [data, isHome, result, escenario, catalog, polygon, obras.works]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -361,6 +369,7 @@ export function App() {
   const editFeatures = (f: Features) => setFeatures({ ...f, obras: undefined });
 
   const startDraw = () => {
+    obras.reset();
     setSelection(null);
     setPolygon([]);
     setFeatures({});
@@ -404,6 +413,7 @@ export function App() {
     setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `open:${Date.now()}` });
   };
   const loadExample = () => {
+    obras.reset();
     setSelection(null);
     setDrawing(false);
     setPolygon(EXAMPLE.poligono);
@@ -476,6 +486,7 @@ export function App() {
     const cell = cellAt(fit, lon, lat);
     if (!cell) return;
     setFitHover(null);
+    obras.reset();
     const type = catalog?.tipos.find((t) => t.id === tipo);
     const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
     const terrain = squareAround(cell.lon, cell.lat, area);
@@ -633,6 +644,7 @@ export function App() {
     const target = event.target as HTMLElement;
     // Escape cierra lo abierto sobre el mapa aunque el foco esté en un botón.
     if (event.key === "Escape") {
+      if (obras.tool) return obras.choose(null);
       if (drawing) cancelDraw();
       if (fitOpen) closeFit();
       setSelection(null);
@@ -709,8 +721,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
-        onPickPoint={fitOpen && fit ? pickFitCell : undefined}
-        onHoverPoint={fitOpen && fit ? hoverFitCell : undefined}
+        onPickPoint={obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
+        onHoverPoint={obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         home={home}
         insetRight={split ? paneW : 0}
@@ -763,6 +775,16 @@ export function App() {
             loading={loading}
             error={simError}
             applicable={applicableRegulations({ tipo, ...features, terreno_m2: areaM2, polygon: closed ? polygon : [] }, data)}
+          />
+        )}
+        {isHome && closed && !drawing && !fitOpen && (
+          <WorksPanel
+            works={obras.works}
+            tool={obras.tool}
+            draftPoints={obras.draft.length}
+            hint={obras.hint}
+            onTool={obras.choose}
+            onRemove={obras.remove}
           />
         )}
       </div>

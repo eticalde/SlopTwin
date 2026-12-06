@@ -23,6 +23,8 @@ const PED_GREEN_S = 14;
 const PROGRESSION_MS = 11;
 const SIGNAL_RADIUS_M = 32;
 const MIDBLOCK_M = 12;
+// Una calle nueva empalma con las que pasan a esta distancia de su extremo.
+const JOIN_M = 1;
 const SHORT_APPROACH_M = 28;
 // Semáforos unidos por un tramo más corto que esto son un mismo cruce y comparten programa.
 const SAME_JUNCTION_M = 45;
@@ -262,6 +264,39 @@ export function buildNet(data: TwinData): MicroNet {
       if (i === 0 || i === u.length - 1 || shared.has(key)) list.push({ s: cum[i], node: nodeOf(key, u[i], v[i]) });
     }
     return list;
+  });
+
+  // Una calle nueva puede empalmar a media cuadra: ahí también se cortan las calles que toca.
+  segs.forEach((seg) => {
+    if (!seg.obra || seg.dir !== "fwd") return;
+    const ends = seg.center;
+    const pad = JOIN_M / mpu;
+    for (const i of [0, ends.u.length - 1]) {
+      const pu = ends.u[i];
+      const pv = ends.v[i];
+      const key = `${pu},${pv}`;
+      if (shared.has(key)) continue;
+      segs.forEach((other, oi) => {
+        if (other.osm_id === seg.osm_id) return;
+        const [u0, v0, u1, v1] = other.center.bbox;
+        if (pu < u0 - pad || pu > u1 + pad || pv < v0 - pad || pv > v1 + pad) return;
+        const { u, v, cum } = other.center;
+        let best = Infinity;
+        let bestS = 0;
+        for (let j = 0; j + 1 < u.length; j++) {
+          const du = u[j + 1] - u[j];
+          const dv = v[j + 1] - v[j];
+          const len2 = du * du + dv * dv || 1;
+          const f = Math.min(Math.max(((pu - u[j]) * du + (pv - v[j]) * dv) / len2, 0), 1);
+          const d = Math.hypot(pu - (u[j] + f * du), pv - (v[j] + f * dv)) * mpu;
+          if (d < best) {
+            best = d;
+            bestS = cum[j] + f * (cum[j + 1] - cum[j]);
+          }
+        }
+        if (best <= JOIN_M) cuts[oi].push({ s: bestS, node: nodeOf(key, pu, pv) });
+      });
+    }
   });
 
   // Cruces de verdad: nodos donde se juntan calles que no van en la misma línea.
