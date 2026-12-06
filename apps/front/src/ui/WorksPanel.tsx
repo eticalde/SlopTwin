@@ -44,7 +44,7 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
           {hint ?? steps(tool, draftPoints)}
         </p>
       ) : (
-        items.length === 0 && <p className="works-note">Marca en el mapa un semáforo o una calle nueva y mira cómo cambia el tránsito.</p>
+        items.length === 0 && <p className="works-note works-intro">Marca en el mapa un semáforo o una calle nueva y mira cómo cambia el tránsito.</p>
       )}
       {items.length > 0 && (
         <ul className="works-list">

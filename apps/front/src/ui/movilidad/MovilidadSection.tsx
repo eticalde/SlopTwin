@@ -62,7 +62,7 @@ export function MovilidadSection({ result, ocupacion, onOcupacion, capa: vista, 
       onCapa(null);
       return;
     }
-    if (next === "colas" && cola) goToBin(cola.bin_max, binS);
+    if (next === "colas" && cola) goToBin(cola.bin_max, binS, `peor cola, en ${cola.nombre}`);
     onCapa(next, vistaATramo[next]);
   };
   const colaHoy = cola && cola.cola_max_base_m >= colas.metros_por_auto ? `hoy ${integer.format(cola.cola_max_base_m)} m` : "hoy no hay cola";

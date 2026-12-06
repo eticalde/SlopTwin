@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import type { MapStep } from "./sheetMap";
 
 export const EVALUATION_TABS = ["imiv", "movilidad", "ajustar"] as const;
 
@@ -8,6 +9,13 @@ const TAB_LABEL: Record<EvaluationTab, string> = {
   imiv: "IMIV",
   movilidad: "Movilidad",
   ajustar: "Ajustar",
+};
+
+/** Estado del mapa con que se lee cada pestaña desde su comienzo. */
+export const TAB_TO_MAP_STEP: Record<EvaluationTab, MapStep> = {
+  imiv: "veredicto",
+  movilidad: "movilidad",
+  ajustar: "proyecto",
 };
 
 export const tabId = (tab: EvaluationTab) => `evaluation-tab-${tab}`;
