@@ -13,12 +13,14 @@ import {
 import type { TwinData } from "../data";
 import type { MapMarks } from "../scenarios";
 import { distanceToLine, latToV, lonToU, scaleFromZoom, uToLon, vToLat, zoomFromScale } from "../geo";
+import { publishView } from "../agentHooks";
 import { clock } from "../sim/clock";
 import { invalidateSim, simOf } from "../sim/micro";
 import { CLASS_RANK } from "../scale";
 import {
   drawBase,
   drawLabels,
+  drawnCounts,
   drawStreets,
   drawVehicles,
   type LayerVisibility,
@@ -208,6 +210,7 @@ export function MapCanvas({
       labels: { tx: 0, ty: 0, k: 1 },
     };
     let gesturing = false;
+    let framesDrawn = 0;
     let settleTimer = 0;
     // Promedio móvil del costo de redibujar las capas estáticas, en ms.
     let staticCost = 0;
@@ -308,6 +311,17 @@ export function MapCanvas({
         markDrawn("labels", view);
       }
       if (fullStatic) staticCost = staticCost * 0.7 + (performance.now() - t0) * 0.3;
+      if (!lv.speed) drawnCounts.streets = 0;
+      const rect = container.getBoundingClientRect();
+      publishView({
+        zoom: zoomFromScale(view.k),
+        lon: uToLon((view.w / 2 - view.tx) / view.k),
+        lat: vToLat((view.h / 2 - view.ty) / view.k),
+        left: rect.left,
+        top: rect.top,
+        project: (lon, lat) => ({ x: view.tx + view.k * lonToU(lon), y: view.ty + view.k * latToV(lat) }),
+        frames: ++framesDrawn,
+      });
       // Las capas no redibujadas se mueven en la GPU, en el mismo frame que los vehículos.
       for (const name of STATIC) {
         if (dirty.current.has(name)) continue;

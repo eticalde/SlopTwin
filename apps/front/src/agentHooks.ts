@@ -1,0 +1,129 @@
+import { drawnCounts, type LayerVisibility } from "./map/render";
+import { clock } from "./sim/clock";
+
+/** Lo que la app publica para agentes y pruebas: ids y valores esenciales, nunca objetos internos. */
+export interface AppSnapshot {
+  /** Datos cargados, sin cambio de zona pendiente. */
+  loaded: boolean;
+  area: string;
+  layers: LayerVisibility;
+  selection: { kind: string; id: string } | null;
+  drawing: boolean;
+  plot: [number, number][];
+  catalog: "loading" | "ready" | "down";
+  evaluation: EvaluationSnapshot | null;
+}
+
+export interface EvaluationSnapshot {
+  loading: boolean;
+  error: string | null;
+  escenario: string;
+  tipo: string | null;
+  carTripsPeak: number | null;
+  imivCategory: string | null;
+  meetsCriteria: boolean | null;
+}
+
+/** Vista del mapa en el último cuadro dibujado. */
+export interface ViewSnapshot {
+  zoom: number;
+  lon: number;
+  lat: number;
+  /** Esquina del mapa en la página, en px CSS. */
+  left: number;
+  top: number;
+  /** Posición en pantalla de un punto, relativa a la esquina del mapa. */
+  project: (lon: number, lat: number) => { x: number; y: number };
+  frames: number;
+}
+
+interface AgentError {
+  message: string;
+  at: string;
+}
+
+const MAX_ERRORS = 50;
+const SECONDS_PER_HOUR = 3600;
+const SECONDS_PER_MINUTE = 60;
+
+let app: AppSnapshot | null = null;
+let view: ViewSnapshot | null = null;
+const errors: AgentError[] = [];
+
+function round(value: number, digits: number) {
+  const f = 10 ** digits;
+  return Math.round(value * f) / f;
+}
+
+function clockText(t: number) {
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  return `${pad(t / SECONDS_PER_HOUR)}:${pad((t % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)}:${pad(t % SECONDS_PER_MINUTE)}`;
+}
+
+/**
+ * Publica el estado de la app para `window.__inercia`.
+ *
+ * Args:
+ *   snapshot: el estado actual de la app.
+ */
+export function publishApp(snapshot: AppSnapshot) {
+  app = snapshot;
+}
+
+/**
+ * Publica la vista del mapa del último cuadro dibujado.
+ *
+ * Args:
+ *   snapshot: la vista y la proyección del cuadro.
+ */
+export function publishView(snapshot: ViewSnapshot) {
+  view = snapshot;
+}
+
+/**
+ * Instala `window.__inercia` solo en desarrollo: estado legible, conteo de marcas dibujadas, errores
+ * y un par de acciones, para que agentes y pruebas lean el mapa sin mirar píxeles.
+ */
+export function installAgentHooks() {
+  if (!import.meta.env.DEV) return;
+  const record = (message: string) => {
+    errors.push({ message, at: new Date().toISOString() });
+    if (errors.length > MAX_ERRORS) errors.shift();
+  };
+  window.addEventListener("error", (event) => record(event.message));
+  window.addEventListener("unhandledrejection", (event) => record(String(event.reason)));
+  window.__inercia = {
+    isReady: () => Boolean(app?.loaded && view && view.frames > 0),
+    state: () => ({
+      ...app,
+      view: view && { zoom: round(view.zoom, 2), lon: round(view.lon, 6), lat: round(view.lat, 6) },
+      clock: { time: clockText(clock.get().t), playing: clock.get().playing },
+      drawn: { ...drawnCounts },
+      errors: errors.length,
+    }),
+    errors: () => [...errors],
+    toPage: (lon: number, lat: number) => {
+      if (!view) return null;
+      const { x, y } = view.project(lon, lat);
+      return { x: view.left + x, y: view.top + y };
+    },
+    setTime: (hhmm: string) => {
+      const [h, m = 0] = hhmm.split(":").map(Number);
+      clock.setTime(h * SECONDS_PER_HOUR + m * SECONDS_PER_MINUTE);
+    },
+    pause: () => clock.pause(),
+  };
+}
+
+declare global {
+  interface Window {
+    __inercia?: {
+      isReady: () => boolean;
+      state: () => object;
+      errors: () => AgentError[];
+      toPage: (lon: number, lat: number) => { x: number; y: number } | null;
+      setTime: (hhmm: string) => void;
+      pause: () => void;
+    };
+  }
+}

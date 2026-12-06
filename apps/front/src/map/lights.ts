@@ -44,8 +44,13 @@ function headsOf(net: MicroNet): Heads {
   return heads;
 }
 
-/** Luces de cada acceso con semáforo a la hora t: la línea de detención pintada y un farol en la vereda. */
-export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: MicroNet, t: number) {
+/**
+ * Luces de cada acceso con semáforo a la hora t: la línea de detención pintada y un farol en la vereda.
+ *
+ * Returns:
+ *   Cuántas luces quedaron en pantalla.
+ */
+export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: MicroNet, t: number): number {
   const { links, geo } = headsOf(net);
   const ppm = view.k / view.mpu;
   const bar = Math.max(2, Math.min(0.55 * ppm, 4.5));
@@ -59,7 +64,7 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
     const l = links[q];
     shown.push(q, signalState(net.signals[net.signal[l]], net.group[l], t));
   }
-  if (!shown.length) return;
+  if (!shown.length) return 0;
 
   ctx.lineCap = "butt";
   for (let pass = 0; pass < 4; pass++) {
@@ -92,4 +97,5 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
     ctx.fill();
     ctx.stroke();
   }
+  return shown.length / 2;
 }

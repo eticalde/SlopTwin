@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
@@ -128,6 +129,7 @@ export function App() {
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [polygon, setPolygon] = useState<[number, number][]>(URL_STATE.plot ?? []);
   const [drawing, setDrawing] = useState(false);
   const [closed, setClosed] = useState(Boolean(URL_STATE.plot));
@@ -386,7 +388,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadCatalog().then(setCatalog);
+    loadCatalog().then((loaded) => {
+      setCatalog(loaded);
+      setCatalogLoaded(true);
+    });
     const areasLoaded = loadAreas();
     areasLoaded.then(setAreas);
     const urlArea = URL_STATE.area
@@ -404,6 +409,29 @@ export function App() {
       )
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    publishApp({
+      loaded: Boolean(data) && !pendingArea,
+      area: areaId,
+      layers,
+      selection: selection && { kind: selection.kind, id: selection.id },
+      drawing,
+      plot: polygon,
+      catalog: !catalogLoaded ? "loading" : catalog ? "ready" : "down",
+      evaluation: split
+        ? {
+            loading,
+            error: simError,
+            escenario,
+            tipo: result?.tipo ?? null,
+            carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
+            imivCategory: result?.metricas.categoria_imiv ?? null,
+            meetsCriteria: result?.metricas.cumple ?? null,
+          }
+        : null,
+    });
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
