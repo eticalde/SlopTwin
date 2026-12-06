@@ -2,12 +2,9 @@ import json
 import math
 from pathlib import Path
 
-from indicadores.parametros import FUENTE_VALOR_TIEMPO, VALOR_TIEMPO_CLP_H
-
 RADIO_PLAZA_M = 400
 AREA_MIN_PLAZA_M2 = 450
 META_VERDE_M2_HAB = 10
-VST_TEXTO = f"{VALOR_TIEMPO_CLP_H:,}".replace(",", ".")
 RESIDENCIAL = {"house", "apartments", "residential", "detached", "terrace"}
 FUENTE_CNDU = "Estándar CNDU, medido por el INE en el SIEDU"
 
@@ -57,9 +54,10 @@ def distancia_a_poligono(p, puntos):
 class Bienestar:
     """Áreas verdes, edificios y paraderos de la comuna, precalculados para medir cada proyecto."""
 
-    def __init__(self, ruta_osm, ruta_limite, ruta_paraderos, poblacion, fuente_poblacion):
+    def __init__(self, ruta_osm, ruta_limite, ruta_paraderos, poblacion, fuente_poblacion, valor_tiempo):
         self.poblacion = poblacion
         self.fuente_poblacion = fuente_poblacion
+        self.valor_tiempo = valor_tiempo
         osm = json.loads(Path(ruta_osm).read_text())["elements"]
         nodos = {e["id"]: (e["lon"], e["lat"]) for e in osm if e["type"] == "node" and "lon" in e}
         limite = json.loads(Path(ruta_limite).read_text())["features"][0]["geometry"]["coordinates"]
@@ -157,15 +155,17 @@ class Bienestar:
                 "fuente": "GTFS DTPM, distancia en línea recta al terreno",
             }
         )
+        valor_tiempo = self.valor_tiempo
+        valor_texto = f"{valor_tiempo.valor_h:,}".replace(",", ".")
         kpis.append(
             {
                 "id": "tiempo",
                 "nombre": "Costo del tiempo que pierden los que ya circulan, en las puntas",
                 "antes": None,
-                "despues": round(max(veh_h_adicionales, 0) * VALOR_TIEMPO_CLP_H),
-                "unidad": "CLP por día laboral, como mínimo",
+                "despues": round(max(veh_h_adicionales, 0) * valor_tiempo.valor_h),
+                "unidad": f"{valor_tiempo.moneda} por día laboral, como mínimo",
                 "meta": "Lo menor posible",
-                "fuente": f"Veh·h adicionales del modelo × 1 persona por auto × {VST_TEXTO} CLP/h. {FUENTE_VALOR_TIEMPO}. La ocupación real es mayor y está por calibrar",
+                "fuente": f"Veh·h adicionales del modelo × 1 persona por auto × {valor_texto} {valor_tiempo.moneda}/h. {valor_tiempo.fuente}. La ocupación real es mayor y está por calibrar",
             }
         )
         resultado = {

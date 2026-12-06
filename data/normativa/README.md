@@ -38,3 +38,7 @@ Los cuadros del DS 30 son imágenes, así que `pdftotext` no los trae. Están tr
 - Tasas de inducción de flujos (art. 1.2.3) de entrada y salida, por período, para comercio, educación, salud y departamentos.
 
 Faltan las demás clases (casas, deporte, culto, servicios y otras); el archivo dice en qué páginas están.
+
+## Perfiles de país (`<pais>.json`)
+
+El modelo de `apps/model/` evalúa cada zona con el perfil de su país: criterios de cumplimiento, períodos, valor social del tiempo, costos de obras y tablas de tasas de viajes. `cl.json` trae los valores de Chile. `co.json` (Colombia) está vacío y marcado como incompleto, así que el modelo se niega a evaluar con él. Los campos están en [apps/model/README.md](../../apps/model/README.md#agregar-un-país).

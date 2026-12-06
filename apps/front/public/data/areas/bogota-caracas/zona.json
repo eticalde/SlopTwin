@@ -1,0 +1,8 @@
+{
+  "id": "bogota-caracas",
+  "nombre": "Av. Caracas",
+  "pais": "CO",
+  "limite": null,
+  "poblacion": null,
+  "mapa_base": "data/raw/bogota-caracas/osm_base.json"
+}
