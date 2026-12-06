@@ -36,7 +36,7 @@ export function QueueList({ colas, metrosPorAuto, binS, onFocus }: Props) {
                 type="button"
                 className="link mono"
                 onClick={() => {
-                  goToBin(c.bin_max, binS);
+                  goToBin(c.bin_max, binS, `cola en ${c.nombre}`);
                   onFocus(c.id);
                 }}
               >

@@ -10,9 +10,16 @@ export function binClock(bin: number, binS: number): string {
   return formatClock(bin * binS);
 }
 
-/** Lleva el reloj al centro del bin. */
-export function goToBin(bin: number, binS: number): void {
-  clock.setTime((bin + 0.5) * binS);
+/**
+ * Lleva el reloj al centro del bin y recuerda la hora anterior.
+ *
+ * Args:
+ *   bin: Bin de destino.
+ *   binS: Segundos por bin.
+ *   reason: Qué pidió el salto, para anunciarlo.
+ */
+export function goToBin(bin: number, binS: number, reason: string): void {
+  clock.jump((bin + 0.5) * binS, reason);
 }
 
 /** Pesos en miles o millones, como se leen en una tarjeta. */

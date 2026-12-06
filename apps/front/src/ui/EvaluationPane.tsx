@@ -40,8 +40,8 @@ function jumpTo(id: string) {
   target.focus({ preventScroll: true });
 }
 
-function goTo(h0: number) {
-  clock.setTime((h0 + 0.5) * 3600);
+function goTo(h0: number, reason: string) {
+  clock.jump((h0 + 0.5) * 3600, reason);
 }
 
 function worst(periodos: Periodos, score: (name: string) => number) {
@@ -52,7 +52,7 @@ function worst(periodos: Periodos, score: (name: string) => number) {
 
 function PeriodLink({ label, h0 }: { label: string; h0: number }) {
   return (
-    <button type="button" className="link" onClick={() => goTo(h0)}>
+    <button type="button" className="link" onClick={() => goTo(h0, label)}>
       {label}
     </button>
   );
@@ -210,7 +210,7 @@ interface Props {
   loading: boolean;
   error: string | null;
   capa: CapaMovilidad | null;
-  onCapa: (capa: CapaMovilidad | null, tramo?: string, clockMovedTo?: string) => void;
+  onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
   ocupacion: Ocupacion;
   onOcupacion: (ocupacion: Ocupacion) => void;
   tab: EvaluationTab;

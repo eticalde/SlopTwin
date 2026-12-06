@@ -7,10 +7,18 @@ export interface ClockState {
   rate: number;
 }
 
+/** Salto del reloj pedido desde un control: de dónde venía y por qué cambió la hora. */
+export interface ClockJump {
+  from: number;
+  to: number;
+  reason: string;
+}
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let state: ClockState = { t: 7.5 * 3600, playing: false, rate: 1 };
+let lastJump: ClockJump | null = null;
 let lastFrame = 0;
 let frame = 0;
 
@@ -43,6 +51,27 @@ export const clock = {
     state = { ...state, t: ((t % DAY_S) + DAY_S) % DAY_S };
     emit();
   },
+  /**
+   * Lleva el reloj a otra hora y recuerda la anterior, para ofrecer volver y anunciar el cambio.
+   *
+   * Args:
+   *   t: Hora de destino, en segundos desde la medianoche.
+   *   reason: Qué pidió el salto, en minúsculas («punta tarde»).
+   */
+  jump(t: number, reason: string) {
+    const from = state.t;
+    clock.setTime(t);
+    lastJump = { from, to: state.t, reason };
+    emit();
+  },
+  /** Vuelve a la hora de antes del último salto y lo olvida. */
+  undoJump() {
+    if (!lastJump) return;
+    const { from } = lastJump;
+    lastJump = null;
+    clock.setTime(from);
+  },
+  getJump: () => lastJump,
   setRate(rate: number) {
     state = { ...state, rate };
     emit();
@@ -76,6 +105,10 @@ export function useClockBin(binS: number): number {
 
 export function useClockStep(stepS: number): number {
   return useSyncExternalStore(clock.subscribe, () => Math.floor(clock.get().t / stepS) * stepS);
+}
+
+export function useClockJump(): ClockJump | null {
+  return useSyncExternalStore(clock.subscribe, clock.getJump);
 }
 
 export function useClockRate(): number {

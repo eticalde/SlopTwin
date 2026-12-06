@@ -259,8 +259,6 @@ export function App() {
   // Altura elegida con el asa; vale solo mientras el flujo siga en el mismo paso.
   const [detentChoice, setDetentChoice] = useState<{ stage: Stage | null; detent: Detent } | null>(null);
   const [wide, setWide] = useState(false);
-  // Hora a la que una tarjeta de movilidad llevó el reloj, para avisarlo junto al mapa.
-  const [clockNote, setClockNote] = useState<string | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [startView, setStartView] = useState(urlStartView);
   const [studies, setStudies] = useState<ImivStudy[]>([]);
@@ -501,9 +499,8 @@ export function App() {
     // Las capas de movilidad muestran el resultado con proyecto; sin proyecto no tienen qué mostrar.
     if (next === "base") setCapa(null);
   };
-  const chooseCapa = (next: CapaMovilidad | null, tramo?: string, clockMovedTo?: string) => {
+  const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
     setCapa(next);
-    setClockNote(next ? (clockMovedTo ?? null) : null);
     if (!next) {
       goHome();
       return;
@@ -574,7 +571,6 @@ export function App() {
   };
   const closeEvaluation = () => {
     setCapa(null);
-    setClockNote(null);
     setWide(false);
     setTab("imiv");
     setRequested(false);
@@ -881,7 +877,7 @@ export function App() {
   const badge = !showScenario
     ? null
     : split && capa
-      ? `Mapa: ${CAPA_TO_LABEL[capa]}.${clockNote ? ` El reloj pasó a ${clockNote}, su peor momento.` : ""}`
+      ? `Mapa: ${CAPA_TO_LABEL[capa]}.`
       : `Mapa: ${ESCENARIO_TO_BADGE[escenario]}.`;
   const legends = [
     split && capa ? <MobilityLegend key="capa" capa={capa} /> : diff && <Legend key="diff" diffLabel="el proyecto" />,
