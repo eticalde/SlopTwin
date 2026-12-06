@@ -3879,20 +3879,20 @@ button {
   gap: var(--s-2);
   max-width: calc(100% - 3 * var(--gap) - var(--fab));
   min-height: var(--bar-h);
-  padding: 6px var(--s-2) 6px var(--s-4);
-  border-radius: var(--radius-sheet);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-radius: var(--radius-card);
   box-shadow: var(--sombra);
 }
 
 .command-bar .logo {
   flex: none;
   gap: 6px;
-  font-size: 21px;
+  font-size: 18px;
 }
 
 .command-bar .logo svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .command-area {
@@ -3900,7 +3900,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-right: var(--s-2);
+  padding-right: var(--s-1);
   border-right: 1px solid var(--linea);
 }
 
@@ -3910,15 +3910,29 @@ button {
 }
 
 .area-button {
-  min-height: var(--control);
-  padding: 4px var(--s-3);
+  min-height: var(--control-sm);
+  padding: 0 var(--s-2);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
 }
 
 .area-button .area-name {
-  font-size: var(--t-body);
+  font-size: var(--t-sm);
+}
+
+/* En la barra basta el nombre de la zona; la ciudad queda para lectores de pantalla y en la lista. */
+.area-button .area-place {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.area-button .area-chevron {
+  grid-row: 1;
 }
 
 .area-list {
@@ -3964,13 +3978,13 @@ button {
 .layer-chips {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-1);
   min-width: 0;
 }
 
 .layer-chips-scroll {
   display: flex;
-  gap: 6px;
+  gap: var(--s-1);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -3979,7 +3993,7 @@ button {
 .layer-chip {
   flex: none;
   display: flex;
-  height: 40px;
+  height: var(--control-sm);
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
   background: var(--papel);
@@ -3993,13 +4007,13 @@ button {
 .layer-chip-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--s-2) 0 var(--s-3);
+  gap: 5px;
+  padding: 0 6px 0 10px;
   border: 0;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
   background: transparent;
   font: inherit;
-  font-size: var(--t-sm);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--grafito);
@@ -4013,7 +4027,7 @@ button {
 .layer-chip-caret {
   display: grid;
   place-items: center;
-  width: 32px;
+  width: 24px;
   border: 0;
   border-left: 1px solid var(--linea);
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
@@ -4046,7 +4060,10 @@ button {
 
 .layers-open {
   flex: none;
-  height: 40px;
+  gap: 6px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  font-size: 13px;
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
   background: var(--papel);
@@ -5089,8 +5106,17 @@ button {
     right: var(--gap);
     flex-wrap: wrap;
     max-width: none;
-    padding: 6px;
-    row-gap: 6px;
+    padding: var(--s-1);
+    row-gap: var(--s-1);
+  }
+
+  .layer-chip-toggle .layer-icon {
+    display: none;
+  }
+
+  .layer-chip-toggle {
+    padding: 0 var(--s-1) 0 var(--s-2);
+    font-size: var(--t-xs);
   }
 
   .command-bar .logo {
@@ -5161,7 +5187,7 @@ button {
   }
 
   .overlay-top {
-    top: calc(var(--gap) + 112px);
+    top: calc(2 * var(--gap) + var(--bar-h-phone));
     left: var(--gap);
     width: calc(100% - 3 * var(--gap) - var(--fab));
   }

@@ -19,11 +19,12 @@ interface Props {
 
 type GroupId = "transito" | "publico" | "contexto" | "datos";
 
-const GROUPS: { id: GroupId; label: string; icon: IconName }[] = [
-  { id: "transito", label: "Tránsito", icon: "speed" },
-  { id: "publico", label: "Transporte público", icon: "bus" },
-  { id: "contexto", label: "Ciudad", icon: "building" },
-  { id: "datos", label: "Datos de respaldo", icon: "imiv" },
+// La ficha muestra el nombre corto; el menú y la flecha usan el completo.
+const GROUPS: { id: GroupId; label: string; short: string; icon: IconName }[] = [
+  { id: "transito", label: "Tránsito", short: "Tránsito", icon: "speed" },
+  { id: "publico", label: "Transporte público", short: "Transporte", icon: "bus" },
+  { id: "contexto", label: "Ciudad", short: "Ciudad", icon: "building" },
+  { id: "datos", label: "Datos de respaldo", short: "Datos", icon: "imiv" },
 ];
 
 // Capas que enciende la ficha de un grupo apagado; las demás del grupo quedan en su menú.
@@ -273,9 +274,15 @@ export function LayersPanel({
           const on = groupRows(group.id).some((row) => layers[row.key]);
           return (
             <div key={group.id} className={on ? "layer-chip on" : "layer-chip"}>
-              <button type="button" className="layer-chip-toggle" aria-pressed={on} onClick={() => toggleGroup(group.id)}>
+              <button
+                type="button"
+                className="layer-chip-toggle"
+                aria-pressed={on}
+                title={`${on ? "Apagar" : "Prender"} ${group.label}`}
+                onClick={() => toggleGroup(group.id)}
+              >
                 <Icon name={group.icon} />
-                {group.label}
+                {group.short}
               </button>
               <button
                 type="button"

@@ -99,7 +99,9 @@
   /* Hoja: tarjeta a la izquierda en escritorio, hoja inferior en el teléfono */
   --sheet-w: 440px;
   --sheet-w-wide: 640px;
-  --bar-h: 56px;
+  --bar-h: 42px;
+  /* En el teléfono la barra tiene dos filas: zona y capas, y las fichas de grupos */
+  --bar-h-phone: 78px;
   /* Alto de la hoja inferior del teléfono en cada altura, en porcentaje de la pantalla */
   --sheet-peek: 30%;
   --sheet-half: 55%;
