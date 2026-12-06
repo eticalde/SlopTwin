@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "data": "python3 -I scripts/build_demo_data.py --raw ../../data/raw --out public/data",
     "data:fetch": "bash scripts/fetch_raw.sh",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "playwright test"
   },
   "dependencies": {
     "d3": "^7.9.2",
@@ -19,6 +19,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@types/d3": "^7.4.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
