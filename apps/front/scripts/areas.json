@@ -10,7 +10,8 @@
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "osm", "factor_min": 0.25}
   },
   "santa-lucia": {
     "name": "Santa Lucía",
@@ -21,7 +22,8 @@
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "osm", "factor_min": 0.25}
   },
   "el-cortijo": {
     "name": "El Cortijo – Quilicura",
@@ -32,7 +34,8 @@
     "gtfs": "GTFS_20261114_v2.zip",
     "gtfs_label": "GTFS DTPM 2026-11-14, servicio laboral",
     "services": ["L"],
-    "bph_from": "frequencies"
+    "bph_from": "frequencies",
+    "calibracion": {"metodo": "clase", "factor_min": 0.30}
   },
   "bogota-caracas": {
     "name": "Av. Caracas",
