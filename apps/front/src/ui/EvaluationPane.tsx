@@ -266,7 +266,6 @@ interface AjustarProps {
   result: ProjectResult;
   previous: ProjectResult | null;
   fields: ReactNode;
-  imiv: ((variant: ImivVariant) => ReactNode) | null;
   sweep: Sweep | null;
   sweeping: boolean;
   onSweep: () => void;
@@ -274,7 +273,7 @@ interface AjustarProps {
   optimizer: ReactNode;
 }
 
-/** Lo que la simulación del mapa considera y que el barrido y el optimizador dejan fuera, en una frase; null si no dejan nada fuera. */
+/** Lo que la evaluación considera y que el barrido y el optimizador dejan fuera, en una frase; null si no dejan nada fuera. */
 function leftOutByTools(result: ProjectResult): string | null {
   const parts = [
     result.accesos_marcados && "la entrada y la salida marcadas",
@@ -283,10 +282,10 @@ function leftOutByTools(result: ProjectResult): string | null {
   ].filter((part): part is string => Boolean(part));
   if (!parts.length) return null;
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} ni ${parts[parts.length - 1]}`;
-  return `Calcula sin ${list}, que el mapa sí considera.`;
+  return `Calcula sin ${list}, que la evaluación sí considera.`;
 }
 
-/** Todo lo que cambia la simulación: el proyecto, los proyectos sumados, el barrido y el optimizador. */
+/** Lo que cambia el proyecto simulado: sus campos, el barrido y el optimizador. */
 function AjustarPage(props: AjustarProps) {
   const { result } = props;
   const park = result.tipo === "parque";
@@ -307,12 +306,6 @@ function AjustarPage(props: AjustarProps) {
         </p>
         <div className="evaluation-fields">{props.fields}</div>
       </section>
-      {props.imiv && requiresImiv(result) && (
-        <section className="panel-section">
-          <h3 className="panel-subhead">Proyectos aprobados en la simulación</h3>
-          {props.imiv("sum")}
-        </section>
-      )}
       {!park && (
         <section className="panel-section">
           <h3 className="panel-subhead">Cuánto proyecto cabe</h3>
@@ -517,7 +510,6 @@ function PageBody({ page, props, result, readiness }: { page: PageId; props: Pro
           result={result}
           previous={props.previous}
           fields={props.fields}
-          imiv={props.imiv}
           sweep={props.sweep}
           sweeping={props.sweeping}
           onSweep={props.onSweep}
