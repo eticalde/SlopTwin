@@ -93,6 +93,7 @@ Criterios:
 - `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
 - Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
 - `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
+- Algunas planillas anotan el cuarto de hora como minuto: 07:01, 07:02, 07:03 y 07:04 son el primer al cuarto cuarto de las 07h. Si todas las horas sin duración de una hoja y fecha caen en los minutos 01 a 04 y usan más de un código, se leen como 07:00, 07:15, 07:30 y 07:45, con `minutos` 15.
 
 Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
 
