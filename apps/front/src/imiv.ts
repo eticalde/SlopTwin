@@ -31,6 +31,8 @@ interface RawImivStudy {
   consultora: string | null;
   lon: number;
   lat: number;
+  /** De dónde sale `lon`/`lat`: el punto que imprime el informe o, si no lo trae, el del catálogo. */
+  fuente_punto: "informe" | "catalogo";
   carpeta: string | null;
   resolucion: Resolucion | null;
   veh_h_pt: number | null;

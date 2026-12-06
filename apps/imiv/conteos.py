@@ -43,6 +43,17 @@ MONTHS = {
     "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
 }
 
+# Hojas de flujos proyectados, no medidos. Los códigos de situación van como palabra aparte del
+# nombre de la hoja («BBDD_VEH_SB»): SB es la situación base y SP, SC, SCP y SCPM la situación con
+# proyecto, sin y con mitigación. SA, la situación actual, es la medición y se lee.
+CODIGOS_SITUACION_PROYECTADA = {"sb", "sp", "sc", "scp", "scpm"}
+PALABRAS_SITUACION_PROYECTADA = ("situacion base", "con proyecto", "proyectad", "futur")
+
+# Letras de `acceso`, las mismas del `SENTIDO` de las planillas («S - N», «O - P»).
+PUNTO_CARDINAL_TO_LETRA = {"norte": "N", "sur": "S", "oriente": "O", "poniente": "P"}
+# Celda de leyenda que da el punto cardinal de un acceso numérico: «1_NORTE», «Acceso 2: Oriente».
+LEYENDA_ACCESO_RE = re.compile(r"^(?:acceso\s*)?(\d)\s*[_.:-]?\s*(norte|sur|oriente|poniente)$")
+
 MINUTOS_CUARTO = 15
 CODIGOS_CUARTO = range(1, 5)
 
@@ -243,10 +254,40 @@ def split_streets(name: str):
 
 
 def access_of(mov: str, sentido: str = "") -> str:
-    if sentido:
-        return sentido.split("-")[0].strip()
+    """Acceso por el que entra un movimiento.
+
+    Args:
+        mov: código del movimiento, como «21».
+        sentido: sentido de la planilla, como «S - N»; vacío si no lo trae.
+
+    Returns:
+        La letra del origen del sentido. Sin sentido, el primer dígito de un movimiento de dos
+        dígitos, que la leyenda del informe traduce después a letra. Vacío si no hay ninguno.
+    """
+    if sentido.strip():
+        return sentido.split("-")[0].strip().upper()
     digits = re.sub(r"\D", "", mov)
     return digits[0] if len(digits) == 2 else ""
+
+
+def leyenda_accesos(rows):
+    """Pares (dígito, letra) de las celdas que nombran un acceso numérico, como «1_NORTE».
+
+    Args:
+        rows: filas de una hoja.
+
+    Returns:
+        Conjunto de pares, como {("1", "N"), ("2", "O")}.
+    """
+    pares = set()
+    for row in rows:
+        for value in row:
+            if not isinstance(value, str):
+                continue
+            m = LEYENDA_ACCESO_RE.match(norm(value))
+            if m:
+                pares.add((m.group(1), PUNTO_CARDINAL_TO_LETRA[m.group(2)]))
+    return pares
 
 
 def clean_cruce(text: str) -> str:
@@ -280,6 +321,8 @@ def find_header(rows):
                 cols.setdefault("dia", j)
             elif h in ("veq", "total_veq"):
                 cols.setdefault("veq", j)
+            elif h == "sentido":
+                cols.setdefault("sentido", j)
         classes = columnas_motor(heads)
         has_time = any(k in cols for k in ("hora", "cuarto", "intervalo"))
         if "mov" in cols and has_time and len(classes) >= 2:
@@ -313,13 +356,14 @@ def read_long(rows, sheet):
         if "intervalo" in cols:
             minute, length = parse_time(cell("intervalo"))
             date = date or parse_date(cell("intervalo"))
+        if minute is None and "cuarto" in cols:
+            minute = parse_quarter(cell("cuarto"))
+            length = MINUTOS_CUARTO if minute is not None else None
         if minute is None and "hora" in cols:
             minute, length = parse_time(cell("hora"))
             extra = number(cell("min"))
             if minute is not None and extra is not None and minute % 60 == 0:
                 minute += int(extra)
-        if minute is None and "cuarto" in cols:
-            minute = parse_quarter(cell("cuarto"))
         if minute is None:
             continue
 
@@ -339,7 +383,7 @@ def read_long(rows, sheet):
             "minuto": minute,
             "minutos": length,
             "movimiento": str(mov).strip(),
-            "acceso": access_of(str(mov)),
+            "acceso": access_of(str(mov), str(cell("sentido") or "")),
             "veh": sum(counts),
             "veh_eq": veq,
         })
@@ -457,6 +501,97 @@ def fill_lengths(records):
             rec["minutos"] = step if step in (5, 10, 15, 30, 60) else 15
 
 
+def es_hoja_proyectada(sheet: str) -> bool:
+    """Indica si una hoja trae flujos proyectados a otra situación en vez de conteos medidos.
+
+    Args:
+        sheet: nombre de la hoja, tal como viene en la planilla.
+
+    Returns:
+        True si el nombre lleva un código de situación base o con proyecto, o lo dice en palabras.
+    """
+    nombre = norm(sheet)
+    palabras = set(re.split(r"[^a-z0-9]+", nombre))
+    return bool(palabras & CODIGOS_SITUACION_PROYECTADA) or any(p in nombre for p in PALABRAS_SITUACION_PROYECTADA)
+
+
+def cruces_solo_proyectados(zona, medidos, proyectados):
+    """Pendientes por los cruces que solo aparecen en hojas de flujos proyectados.
+
+    Args:
+        zona: zona de los registros.
+        medidos: registros leídos de hojas medidas, con `informe` y `cruce`.
+        proyectados: registros de hojas proyectadas, con `informe`, `archivo`, `hoja` y `cruce`.
+
+    Returns:
+        Una fila de `conteos_pendientes.csv` por cruce, archivo y hoja proyectada sin medición del cruce
+        en el mismo informe.
+    """
+    cruces_medidos = {(rec["informe"], norm(rec["cruce"])) for rec in medidos}
+    pendientes = {}
+    for rec in proyectados:
+        if (rec["informe"], norm(rec["cruce"])) in cruces_medidos:
+            continue
+        clave = (rec["informe"], rec["archivo"], rec["hoja"], norm(rec["cruce"]))
+        pendientes.setdefault(clave, {
+            "zona": zona,
+            "informe": rec["informe"],
+            "archivo": rec["archivo"],
+            "motivo": f"cruce «{rec['cruce']}» solo con flujos proyectados (hoja {rec['hoja']})",
+        })
+    return list(pendientes.values())
+
+
+def traducir_accesos(records, informe_to_leyenda):
+    """Cambia cada acceso numérico por la letra que le da la leyenda de su informe.
+
+    Cada informe numera sus accesos a su manera (unos 1 norte y 2 sur, otros 1 norte y 2
+    oriente), así que solo vale la leyenda de sus propias planillas. Un dígito que la leyenda
+    no nombra, o al que le da más de una letra, queda como está.
+
+    Args:
+        records: registros con `informe` y `acceso`; se modifican en el lugar.
+        informe_to_leyenda: pares (dígito, letra) de las leyendas de cada informe.
+
+    Returns:
+        None.
+    """
+    informe_to_digito_letra = {}
+    for informe, pares in informe_to_leyenda.items():
+        digito_to_letras = defaultdict(set)
+        for digito, letra in pares:
+            digito_to_letras[digito].add(letra)
+        informe_to_digito_letra[informe] = {d: min(ls) for d, ls in digito_to_letras.items() if len(ls) == 1}
+    for rec in records:
+        digito_to_letra = informe_to_digito_letra.get(rec["informe"], {})
+        rec["acceso"] = digito_to_letra.get(rec["acceso"], rec["acceso"])
+
+
+def accesos_sin_letra(zona, rows):
+    """Pendientes por los archivos que dejan accesos numéricos sin traducir.
+
+    Args:
+        zona: zona de las filas.
+        rows: filas de `conteos_<zona>.csv`.
+
+    Returns:
+        Una fila de `conteos_pendientes.csv` por informe y archivo, con los dígitos que quedaron.
+    """
+    archivo_to_digitos = defaultdict(set)
+    for row in rows:
+        if row["acceso"].isdigit():
+            archivo_to_digitos[(row["informe"], row["archivo"])].add(row["acceso"])
+    return [
+        {
+            "zona": zona,
+            "informe": informe,
+            "archivo": archivo,
+            "motivo": f"acceso numérico sin leyenda en las planillas del informe ({', '.join(sorted(digitos))})",
+        }
+        for (informe, archivo), digitos in archivo_to_digitos.items()
+    ]
+
+
 def wanted(path: Path) -> bool:
     rel = norm(str(path.relative_to(DOCS))).replace(" ", "_")
     if path.suffix.lower() not in (".xls", ".xlsx", ".xlsm"):
@@ -471,6 +606,7 @@ def main(zonas):
     by_zone = defaultdict(list)
     read_ok = Counter()
     procesadas = set()
+    informe_to_leyenda = defaultdict(set)
     for zona in zonas:
         if not (DOCS / zona).is_dir():
             print(
@@ -480,30 +616,37 @@ def main(zonas):
             continue
         procesadas.add(zona)
         files = sorted(p for p in (DOCS / zona).rglob("*") if p.is_file() and wanted(p))
+        proyectados = []
         for path in files:
             rel = path.relative_to(DOCS / zona)
             informe = rel.parts[0]
             archivo = str(rel.relative_to(informe))
             try:
-                found = []
+                found, found_proyectados = [], []
                 for sheet, rows in read_sheets(path):
                     if "obsolet" in norm(sheet):
                         continue
-                    found += read_long(rows, sheet) or read_blocks(rows, sheet)
+                    informe_to_leyenda[informe] |= leyenda_accesos(rows)
+                    registros = read_long(rows, sheet) or read_blocks(rows, sheet)
+                    (found_proyectados if es_hoja_proyectada(sheet) else found).extend(registros)
             except Exception as exc:
                 pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": f"no se pudo abrir: {exc}"})
                 continue
-            if not found:
-                pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": "formato no reconocido"})
-                continue
-            for rec in found:
+            for rec in found + found_proyectados:
                 rec.update(zona=zona, informe=informe, archivo=archivo)
+            proyectados += found_proyectados
+            if not found:
+                if not found_proyectados:
+                    pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": "formato no reconocido"})
+                continue
             by_zone[zona] += found
             read_ok[zona] += 1
+        pending += cruces_solo_proyectados(zona, by_zone.get(zona, []), proyectados)
 
     for zona, records in by_zone.items():
         corregir_cuartos(records)
         fill_lengths(records)
+        traducir_accesos(records, informe_to_leyenda)
         seen = set()
         rows = []
         for rec in records:
@@ -533,6 +676,7 @@ def main(zonas):
             writer = csv.DictWriter(fh, fieldnames=COLUMNS)
             writer.writeheader()
             writer.writerows(rows)
+        pending += accesos_sin_letra(zona, rows)
 
         cruces = {(r["informe"], norm(r["cruce"])) for r in rows}
         hours = Counter(int(r["hora_inicio"][:2]) for r in rows)
@@ -549,7 +693,7 @@ def main(zonas):
         writer = csv.DictWriter(fh, fieldnames=["zona", "informe", "archivo", "motivo"])
         writer.writeheader()
         writer.writerows(pending)
-    print(f"pendientes: {len(pending)} archivos (data/imiv/conteos_pendientes.csv)")
+    print(f"pendientes: {len(pending)} filas (data/imiv/conteos_pendientes.csv)")
 
 
 if __name__ == "__main__":
