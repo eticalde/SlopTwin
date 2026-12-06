@@ -393,7 +393,9 @@ function upstreamOf(data: TwinData, seg: Segment): Segment | null {
     for (const s of data.segments) {
       const last = s.center.u.length - 1;
       const key = pointKey(s.center.u[last], s.center.v[last]);
-      index.set(key, [...(index.get(key) ?? []), s]);
+      const ending = index.get(key);
+      if (ending) ending.push(s);
+      else index.set(key, [s]);
     }
     segmentsEndingAt.set(data, index);
   }
