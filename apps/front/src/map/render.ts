@@ -646,7 +646,8 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
   const sx = vTx + vK * scratch.u;
   const sy = vTy + vK * scratch.v;
   if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
-  pushCar(1, stopped ? 1 : 0, project);
+  // Los autos del modelo van siempre opacos: su pose va directo a su lista.
+  (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
   return true;
 }
 
