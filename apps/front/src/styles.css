@@ -3410,6 +3410,95 @@ button {
   text-decoration: line-through;
 }
 
+/* Marca de lectura asistida: chip índigo suave con explicación al pasar el puntero o enfocar. */
+.assisted {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.assisted-mark {
+  padding: 0 var(--s-1);
+  border: 1px solid var(--marca-clara);
+  border-radius: var(--radius);
+  background: var(--marca-suave);
+  color: var(--marca-profunda);
+  font-family: var(--font);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.assisted-mark:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+
+.assisted-tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  display: none;
+  width: 220px;
+  padding: var(--s-2);
+  border: 1.5px solid var(--tinta);
+  background: var(--papel);
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  font-family: var(--font);
+  font-size: var(--t-xs);
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+}
+
+.assisted.end .assisted-tip {
+  right: 0;
+  left: auto;
+}
+
+.assisted-mark:hover + .assisted-tip,
+.assisted-mark:focus + .assisted-tip {
+  display: block;
+}
+
+.stats dd.stats-mark {
+  margin-top: var(--s-1);
+}
+
+.imiv-tags li.assisted-tag {
+  padding: 0;
+  border: 0;
+}
+
+.imiv-rates.with-assisted li {
+  grid-template-columns: 110px minmax(0, 1fr) 34px 60px;
+}
+
+.assisted-caption {
+  margin: 0 0 var(--s-1);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+  text-align: left;
+  caption-side: top;
+}
+
+.imiv-checklist legend .assisted {
+  margin-left: var(--s-1);
+}
+
+.dossier-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-1);
+}
+
 .overlay-right > .inspector.dossier {
   flex: 0 1 auto;
   min-height: min(420px, 50vh);

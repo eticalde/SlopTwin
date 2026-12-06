@@ -11,6 +11,17 @@ export interface ImivAvailability {
   modelo: boolean;
 }
 
+/**
+ * Campos y tablas que vienen de la lectura asistida (`"asistido"`); lo que no aparece viene de la lectura determinista.
+ * En el índice, `tiene.<dato>` marca una disponibilidad que solo existe por la lectura asistida.
+ */
+export type ImivOrigen = Partial<Record<string, "asistido">>;
+
+/** Si alguno de los campos o tablas vino de la lectura asistida. */
+export function isAssisted(origen: ImivOrigen, ...keys: string[]): boolean {
+  return keys.some((k) => origen[k] === "asistido");
+}
+
 interface RawImivStudy {
   id: string;
   nombre: string;
@@ -27,6 +38,7 @@ interface RawImivStudy {
   /** Tipo de `tipologias.json` que corresponde a su uso principal; solo si trae `veh_h_pt`. */
   tipologia: string | null;
   tiene: ImivAvailability;
+  origen: ImivOrigen;
   grupo: string;
 }
 
@@ -107,6 +119,7 @@ export interface ImivDetail {
   saturacion: { arco: string; interseccion: string | null }[];
   modelo: Record<string, ImivModelPeriod>;
   cruces: ImivJunction[];
+  origen: ImivOrigen;
 }
 
 export type SearchRadius = "terreno" | "1500" | "3000";

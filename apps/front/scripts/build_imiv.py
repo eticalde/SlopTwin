@@ -17,9 +17,32 @@ DESISTED = "desistido"
 RESOLUTIONS = {"aprobado", "rechazado", DESISTED}
 DEFAULT_TIPOLOGIA = "mall"
 
+ASSISTED = "asistido"
+# Métodos de lectura asistida que pasaron la verificación contra el texto del informe.
+TRUSTED_METHODS = {"modelo_texto", "ocr+modelo"}
+# Campos de `modelo_informes_<zona>.csv` que completan los vacíos de la lectura determinista.
+ASSISTED_REPORT_FIELDS = (
+    "superficie_m2", "usos", "veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab",
+    "impacto_max_pct", "impacto_max_periodo", "impacto_max_corte", "arcos_no_cumplen",
+    "resolucion", "resolucion_numero", "resolucion_fecha",
+)
+# Tablas asistidas que usa el front. La calibración (`modelo_vs_observado`) queda fuera: la mayoría de sus filas no pasa el GEH.
+ASSISTED_TABLES = ("impacto", "razones", "saturacion")
+# Grupo de `verificacion_<zona>.csv` que respalda cada campo o tabla asistida.
+ASSISTED_KEY_TO_GROUP = {
+    "superficie_m2": "ficha", "usos": "ficha",
+    "veh_h_pm": "inducido", "veh_h_md": "inducido", "veh_h_pt": "inducido", "veh_h_sab": "inducido",
+    "impacto": "impacto", "saturacion": "saturacion",
+    "resolucion": "resolucion", "resolucion_numero": "resolucion", "resolucion_fecha": "resolucion", "razones": "resolucion",
+}
+VERIFIED = "ok"
+# La segunda lectura cita el PDF con su ruta completa; el valor ya lo citó con el nombre que dio el modelo.
+SECOND_READING = "segunda_lectura"
+
 STUDY_PREFIX = re.compile(r"^(imiv|eistu|ivb)(\s+(mayor|intermedio|basico|complementario))?\b")
 VERSION_MARKER = re.compile(r"\b(v\s?\d+|version\s+(\d+|dos|tres|cuatro|cinco|corregida)|desistido)\b")
 PAGE_SUFFIX = re.compile(r"\s+(p\.\s[\d, ]+|\(sin texto\))$")
+METHOD_SUFFIX = re.compile(r"\s+\([a-z_+]+\)$")
 DRIVE_SHARE_SUFFIX = re.compile(r"\?usp=\w+$")
 
 # Palabras del uso principal de la ficha SEIM, o del nombre, que identifican un tipo de `tipologias.json`.
@@ -199,7 +222,7 @@ def source_files(fuente):
     """
     files = []
     for part in (fuente or "").split(";"):
-        name = PAGE_SUFFIX.sub("", part.strip())
+        name = PAGE_SUFFIX.sub("", METHOD_SUFFIX.sub("", part.strip()))
         if name and name not in files:
             files.append(name)
     return files
@@ -339,14 +362,45 @@ def report_fields(row):
     return fields
 
 
+def _trusted(row):
+    """Si todos los métodos de una fila asistida están en `TRUSTED_METHODS`."""
+    return set(row["metodo"].split(",")) <= TRUSTED_METHODS
+
+
+def read_assisted(assisted_dir, zone):
+    """Lee la lectura asistida de una zona, solo con filas de métodos confiables.
+
+    Args:
+        assisted_dir: carpeta `data/imiv/asistido/`.
+        zone: nombre de la zona.
+
+    Returns:
+        Diccionario `informe_to_assisted` con `row` (fila de `modelo_informes`, o None), las filas de cada tabla de
+        `ASSISTED_TABLES` y `verificacion`, las verificaciones que pasaron.
+    """
+    informe_to_assisted = defaultdict(lambda: {"row": None, "verificacion": [], **{t: [] for t in ASSISTED_TABLES}})
+    for r in read_csv(assisted_dir / f"modelo_informes_{zone}.csv"):
+        if _trusted(r):
+            informe_to_assisted[r["informe"]]["row"] = r
+    for table in ASSISTED_TABLES:
+        for r in read_csv(assisted_dir / f"modelo_{table}_{zone}.csv"):
+            if _trusted(r):
+                informe_to_assisted[r["informe"]][table].append(r)
+    for r in read_csv(assisted_dir / f"verificacion_{zone}.csv"):
+        if r["resultado"] == VERIFIED and r["metodo"] in TRUSTED_METHODS:
+            informe_to_assisted[r["informe"]]["verificacion"].append(r)
+    return informe_to_assisted
+
+
 def read_zones(imiv_dir):
-    """Junta por carpeta de informe los CSV de todas las zonas descargadas.
+    """Junta por carpeta de informe los CSV de todas las zonas descargadas, con su lectura asistida.
 
     Args:
         imiv_dir: carpeta `data/imiv/`.
 
     Returns:
-        Diccionario `informe_to_data` con la fila de `informes` y las filas de cada CSV de esa carpeta.
+        Diccionario `informe_to_data` con la fila de `informes`, las filas de cada CSV de esa carpeta y `asistido`,
+        lo que devuelve `read_assisted` para la carpeta.
     """
     tables = ("impacto", "razones", "saturacion", "modelo_vs_observado", "conteos", "cruces")
     informe_to_data = {}
@@ -356,11 +410,16 @@ def read_zones(imiv_dir):
         for table in tables:
             for r in read_csv(imiv_dir / f"{table}_{zone}.csv"):
                 table_to_rows[table][r["informe"]].append(r)
+        informe_to_assisted = read_assisted(imiv_dir / ASSISTED, zone)
         for row in read_csv(path):
             if row["informe"] in informe_to_data:
                 print(f"{row['informe']} aparece en más de una zona; se usa la primera")
                 continue
-            informe_to_data[row["informe"]] = {"row": row, **{t: table_to_rows[t][row["informe"]] for t in tables}}
+            informe_to_data[row["informe"]] = {
+                "row": row,
+                **{t: table_to_rows[t][row["informe"]] for t in tables},
+                "asistido": informe_to_assisted[row["informe"]],
+            }
     return informe_to_data
 
 
@@ -385,6 +444,60 @@ def available(data):
     }
 
 
+def merge_assisted(data):
+    """Completa con la lectura asistida los campos y tablas que la lectura determinista dejó vacíos, sin pisar ninguno.
+
+    Args:
+        data: datos de una carpeta, como los devuelve `read_zones`.
+
+    Returns:
+        Copia de `data` con la fila y las tablas completadas, `origen` (`{campo o tabla: "asistido"}`, vacío si nada
+        vino de la lectura asistida) y `fuente_asistida` (los PDF citados por las verificaciones de lo que se usó).
+    """
+    assisted = data["asistido"]
+    row = dict(data["row"])
+    merged = {**data, "row": row}
+    origen = {}
+    assisted_row = assisted["row"]
+    if assisted_row:
+        for field in ASSISTED_REPORT_FIELDS:
+            if field == "resolucion" and resolution_from_name(row["nombre"]):
+                continue
+            if not row[field].strip() and assisted_row[field].strip():
+                row[field] = assisted_row[field]
+                origen[field] = ASSISTED
+    for table in ASSISTED_TABLES:
+        if not data[table] and assisted[table]:
+            merged[table] = assisted[table]
+            origen[table] = ASSISTED
+    groups = {ASSISTED_KEY_TO_GROUP[k] for k in origen if k in ASSISTED_KEY_TO_GROUP}
+    files = [v["archivo"] for v in assisted["verificacion"] if v["grupo"] in groups and v["campo"] != SECOND_READING and v["archivo"]]
+    merged["origen"] = origen
+    merged["fuente_asistida"] = list(dict.fromkeys(files))
+    return merged
+
+
+def assisted_index_fields(entry, data, merged):
+    """Campos del índice que vienen de la lectura asistida.
+
+    Args:
+        entry: entrada del índice, armada con los datos completados.
+        data: datos deterministas de la carpeta.
+        merged: datos completados, como los devuelve `merge_assisted`.
+
+    Returns:
+        Diccionario `{campo: "asistido"}`. `tiene.<dato>` marca las disponibilidades que solo existen por la lectura asistida.
+    """
+    origen = {f: ASSISTED for f in ("veh_h_pt", "superficie_m2", "resolucion") if f in merged["origen"]}
+    if "usos" in merged["origen"] and entry["tipologia"] is not None:
+        origen["tipologia"] = ASSISTED
+    deterministic = available(data)
+    for key, value in entry["tiene"].items():
+        if value and not deterministic[key]:
+            origen[f"tiene.{key}"] = ASSISTED
+    return origen
+
+
 def has_detail(entry):
     """Si un estudio del índice tiene archivo de detalle; el front usa la misma regla.
 
@@ -403,7 +516,7 @@ def index_entry(study_id, row, data):
     Args:
         study_id: id estable del estudio.
         row: fila de `catalogo.csv`.
-        data: datos leídos de su carpeta, o None.
+        data: datos leídos de su carpeta, ya completados con `merge_assisted`, o None.
 
     Returns:
         Diccionario con los campos del índice.
@@ -426,6 +539,7 @@ def index_entry(study_id, row, data):
         "superficie_m2": _number(report.get("superficie_m2")),
         "tipologia": main_use_tipologia(report.get("usos"), row["nombre"]) if veh_h_pt is not None else None,
         "tiene": available(data),
+        "origen": {},
     }
 
 
@@ -435,16 +549,18 @@ def detail(entry, row, data):
     Args:
         entry: entrada del índice.
         row: fila de `catalogo.csv`.
-        data: datos leídos de su carpeta.
+        data: datos leídos de su carpeta, ya completados con `merge_assisted`.
 
     Returns:
         Diccionario con los campos del informe, el impacto, las razones, los arcos que no cumplen,
-        el resumen del modelo y los cruces con conteo.
+        el resumen del modelo, los cruces con conteo y `origen`, lo que vino de la lectura asistida.
     """
+    fields = report_fields(data["row"])
+    fields["fuentes"] += [f for f in data["fuente_asistida"] if f not in fields["fuentes"]]
     return {
         "id": entry["id"],
         "grupo": entry["grupo"],
-        **report_fields(data["row"]),
+        **fields,
         "carpeta": entry["carpeta"],
         "direccion": _text(row["direccion"]),
         "comuna": entry["comuna"],
@@ -465,6 +581,7 @@ def detail(entry, row, data):
         "saturacion": [{"arco": r["arco"], "interseccion": _text(r["interseccion"])} for r in data["saturacion"]],
         "modelo": model_summary(data["modelo_vs_observado"]),
         "cruces": junctions(data["cruces"], data["conteos"]),
+        "origen": data["origen"],
     }
 
 
@@ -500,9 +617,12 @@ def build(imiv_dir, out):
     entries = []
     for study_id, row in zip(assign_ids(catalog), catalog):
         data = key_to_data.get(catalog_key(row))
+        merged = merge_assisted(data) if data else None
+        entry = index_entry(study_id, row, merged)
         if data:
             matched.add(data["row"]["informe"])
-        entries.append((index_entry(study_id, row, data), row, data))
+            entry["origen"] = assisted_index_fields(entry, data, merged)
+        entries.append((entry, row, merged))
     id_to_group = assign_groups([e for e, _, _ in entries])
     for entry, _, _ in entries:
         entry["grupo"] = id_to_group[entry["id"]]
