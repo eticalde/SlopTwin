@@ -2547,6 +2547,37 @@ button {
   color: var(--grafito);
 }
 
+.movilidad-route {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.route-strip {
+  display: block;
+}
+
+.route-strip-bar {
+  cursor: pointer;
+}
+
+.route-strip-bar:hover {
+  opacity: 0.65;
+}
+
+.route-strip-baseline,
+.route-strip-tick {
+  stroke: var(--linea-fuerte);
+  stroke-width: 1;
+}
+
+.route-strip-tick-label {
+  fill: var(--grafito);
+  font-family: var(--font-mono);
+  font-size: 6.5px;
+}
+
 .movilidad-assumptions {
   display: flex;
   flex-wrap: wrap;
