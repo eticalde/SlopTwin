@@ -116,18 +116,6 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
           </button>
         </div>
       )}
-      {layers.metro && metroLines.length > 0 && (
-        <ul className="metro-legend panel" aria-label="Líneas de Metro en el mapa">
-          {metroLines.map((line) => (
-            <li key={line.id} title={line.name}>
-              <span className="metro-badge" style={{ background: line.color, color: line.text }}>
-                {line.number}
-              </span>
-              {line.name}
-            </li>
-          ))}
-        </ul>
-      )}
     </nav>
   );
 }

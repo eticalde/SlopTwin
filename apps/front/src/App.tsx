@@ -24,8 +24,8 @@ import { type Escenario, ProjectPanel, Requirements } from "./ui/ProjectPanel";
 import { BienestarSection } from "./ui/BienestarSection";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
 import { SweepChart } from "./ui/SweepChart";
-import { TitleBlock } from "./ui/TitleBlock";
 import { Legend } from "./ui/Legend";
+import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
 
 const DEFAULT_LAYERS: LayerVisibility = {
@@ -373,15 +373,11 @@ export function App() {
         />
       </div>
       <div className="overlay overlay-bottom">
-        <Legend diff={diff} diffLabel="el proyecto" />
+        <div className="bottom-legends">
+          {diff && <Legend diffLabel="el proyecto" />}
+          {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
+        </div>
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
-        <TitleBlock
-          area={data.meta.area}
-          project={result ? projectLabel(result) : null}
-          population={result?.bienestar ? "Censo 2024, 121.587" : undefined}
-          synthetic={data.meta.synthetic_traffic}
-          transit={data.meta.sources.transit}
-        />
       </div>
     </main>
   );

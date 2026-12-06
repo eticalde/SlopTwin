@@ -41,15 +41,14 @@ export function Timeline({ profile, meanSpeed, binS }: Props) {
           </svg>
         )}
       </button>
-      <div className="clock">
-        <span className="clock-time">{formatClock(t, rate === 1)}</span>
-        <span className="clock-sub">{meanSpeed[bin].toFixed(0)} km/h en vías principales</span>
-      </div>
+      <span className="clock-time" title={`${meanSpeed[bin].toFixed(0)} km/h en vías principales`}>
+        {formatClock(t, rate === 1)}
+      </span>
       <div className="timeline-ribbon">
         <DayRibbon
           values={profile}
           t={t}
-          height={22}
+          height={10}
           axis
           onScrub={(value) => clock.setTime(value)}
           label="Velocidad media de la red durante el día. Arrastra para cambiar la hora."
