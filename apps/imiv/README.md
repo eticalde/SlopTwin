@@ -5,11 +5,27 @@ Catálogo de los IMIV, EISTU e IVB aprobados en Chile y descarga de sus document
 La fuente es el [mapa de estudios aprobados de Consultores ITM](https://www.consultoresitm.cl/mapa.html), que enlaza cada informe a su carpeta pública en la Biblioteca Digital de Transportes del MTT.
 
 ```bash
-python3 apps/imiv/fetch.py                     # catálogo + descarga de Conchalí y Santa Lucía
+python3 apps/imiv/fetch.py                     # catálogo + descarga de todas las zonas
 python3 apps/imiv/fetch.py --no-download       # solo catálogo y listas de archivos
-python3 apps/imiv/fetch.py --zones conchali
+python3 apps/imiv/fetch.py --zones el-cortijo
 python3 apps/imiv/publish_docs.py              # copia lo útil a data/imiv/docs/ para versionarlo
+python3 apps/imiv/publish_docs.py --src data/raw/imiv/el-cortijo --dst data/imiv/docs/el-cortijo   # una sola zona
 ```
+
+## Flujo de datos
+
+Los informes de mitigación y sus resoluciones finales son públicos: el art. 174 de la LGUC y los arts. 4.2.8 y 4.3.8 del DS 30 obligan a mantenerlos a disposición del público en los sitios del MTT y de los municipios. El índice parte del mapa de Consultores ITM, que enlaza cada estudio a su carpeta en la Biblioteca Digital de Transportes del MTT. Las etapas se corren en el orden de la tabla; todos los CSV quedan en `data/imiv/`.
+
+| Etapa | Script | Entrada | Salida | Se versiona |
+|---|---|---|---|---|
+| Índice | `fetch.py --no-download` | Mapa de Consultores ITM | `catalogo.csv`, `archivos_<zona>.csv` | Sí |
+| Descarga | `fetch.py`, `publish_docs.py` | Carpetas de Drive de la Biblioteca Digital | `data/raw/imiv/<zona>/` y su copia liviana `data/imiv/docs/<zona>/` | Solo `docs/` |
+| Conteos | `conteos.py` | Planillas de mediciones de `docs/` | `conteos_<zona>.csv`, `conteos_pendientes.csv` | Sí |
+| Informes | `informes.py` | PDF de `docs/`, `catalogo.csv`, `archivos_<zona>.csv` | `informes_`, `impacto_`, `razones_`, `saturacion_` y `modelo_vs_observado_<zona>.csv` | Sí |
+| Ubicación | `ubicar.py` | `conteos_<zona>.csv`, `catalogo.csv`, calles OSM de `data/raw/<área>/` y `network.json` del área del gemelo que cubre la zona | `cruces_<zona>.csv`, `accesos_<zona>.csv` | Sí |
+| Datos del front | `apps/front/scripts/build_demo_data.py`, `apps/front/scripts/build_imiv.py` | CSV de `data/imiv/` | Tránsito medido en `network.json` y `meta.json` de cada zona; capa de informes en `apps/front/public/data/imiv/` | Sí |
+
+Todos los lectores son deterministas: con los mismos documentos escriben los mismos CSV. No adivinan valores. Una planilla o un informe que no se puede leer queda marcado (en `conteos_pendientes.csv`, o con `estado` y campos vacíos en `informes_<zona>.csv`) y nunca se estima.
 
 ## Qué produce
 
@@ -20,14 +36,14 @@ python3 apps/imiv/publish_docs.py              # copia lo útil a data/imiv/docs
 | `data/raw/imiv/<zona>/` | No (pesa más de 1 GB) | Todo lo descargado, incluidos los archivos de modelación (SATURN, Transyt) y los planos CAD |
 | `data/imiv/docs/<zona>/` | Sí | Solo los PDF, Excel y Word de menos de 45 MB: informes, oficios, láminas y mediciones. Lo copia `publish_docs.py` |
 
-Las zonas están en `ZONES` dentro de `fetch.py`: Conchalí usa el mismo recuadro que el mapa y Santa Lucía un radio de 1 km alrededor del cerro. Los `.rar`, `.zip` y `.7z` (en general archivos de modelación) se listan pero no se bajan.
+Las zonas están en `ZONES` dentro de `fetch.py`: Conchalí usa el mismo recuadro que el mapa, Santa Lucía un radio de 1 km alrededor del cerro y El Cortijo un radio de 3 km alrededor del nudo de Panamericana con Américo Vespucio, que suma los estudios de Quilicura y Huechuraba. Cada informe pertenece a la primera zona de `ZONES` que lo contiene, así que uno que cae en dos zonas se baja y se lee una sola vez: los del recuadro de Conchalí que también están a menos de 3 km de El Cortijo quedan en `conchali`. `conteos.py`, `informes.py` y `ubicar.py` procesan todas las zonas de `ZONES` cuando no se les pasa ninguna. Los `.rar`, `.zip` y `.7z` (en general archivos de modelación) se listan pero no se bajan.
 
 Lo más útil para el gemelo son las carpetas de **mediciones**: conteos de flujo por movimiento en cruces reales, hechos por consultoras para cada informe.
 
 ## Conteos de flujo
 
 ```bash
-uv run --with openpyxl --with xlrd python3 apps/imiv/conteos.py   # ambas zonas
+uv run --with openpyxl --with xlrd python3 apps/imiv/conteos.py   # todas las zonas
 ```
 
 Lee las planillas de mediciones de `data/imiv/docs/<zona>/` y escribe `data/imiv/conteos_<zona>.csv`, con una fila por cruce, movimiento e intervalo. Reconoce dos formatos:
@@ -45,11 +61,79 @@ Criterios:
 
 Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
 
+## Informes
+
+```bash
+uv run python3 apps/imiv/informes.py            # todas las zonas
+uv run python3 apps/imiv/informes.py conchali
+```
+
+Solo usa la biblioteca estándar y `pdftotext` de poppler (`brew install poppler`). Lee con `pdftotext -layout` cada PDF de cada carpeta de `data/imiv/docs/<zona>/` y escribe cinco CSV por zona. Al final imprime cuántas carpetas quedaron en cada `estado`, las filas de cada CSV y las filas GEH descartadas.
+
+Cada PDF se clasifica por nombre y encabezado: **ficha** SEIM (el nombre dice «ficha»), **resolución** (el nombre dice resolución, REX, rechazo o aprueba, o sus primeras líneas dicen «Resolución Exenta N°») e **informe** (el resto). Los datos se anclan en los títulos de los cuadros del DS 30 y en las etiquetas de la ficha SEIM; cada uno sale del primer documento que lo trae, con los informes más largos primero. Un PDF escaneado no tiene capa de texto: aparece en `fuente` como «(sin texto)» y no se le aplica OCR.
+
+Hay informes que repiten un capítulo entero. Las filas idénticas de un mismo informe se escriben una sola vez en `impacto_`, `saturacion_` y `modelo_vs_observado_<zona>.csv`.
+
+### `informes_<zona>.csv`
+
+Una fila por carpeta.
+
+| Columna | Qué trae |
+|---|---|
+| `informe` | Nombre de la carpeta, la misma clave de `conteos_<zona>.csv` |
+| `nombre`, `tipo`, `fecha`, `consultora`, `titular`, `lon`, `lat`, `carpeta` | Del catálogo, unido por nombre y fecha a través de `archivos_<zona>.csv`. Vacíos si no calza |
+| `superficie_m2` | Superficie edificada total de la ficha SEIM (fila «Edificada» o «Edificada total») |
+| `usos` | JSON con los m² de cada uso de la ficha: el «Destino», o la «Clase», o el «Tipo de proyecto», con su «Superficie (m2)». Queda vacío si la suma supera la superficie total |
+| `veh_h_pm`, `veh_h_md`, `veh_h_pt`, `veh_h_sab` | Vehículos por hora inducidos en transporte privado, por período (ver tabla abajo) |
+| `impacto_max_pct`, `impacto_max_periodo`, `impacto_max_corte` | La fila de mayor impacto de `impacto_<zona>.csv` |
+| `arcos_no_cumplen` | Filas de la tabla de arcos que superan el grado de saturación |
+| `resolucion`, `resolucion_numero`, `resolucion_fecha` | Dictamen (`aprobado`, `rechazado`, `desistido`), número y fecha ISO de la resolución |
+| `estado` | `completo`, `parcial` o `sin_datos` |
+| `fuente` | Archivos y páginas de donde salió cada dato, y los PDF relevantes sin texto |
+
+El flujo inducido sale de los cuadros «Flujo inducido» o «Flujos vehiculares inducidos» de transporte privado. Si el cuadro junta entrada y salida, se toma la primera columna; si las separa y trae el total, la columna total. Se descartan los cuadros que repiten un período (uno por etapa o por sentido en la misma tabla). Entre varios cuadros válidos gana el que suma más etapas, después el que dice «total» y después el último del informe. Los códigos de período se leen así:
+
+| Código del informe | Columna |
+|---|---|
+| PM-L, PML, PM | `veh_h_pm` (punta mañana laboral) |
+| PMD-L | `veh_h_md` (mediodía laboral) |
+| PT-L, PTL, PT | `veh_h_pt` (punta tarde laboral) |
+| PMD-F, PT-F, PM-F, PMDS, PTS, PMS | `veh_h_sab` (fin de semana; el mayor de los que haya) |
+
+Un «PMD» sin sufijo no se asigna, porque unos informes lo usan para el mediodía laboral y otros para el sábado.
+
+`estado` vale `completo` si se encontraron superficie, flujo inducido e impacto; `parcial` si se encontró alguno, y `sin_datos` si ninguno.
+
+### `impacto_<zona>.csv`
+
+`informe, corte, periodo, costo_base, costo_proyecto, impacto_pct, cumple`. Sale del primer cuadro «Cálculo del impacto del proyecto», «Indicador de impacto del proyecto», «Impacto por incremento del flujo vehicular», «Variación porcentual del impacto» o «Variación porcentual del costo social» que se puede leer. Se ignora el proyecto mitigado o mejorado: el cuadro entero si lo dice el título o el encabezado, y el corte temporal si lo dice su alternativa («PROYMIT», «BASE - MEJORADO»). `periodo` queda como lo escribe el informe. Una fila con costos se acepta solo si (proyecto − base) / base reproduce el porcentaje impreso. Los cuadros solo porcentuales dejan los costos vacíos. `cumple` es el «SÍ» o «NO» del cuadro; si el cuadro no lo trae, es `si` cuando el impacto no supera el 5 % (art. 3.6.11 del DS 30). `corte` es el año que aparece en el grupo de filas del corte temporal; un grupo sin año se descarta.
+
+### `razones_<zona>.csv`
+
+`informe, resolucion_numero, n, texto`. Los puntos numerados de una resolución de rechazo entre «por las siguientes razones» (o «por los motivos que se describen») y «RESUELVO», textuales, con los espacios colapsados y sin viñetas.
+
+### `saturacion_<zona>.csv`
+
+`informe, arco, interseccion`. Las filas del cuadro de intersecciones que superan el grado de saturación (art. 3.6.11 del DS 30: arcos sobre 85 % en la situación base que suben más de 1 % con proyecto mitigado).
+
+### `modelo_vs_observado_<zona>.csv`
+
+`informe, periodo, a_nodo, b_nodo, c_nodo, observado, modelado, capacidad, geh`. Las filas de los cuadros «Comparación entre flujo vehicular observado y simulado» de la calibración SATURN, con el giro A-B-C. El orden de las columnas observada y modelada sale del encabezado; `capacidad` queda vacía si el cuadro no la trae. `periodo` sale del título: sábado, fin de semana o festivo da `sabado`; mediodía da `mediodia`; mañana, `punta_manana`, y tarde, `punta_tarde`. Un título que solo dice «mediodía» queda como `mediodia` aunque el informe analice el sábado.
+
+El script recalcula GEH = √(2(M − C)² / (M + C)) con el flujo modelado M y el observado C, y descarta las filas cuyo valor difiere del impreso en más de 0,1. Así se filtran filas mal leídas y cuadros que imprimen el GEH redondeado a entero.
+
+### Resolución
+
+El dictamen sale del encabezado, antes de «VISTO»: desistimiento da `desistido`, rechazo da `rechazado` y aprobación da `aprobado`. Si el PDF no tiene texto, se usa el nombre del archivo. Una carpeta con «DESISTIDO» en el nombre queda `desistido`. El número sale de «Resolución Exenta N°» o de «ORD. N°», y la fecha de la línea «Santiago, 11/01/2024». Si la carpeta tiene varias resoluciones, vale la más reciente.
+
 ## Ubicación de los cruces
 
 ```bash
-python3 apps/imiv/ubicar.py   # después de conteos.py
+python3 apps/imiv/ubicar.py              # después de conteos.py
+python3 apps/imiv/ubicar.py el-cortijo   # una sola zona
 ```
+
+El Cortijo no es un área del gemelo: sus cruces se buscan en las calles OSM y la red de Conchalí, que cubren su parte sur oriente. Los cruces fuera de esa cobertura quedan `sin_ubicar`.
 
 - `data/imiv/cruces_<zona>.csv`: cada cruce con `lon` y `lat`, `metodo` y `confianza`. Normaliza los nombres de calle («Avda.», «Pdte.», iniciales como «A. Vespucio») y busca el nodo de OSM que comparten las dos calles. Si no comparten nodo, usa el par de vértices más cercano a menos de 40 m. Cuando hay varios candidatos, elige el más cercano al proyecto del catálogo y descarta los que están a más de 2,5 km. Los que no aparecen quedan con `metodo=sin_ubicar`, y casi todos están fuera del recuadro de la zona.
 - `data/imiv/accesos_<zona>.csv`: el tramo de `network.json` por el que entra cada acceso. El acceso numérico sigue la convención de los IMIV (1 norte, 2 sur, 3 poniente, 4 oriente), confirmada contra las láminas que traen `SENTIDO`. El tramo elegido llega al cruce desde ese lado y, si puede, lleva el nombre de una de las calles del cruce.

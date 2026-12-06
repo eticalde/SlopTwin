@@ -33,6 +33,7 @@ FIELDS = {
 ZONES = {
     "conchali": {"bbox": (-70.7033, -33.4060, -70.6538, -33.3629)},
     "santa-lucia": {"center": (-70.6440, -33.4405), "radius_m": 1000},
+    "el-cortijo": {"center": (-70.6952, -33.3670), "radius_m": 3000},
 }
 
 
@@ -60,6 +61,20 @@ def in_zone(record, zone):
     dx = (lon - clon) * 111320 * math.cos(math.radians(clat))
     dy = (lat - clat) * 110540
     return math.hypot(dx, dy) <= zone["radius_m"]
+
+
+def zone_of(record):
+    """Zona a la que pertenece un informe: la primera de `ZONES` que lo contiene.
+
+    Un informe que cae en dos zonas se baja y se lee una sola vez, en la que aparece antes.
+
+    Args:
+        record: informe del catálogo, con `lat` y `lon`.
+
+    Returns:
+        Nombre de la zona, o None si no cae en ninguna.
+    """
+    return next((name for name, zone in ZONES.items() if in_zone(record, zone)), None)
 
 
 def slug(text, limit=70):
@@ -131,7 +146,7 @@ def main():
     print(f"catálogo: {len(records)} informes")
 
     for zone_name in args.zones:
-        selected = [r for r in records if in_zone(r, ZONES[zone_name])]
+        selected = [r for r in records if zone_of(r) == zone_name]
         print(f"{zone_name}: {len(selected)} informes")
         rows = []
         with cf.ThreadPoolExecutor(8) as pool:

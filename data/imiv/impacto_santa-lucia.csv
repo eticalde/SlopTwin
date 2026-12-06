@@ -1,0 +1,14 @@
+informe,corte,periodo,costo_base,costo_proyecto,impacto_pct,cumple
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PM-L,,,1,si
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PT-L,,,1,si
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,2027,PMd-F,,,1,si
+2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,2026,PM,122307.81,122428.02,0.1,si
+2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,2026,PT,136382.48,144141.98,5.69,no
+2023-08-04_IMIV_Intermedio_Edificio_Morande_Norte_modificacion_de_proyecto_con_IM,2027,PM-L,,,2.51,si
+2023-08-04_IMIV_Intermedio_Edificio_Morande_Norte_modificacion_de_proyecto_con_IM,2027,PT-L,,,2.02,si
+2023-08-22_IMIV_Intermedio_Edificio_Prat_II,2028,PM,1405427,1500090,6.7,no
+2023-08-22_IMIV_Intermedio_Edificio_Prat_II,2028,PT,1899139,1953723,2.9,si
+2024-01-02_IMIV_Intermedio_Espacio_18,2027,PM,1357381,1346910,-0.8,si
+2024-01-02_IMIV_Intermedio_Espacio_18,2027,PT,1306283,1301527,-0.4,si
+2024-10-07_IMIV_Edificio_San_Francisco,2026,PMd-F,,,1.5,si
+2024-10-07_IMIV_Edificio_San_Francisco,2026,PT-L,,,22.3,no

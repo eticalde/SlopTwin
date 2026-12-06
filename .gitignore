@@ -8,3 +8,6 @@ test-results/
 playwright-report/
 .playwright-cli/
 .venv/
+
+# Smoke test results (local only)
+docs/smoke_tests/
