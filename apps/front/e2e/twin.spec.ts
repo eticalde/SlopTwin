@@ -42,3 +42,12 @@ test("un parque público se simula sin IMIV", async ({ page }) => {
   expect(evaluation?.carTripsPeak).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("los trenes de Metro corren con el horario de día laboral", async ({ page }) => {
+  const errors = await openTwin(page, "/?area=santa-lucia&zoom=15&time=08:00&paused&layers=metro");
+  await waitForTwin(page, (s) => s.drawn.trains > 0);
+  // A las 3 de la mañana el Metro está cerrado.
+  const night = await openTwin(page, "/?area=santa-lucia&zoom=15&time=03:00&paused&layers=metro");
+  expect((await twinState(page)).drawn.trains).toBe(0);
+  expect([...errors, ...night]).toEqual([]);
+});

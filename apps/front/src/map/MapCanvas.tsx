@@ -33,6 +33,7 @@ import {
   setRouteViewInset,
 } from "./render";
 import { clipToSim, drawContext, drawContextLabels } from "./context";
+import { drawTrains } from "./trains";
 import { type ImivMarks, pickImiv } from "./imiv";
 
 export type Selection =
@@ -322,6 +323,8 @@ export function MapCanvas({
           simBusy = sim.advance(now.t, now.rate, now.playing);
         }
         drawVehicles(ctx.vehicles, view, data, t, lv);
+        drawnCounts.trains = 0;
+        if (lv.metro && data.metro) drawTrains(ctx.vehicles, view, data.metro, t);
       }
       if (dirty.current.has("labels")) {
         drawLabels(

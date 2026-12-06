@@ -71,7 +71,7 @@ bash scripts/fetch_raw.sh santa-lucia # solo una zona y su GTFS
 npm run data                          # arma public/data/ para todas las zonas con datos en data/raw/
 ```
 
-Las líneas de Metro de Santiago (número, color oficial, trazado y estaciones con sus líneas) salen del mismo GTFS con `python3 -I scripts/build_metro.py --raw ../../data/raw --out public/data`, que escribe `metro.json` en cada zona.
+Las líneas de Metro de Santiago (número, color oficial, trazado y estaciones con sus líneas) salen del mismo GTFS con `python3 -I scripts/build_metro.py --raw ../../data/raw --out public/data`, que escribe `metro.json` en cada zona. El mismo script guarda el horario de un martes por línea y sentido (`trains`), recortado a las estaciones de la zona y una más a cada lado: con la capa Metro encendida, los trenes corren según ese horario, aceleran y frenan entre estaciones, esperan en cada andén lo que dice el GTFS y pasan de largo donde la ruta expresa no para (`src/map/trains.ts`).
 
 Los cruces con semáforo salen de OSM (`highway=traffic_signals`, descargados por `fetch_raw.sh`). OSM marca un semáforo por acceso, así que `python3 -I scripts/build_signals.py --raw ../../data/raw --out public/data` junta los que están a menos de 35 m en un cruce y escribe `signals.json`.
 

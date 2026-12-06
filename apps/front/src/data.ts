@@ -142,6 +142,18 @@ interface RawContext {
   rail: number[][];
 }
 
+/** Horario de un sentido de una línea, recortado a las estaciones de la zona y una más a cada lado. */
+export interface MetroRuns {
+  dir: string;
+  path: Line;
+  /** Posición de cada estación sobre el trazado, como fracción de su largo. */
+  stops: number[];
+  /** Por estación, llegada y salida en segundos desde el inicio del viaje; null si no para ahí. */
+  patterns: (number | null)[][];
+  /** [segundo del día en que llega a su primera estación, patrón], ordenados por hora. */
+  trips: [number, number][];
+}
+
 export interface MetroLine {
   id: string;
   number: string;
@@ -149,6 +161,7 @@ export interface MetroLine {
   color: string;
   text: string;
   parts: Line[];
+  trains: MetroRuns[];
 }
 
 export interface MetroStation {
@@ -165,7 +178,7 @@ export interface Metro {
 }
 
 interface RawMetro {
-  lines: (Omit<MetroLine, "parts"> & { parts: number[][] })[];
+  lines: (Omit<MetroLine, "parts" | "trains"> & { parts: number[][]; trains?: (Omit<MetroRuns, "path"> & { path: number[] })[] })[];
   stations: (Omit<MetroStation, "u" | "v"> & { lon: number; lat: number })[];
 }
 
@@ -423,7 +436,11 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     rail: toLines(rawContext.rail),
   };
   const metro: Metro | null = rawMetro && {
-    lines: rawMetro.lines.map((l) => ({ ...l, parts: toLines(l.parts) })),
+    lines: rawMetro.lines.map((l) => ({
+      ...l,
+      parts: toLines(l.parts),
+      trains: (l.trains ?? []).map((r) => ({ ...r, path: lineFromLonLat(r.path, mpu) })),
+    })),
     stations: rawMetro.stations.map(({ lon, lat, ...s }) => ({ ...s, u: lonToU(lon), v: latToV(lat) })),
   };
 

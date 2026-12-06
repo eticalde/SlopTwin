@@ -51,7 +51,7 @@ export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0 };
+export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
