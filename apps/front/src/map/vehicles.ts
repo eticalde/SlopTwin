@@ -79,20 +79,24 @@ const BUS_ROOF: Shape[] = [
   ],
 ];
 
-/** Agrega al path actual la figura girada y escalada en la pose i. */
+/**
+ * Agrega al path actual la figura girada y escalada en la pose i. La cierra volviendo a su primer punto: con miles de
+ * figuras en un path, closePath de Chrome tarda en proporción al path entero.
+ */
 function addShape(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], i: number, s: number, dx = 0, dy = 0) {
   const x = poses[i] + dx;
   const y = poses[i + 1] + dy;
   const fx = poses[i + 2] * s;
   const fy = poses[i + 3] * s;
-  for (let k = 0; k < shape.length; k++) {
+  const [a0, b0] = shape[0];
+  const x0 = x + a0 * fx - b0 * fy;
+  const y0 = y + a0 * fy + b0 * fx;
+  ctx.moveTo(x0, y0);
+  for (let k = 1; k < shape.length; k++) {
     const [a, b] = shape[k];
-    const px = x + a * fx - b * fy;
-    const py = y + a * fy + b * fx;
-    if (k === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+    ctx.lineTo(x + a * fx - b * fy, y + a * fy + b * fx);
   }
-  ctx.closePath();
+  ctx.lineTo(x0, y0);
 }
 
 function fillAll(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], s: number, stride: number, dx = 0, dy = 0) {
