@@ -288,9 +288,11 @@ export function MapCanvas({
       // La simulación avanza hasta la hora del reloj justo antes de dibujar los autos.
       let simBusy = false;
       if (dirty.current.has("vehicles")) {
-        if (lv.vehicles && vehiclesVisible(view)) {
+        if ((lv.vehicles || lv.buses) && vehiclesVisible(view)) {
           const now = clock.get();
-          simBusy = simOf(data).advance(now.t, now.rate, now.playing);
+          const sim = simOf(data);
+          sim.show(lv.vehicles, lv.buses);
+          simBusy = sim.advance(now.t, now.rate, now.playing);
         }
         drawVehicles(ctx.vehicles, view, data, t, lv);
       }

@@ -1,7 +1,7 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
+import { type Line, latToV, lonToU, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
-import { forEachVehicle, lerpBins } from "../sim/stream";
+import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
@@ -75,7 +75,7 @@ function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close 
 
 const buildingShade = scaleLinear<string>()
   .domain([0, 4, 16])
-  .range(["#E7EAF3", "#DCE2F3", "#C8D1EF"])
+  .range(["#E8E8F4", "#DDDDF3", "#C9C9EF"])
   .interpolate(interpolateLab)
   .clamp(true);
 
@@ -95,7 +95,7 @@ function pattern(ctx: CanvasRenderingContext2D, key: "parque" | "trama"): Canvas
     t.arc(5.5, 5.5, 0.9, 0, Math.PI * 2);
     t.fill();
   } else {
-    t.strokeStyle = "rgba(185, 69, 14, 0.5)";
+    t.strokeStyle = "rgba(67, 56, 202, 0.5)";
     t.lineWidth = 1.2;
     t.beginPath();
     t.moveTo(-1, 9);
@@ -154,7 +154,7 @@ function drawGridLabels(ctx: CanvasRenderingContext2D, view: View) {
   const sc = screenOf(view);
   const insetX = sc.x0 + (sc.x1 - sc.x0 > 900 ? 330 : 8);
   ctx.font = `400 10px ${FONT_MONO}`;
-  ctx.fillStyle = COLORS.azul;
+  ctx.fillStyle = COLORS.marca;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
@@ -257,8 +257,8 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
     const minor: Record<string, { color: string; meters: number; minPx: number; dash?: number[] }> = {
       service: { color: COLORS.papel, meters: 4, minPx: 1 },
       living_street: { color: COLORS.papel, meters: 5, minPx: 1.2 },
-      pedestrian: { color: "#EFEBE1", meters: 6, minPx: 1.2 },
-      footway: { color: "#9AA9DE", meters: 0, minPx: 1, dash: [2, 3] },
+      pedestrian: { color: "#EDEDF4", meters: 6, minPx: 1.2 },
+      footway: { color: "#9C9CE0", meters: 0, minPx: 1, dash: [2, 3] },
       cycleway: { color: COLORS.verdeBici, meters: 0, minPx: 1.4, dash: [5, 3] },
     };
     for (const [kind, style] of Object.entries(minor)) {
@@ -521,18 +521,24 @@ function pushCar(alpha: number, brake: number) {
   list.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, brake);
 }
 
-function visitCar(i: number) {
-  vSim.pose(i, scratch);
-  pushCar(vSim.fade(i), vSim.brake[i]);
+// Buses por color de recorrido: los que van a la vista y los que van apareciendo o desapareciendo.
+const busPts = new Map<string, number[]>();
+const busFading = new Map<string, number[]>();
+let vBuses: TwinData["buses"];
+
+function pushBus(route: number, alpha: number) {
+  const map = alpha >= 1 ? busPts : busFading;
+  const color = vBuses[route].color;
+  let pts = map.get(color);
+  if (!pts) map.set(color, (pts = []));
+  pts.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
 }
 
-const busPts = new Map<string, number[]>();
-let busRoute: TwinData["buses"][number];
-let busPtsCur: number[];
-
-function visitBus(_lane: number, along: number) {
-  pointAt(busRoute.line, along, scratch);
-  busPtsCur.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
+function visitVehicle(i: number) {
+  vSim.pose(i, scratch);
+  const bus = vSim.busOf(i);
+  if (bus >= 0) pushBus(bus, vSim.fade(i));
+  else pushCar(vSim.fade(i), vSim.brake[i]);
 }
 
 export function drawVehicles(
@@ -552,36 +558,35 @@ export function drawVehicles(
   vTy = view.ty;
   vK = view.k;
   const sim = simOf(data);
-  const live = layers.vehicles && sim.ready;
+  const moving = layers.vehicles || layers.buses;
 
   // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
-  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, live ? sim.t : t);
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, moving && sim.ready ? sim.t : t);
+  if (!moving || sim.alpha <= 0) return;
 
-  if (layers.vehicles && sim.alpha > 0) {
-    carPoses.length = 0;
-    for (const list of fading) list.length = 0;
-    vSim = sim;
-    const m = 30 / view.k;
-    sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitCar);
-    for (const g of sim.ghosts) pushCar(Math.min(sim.ghostPose(g, scratch), 0.99), 0);
-    drawCars(ctx, carPoses, ppm, sim.alpha);
-    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
-    drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
+  carPoses.length = 0;
+  for (const list of fading) list.length = 0;
+  for (const pts of busPts.values()) pts.length = 0;
+  for (const pts of busFading.values()) pts.length = 0;
+  vSim = sim;
+  vBuses = data.buses;
+  const m = 40 / view.k;
+  sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitVehicle);
+  for (const g of sim.ghosts) {
+    const alpha = Math.min(sim.ghostPose(g, scratch), 0.99);
+    if (g.bus >= 0) pushBus(g.bus, alpha);
+    else pushCar(alpha, 0);
   }
-
-  if (layers.buses) {
-    for (const pts of busPts.values()) pts.length = 0;
-    for (const route of data.buses) {
-      if (!visible(view, route.line.bbox)) continue;
-      let pts = busPts.get(route.color);
-      if (!pts) busPts.set(route.color, (pts = []));
-      busRoute = route;
-      busPtsCur = pts;
-      forEachVehicle(route.stream, route.line.length, 1, route.phase, t, visitBus);
-    }
-    drawBuses(ctx, busPts, ppm);
-    for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
-  }
+  drawCars(ctx, carPoses, ppm, sim.alpha);
+  for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
+  ctx.globalAlpha = sim.alpha;
+  drawBuses(ctx, busPts, ppm);
+  ctx.globalAlpha = sim.alpha * 0.5;
+  drawBuses(ctx, busFading, ppm);
+  ctx.globalAlpha = 1;
+  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
+  for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
+  for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
 }
 
 interface Box {
@@ -598,7 +603,7 @@ function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   ctx.beginPath();
   for (const line of data.base.boundary) tracePath(ctx, view, line);
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "rgba(251, 250, 246, 0.85)";
+  ctx.strokeStyle = "rgba(251, 251, 254, 0.85)";
   ctx.lineWidth = 5;
   ctx.stroke();
   ctx.strokeStyle = COLORS.tinta;
@@ -637,14 +642,14 @@ function drawReach(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
 function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   const pts = marks.terreno.map((p) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const);
   if (!pts.length) return;
-  const ink = marks.verde ? COLORS.verde : COLORS.naranja;
+  const ink = marks.verde ? COLORS.verde : COLORS.proyecto;
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   if (!marks.terrenoAbierto) {
     ctx.closePath();
-    ctx.fillStyle = marks.verde ? "rgba(30, 122, 78, 0.12)" : "rgba(185, 69, 14, 0.08)";
+    ctx.fillStyle = marks.verde ? "rgba(30, 122, 78, 0.12)" : "rgba(67, 56, 202, 0.08)";
     ctx.fill();
-    ctx.fillStyle = pattern(ctx, marks.verde ? "parque" : "trama") ?? "rgba(185, 69, 14, 0.12)";
+    ctx.fillStyle = pattern(ctx, marks.verde ? "parque" : "trama") ?? "rgba(67, 56, 202, 0.12)";
     ctx.fill();
   }
   ctx.lineJoin = "round";
@@ -690,7 +695,7 @@ function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number,
   const bg = selected ? COLORS.tinta : COLORS.papel;
   const ink = selected ? COLORS.papel : COLORS.tinta;
   const h = size / 2;
-  ctx.fillStyle = "rgba(17, 27, 43, 0.18)";
+  ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
   ctx.fillRect(x - h + 1.5, y - h + 1.5, size, size);
   ctx.fillStyle = bg;
   ctx.fillRect(x - h, y - h, size, size);
@@ -736,7 +741,7 @@ function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData,
   }
 }
 
-function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, ink: string = COLORS.naranja) {
+function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, ink: string = COLORS.proyecto) {
   const text = label.toUpperCase();
   ctx.save();
   ctx.translate(x, y - 30);
@@ -745,7 +750,7 @@ function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: s
   const spacing = 1.5;
   const w = ctx.measureText(text).width + spacing * text.length + 20;
   const h = 26;
-  ctx.fillStyle = "rgba(251, 250, 246, 0.88)";
+  ctx.fillStyle = "rgba(251, 251, 254, 0.88)";
   ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.strokeStyle = ink;
   ctx.lineWidth = 2.5;
@@ -776,19 +781,19 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
     const x = view.tx + view.k * a.u;
     const y = view.ty + view.k * a.v;
     ctx.fillStyle = COLORS.papel;
-    ctx.strokeStyle = COLORS.naranja;
+    ctx.strokeStyle = COLORS.proyecto;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = COLORS.naranja;
+    ctx.fillStyle = COLORS.proyecto;
     ctx.beginPath();
     ctx.arc(x, y, 2.5, 0, Math.PI * 2);
     ctx.fill();
   }
   if (!marks.sitio || !marks.etiqueta) return;
-  drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.naranja);
+  drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.proyecto);
 }
 
 /** Horas de las calles donde más tiempo se pierde, sobre las marcas del proyecto para que el acceso no las tape. */
@@ -924,9 +929,9 @@ export function drawLabels(
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = "rgba(251, 250, 246, 0.95)";
+    ctx.strokeStyle = "rgba(251, 251, 254, 0.95)";
     ctx.strokeText(label, 0, 1);
-    ctx.fillStyle = rank >= 4 ? COLORS.azulProfundo : COLORS.grafito;
+    ctx.fillStyle = rank >= 4 ? COLORS.marcaProfunda : COLORS.grafito;
     ctx.fillText(label, 0, 1);
     ctx.restore();
     boxes.push(box);

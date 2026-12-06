@@ -39,6 +39,21 @@ export interface ViewSnapshot {
   frames: number;
 }
 
+/** Lo que devuelve `window.__inercia.state()`. */
+export type AgentState = Partial<AppSnapshot> & {
+  view: { zoom: number; lon: number; lat: number } | null;
+  clock: { time: string; playing: boolean };
+  drawn: typeof drawnCounts;
+  errors: number;
+};
+
+/** Posición de un punto en la página; `covered` indica que un clic ahí no llega al mapa, porque un panel lo tapa o el punto queda fuera de la pantalla. */
+export interface PagePoint {
+  x: number;
+  y: number;
+  covered: boolean;
+}
+
 interface AgentError {
   message: string;
   at: string;
@@ -96,7 +111,7 @@ export function installAgentHooks() {
   window.addEventListener("unhandledrejection", (event) => record(String(event.reason)));
   window.__inercia = {
     isReady: () => Boolean(app?.loaded && view && view.frames > 0),
-    state: () => ({
+    state: (): AgentState => ({
       ...app,
       view: view && { zoom: round(view.zoom, 2), lon: round(view.lon, 6), lat: round(view.lat, 6) },
       clock: { time: clockText(clock.get().t), playing: clock.get().playing },
@@ -107,7 +122,9 @@ export function installAgentHooks() {
     toPage: (lon: number, lat: number) => {
       if (!view) return null;
       const { x, y } = view.project(lon, lat);
-      return { x: view.left + x, y: view.top + y };
+      const page = { x: view.left + x, y: view.top + y };
+      const target = document.elementFromPoint(page.x, page.y);
+      return { ...page, covered: !target?.closest(".map-surface") };
     },
     setTime: (hhmm: string) => {
       const [h, m = 0] = hhmm.split(":").map(Number);
@@ -121,9 +138,9 @@ declare global {
   interface Window {
     __inercia?: {
       isReady: () => boolean;
-      state: () => object;
+      state: () => AgentState;
       errors: () => AgentError[];
-      toPage: (lon: number, lat: number) => { x: number; y: number } | null;
+      toPage: (lon: number, lat: number) => PagePoint | null;
       setTime: (hhmm: string) => void;
       pause: () => void;
     };

@@ -43,7 +43,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   routes: false,
   metro: false,
   signals: true,
-  stops: false,
+  stops: true,
   buildings: true,
   measured: true,
   onlyMeasured: false,
@@ -525,7 +525,13 @@ export function App() {
       />
       <div className="overlay overlay-left">
         <header className="brand panel">
-          <h1 className="logo">INERCIA</h1>
+          <h1 className="logo">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="36" y="18" width="20" height="20" rx="5" fill="var(--marca)" />
+              <path d="M8 12h13a8 8 0 0 1 8 8v18a8 8 0 0 0 8 8h19" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            inercia
+          </h1>
           {areas.length > 1 ? (
             <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} />
           ) : (

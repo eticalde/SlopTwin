@@ -47,7 +47,14 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: circle(9, 9, 1.75), fill: "paper", width: 0.3 },
     { d: circle(9, 13.15, 1.75), fill: "paper", width: 0.3 },
   ],
-  stop: [{ d: "M6 16V2.5" }, { d: rect(6, 2.5, 8, 5.5, 0.5), fill: "paper" }, { d: "M8.2 5.2h3.6" }, { d: "M4 16h4" }],
+  stop: [
+    { d: "M9 11.5v5.5", width: 1.9 },
+    { d: rect(2.75, 1.25, 12.5, 10.25, 2), fill: "ink" },
+    { d: rect(5.5, 3, 7, 6.6, 1.3), fill: "paper", width: 0.3 },
+    { d: rect(6.4, 3.85, 5.2, 2.5, 0.5), fill: "ink", width: 0.3 },
+    { d: circle(7.25, 8.1, 0.6), fill: "ink", width: 0.2 },
+    { d: circle(10.75, 8.1, 0.6), fill: "ink", width: 0.2 },
+  ],
   building: [
     { d: "M3 15.5V3.5h7.5v12M10.5 7.5H15v8" },
     { d: "M2 15.5h14" },

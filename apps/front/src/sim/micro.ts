@@ -5,6 +5,7 @@ import {
   CTRL_EQUAL,
   CTRL_SIGNAL,
   CTRL_YIELD,
+  criticalGap,
   demandAt,
   type Demand,
   GREEN,
@@ -18,13 +19,22 @@ import {
   yellowLeft,
 } from "./network";
 import { DAY_S, lerpBins } from "./stream";
+import { type BusRun, matchRoutes, stopsByLink } from "./transit";
 
 export const CAR_LEN = 4.4;
+export const BUS_LEN = 12;
+// Velocidad máxima de un bus en calles y en autopistas, en m/s.
+const BUS_V = 12.5;
+const BUS_V_FAST = 19.5;
+// Velocidad media de un bus contando sus detenciones, para repartirlos al partir.
+const BUS_MEAN_V = 5.5;
 // Modelo de conductor inteligente (IDM): separación detenido, frenado cómodo y tope de frenado.
 const S0 = 2;
 const S0_WALL = 1;
 const B_COMF = 2;
 const B_MAX = 8;
+// Hasta este frenado el conductor reacciona sin apuro; más fuerte solo si hace falta para no chocar.
+const B_EASY = 3;
 const LOOK_M = 150;
 // Tiempo simulado antes de mostrar los autos, para que se formen las colas en los semáforos.
 const WARM_S = 80;
@@ -39,6 +49,8 @@ const UNPLANNED = -2;
 // Separación mínima entre dos autos de una misma pista: nunca se acercan más que esto.
 const GAP_MIN = 0.3;
 const STUCK_S = 150;
+// Si la calle a la que iba sigue sin espacio después de este rato, el auto toma otra salida del cruce.
+const DETOUR_S = 25;
 // Un auto detenido dentro de un cruce lo bloquea: se retira antes.
 const BOX_STUCK_S = 45;
 // Un tramo más corto que esto no da para detenerse: se cruza de una vez junto con el cruce que sigue.
@@ -57,6 +69,8 @@ export interface Ghost {
   speed: number;
   t0: number;
   drift: number;
+  /** Índice del recorrido en data.buses si era un bus; -1 si era un auto. */
+  bus: number;
 }
 
 function mulberry(seed: number) {
@@ -131,13 +145,19 @@ export class MicroSim {
   private lead = new Int32Array(0);
   private off = new Float64Array(0);
   private wall = new Float64Array(0);
-  /** Por qué se detiene el auto: 1 rojo, 2 amarillo, 3 ceda el paso, 4 viraje a la izquierda, 5 cruce sin salida, 6 cruce ocupado. */
+  /** Por qué se detiene el auto: 1 rojo, 2 amarillo, 3 ceda el paso, 4 viraje a la izquierda, 5 cruce sin salida, 6 cruce ocupado, 7 paradero. */
   why = new Uint8Array(0);
   private vmax = new Float64Array(0);
   private xp = new Float64Array(0);
   private order = new Int32Array(0);
   /** Paso en que se movió el auto por última vez: nadie avanza dos veces en un mismo paso. */
   private movedAt = new Int32Array(0);
+  /** Tramo de recorrido que sigue cada bus; -1 si es un auto. */
+  private route = new Int32Array(0);
+  private routePos = new Int32Array(0);
+  /** Paradero de la cuadra donde va a parar el bus y cuánto le queda detenido ahí. */
+  private stopAt = new Float32Array(0);
+  private dwell = new Float32Array(0);
 
   private readonly laneVeh: number[][];
   private readonly linkCount: Int32Array;
@@ -145,6 +165,8 @@ export class MicroSim {
   private readonly stop: Uint8Array;
   /** Segundos de amarillo que le quedan a cada acceso con semáforo. */
   private readonly amber: Float32Array;
+  /** Brecha que pide cada acceso que cede el paso para entrar al cruce, en segundos. */
+  private readonly accept: Float32Array;
   private readonly gap: Float32Array;
   private readonly mgap: Float32Array;
   private readonly gapStep: Int32Array;
@@ -160,6 +182,11 @@ export class MicroSim {
   private readonly due: Float32Array;
   private readonly need: Float32Array;
   private readonly signalLinks: number[];
+  private readonly runs: BusRun[];
+  private readonly stops: (Float32Array | null)[];
+  private readonly busDue: Float32Array;
+  private carsOn = true;
+  private busesOn = true;
   private readonly freeIds: number[] = [];
   private readonly leavers: number[] = [];
   private readonly rand = mulberry(20261206);
@@ -172,7 +199,7 @@ export class MicroSim {
   private seeded = false;
   private stale = false;
   private staleAt = 0;
-  /** Autos que salieron de cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
+  /** Autos que recorrieron cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
   readonly passes: Uint32Array;
   readonly occupied: Float64Array;
   readonly travelled: Float64Array;
@@ -185,6 +212,8 @@ export class MicroSim {
     this.linkV0 = new Float32Array(net.nLinks);
     this.stop = new Uint8Array(net.nLinks);
     this.amber = new Float32Array(net.nLinks);
+    this.accept = new Float32Array(net.nLinks);
+    for (let l = 0; l < net.nLinks; l++) this.accept[l] = criticalGap(net, l);
     this.gap = new Float32Array(net.nLinks);
     this.mgap = new Float32Array(net.nLinks);
     this.gapStep = new Int32Array(net.nLinks).fill(-1);
@@ -204,8 +233,25 @@ export class MicroSim {
     this.travelled = new Float64Array(net.nLinks);
     this.signalLinks = [];
     for (let l = 0; l < net.nLinks; l++) if (net.ctrl[l] === CTRL_SIGNAL) this.signalLinks.push(l);
+    this.runs = matchRoutes(net);
+    this.stops = stopsByLink(net);
+    this.busDue = new Float32Array(this.runs.length);
     this.dem = demandAt(net, 0);
     this.grow(4096);
+  }
+
+  /** Qué vehículos participan en la simulación; al cambiar, parte de nuevo. */
+  show(cars: boolean, buses: boolean) {
+    if (cars === this.carsOn && buses === this.busesOn) return;
+    this.carsOn = cars;
+    this.busesOn = buses;
+    this.seeded = false;
+  }
+
+  /** Índice en data.buses del recorrido del bus; -1 si es un auto. */
+  busOf(i: number): number {
+    const r = this.route[i];
+    return r < 0 ? -1 : this.runs[r].route;
   }
 
   private grow(cap: number) {
@@ -266,6 +312,10 @@ export class MicroSim {
     this.lead = i32(this.lead);
     this.order = i32(this.order);
     this.movedAt = i32(this.movedAt);
+    this.route = i32(this.route);
+    this.routePos = i32(this.routePos);
+    this.stopAt = f32(this.stopAt);
+    this.dwell = f32(this.dwell);
   }
 
   /** Los flujos o velocidades de los tramos cambiaron, por ejemplo al simular un proyecto. */
@@ -367,6 +417,9 @@ export class MicroSim {
     this.wantHi[i] = 99;
     this.boxOf[i] = -1;
     this.movedAt[i] = -1;
+    this.route[i] = -1;
+    this.stopAt[i] = Infinity;
+    this.dwell[i] = 0;
     this.turnV[i] = Infinity;
     this.slowV[i] = Infinity;
     this.slowTo[i] = 0;
@@ -412,6 +465,16 @@ export class MicroSim {
     this.sinkX[i] = Infinity;
     this.wantLo[i] = net.turnLo[slot];
     this.wantHi[i] = net.turnHi[slot];
+    if (this.route[i] >= 0) {
+      // El bus va por la pista derecha, salvo cuando tiene que virar a la izquierda.
+      if (kind !== TURN_LEFT) {
+        this.wantLo[i] = lanes - 1;
+        this.wantHi[i] = lanes - 1;
+      }
+      this.nextLane[i] = this.laneFor(kind, lane, lanes, net.lanes[n1], false);
+      this.next2[i] = this.onRoute(i, 2);
+      return;
+    }
     this.nextLane[i] = this.laneFor(kind, lane, lanes, net.lanes[n1], true);
     // Si sigue derecho y después vira, se va ubicando desde ya en la pista de ese viraje.
     const n2 = this.draw(n1);
@@ -422,6 +485,26 @@ export class MicroSim {
     this.wantHi[i] = net.turnHi[slot2];
   }
 
+  /** Arco del recorrido del bus que queda `ahead` cuadras más adelante, o NONE si ahí termina. */
+  private onRoute(i: number, ahead: number): number {
+    const links = this.runs[this.route[i]].links;
+    const k = this.routePos[i] + ahead;
+    return k < links.length ? links[k] : NONE;
+  }
+
+  /** Elige el próximo paradero de la cuadra donde va a parar el bus, de `from` en adelante. */
+  private pickStop(i: number, l: number, from: number) {
+    this.stopAt[i] = Infinity;
+    const list = this.stops[l];
+    if (!list || this.turnK[i] === TURN_LEFT) return;
+    for (let k = 0; k < list.length; k++) {
+      if (list[k] < from || this.rand() > 0.75) continue;
+      this.stopAt[i] = list[k];
+      this.dwell[i] = 8 + 10 * this.rand();
+      return;
+    }
+  }
+
   /** Pone el auto en el arco y sortea cómo sigue su viaje. */
   private enter(i: number, l: number, lane: number) {
     this.link[i] = l;
@@ -429,7 +512,9 @@ export class MicroSim {
     this.lcT[i] = 1;
     this.xp[i] = this.x[i];
     const planned = this.next2[i];
-    this.plan(i, l, lane, planned === UNPLANNED ? this.draw(l) : planned);
+    const bus = this.route[i] >= 0;
+    this.plan(i, l, lane, bus ? this.onRoute(i, 1) : planned === UNPLANNED ? this.draw(l) : planned);
+    if (bus) this.pickStop(i, l, this.x[i] + this.len[i] / 2 + 20);
     const arr = this.laneVeh[this.net.laneBase[l] + lane];
     let p = arr.length;
     while (p > 0 && this.x[arr[p - 1]] < this.x[i]) p--;
@@ -449,7 +534,7 @@ export class MicroSim {
   /** Saca el auto del tránsito; sigue un instante a la vista mientras se desvanece. */
   private retire(i: number, drift: number) {
     this.pose(i, poseA);
-    this.ghosts.push({ u: poseA.u, v: poseA.v, du: poseA.du, dv: poseA.dv, speed: this.v[i], t0: this.t, drift });
+    this.ghosts.push({ u: poseA.u, v: poseA.v, du: poseA.du, dv: poseA.dv, speed: this.v[i], t0: this.t, drift, bus: this.busOf(i) });
     this.release(i);
   }
 
@@ -484,6 +569,51 @@ export class MicroSim {
     return false;
   }
 
+  /** Buses por segundo que salen por el tramo de recorrido `r` a esta hora. */
+  private busRate(r: number): number {
+    const bph = this.net.data.buses[this.runs[r].route].bph;
+    return bph[Math.floor((this.t / DAY_S) * bph.length) % bph.length] / 3600;
+  }
+
+  /** Pone un bus en la pista derecha del arco `pos` de su recorrido; devuelve -1 si no hay espacio. */
+  private placeBus(r: number, pos: number, xNew: number, share: number, side: number): number {
+    const net = this.net;
+    const l = this.runs[r].links[pos];
+    const lane = net.lanes[l] - 1;
+    const arr = this.laneVeh[net.laneBase[l] + lane];
+    let p = 0;
+    while (p < arr.length && this.x[arr[p]] >= xNew) p++;
+    const front = p > 0 ? arr[p - 1] : NONE;
+    const back = p < arr.length ? arr[p] : NONE;
+    const gapF = front >= 0 ? this.x[front] - xNew - (this.len[front] + BUS_LEN) / 2 : Infinity;
+    const gapB = back >= 0 ? xNew - this.x[back] - (this.len[back] + BUS_LEN) / 2 : Infinity;
+    if (gapF < 3 || (back >= 0 && gapB < 5 + 2 * this.v[back])) return NONE;
+    const i = this.create(BUS_LEN);
+    this.route[i] = r;
+    this.routePos[i] = pos;
+    this.amax[i] = 1 + 0.2 * this.rand();
+    this.headway[i] = 1.4;
+    this.v0f[i] = 0.9;
+    const cruise = Math.min(this.linkV0[l] * 0.9, net.rank[l] >= 5 ? BUS_V_FAST : BUS_V) * share;
+    this.x[i] = xNew;
+    this.v[i] = front >= 0 && gapF < 40 ? Math.min(cruise, this.v[front] + gapF / 3) : cruise;
+    this.side[i] = side;
+    this.enter(i, l, lane);
+    return i;
+  }
+
+  private spawnBus(r: number): boolean {
+    const net = this.net;
+    const l = this.runs[r].links[0];
+    const boundary = net.free[net.from[l]] === 1;
+    // El recorrido que parte dentro de la red sale despacio desde la orilla, como de un terminal.
+    const xNew = boundary ? BUS_LEN / 2 + 0.2 : Math.min(net.a[l] + BUS_LEN / 2 + 2, net.len[l] / 2);
+    const i = this.placeBus(r, 0, xNew, boundary ? 0.95 : 0.3, boundary ? 0 : 1);
+    if (i < 0) return false;
+    this.born[i] = this.t;
+    return true;
+  }
+
   /** Parte de cero a la hora `t`, con los autos repartidos según la densidad de cada arco. */
   private seed(t: number) {
     const net = this.net;
@@ -504,7 +634,7 @@ export class MicroSim {
     for (let l = 0; l < net.nLinks; l++) {
       this.need[l] = -Math.log(1 - this.rand());
       const span = net.len[l] - net.a[l] - net.b[l];
-      if (span < 6) continue;
+      if (span < 6 || !this.carsOn) continue;
       const expected = (this.dem.flow[l] * net.len[l]) / (3600 * this.linkV0[l]);
       const n = Math.floor(expected + this.rand());
       for (let k = 0; k < n; k++) {
@@ -518,6 +648,21 @@ export class MicroSim {
         this.x[i] = xNew;
         this.v[i] = this.linkV0[l] * this.v0f[i] * 0.8;
         this.enter(i, l, lane);
+      }
+    }
+    if (!this.busesOn) return;
+    // Los buses quedan repartidos a lo largo de su recorrido, como si llevaran rato circulando.
+    for (let r = 0; r < this.runs.length; r++) {
+      const run = this.runs[r];
+      this.busDue[r] = this.rand();
+      const n = Math.floor((this.busRate(r) * run.length) / BUS_MEAN_V + this.rand());
+      for (let k = 0; k < n; k++) {
+        let d = this.rand() * run.length;
+        let pos = 0;
+        while (pos < run.links.length - 1 && d > net.len[run.links[pos]]) d -= net.len[run.links[pos++]];
+        const l = run.links[pos];
+        if (d < net.a[l] + BUS_LEN / 2 + 1 || d > net.len[l] - net.b[l] - BUS_LEN / 2 - 1) continue;
+        this.placeBus(r, pos, d, 0.8, 0);
       }
     }
   }
@@ -534,7 +679,11 @@ export class MicroSim {
         if (!arr.length) continue;
         const j = arr[0];
         const d = stopK - (x[j] + len[j] / 2);
-        if (v[j] <= 0.5) continue;
+        if (v[j] <= 0.5) {
+          // El que espera en la línea a que se despeje el cruce pasa primero: tiene la preferencia.
+          if (this.why[j] === 6 && d >= 0 && d < 3) return 0;
+          continue;
+        }
         if (d < 0) return -1;
         gap = Math.min(gap, d / v[j]);
       }
@@ -594,7 +743,7 @@ export class MicroSim {
     const net = this.net;
     const w = this.wait[i];
     // La paciencia se acaba: mientras más espera, menos espacio exige.
-    const accept = w < 10 ? 3.5 : w < 25 ? 2.5 : w < 40 ? 1.5 : 0;
+    const accept = this.accept[l] * (w < 10 ? 1 : w < 25 ? 0.7 : w < 40 ? 0.43 : 0);
     if (this.gap[l] < accept || this.mgap[l] < accept * 0.5) return false;
     if (net.ctrl[l] !== CTRL_EQUAL) return true;
     // Entre calles iguales pasa primero el que lleva más tiempo esperando en la línea.
@@ -673,7 +822,10 @@ export class MicroSim {
       // La fila de adelante está detenida o por detenerse: hay que caber detrás de todos.
       let used = need;
       for (let p = 0; p < arr.length; p++) used += this.len[arr[p]] + S0;
-      return net.len[nl] - net.b[nl] - 1 - net.a[nl] >= used;
+      // La fila puede estar detenida antes de la línea, por ejemplo detrás de un bus en un paradero.
+      const line = net.len[nl] - net.b[nl] - 1;
+      const front = this.v[head] < 1 ? Math.min(line, this.x[head] + this.len[head] / 2 + S0) : line;
+      return front - net.a[nl] >= used;
     }
     const tail = arr[arr.length - 1];
     return this.x[tail] - this.len[tail] / 2 + (this.v[tail] * this.v[tail]) / 4 - net.a[nl] >= need;
@@ -682,13 +834,34 @@ export class MicroSim {
   /** Si el auto no alcanzó la pista para virar, sigue derecho. */
   private fixTurn(i: number, l: number, lane: number) {
     const net = this.net;
-    if (lane >= this.wantLo[i] && lane <= this.wantHi[i]) return;
+    if (this.route[i] >= 0 || (lane >= this.wantLo[i] && lane <= this.wantHi[i])) return;
     let best = -1;
     for (let k = net.turnStart[l]; k < net.turnStart[l + 1]; k++) {
       if (net.turnKind[k] === TURN_STRAIGHT && (best < 0 || this.dem.flow[net.turnTo[k]] > this.dem.flow[net.turnTo[best]])) best = k;
     }
     if (best < 0) return;
     this.plan(i, l, lane, net.turnTo[best]);
+    this.stats.replanned++;
+  }
+
+  /** El auto lleva rato sin poder entrar a la calle que sigue: toma otra salida del cruce que tenga espacio. */
+  private detour(i: number, l: number, lane: number) {
+    const net = this.net;
+    const lanes = net.lanes[l];
+    let best = -1;
+    let bestScore = 0;
+    for (let k = net.turnStart[l]; k < net.turnStart[l + 1]; k++) {
+      const j = net.turnTo[k];
+      if (j === this.next[i] || lane < net.turnLo[k] || lane > net.turnHi[k] || net.len[j] < SHORT_LINK_M) continue;
+      if (!this.room(i, j, this.laneFor(net.turnKind[k], lane, lanes, net.lanes[j], false))) continue;
+      const score = (net.turnKind[k] === TURN_STRAIGHT ? 2 : 1) * (this.dem.flow[j] + 1);
+      if (score > bestScore) {
+        best = j;
+        bestScore = score;
+      }
+    }
+    if (best < 0) return;
+    this.plan(i, l, lane, best);
     this.stats.replanned++;
   }
 
@@ -723,7 +896,11 @@ export class MicroSim {
     return false;
   }
 
-  /** Aceleración del modelo IDM para el auto, con su líder y su línea de detención de este paso. */
+  /**
+   * Aceleración del modelo IDM para el auto, con su líder y su línea de detención de este paso.
+   * El IDM frena de más cuando el espacio se achica de golpe, así que el frenado se acota a lo que
+   * hace falta para no alcanzar al de adelante ni pasar la línea, con holgura.
+   */
   private accel(i: number): number {
     const { x, v } = this;
     const vi = v[i];
@@ -737,25 +914,28 @@ export class MicroSim {
       free = -B_COMF * (1 - Math.pow(v0 / vi, (a * 4) / B_COMF));
     }
     const sq = 2 * Math.sqrt(a * B_COMF);
-    let ratio = 0;
+    let acc = free;
     let floor = -B_MAX;
     const j = this.lead[i];
     if (j >= 0) {
       const gap = x[j] - x[i] + this.off[i];
-      const wanted = S0 + Math.max(0, vi * this.headway[i] + (vi * (vi - v[j])) / sq);
-      ratio = gap > 0.05 ? wanted / gap : 100;
+      const closing = vi - v[j];
+      const wanted = S0 + Math.max(0, vi * this.headway[i] + (vi * closing) / sq);
+      const ratio = gap > 0.05 ? wanted / gap : 100;
+      const need = closing > 0 ? (closing * closing) / (2 * Math.max(gap - 1, 0.1)) : 0;
+      acc = Math.max(free - a * ratio * ratio, -Math.max(B_EASY, 1.5 * need));
     }
     const w = this.wall[i];
     if (w < 1e9) {
       const gap = w - x[i] - this.len[i] / 2;
       const wanted = S0_WALL + Math.max(0, vi * this.headway[i] + (vi * vi) / sq);
-      const r = gap > 0.05 ? wanted / gap : 100;
-      if (r > ratio) ratio = r;
-      // Si no basta el freno normal, se frena lo que haga falta para quedar antes de la línea.
+      const ratio = gap > 0.05 ? wanted / gap : 100;
       const need = (vi * vi) / (2 * Math.max(gap - 0.2, 0.05));
+      const toWall = Math.max(free - a * ratio * ratio, -Math.max(B_EASY, 1.5 * need));
+      if (toWall < acc) acc = toWall;
+      // Si no basta el freno normal, se frena lo que haga falta para quedar antes de la línea.
       if (need > B_MAX) floor = -need;
     }
-    const acc = free - a * ratio * ratio;
     return acc < floor ? floor : acc;
   }
 
@@ -818,7 +998,10 @@ export class MicroSim {
           // Los que terminan su viaje en la cuadra no llegan a la línea de detención.
           const through = nl >= 0 || this.sinkX[i] === Infinity;
           let vm = v0 * this.v0f[i];
-          const tv = through ? Math.min(this.turnV[i], approachV) : Infinity;
+          const bus = this.route[i] >= 0;
+          if (bus) vm = Math.min(vm, net.rank[l] >= 5 ? BUS_V_FAST : BUS_V);
+          // Al ceda el paso se llega lento; el que ya entró al cruce lo despeja acelerando.
+          const tv = through ? Math.min(this.turnV[i], toStop > 0 ? approachV : Infinity) : Infinity;
           if (tv < vm) vm = Math.min(vm, Math.sqrt(tv * tv + 2.4 * Math.max(toStop, 0)));
           if (xi < this.slowTo[i] && this.slowV[i] < vm) vm = this.slowV[i];
           this.vmax[i] = vm;
@@ -892,6 +1075,22 @@ export class MicroSim {
               why = this.stop[nl] === RED ? 1 : 2;
             }
           }
+          if (why === 5 && !bus && p === 0 && this.wait[i] > DETOUR_S + (i & 15)) this.detour(i, l, lane);
+          if (bus && this.stopAt[i] < 1e9) {
+            const at = this.stopAt[i];
+            if (lane !== lanes - 1) {
+              // No alcanzó a ponerse en la pista del paradero: lo pasa de largo.
+              if (xi + half > at - 6) this.pickStop(i, l, at + 1);
+            } else {
+              if (vi < 0.2 && at - xi - half < 2.5) this.dwell[i] -= h;
+              if (this.dwell[i] <= 0) {
+                this.pickStop(i, l, at + 1);
+              } else if (at < wall) {
+                wall = at;
+                why = 7;
+              }
+            }
+          }
           this.wall[i] = wall;
 
           // Euler: primero la velocidad, después la posición con la velocidad nueva.
@@ -953,14 +1152,18 @@ export class MicroSim {
     for (const i of this.leavers) {
       if (!this.alive[i]) continue;
       const stuck = this.x[i] < this.sinkX[i];
-      if (stuck) this.stats.stuck++;
-      else this.stats.arrived++;
+      if (stuck) {
+        this.stats.stuck++;
+      } else {
+        this.stats.arrived++;
+        this.passes[this.link[i]]++;
+      }
       this.detach(i);
       this.retire(i, stuck ? 0 : 1);
     }
 
     const dem = this.dem;
-    for (let k = 0; k < dem.srcLinks.length; k++) {
+    for (let k = 0; this.carsOn && k < dem.srcLinks.length; k++) {
       const l = dem.srcLinks[k];
       this.due[l] += dem.src[l] * h;
       while (this.due[l] >= this.need[l]) {
@@ -974,6 +1177,13 @@ export class MicroSim {
         this.due[l] -= this.need[l];
         this.need[l] = -Math.log(1 - this.rand());
       }
+    }
+
+    for (let r = 0; this.busesOn && r < this.runs.length; r++) {
+      this.busDue[r] += this.busRate(r) * h;
+      if (this.busDue[r] < 1) continue;
+      if (this.spawnBus(r)) this.busDue[r] -= 1;
+      else if (this.busDue[r] > 2) this.busDue[r] = 2;
     }
 
     const { order } = this;
@@ -1020,6 +1230,7 @@ export class MicroSim {
       this.prevLane[i] = this.lane[i];
       this.slowV[i] = this.turnV[i];
       this.slowTo[i] = net.a[nl] + this.len[i] / 2;
+      if (this.route[i] >= 0) this.routePos[i]++;
       this.enter(i, nl, lane);
     }
   }
@@ -1041,7 +1252,7 @@ export class MicroSim {
     const base = net.laneBase[l];
     const nl = this.next[i];
     // Lejos del cruce todavía da lo mismo la pista.
-    const bound = nl < 0 || xStop - xi < 160;
+    const bound = this.route[i] >= 0 || nl < 0 || xStop - xi < 160;
     const lo = bound ? this.wantLo[i] : 0;
     const hi = bound ? Math.min(this.wantHi[i], lanes - 1) : lanes - 1;
     const mandatory = cur < lo || cur > hi;

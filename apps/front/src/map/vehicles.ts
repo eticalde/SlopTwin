@@ -109,7 +109,7 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   const detailed = s * CAR_W >= 4.5;
 
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = "rgba(17, 27, 43, 0.16)";
+  ctx.fillStyle = "rgba(21, 24, 51, 0.16)";
   fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE, 0.8, 1);
 
   ctx.fillStyle = COLORS.tinta;
@@ -125,7 +125,7 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   ctx.fill();
 
   if (detailed) {
-    ctx.fillStyle = "rgba(251, 250, 246, 0.82)";
+    ctx.fillStyle = "rgba(251, 251, 254, 0.82)";
     ctx.beginPath();
     for (let i = 0; i < poses.length; i += CAR_STRIDE) {
       addShape(ctx, CAR_WINDSHIELD, poses, i, s);
@@ -142,7 +142,7 @@ export function drawBuses(ctx: CanvasRenderingContext2D, byColor: Map<string, nu
   const detailed = s * BUS_W >= 4;
 
   for (const poses of byColor.values()) {
-    ctx.fillStyle = "rgba(17, 27, 43, 0.18)";
+    ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
     fillAll(ctx, BUS_BODY, poses, s, 4, 1, 1.3);
   }
   ctx.lineJoin = "round";
@@ -158,9 +158,9 @@ export function drawBuses(ctx: CanvasRenderingContext2D, byColor: Map<string, nu
   if (!detailed) return;
 
   const all = [...byColor.values()].flat();
-  ctx.fillStyle = "rgba(17, 27, 43, 0.85)";
+  ctx.fillStyle = "rgba(21, 24, 51, 0.85)";
   fillAll(ctx, BUS_WINDSHIELD, all, s, 4);
-  ctx.fillStyle = "rgba(251, 250, 246, 0.55)";
+  ctx.fillStyle = "rgba(251, 251, 254, 0.55)";
   ctx.beginPath();
   for (let i = 0; i < all.length; i += 4) for (const roof of BUS_ROOF) addShape(ctx, roof, all, i, s);
   ctx.fill();
