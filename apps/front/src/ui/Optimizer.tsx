@@ -14,6 +14,12 @@ const seconds = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
 interface Props {
   request: ProjectRequest;
+  /** Lo que encontró la última búsqueda para este proyecto; null si no se ha buscado. */
+  result: Optimization | null;
+  /** La justificación de esas opciones; null si no se ha pedido. */
+  explanation: Explanation | null;
+  onResult: (result: Optimization) => void;
+  onExplanation: (explanation: Explanation) => void;
   onApply: (option: Candidate) => void;
 }
 
@@ -46,9 +52,21 @@ function Explanation({ text }: { text: string }) {
   );
 }
 
-export function Optimizer({ request, onApply }: Props) {
-  const [result, setResult] = useState<Optimization | null>(null);
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
+/**
+ * Busca cómo hacer que el proyecto cumpla: prueba accesos, estacionamientos y obras, y deja usar una opción.
+ *
+ * Args:
+ *   request: el proyecto que se optimiza.
+ *   result: lo que encontró la última búsqueda.
+ *   explanation: la justificación de esas opciones.
+ *   onResult: guarda el resultado de una búsqueda.
+ *   onExplanation: guarda la justificación.
+ *   onApply: lleva una opción al proyecto.
+ *
+ * Returns:
+ *   El botón de búsqueda o las opciones encontradas.
+ */
+export function Optimizer({ request, result, explanation, onResult, onExplanation, onApply }: Props) {
   const [busy, setBusy] = useState<"optimizar" | "explicar" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +86,7 @@ export function Optimizer({ request, onApply }: Props) {
           Prueba los accesos cercanos, con y sin semáforo nuevo, desde los estacionamientos que quieres hasta el mínimo legal. A los que no cumplen
           les suma obras con su costo en UF, y muestra la opción más barata para cada nivel de estacionamientos.
         </p>
-        <button type="button" className="secondary" disabled={busy !== null} onClick={() => run("optimizar", () => optimizeProject(request), setResult)}>
+        <button type="button" className="secondary" disabled={busy !== null} onClick={() => run("optimizar", () => optimizeProject(request), onResult)}>
           {busy ? "Buscando…" : "Buscar cómo cumplir"}
         </button>
         {error && <p className="scenario-hint">{error}</p>}
@@ -139,7 +157,7 @@ export function Optimizer({ request, onApply }: Props) {
           type="button"
           className="secondary"
           disabled={busy !== null}
-          onClick={() => run("explicar", () => explainOptimization(result), setExplanation)}
+          onClick={() => run("explicar", () => explainOptimization(result), onExplanation)}
         >
           {busy === "explicar" ? "El agente está leyendo la normativa…" : "Explicar y justificar con la norma"}
         </button>

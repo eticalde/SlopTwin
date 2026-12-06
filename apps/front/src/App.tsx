@@ -34,6 +34,8 @@ import {
   type Catalog,
   type Features,
   type Candidate,
+  type Explanation,
+  type Optimization,
   type ProjectResult,
   type Promotor,
   type Sweep,
@@ -335,6 +337,8 @@ export function App() {
   const [features, setFeatures] = useState<Features>({});
   // La opción del optimizador que se aplicó; vale mientras sus obras sigan en `features`.
   const [opcion, setOpcion] = useState<Candidate | null>(null);
+  // Lo que encontró el optimizador para un proyecto; se conserva al salir de la página y vale mientras el proyecto no cambie.
+  const [optimizerRun, setOptimizerRun] = useState<{ key: string; result: Optimization; explanation: Explanation | null } | null>(null);
   const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
   // El resultado anterior al último ajuste, para mostrar qué cambió.
@@ -1015,6 +1019,7 @@ export function App() {
     criterios: null,
   };
 
+  const optimizerKey = JSON.stringify([polygon, tipo, features.superficie_m2]);
   const homeArea = areas.find((a) => a.id === HOME_AREA);
   const nearbyCount = terrainReady ? nearbyCounts(nearby, summed, data.meta.bbox) : null;
   const sheetContent = !isHome ? (
@@ -1061,8 +1066,12 @@ export function App() {
         onPickCombination={pickCombination}
         optimizer={
           <Optimizer
-            key={JSON.stringify([polygon, tipo, features.superficie_m2])}
+            key={optimizerKey}
             request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
+            result={optimizerRun?.key === optimizerKey ? optimizerRun.result : null}
+            explanation={optimizerRun?.key === optimizerKey ? optimizerRun.explanation : null}
+            onResult={(found) => setOptimizerRun({ key: optimizerKey, result: found, explanation: null })}
+            onExplanation={(explanation) => setOptimizerRun((run) => run && { ...run, explanation })}
             onApply={(c) => {
               acceso.reset();
               setOpcion(c);
