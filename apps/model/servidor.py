@@ -12,7 +12,16 @@ from pathlib import Path
 from bienestar import Bienestar
 from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
-from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
+from metricas import (
+    BANDA_LIMITE,
+    CUOTA_PROYECTO_MIN,
+    CUOTA_TRAMO_DOMINANTE,
+    PROYECTO_CHICO_VEH_H,
+    area_influencia,
+    categoria_imiv,
+    metricas,
+    metricas_periodo,
+)
 from mitigar import mitigar
 from normativa import cargar_perfil
 from red import ANO_BASE, PERDIDO_CICLO_S, Red, distancia_m, factor_horizonte
@@ -584,6 +593,7 @@ class Modelo:
         supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"]), len(esc.cerrados)))
         if entrada:
             supuestos.append(supuesto_accesos(puertas))
+        supuestos.extend(supuestos_criterios(self.catalogo["criterios"], resumen))
         bienestar = None
         if datos["promotor"] == "publico" and self.bienestar:
             veh_h = sum(p["veh_h_adicionales"] for p in resumen["periodos"].values())
@@ -923,6 +933,37 @@ def supuesto_accesos(efecto):
     else:
         por = f"entran por {nombre(entrada)} y salen por {nombre(salida)}"
     return f"Los autos del proyecto {por}, donde se marcó en el terreno, por el sentido de la calle que deja el terreno a su derecha."
+
+
+def supuestos_criterios(criterios, resumen):
+    """Frases que explican cómo se aplican los criterios de saturación y costo, y cuándo el resultado pide cautela.
+
+    Args:
+        criterios: los criterios del país.
+        resumen: las métricas del proyecto.
+
+    Returns:
+        Las frases para `supuestos`.
+    """
+    tolerancia = criterios["tolerancia_sobre_tope"]
+    tope = round(criterios["saturacion_max"] * 100)
+    frases = [
+        f"Un tramo no cumple el {tope} % solo si el proyecto pone al menos el {CUOTA_PROYECTO_MIN * 100:g} % de su flujo y "
+        f"sube su saturación más de {tolerancia * 100:g} punto. Los tramos a menos de {BANDA_LIMITE * 100:g} puntos del "
+        f"{tope} % se informan en el límite y no deciden solos el resultado.",
+        "El costo social sale del tiempo de viaje de los autos de hoy, con su demora completa en cola.",
+    ]
+    if resumen["un_tramo_domina"]:
+        frases.append(
+            f"Un solo tramo lleva más del {CUOTA_TRAMO_DOMINANTE * 100:g} % del aumento del costo social en algún período: "
+            "el resultado depende de cómo está modelado ese tramo (ver `tramo_dominante`)."
+        )
+    if not resumen["costo_comparable_imp"]:
+        frases.append(
+            f"Con menos de {PROYECTO_CHICO_VEH_H} autos en la hora punta, el costo social del modelo no es comparable con el "
+            "IMP de un IMIV, que modela la red local y sus cruces."
+        )
+    return frases
 
 
 def nota_viajes(tipo, norma_tasas):
