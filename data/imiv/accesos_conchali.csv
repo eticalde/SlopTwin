@@ -51,7 +51,7 @@ informe,cruce,acceso,segmento
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA / ZAPADORES,P,1350031432-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA / ZAPADORES,S,988438318-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /RETORNO A INDEPENDENCIA,O,
-2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /RETORNO A INDEPENDENCIA,P,
+2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /RETORNO A INDEPENDENCIA,P,173534331-bwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /VECINAL,P,864647173-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,INDEPENDENCIA /VECINAL,S,1290591864-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,PARRAL/VIVACETA,N,589714638-fwd
@@ -61,7 +61,7 @@ informe,cruce,acceso,segmento
 2016-09-02_EISTU_Edificio_Vivaceta_4330,VECINAL / NUEVA CENTRAL,S,26352055-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / EL COMENDADOR,N,589714638-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / EL COMENDADOR,O,
-2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / INDEPENDENCIA RETORNO,N,864647173-fwd
+2016-09-02_EISTU_Edificio_Vivaceta_4330,VIVACETA / INDEPENDENCIA RETORNO,N,589714638-fwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,ZAPADORES / BARON JUDAS REALES,N,988438322-bwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,ZAPADORES / BARON JUDAS REALES,O,988438320-bwd
 2016-09-02_EISTU_Edificio_Vivaceta_4330,ZAPADORES / BARON JUDAS REALES,P,606180949-fwd
@@ -87,5 +87,6 @@ informe,cruce,acceso,segmento
 2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,Pdte. Eduardo Frei Montalva/Zapadores,P,
 2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,Pdte. Eduardo Frei Montalva/Zapadores,S,697048519-fwd
 2024-10-23_IMIV_Condominio_Don_Francisco,Pto. Montt /Cam. Lo Ruiz,N,446895576-bwd
+2024-10-23_IMIV_Condominio_Don_Francisco,Roma/Bajos de Jimenez,N,1161537696-bwd
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Calle Uno,P,484819536-fwd
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Calle Uno,S,173477422-fwd
