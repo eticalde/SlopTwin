@@ -67,6 +67,7 @@ const dataToStatus = new WeakMap<TwinData, ModelStatus>();
 const dataToBase = new WeakMap<TwinData, BaseSeries>();
 const dataToScenario = new WeakMap<TwinData, Map<string, ModelSeries>>();
 const dataToStreams = new WeakMap<TwinData, Map<string, ModelStream>>();
+const dataToBaseStreams = new WeakMap<TwinData, Map<string, ModelStream>>();
 const dataToGreen = new WeakMap<TwinData, Map<string, GreenWindow>>();
 
 /**
@@ -88,6 +89,7 @@ export function loadModelBase(data: TwinData, area: string): Promise<void> | nul
     .then((base) => {
       dataToBase.set(data, base);
       dataToStreams.delete(data);
+      dataToBaseStreams.delete(data);
       dataToStatus.set(data, "ready");
     })
     .catch(() => {
@@ -160,6 +162,20 @@ function buildStream(series: ModelSeries, lengthM: number, lanes: number, vfKmh:
   return { lengthM, lanes: Math.max(1, lanes), vfMs: vfKmh * KMH_TO_MS, binS, cumArrivals, rate, overflow, projectShare, green, saturation, capacity };
 }
 
+/** Curvas sin proyecto de cada tramo, en caché por red. */
+function baseStreams(data: TwinData, base: BaseSeries, windows: Map<string, GreenWindow>): Map<string, ModelStream> {
+  const cached = dataToBaseStreams.get(data);
+  if (cached) return cached;
+  const streams = new Map<string, ModelStream>();
+  for (const seg of data.segments) {
+    const series = base.segments[seg.id];
+    if (!series || series.capacity <= 0) continue;
+    streams.set(seg.id, buildStream(series, seg.center.length, seg.lanes, seg.vf, base.bin_s, windows.get(seg.id) ?? null));
+  }
+  dataToBaseStreams.set(data, streams);
+  return streams;
+}
+
 /**
  * Curvas de cada tramo para el escenario que se ve; null mientras el modelo no entrega sus series o si no responde.
  *
@@ -180,10 +196,19 @@ export function modelStreams(data: TwinData): Map<string, ModelStream> | null {
     dataToGreen.set(data, windows);
   }
   const scenario = dataToScenario.get(data);
-  streams = new Map();
+  const baseMap = baseStreams(data, base, windows);
+  if (!scenario || scenario.size === 0) {
+    dataToStreams.set(data, baseMap);
+    return baseMap;
+  }
+  streams = new Map(baseMap);
   for (const seg of data.segments) {
-    const series = scenario?.get(seg.id) ?? base.segments[seg.id];
-    if (!series || series.capacity <= 0) continue;
+    const series = scenario.get(seg.id);
+    if (!series) continue;
+    if (series.capacity <= 0) {
+      streams.delete(seg.id);
+      continue;
+    }
     streams.set(seg.id, buildStream(series, seg.center.length, seg.lanes, seg.vf, base.bin_s, windows.get(seg.id) ?? null));
   }
   dataToStreams.set(data, streams);
