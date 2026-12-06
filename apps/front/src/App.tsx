@@ -73,7 +73,7 @@ import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
 import { QualityLegend } from "./ui/QualityLegend";
 import { evaluateRegulations } from "./regulations";
-import { ClockJumps, Timeline } from "./ui/Timeline";
+import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { type Detent, Sheet, type Stage, STAGES } from "./ui/Sheet";
 import { ScenarioSwitch } from "./ui/ScenarioSwitch";
@@ -144,7 +144,6 @@ const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 
 // Hasta este ancho la hoja va abajo, como en un teléfono; desde ahí, a la izquierda del mapa.
 const PHONE_QUERY = "(max-width: 900px)";
-const ROOMY_QUERY = "(min-width: 1280px)";
 // Altura que el flujo da a la hoja en cada paso; quien la usa puede cambiarla con el asa.
 const STAGE_TO_DETENT: Record<Stage, Detent> = { terreno: "peek", proyecto: "half", simular: "full", evaluar: "full" };
 const DETENT_TO_TOKEN: Record<Detent, string> = { peek: "--sheet-peek", half: "--sheet-half", full: "--sheet-full" };
@@ -369,8 +368,6 @@ export function App() {
   const [sweeping, setSweeping] = useState(false);
   const [pendingArea, setPendingArea] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
-  // Con pantalla ancha las leyendas parten abiertas; en las más angostas, plegadas en su botón.
-  const roomy = useMediaQuery(ROOMY_QUERY);
   // Altura elegida con el asa; vale solo mientras el flujo siga en el mismo paso.
   const [detentChoice, setDetentChoice] = useState<{ stage: Stage | null; detent: Detent } | null>(null);
   const [wide, setWide] = useState(false);
@@ -1065,6 +1062,7 @@ export function App() {
   const worksPanel = (embedded: boolean) => (
     <WorksPanel
       embedded={embedded}
+      chip={!embedded}
       effects={effects}
       evaluated={Boolean(result)}
       ignored={worksIgnored}
@@ -1210,6 +1208,7 @@ export function App() {
       areaM2={areaM2}
       closed={closed}
       drawing={drawing}
+      points={polygon.length}
       onStartDraw={startDraw}
       onExample={loadExample}
       onFit={openFit}
@@ -1267,6 +1266,28 @@ export function App() {
     />
   );
   const scenarioSwitch = showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />;
+  // Interruptor para que el mapa siga la hoja; vive en la barra de tiempo, junto al botón de reproducir.
+  const followToggle =
+    sheetLinked && !reducedMotion ? (
+      <button
+        type="button"
+        className="follow-toggle"
+        aria-pressed={following}
+        title={following ? "El mapa cambia con la sección de la hoja que lees" : "El mapa quedó donde lo dejaste"}
+        onClick={() => followSheet(!following)}
+      >
+        <span className="map-follow-dot" aria-hidden="true" />
+        Seguir el panel
+      </button>
+    ) : undefined;
+  // Menú «⋯» de la hoja: solo cuando la evaluación está abierta.
+  const sheetMenu = split
+    ? [
+        { label: "Otro terreno", onClick: redraw },
+        { label: sheetWide ? "Reducir la hoja" : "Ampliar la hoja", onClick: () => setWide(!wide), pressed: sheetWide },
+        { label: "Cerrar", onClick: closeEvaluation },
+      ]
+    : undefined;
   const stepTargets = stage && !drawing ? LINKED_STAGES.filter((s) => STAGES.indexOf(s) <= STAGES.indexOf(stage)) : [];
   const appStyle = { "--sheet-now": `${tokenNumber(DETENT_TO_TOKEN[detent])}%` } as React.CSSProperties;
 
@@ -1302,11 +1323,10 @@ export function App() {
         </h1>
         <div className="command-area">
           {areas.length > 1 ? (
-            <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} projectArea={HOME_AREA} />
+            <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} projectArea={HOME_AREA} boundaryLabel={!isHome ? data.meta.boundary_label : undefined} />
           ) : (
             <p className="area-name">{data.meta.area}</p>
           )}
-          {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </div>
         {drawing ? (
           <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />
@@ -1334,6 +1354,7 @@ export function App() {
             bodyRef={sheetBody}
             stepTargets={stepTargets}
             onStep={goToStage}
+            menu={sheetMenu}
           >
             {sheetContent}
           </Sheet>
@@ -1374,14 +1395,9 @@ export function App() {
         initialView={startView}
       />
       <div className="overlay overlay-bottom">
-        <LegendStack key={roomy ? "open" : "closed"} legends={legends} defaultOpen={roomy} />
+        <LegendStack legends={legends} defaultOpen={false} />
       </div>
       <div className="time-dock panel" data-covers="bottom">
-        <div className="time-dock-row">
-          <ClockJumps periods={result?.periodos} />
-          {phone && scenarioSwitch}
-          {!phone && mapCaption}
-        </div>
         <Timeline
           profile={data.meta.profile.ratio}
           traffic={data.meta.profile.flow}
@@ -1389,6 +1405,7 @@ export function App() {
           binS={data.meta.bin_s}
           scenario={!phone && scenarioSwitch}
           periods={result?.periodos}
+          followToggle={followToggle}
         />
       </div>
     </main>

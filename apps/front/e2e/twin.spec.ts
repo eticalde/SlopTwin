@@ -30,7 +30,7 @@ test("un mall en Conchalí se simula y pide IMIV", async ({ page }) => {
   const { evaluation } = await twinState(page);
   expect(evaluation?.carTripsPeak).toBeGreaterThan(0);
   expect(evaluation?.imivCategory).toBe("Mayor");
-  await expect(page.locator(".verdict-hero .verdict")).toHaveText("Cumple");
+  await expect(page.locator(".verdict-band")).toContainText("Cumple");
   expect(errors).toEqual([]);
 });
 
