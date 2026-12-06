@@ -94,10 +94,11 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
               className="layer-toggle"
               aria-pressed={layers[row.key]}
               title={row.hint}
+              aria-label={row.label}
               onClick={() => onChange({ ...layers, [row.key]: !layers[row.key] })}
             >
               {row.icon}
-              {row.label}
+              <span className="layer-label">{row.label}</span>
             </button>
           </li>
         ))}
@@ -108,10 +109,11 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
               className="layer-toggle"
               aria-pressed={layers.onlyMeasured}
               title="Oculta las calles con tránsito estimado"
+              aria-label="Solo calles medidas"
               onClick={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })}
             >
               <Icon name="filter" />
-              Solo medidas
+              <span className="layer-label">Solo medidas</span>
             </button>
           </li>
         )}

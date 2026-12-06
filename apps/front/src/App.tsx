@@ -20,10 +20,9 @@ import { clock } from "./sim/clock";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
-import { type Escenario, ProjectPanel, Requirements } from "./ui/ProjectPanel";
-import { BienestarSection } from "./ui/BienestarSection";
-import { integer, ResultsPanel } from "./ui/ResultsPanel";
-import { SweepChart } from "./ui/SweepChart";
+import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/ProjectPanel";
+import { EvaluationPane } from "./ui/EvaluationPane";
+import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { Timeline } from "./ui/Timeline";
@@ -44,6 +43,16 @@ const DEFAULT_LAYERS: LayerVisibility = {
 const HOME_AREA = "conchali";
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
+
+// Bajo este ancho la evaluación se abre como hoja inferior y no tapa la mitad del mapa.
+const SPLIT_MIN_W = 901;
+const paneWidth = () => (window.innerWidth >= SPLIT_MIN_W ? Math.max(520, Math.round(window.innerWidth / 2)) : 0);
+
+function centroid(points: [number, number][]) {
+  const n = points.length || 1;
+  const sum = points.reduce((acc, [lon, lat]) => [acc[0] + lon, acc[1] + lat], [0, 0]);
+  return { lon: sum[0] / n, lat: sum[1] / n };
+}
 
 function projectLabel(result: ProjectResult) {
   const owner = result.promotor === "publico" ? " (público)" : "";
@@ -77,6 +86,8 @@ export function App() {
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
   const [pendingArea, setPendingArea] = useState<string | null>(null);
+  const [paneW, setPaneW] = useState(paneWidth);
+  const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
   const areaReq = useRef(0);
 
   const isHome = areaId === HOME_AREA;
@@ -96,7 +107,7 @@ export function App() {
     };
   }, [isHome, polygon, drawing, result, tipo, data]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
-  const hasResults = isHome && Boolean(result);
+  const split = isHome && requested && closed;
   const diff = escenario === "diferencia" && Boolean(result);
 
   useEffect(() => {
@@ -184,8 +195,23 @@ export function App() {
     if (allowed.length && !allowed.some((t) => t.id === tipo)) chooseTipo(allowed[0].id);
   };
   const simulate = () => {
+    setSelection(null);
     setRequested(true);
     setEscenario("diferencia");
+    setFocus({ ...centroid(polygon), zoom: 16.4, key: `open:${Date.now()}` });
+  };
+  const closeEvaluation = () => {
+    setRequested(false);
+    setResult(null);
+    setSweep(null);
+    setSimError(null);
+    setLoading(false);
+    setEscenario("proyecto");
+    setFocus({ ...centroid(polygon), zoom: 16.4, key: `close:${Date.now()}` });
+  };
+  const redraw = () => {
+    closeEvaluation();
+    startDraw();
   };
   const switchArea = (id: string) => {
     const area = areas.find((a) => a.id === id);
@@ -215,6 +241,12 @@ export function App() {
         setError(err.message);
       });
   };
+
+  useEffect(() => {
+    const onResize = () => setPaneW(paneWidth());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     loadCatalog().then(setCatalog);
@@ -271,7 +303,7 @@ export function App() {
   }
 
   return (
-    <main className={hasResults ? "app has-results" : "app"}>
+    <main className={split ? "app split" : "app"}>
       <MapCanvas
         key={areaId}
         data={data}
@@ -284,6 +316,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
+        focus={focus}
+        insetRight={split ? paneW : 0}
       />
       <div className="overlay overlay-left">
         <header className="brand panel">
@@ -295,16 +329,12 @@ export function App() {
           )}
           {!isHome && data.meta.boundary_label && <p className="area-note">Línea punteada: {data.meta.boundary_label}</p>}
         </header>
-        {isHome && (
+        {isHome && !drawing && !split && (
           <ProjectPanel
             catalog={catalog}
-            points={polygon.length}
             areaM2={areaM2}
-            drawing={drawing}
             closed={closed}
             onStartDraw={startDraw}
-            onCloseDraw={closeDraw}
-            onCancelDraw={cancelDraw}
             promotor={promotor}
             onPromotor={choosePromotor}
             tipo={tipo}
@@ -315,54 +345,12 @@ export function App() {
             result={result}
             loading={loading}
             error={simError}
-            escenario={escenario}
-            onEscenario={setEscenario}
           />
         )}
       </div>
+      {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
       <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} />
       <div className="overlay overlay-right">
-        {isHome && result && (
-          <ResultsPanel
-            heading={projectLabel(result)}
-            publico={result.promotor === "publico"}
-            lead={result.bienestar && <BienestarSection bienestar={result.bienestar} />}
-            periodos={result.periodos}
-            criterios={result.criterios}
-            metricas={result.metricas}
-            supuestos={result.supuestos}
-            loading={loading}
-            basis={
-              result.base_viajes &&
-              result.caracteristicas.superficie_m2 > 0 && (
-                <>
-                  Supuesto: {decimal2.format(result.base_viajes.tasa_veh_h_100m2)} autos/h por cada 100 m² ×{" "}
-                  {integer.format(result.caracteristicas.superficie_m2)} m² × {Math.round(result.base_viajes.factor_auto * 100)} %
-                  por estacionamientos. Tasa por calibrar con el MTT.
-                </>
-              )
-            }
-          >
-            {result.tipo !== "parque" && (
-            <details className="results-section" open>
-              <summary>Cuánto proyecto cabe</summary>
-              {sweep ? (
-                <SweepChart sweep={sweep} current={result.caracteristicas.superficie_m2} onPick={pickCombination} />
-              ) : (
-                <>
-                  <p className="scenario-hint">
-                    Prueba seis tamaños con las tres calles de acceso más cercanas y mira con cuál cabe más proyecto.
-                  </p>
-                  <button type="button" className="secondary" disabled={sweeping} onClick={runSweep}>
-                    {sweeping ? "Probando combinaciones…" : "Probar tamaños y accesos"}
-                  </button>
-                </>
-              )}
-            </details>
-            )}
-            <Requirements result={result} />
-          </ResultsPanel>
-        )}
         <Inspector
           key={selection ? `${selection.kind}:${selection.id}` : "none"}
           data={data}
@@ -371,6 +359,40 @@ export function App() {
           compareLabel="Sin proyecto"
         />
       </div>
+      {split && catalog && (
+        <EvaluationPane
+          title={result ? projectLabel(result) : (catalog.tipos.find((t) => t.id === tipo)?.nombre ?? "Proyecto")}
+          subtitle={
+            result
+              ? `Terreno de ${integer.format(result.terreno_m2)} m², acceso por ${result.caracteristicas.acceso}`
+              : `Terreno de ${integer.format(areaM2)} m²`
+          }
+          result={result}
+          loading={loading}
+          error={simError}
+          escenario={escenario}
+          onEscenario={setEscenario}
+          fields={
+            <ProjectFields
+              catalog={catalog}
+              areaM2={areaM2}
+              promotor={promotor}
+              onPromotor={choosePromotor}
+              tipo={tipo}
+              onTipo={chooseTipo}
+              features={features}
+              onFeatures={setFeatures}
+              result={result}
+            />
+          }
+          sweep={sweep}
+          sweeping={sweeping}
+          onSweep={runSweep}
+          onPickCombination={pickCombination}
+          onRedraw={redraw}
+          onClose={closeEvaluation}
+        />
+      )}
       <div className="overlay overlay-bottom">
         <div className="bottom-legends">
           {diff && <Legend diffLabel="el proyecto" />}

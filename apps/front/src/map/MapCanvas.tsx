@@ -45,6 +45,8 @@ interface Props {
   drawing?: boolean;
   onDrawPoint?: (lon: number, lat: number) => void;
   onDrawClose?: () => void;
+  /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
+  insetRight?: number;
 }
 
 const CLOSE_PX = 12;
@@ -148,6 +150,7 @@ export function MapCanvas({
   drawing = false,
   onDrawPoint,
   onDrawClose,
+  insetRight = 0,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<Record<CanvasName, HTMLCanvasElement | null>>({
@@ -569,7 +572,7 @@ export function MapCanvas({
       .ease(easeCubicInOut)
       .call(
         zoomRef.current.transform,
-        zoomIdentity.translate(view.w / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k),
+        zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k),
       );
     // Solo se mueve cuando cambia el destino, no en cada render.
   }, [focusKey]);
@@ -606,7 +609,7 @@ export function MapCanvas({
       .ease(easeCubicInOut)
       .call(
         zoomRef.current.transform,
-        zoomIdentity.translate(view.w / 2 - k * lonToU(lon), view.h / 2 - k * latToV(lat)).scale(k),
+        zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(lon), view.h / 2 - k * latToV(lat)).scale(k),
       );
   };
 

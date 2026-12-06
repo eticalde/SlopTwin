@@ -1,27 +1,25 @@
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import { integer } from "./ResultsPanel";
 
-interface Props {
-  catalog: Catalog | null;
-  points: number;
+interface FieldsProps {
+  catalog: Catalog;
   areaM2: number;
-  drawing: boolean;
-  closed: boolean;
-  onStartDraw: () => void;
-  onCloseDraw: () => void;
-  onCancelDraw: () => void;
   promotor: Promotor;
   onPromotor: (promotor: Promotor) => void;
   tipo: string;
   onTipo: (tipo: string) => void;
   features: Features;
   onFeatures: (features: Features) => void;
-  onSimulate: () => void;
   result: ProjectResult | null;
+}
+
+interface Props extends Omit<FieldsProps, "catalog"> {
+  catalog: Catalog | null;
+  closed: boolean;
+  onStartDraw: () => void;
+  onSimulate: () => void;
   loading: boolean;
   error: string | null;
-  escenario: Escenario;
-  onEscenario: (escenario: Escenario) => void;
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -31,13 +29,7 @@ const PROMOTORES: { id: Promotor; label: string }[] = [
   { id: "publico", label: "Público" },
 ];
 
-const ESCENARIOS: { id: Escenario; label: string }[] = [
-  { id: "base", label: "Sin proyecto" },
-  { id: "proyecto", label: "Con proyecto" },
-  { id: "diferencia", label: "Diferencia" },
-];
-
-function NumberField({
+export function NumberField({
   label,
   unit,
   value,
@@ -67,25 +59,7 @@ function NumberField({
   );
 }
 
-function Terrain({ points, areaM2, drawing, closed, onStartDraw, onCloseDraw, onCancelDraw }: Props) {
-  if (drawing) {
-    return (
-      <div className="terrain">
-        <p className="scenario-hint">
-          Haz clic en el mapa en cada esquina del terreno. Para cerrarlo, vuelve a la primera esquina.
-        </p>
-        <div className="terrain-actions">
-          <span>{points === 1 ? "1 esquina" : `${points} esquinas`}</span>
-          <button type="button" className="primary" disabled={points < 3} onClick={onCloseDraw}>
-            Cerrar el terreno
-          </button>
-          <button type="button" onClick={onCancelDraw}>
-            Cancelar
-          </button>
-        </div>
-      </div>
-    );
-  }
+function Terrain({ closed, areaM2, onStartDraw }: Pick<Props, "closed" | "areaM2" | "onStartDraw">) {
   if (closed) {
     return (
       <div className="terrain terrain-actions">
@@ -100,6 +74,30 @@ function Terrain({ points, areaM2, drawing, closed, onStartDraw, onCloseDraw, on
     <div className="terrain">
       <button type="button" className="primary wide" onClick={onStartDraw}>
         Dibujar el terreno
+      </button>
+    </div>
+  );
+}
+
+interface DrawBarProps {
+  points: number;
+  onClose: () => void;
+  onCancel: () => void;
+}
+
+/** Barra flotante mientras se marcan las esquinas del terreno en el mapa. */
+export function DrawBar({ points, onClose, onCancel }: DrawBarProps) {
+  return (
+    <div className="draw-bar panel" role="status">
+      <p>
+        <strong>Marca cada esquina del terreno.</strong> Para cerrarlo, vuelve a la primera.
+      </p>
+      <span className="draw-count">{points === 1 ? "1 esquina" : `${points} esquinas`}</span>
+      <button type="button" className="primary" disabled={points < 3} onClick={onClose}>
+        Cerrar el terreno
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancelar
       </button>
     </div>
   );
@@ -148,19 +146,9 @@ function shownPark(result: ProjectResult | null, tipo: string) {
   return result?.tipo === tipo ? result.caracteristicas.area_verde_m2 : 0;
 }
 
-export function ProjectPanel(props: Props) {
-  const { catalog, closed, promotor, onPromotor, tipo, onTipo, features, onFeatures, onSimulate, result, loading, error, escenario, onEscenario } =
-    props;
-  if (!catalog) {
-    return (
-      <section className="scenarios panel" aria-labelledby="project-title">
-        <h2 id="project-title">Proyecto nuevo</h2>
-        <p className="scenario-hint">
-          El modelo no está corriendo. Levántalo con <code>python3 apps/model/servidor.py</code> y recarga la página.
-        </p>
-      </section>
-    );
-  }
+/** Qué es el proyecto y cuánto mide; lo comparten el panel inicial y la evaluación. */
+export function ProjectFields(props: FieldsProps) {
+  const { catalog, promotor, onPromotor, tipo, onTipo, features, onFeatures, result } = props;
   const type = catalog.tipos.find((t) => t.id === tipo);
   const tipos = catalog.tipos.filter((t) => (t.promotor ?? ["privado"]).includes(promotor));
   const parque = tipo === "parque";
@@ -180,9 +168,7 @@ export function ProjectPanel(props: Props) {
   const calles = result?.calles_cercanas ?? [];
 
   return (
-    <section className="scenarios panel" aria-labelledby="project-title">
-      <h2 id="project-title">Proyecto nuevo</h2>
-      <Terrain {...props} />
+    <>
       <div className="field">
         <span id="promotor-label">Quién lo promueve</span>
         <div className="segmented" role="radiogroup" aria-labelledby="promotor-label">
@@ -253,30 +239,34 @@ export function ProjectPanel(props: Props) {
           ))}
         </select>
       </label>
-      {!result && (
-        <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
-          {loading ? "Simulando…" : "Simular"}
-        </button>
-      )}
+    </>
+  );
+}
+
+export function ProjectPanel(props: Props) {
+  const { catalog, closed, onSimulate, loading, error } = props;
+  if (!catalog) {
+    return (
+      <section className="scenarios panel" aria-labelledby="project-title">
+        <h2 id="project-title">Proyecto nuevo</h2>
+        <p className="scenario-hint">
+          El modelo no está corriendo. Levántalo con <code>python3 apps/model/servidor.py</code> y recarga la página.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="scenarios panel" aria-labelledby="project-title">
+      <h2 id="project-title">Proyecto nuevo</h2>
+      <Terrain closed={closed} areaM2={props.areaM2} onStartDraw={props.onStartDraw} />
+      <ProjectFields {...props} catalog={catalog} />
+      <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
+        {loading ? "Simulando…" : "Simular"}
+      </button>
       {error && (
         <p className="scenario-error" role="alert">
           {error}
         </p>
-      )}
-      {result && (
-        <div className="segmented" role="radiogroup" aria-label="Qué mostrar en el mapa">
-          {ESCENARIOS.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              role="radio"
-              aria-checked={escenario === e.id}
-              onClick={() => onEscenario(e.id)}
-            >
-              {e.label}
-            </button>
-          ))}
-        </div>
       )}
     </section>
   );
