@@ -5,7 +5,7 @@ import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, type ProjectWay, projectRoutesThrough, simOf } from "../sim/micro";
 import { BAY_HALF_M, BAY_PITCH_M, type Driveway } from "../sim/trips";
-import { forEachModelCar, type ModelStream, modelStatus, modelStreams, QUEUE_SPACING_M, queuedCars, verticalQueue } from "../sim/modelCars";
+import { forEachModelCar, isProjectCar, type ModelStream, modelStatus, modelStreams, projectFlow, QUEUE_SPACING_M, queuedCars, verticalQueue } from "../sim/modelCars";
 import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
@@ -698,11 +698,113 @@ function buildSpillChain() {
   spillReady = true;
 }
 
+// Paso de la secuencia que reparte los autos del proyecto de un tramo entre los que entran al terreno, los que salen de
+// él y los que pasan de largo; distinto del que elige cuáles son del proyecto.
+const PLOT_SPLIT_FRACTION = 0.7548776662;
+// Autos que pasan frente a un portón entre dos cuadros desde los cuales se toma por un salto de hora: nadie entra ni sale.
+const PLOT_SYNC_CARS = 40;
+// Autos que entran al terreno o salen de él en un cuadro, a lo más.
+const PLOT_PER_FRAME = 3;
+
+/** Portón del proyecto sobre su tramo, con los autos del modelo: hasta qué auto del tramo ya pasó frente a él. */
+interface PlotGate {
+  seg: Segment | null;
+  /** Metros desde el inicio del tramo. */
+  s: number;
+  /** Número del último auto que pasó; NaN mientras no se cuenta desde un cuadro anterior. */
+  passed: number;
+  stream: ModelStream | null;
+  frame: number;
+}
+
+const plotIn: PlotGate = { seg: null, s: 0, passed: NaN, stream: null, frame: -1 };
+const plotOut: PlotGate = { seg: null, s: 0, passed: NaN, stream: null, frame: -1 };
+let plotFrame = 0;
+// Del tramo que se recorre, si tiene un portón: dónde quedan, qué parte de los autos del proyecto entra o sale por
+// ellos y hasta qué auto ya los pasó en este cuadro.
+let vPlot = false;
+let vInS = Infinity;
+let vOutS = -Infinity;
+let vInShare = 0;
+let vOutShare = 0;
+let vFirstK = -1;
+let vInPast = -1;
+let vOutPast = -1;
+
+// Autos por segundo que llegan al proyecto y que salen de él a la hora del cuadro.
+let plotArrive = 0;
+let plotLeave = 0;
+
+/** Deja los portones del proyecto listos para el cuadro; false si el proyecto no tiene un patio por donde entrar o salir. */
+function watchPlotGates(data: TwinData, sim: MicroSim, t: number): boolean {
+  plotFrame += 1;
+  const gates = sim.plotGates;
+  plotIn.seg = gates?.in ? data.segments[gates.in.seg] : null;
+  plotOut.seg = gates?.out ? data.segments[gates.out.seg] : null;
+  if (!gates || (!plotIn.seg && !plotOut.seg)) return false;
+  plotIn.s = gates.in?.s ?? 0;
+  plotOut.s = gates.out?.s ?? 0;
+  const hour = Math.floor(t / 3600) % 24;
+  plotArrive = gates.trips.arrive[hour] / 3600;
+  plotLeave = gates.trips.leave[hour] / 3600;
+  return true;
+}
+
+/**
+ * Cuenta los autos del proyecto que pasaron frente a un portón desde el cuadro anterior: los que llegan entran al
+ * terreno desde donde iban y, por cada uno que sale, deja el patio el que esperaba en el portón.
+ */
+function crossPlotGate(gate: PlotGate, past: number, stream: ModelStream, sim: MicroSim) {
+  if (gate.frame !== plotFrame - 1 || gate.stream !== stream) gate.passed = NaN;
+  gate.frame = plotFrame;
+  gate.stream = stream;
+  if (vFirstK < 0) return;
+  const now = Math.max(past, vFirstK - 1);
+  const from = gate.passed;
+  // Tras un salto de hora parte de nuevo; un auto que retrocede un puesto en su cola no vuelve a pasar.
+  if (!(Math.abs(now - from) <= PLOT_SYNC_CARS)) {
+    gate.passed = now;
+    return;
+  }
+  if (now <= from) return;
+  gate.passed = now;
+  const seg = gate.seg as Segment;
+  let crossed = 0;
+  for (let k = from + 1; k <= now && crossed < PLOT_PER_FRAME; k++) {
+    if (!isProjectCar(stream, k)) continue;
+    const split = (k * PLOT_SPLIT_FRACTION) % 1;
+    if (gate === plotIn) {
+      if (split >= vInShare) continue;
+      pointAt(seg.laneLines[k % seg.laneLines.length] ?? seg.center, gate.s, scratch);
+      sim.enterPlot(scratch);
+    } else {
+      if (split < 1 - vOutShare) continue;
+      sim.leavePlot();
+    }
+    crossed += 1;
+  }
+}
+
 /**
  * Ubica un auto del modelo; si la cola no cabe en su tramo, sigue detrás de la cola propia de la cuadra anterior de la
  * misma calle. Devuelve false cuando el auto ya queda más atrás de esas cuadras, porque los que siguen quedan aún más atrás.
+ * En el tramo de un portón del proyecto, el auto que llega al terreno deja la calle en el de entrada y el que sale
+ * aparece en ella frente al de salida.
  */
 function visitModelCar(k: number, x: number, stopped: boolean, project: boolean): boolean {
+  if (vPlot) {
+    if (vFirstK < 0) vFirstK = k;
+    if (x >= vInS) vInPast = k;
+    if (x >= vOutS) vOutPast = k;
+    if (project) {
+      const split = (k * PLOT_SPLIT_FRACTION) % 1;
+      if (split < vInShare) {
+        if (x >= vInS || k <= plotIn.passed) return true;
+      } else if (split >= 1 - vOutShare && x < vOutS && !(k <= plotOut.passed)) {
+        return true;
+      }
+    }
+  }
   let current = vSeg;
   if (x < 0) {
     if (!spillReady) buildSpillChain();
@@ -789,19 +891,44 @@ function collectVisibleSegments(view: View, data: TwinData, streams: Map<string,
   visibleH = view.h;
 }
 
-/** Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. */
-function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number) {
+/**
+ * Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. Los del proyecto que
+ * pasan frente a sus portones entran al terreno o salen de él en la simulación.
+ */
+function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number, sim: MicroSim) {
   vData = data;
   vStreams = streams;
   vT = t;
   vW = view.w;
   vH = view.h;
   if (streams !== visibleFor || view.tx !== visibleTx || view.ty !== visibleTy || view.k !== visibleK || view.w !== visibleW || view.h !== visibleH) collectVisibleSegments(view, data, streams);
+  const gated = watchPlotGates(data, sim, t);
   for (let i = 0; i < visibleSegments.length; i++) {
-    vSeg = visibleSegments[i];
+    const seg = visibleSegments[i];
+    const stream = visibleStreams[i];
+    vSeg = seg;
     spillReady = false;
-    forEachModelCar(visibleStreams[i], t, visitModelCar);
+    const isIn = seg === plotIn.seg;
+    const isOut = seg === plotOut.seg;
+    vPlot = gated && (isIn || isOut);
+    if (!vPlot) {
+      forEachModelCar(stream, t, visitModelCar);
+      continue;
+    }
+    // De los autos del proyecto del tramo, los que usan cada portón; el resto pasa de largo.
+    const flow = projectFlow(stream, t);
+    vInShare = isIn && flow > 0 ? Math.min(1, plotArrive / flow) : 0;
+    vOutShare = isOut && flow > 0 ? Math.min(1 - vInShare, plotLeave / flow) : 0;
+    vInS = isIn ? plotIn.s : Infinity;
+    vOutS = isOut ? plotOut.s : -Infinity;
+    vFirstK = -1;
+    vInPast = -1;
+    vOutPast = -1;
+    forEachModelCar(stream, t, visitModelCar);
+    if (isIn) crossPlotGate(plotIn, vInPast, stream, sim);
+    if (isOut) crossPlotGate(plotOut, vOutPast, stream, sim);
   }
+  vPlot = false;
 }
 
 /**
@@ -876,7 +1003,7 @@ export function drawVehicles(
     for (const list of tripFading) list.length = 0;
     if (layers.buses && sim.alpha > 0) collectBuses(sim, data, view);
     else busCount = 0;
-    placeModelCars(view, data, streams, t);
+    placeModelCars(view, data, streams, t, sim);
     drawCars(ctx, carPoses, ppm, 1);
     drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
     for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (k + 0.5) / FADE_STEPS);
@@ -896,7 +1023,9 @@ export function drawVehicles(
     if (overlapProbe.requested) modelSnapshot = [carPoses, tripPoses, ...fading, ...tripFading].map((list) => list.slice());
   }
   vOnlyBuses = streams !== null;
-  if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
+  // Con los autos del modelo, de la simulación salen los buses y los autos del proyecto que van por dentro del terreno.
+  const inPlot = streams !== null && layers.vehicles && sim.parkers.length > 0;
+  if (!(layers.buses || (layers.vehicles && !streams) || inPlot) || sim.alpha <= 0) {
     finishOverlapProbe(ppm, streams !== null && layers.vehicles, false);
     drawnCounts.cars = drawnCounts.modelCars;
     return;

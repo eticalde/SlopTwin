@@ -86,10 +86,10 @@ Cuando el modelo responde, los autos del mapa siguen sus números. Al abrir una 
 - **Llegadas y salidas.** Cada tramo lleva la curva de autos que llegan a su línea de detención y la de los que salen; la diferencia es la cola. Un auto va a velocidad libre hasta su puesto en la cola, a 7,5 m por auto y pista.
 - **Semáforos.** La cola sigue el verde que dibuja la capa de luces: crece en rojo y se descarga en verde a flujo de saturación. Con el verde, la cola parte desde adelante y cada auto sale cuando la onda de partida llega a su puesto, así la cola crece por atrás un rato más. Lo más larga que llega en el ciclo es la cola del modelo; al final del verde queda la que el modelo arrastra al ciclo siguiente.
 - **Cola que no cabe.** Sigue en la cuadra anterior de la misma calle, detrás de la cola propia de esa cuadra, hasta unas pocas cuadras atrás.
-- **Autos del proyecto.** En cada tramo, la parte de autos que agrega el proyecto se pinta en índigo.
+- **Autos del proyecto.** En cada tramo, la parte de autos que agrega el proyecto se pinta en índigo. Con la entrada y la salida marcadas, los que llegan dejan la calle frente a la entrada y los que salen aparecen en ella frente a la salida; el detalle está en «Autos del proyecto».
 - **Colas destacadas.** La tarjeta y la lista de colas, y la capa de colas del mapa, ordenan por cuánto crece la cola con el proyecto; el mapa destaca solo las primeras.
 
-Si el modelo no responde, o simula otra zona, el mapa usa el motor de agentes que sigue. La capa «Autos como agentes» o `render=engine` en la URL lo eligen a mano. Los buses siempre son agentes.
+Si el modelo no responde, o simula otra zona, el mapa usa el motor de agentes que sigue. La capa «Autos como agentes» o `render=engine` en la URL lo eligen a mano. Los buses siempre son agentes, y también los autos del proyecto mientras van por dentro de su terreno.
 
 ### Motor de agentes
 
@@ -111,6 +111,8 @@ Al llegar, los autos dejan la calle por un paso pavimentado, entran al terreno y
 
 Los autos que entran por la orilla tardan varios minutos en llegar y se atrasan en las colas. Para que al acceso llegue el ritmo de la hora desde el primer momento, cada vez que entran menos autos de los que corresponden parte uno desde la vereda, al comienzo de la cuadra del acceso. Los que vienen por el sentido contrario viran a la izquierda frente al acceso, después de esperar un hueco en el tránsito de frente; mientras uno espera, no parten más autos de cerca.
 
+Con los autos del modelo, la calle sale de sus series y del motor de agentes queda solo el patio. En el tramo de la entrada, la parte de los autos índigo que corresponde a las llegadas de la hora deja la calle frente al portón: cada uno sigue por el paso desde donde iba y se estaciona. En el tramo de la salida, la parte que corresponde a las salidas no se dibuja antes del portón: cada auto aparece en la calle frente a él cuando su puesto en la cola llega hasta ahí, y en ese momento deja el patio el que esperaba en el paso. Si la calle de la salida está saturada, salen al ritmo en que avanza su cola y los demás esperan dentro del terreno. Los otros autos índigo de esos dos tramos pasan de largo.
+
 El patio muestra por dónde entran y salen los autos. No es el estacionamiento real del proyecto ni entra en el cálculo.
 
 ### Entrada y salida del proyecto
@@ -124,6 +126,7 @@ El ejemplo de «Ver un ejemplo» viene con las dos marcadas: un mall que entra p
 Límites:
 
 - El modelo carga el tramo entero de la calle, de cruce a cruce: el mapa pinta toda la cuadra y no solo la parte que va hasta el portón.
+- Con los autos del modelo, la cola que el modelo le pone a la calle de la salida antes del portón no se dibuja en la calle, porque esos autos todavía no salen del terreno, y el patio muestra solo unos pocos de ellos. La tarjeta de colas y `queueOn` siguen contando la cola entera del modelo. Solo entran los autos que vienen por el sentido que deja el terreno a la derecha, que es por donde el modelo manda las llegadas.
 - Elegir un acceso por su calle, con «Cuánto proyecto cabe» o «Cómo hacer que cumpla», quita la entrada y la salida marcadas. Esas dos herramientas calculan sin ellas.
 - Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo. Los autos del mapa igual pasan por la entrada y la salida marcadas, por la calle más cercana a cada punto, pero el informe y los colores de las calles no cambian.
 - `state().access` trae lo marcado. Con `entrada` y `salida` en la URL se abre con los accesos puestos; lo que se marca después no vuelve a la URL.

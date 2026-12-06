@@ -288,6 +288,49 @@ function departures(stream: ModelStream, t: number): number {
   return arrivals(stream, t) - verticalQueue(stream, t);
 }
 
+/** Bin en que llega a la línea de detención el auto número k del tramo. */
+function binOfCar(stream: ModelStream, k: number): number {
+  const { cumArrivals } = stream;
+  let b = 0;
+  let hi = stream.rate.length;
+  while (hi - b > 1) {
+    const mid = (b + hi) >> 1;
+    if (cumArrivals[mid] <= k) b = mid;
+    else hi = mid;
+  }
+  return b;
+}
+
+/**
+ * Si un auto del tramo es del proyecto, con la misma regla con que se recorren.
+ *
+ * Args:
+ *   stream: las curvas del tramo.
+ *   k: número del auto.
+ *
+ * Returns:
+ *   true si es del proyecto.
+ */
+export function isProjectCar(stream: ModelStream, k: number): boolean {
+  const { projectShare } = stream;
+  return projectShare !== null && (k * GOLDEN_RATIO_FRACTION) % 1 < projectShare[binOfCar(stream, k)];
+}
+
+/**
+ * Autos del proyecto que pasan por el tramo a la hora t.
+ *
+ * Args:
+ *   stream: las curvas del tramo.
+ *   t: segundos del día.
+ *
+ * Returns:
+ *   Autos por segundo.
+ */
+export function projectFlow(stream: ModelStream, t: number): number {
+  const b = binOf(stream, t);
+  return stream.projectShare ? stream.projectShare[b] * stream.rate[b] : 0;
+}
+
 /**
  * Recibe cada auto de un tramo: su número, metros desde el inicio del tramo (negativo si la cola sigue en la cuadra
  * anterior), si está detenido y si es del proyecto. Devolver false corta el recorrido: los autos que siguen van más atrás.
@@ -320,13 +363,7 @@ export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisito
     departedAtGreen = departures(stream, t - greenS);
     departedAtRed = departures(stream, t - greenS + green.length);
   }
-  let b = 0;
-  let hi = n;
-  while (hi - b > 1) {
-    const mid = (b + hi) >> 1;
-    if (cumArrivals[mid] <= k) b = mid;
-    else hi = mid;
-  }
+  let b = binOfCar(stream, k);
   for (; k < lastK; k++) {
     while (b < n - 1 && cumArrivals[b + 1] <= k) b++;
     const arrivalS = b * binS + (k - cumArrivals[b]) * secondsPerArrival[b];
