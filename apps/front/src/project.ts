@@ -93,7 +93,14 @@ export interface SituacionBase {
 /** Qué hizo cada obra marcada en el mapa dentro del cálculo. */
 export interface DrawnWorksEffect {
   /** `principal` es null si el modelo no tiene una calle en ese punto. */
-  semaforos: { id: string; principal: string | null; ganan: string[]; gana_pct: number; pierde_pct: number }[];
+  semaforos: {
+    id: string;
+    principal: string | null;
+    cruzan: string[];
+    ciclo_s: number | null;
+    verde_principal_s: number | null;
+    verde_cruce_s: number | null;
+  }[];
   /** `unida` es false si el modelo no pudo unir la calle a la red por dos cruces distintos. */
   calles: { id: string; unida: boolean; veh_h_punta: number }[];
 }

@@ -1,0 +1,8 @@
+{
+ "fuente": "Etapas bip! de abril de 2026 (DTPM, ADATRAP) en Santa Lucía: mediana ponderada del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
+ "factor": {
+  "am": 3.56,
+  "mediodia": 3.35,
+  "pm": 3.82
+ }
+}

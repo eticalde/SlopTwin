@@ -1,0 +1,9 @@
+{
+ "fuente": "Etapas bip! de abril de 2026 (DTPM, ADATRAP) en Conchalí: mediana ponderada del tiempo de bus observado sobre el tiempo de auto de network.json, por período",
+ "factor": {
+  "am": 3.3,
+  "mediodia": 2.78,
+  "pm": 3.16,
+  "noche": 2.62
+ }
+}

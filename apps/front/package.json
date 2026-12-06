@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "data": "python3 -I scripts/build_demo_data.py --raw ../../data/raw --out public/data",
     "data:imiv": "python3 -I scripts/build_imiv.py --imiv ../../data/imiv --out public/data/imiv",
+    "data:signals": "node scripts/exportSignalPlans.mjs",
     "data:fetch": "bash scripts/fetch_raw.sh",
     "smoke": "playwright test"
   },

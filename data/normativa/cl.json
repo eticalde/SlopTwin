@@ -14,6 +14,10 @@
     "PMd-L": [13, 14],
     "PT-L": [18, 19]
   },
+  "crecimiento_horizonte": {
+    "tasa_anual": 0.053,
+    "fuente": "Tasa de crecimiento de vehículos livianos con que los IMIV de Plaza Premium (V2 y V3) proyectan el tránsito al año de horizonte"
+  },
   "valor_tiempo": {
     "valor_h": 3338,
     "moneda": "CLP",
