@@ -6,6 +6,7 @@ serializable a JSON. Para agregar uno, crea su módulo y súmalo a `INDICADORES`
 
 from . import colas, demora, desvio_local, duracion
 from .contexto import Contexto
+from .factor_bus import cargar_factor_bus
 from .recorridos import emparejar_recorridos
 
 INDICADORES = (desvio_local, colas, demora, duracion)
@@ -24,4 +25,4 @@ def calcular_movilidad(contexto):
     return resultado
 
 
-__all__ = ["Contexto", "INDICADORES", "calcular_movilidad", "emparejar_recorridos"]
+__all__ = ["Contexto", "INDICADORES", "calcular_movilidad", "cargar_factor_bus", "emparejar_recorridos"]

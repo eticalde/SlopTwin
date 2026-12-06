@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from bienestar import Bienestar
-from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
+from entradas import cargar_entradas, resumen as resumen_entradas, tasa_crecimiento
+from indicadores import Contexto, calcular_movilidad, cargar_factor_bus, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
 from metricas import (
     BANDA_LIMITE,
@@ -245,13 +246,14 @@ def validar_accesos(marcados):
 
 
 class Modelo:
-    def __init__(self, zona, ruta_tipologias, ruta_red=None):
+    def __init__(self, zona, ruta_tipologias, ruta_red=None, dir_entradas=None):
         """Carga la red de la zona, las reglas de su país y los datos opcionales que traiga.
 
         Args:
             zona: la `Zona` que se simula.
             ruta_tipologias: catálogo de tipos de proyecto.
             ruta_red: network.json que reemplaza al de la zona, o None.
+            dir_entradas: directorio de las entradas opcionales; sin él, el de `network.json`.
 
         Returns:
             Nada. Lanza ValueError si el país de la zona no tiene un perfil de normativa completo.
@@ -261,8 +263,10 @@ class Modelo:
         self.perfil = cargar_perfil(zona.pais)
         ruta_red = Path(ruta_red or zona.red)
         self.ruta_red = ruta_red
-        self.tasa_crecimiento = self.perfil.crecimiento_horizonte.tasa_anual
-        self.red = Red(ruta_red)
+        self.dir_entradas = Path(dir_entradas or ruta_red.parent)
+        self.entradas = cargar_entradas(self.dir_entradas)
+        self.tasa_crecimiento = tasa_crecimiento(self.entradas, self.perfil.crecimiento_horizonte.tasa_anual)
+        self.red = Red(ruta_red, entradas=self.entradas)
         meta_path = ruta_red.with_name("meta.json")
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
         self.transito_sintetico = meta.get("synthetic_traffic", True)
@@ -285,13 +289,15 @@ class Modelo:
                 zona.mapa_base, zona.limite, zona.paraderos, zona.poblacion, zona.fuente_poblacion, self.perfil.valor_tiempo
             )
         self.recorridos = emparejar_recorridos(self.red, zona.buses)
+        self.factor_bus = cargar_factor_bus(zona.factor_bus)
         self.sin_grilla = zona.faltan(GRILLA)
         self.celdas, self.dlon, self.dlat = ([], None, None) if self.sin_grilla else grilla_comuna(zona.limite, CELDA_M)
         self.cabe = {}
         self.cabe_lock = threading.Lock()
         self.redes = {}
         self.redes_lock = threading.Lock()
-        print(f"Modelo listo en {time.time() - inicio:.1f} s: {zona.nombre} ({zona.pais}), {len(self.red.tramos)} tramos")
+        usadas = ", ".join(entrada.ARCHIVO for entrada, _ in self.entradas) or "ninguna"
+        print(f"Modelo listo en {time.time() - inicio:.1f} s: {zona.nombre} ({zona.pais}), {len(self.red.tramos)} tramos; entradas opcionales: {usadas}")
         for funcion, faltan in ((BIENESTAR, self.sin_bienestar), (GRILLA, self.sin_grilla)):
             if faltan:
                 print(f"Sin {funcion}: falta {', '.join(faltan)}")
@@ -407,7 +413,7 @@ class Modelo:
         """
         with self.horizonte_lock:
             if horizonte not in self.horizonte_a_red:
-                red = Red(self.ruta_red, factor_horizonte(horizonte, self.tasa_crecimiento))
+                red = Red(self.ruta_red, factor_horizonte(horizonte, self.tasa_crecimiento), self.entradas, horizonte)
                 centro = red.nodos[0]
                 base = Escenario(red, {"sitio": {"lon": centro[0], "lat": centro[1]}}, {"intervenciones": []})
                 self.horizonte_a_red[horizonte] = (red, base)
@@ -586,10 +592,12 @@ class Modelo:
             criterios=spec["criterios"],
             recorridos=self.recorridos,
             valor_tiempo=self.perfil.valor_tiempo,
+            factor_bus=self.factor_bus,
         )
         movilidad = calcular_movilidad(contexto)
         if datos["obras"]:
             supuestos.append("Incluye las obras de la opción elegida en «Cómo hacer que cumpla»: " + "; ".join(o.get("motivo", o["tipo"]) for o in datos["obras"]) + ".")
+        supuestos.extend(entrada.fuente(datos_entrada) for entrada, datos_entrada in self.entradas)
         supuestos.extend(supuestos_dibujadas(len(semaforos), len(dibujadas["calles"]), len(esc.cerrados)))
         if entrada:
             supuestos.append(supuesto_accesos(puertas))
@@ -630,6 +638,7 @@ class Modelo:
             "permisos": permisos,
             "kpis": kpis,
             "supuestos": supuestos,
+            "entradas": resumen_entradas(self.entradas, self.dir_entradas),
             "bienestar": bienestar,
             "movilidad": movilidad,
             "overlay": esc.overlay(),
@@ -1076,10 +1085,11 @@ def main():
     parser.add_argument("--red", type=Path, help="network.json que reemplaza al de la zona")
     parser.add_argument("--tipologias", type=Path, default=AQUI / "tipologias.json")
     parser.add_argument("--puerto", type=int, default=8765)
+    parser.add_argument("--entradas", type=Path, help="directorio de transit.json y growth.json; sin él, el de network.json")
     args = parser.parse_args()
     global MODELO
     try:
-        MODELO = Modelo(cargar_zona(args.area), args.tipologias, args.red)
+        MODELO = Modelo(cargar_zona(args.area), args.tipologias, args.red, args.entradas)
     except ValueError as error:
         sys.exit(f"No se puede simular la zona «{args.area}»: {error}")
     # Los procesos se crean después de cargar la red, así la heredan sin volver a leerla.
