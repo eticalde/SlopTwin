@@ -17,9 +17,8 @@ CALLES_OSM = "osm_roads.json"
 NETWORKS = {
     "conchali": ROOT / "apps/front/public/data/network.json",
     "santa-lucia": ROOT / "apps/front/public/data/areas/santa-lucia/network.json",
+    "el-cortijo": ROOT / "apps/front/public/data/areas/el-cortijo/network.json",
 }
-# Zonas sin área propia en el gemelo: sus cruces se buscan en las calles OSM y la red de un área vecina.
-ZONA_TO_AREA = {"el-cortijo": "conchali"}
 
 # Abreviaturas que usan las consultoras, a la forma de OSM.
 EXPAND = {
@@ -190,17 +189,16 @@ def approach_segment(point, side, streets, segments, lat0):
 
 def main(zonas):
     for zona in zonas:
-        area = ZONA_TO_AREA.get(zona, zona)
-        if not (RAW / area / CALLES_OSM).exists():
+        if not (RAW / zona / CALLES_OSM).exists():
             print(
-                f"{zona}: se omite, falta data/raw/{area}/{CALLES_OSM}. Bájalo con "
-                f"bash apps/front/scripts/fetch_raw.sh {area}"
+                f"{zona}: se omite, falta data/raw/{zona}/{CALLES_OSM}. Bájalo con "
+                f"bash apps/front/scripts/fetch_raw.sh {zona}"
             )
             continue
         rows = list(csv.DictReader(open(IMIV / f"conteos_{zona}.csv", encoding="utf-8")))
-        ways = load_ways(area)
+        ways = load_ways(zona)
         anchors = report_points(zona)
-        segments = json.load(open(NETWORKS[area]))["segments"]
+        segments = json.load(open(NETWORKS[zona]))["segments"]
         lat0 = sum(p[1] for w in ways for p in w["pts"][:1]) / max(1, len(ways))
 
         pairs = sorted({(r["informe"], r["cruce"]) for r in rows})
