@@ -586,12 +586,14 @@ function visitVehicle(i: number) {
 
 // Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
 const MODEL_SPILL_HOPS = 3;
-// Margen en píxeles alrededor de la pantalla para contar un tramo como visible.
+// Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
 const SEGMENT_MARGIN_PX = 40;
 let vData: TwinData;
 let vSeg: Segment;
 let vStreams: Map<string, ModelStream>;
 let vT = 0;
+let vW = 0;
+let vH = 0;
 // Cuadras de atrás del tramo que se recorre y cuánto se corre en cada una un auto que no cabe; se arman con el primero.
 const spillChain: Segment[] = [];
 const spillShiftM = new Float64Array(MODEL_SPILL_HOPS);
@@ -640,6 +642,10 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
   }
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
   pointAt(lane, Math.min(x, lane.length), scratch);
+  // Los autos fuera de la pantalla no se dibujan, pero la visita sigue porque los que siguen pueden estar en pantalla.
+  const sx = vTx + vK * scratch.u;
+  const sy = vTy + vK * scratch.v;
+  if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
   pushCar(1, stopped ? 1 : 0, project);
   return true;
 }
@@ -664,6 +670,8 @@ function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelSt
   vData = data;
   vStreams = streams;
   vT = t;
+  vW = view.w;
+  vH = view.h;
   const m = SEGMENT_MARGIN_PX / view.k;
   const u0 = -view.tx / view.k - m;
   const v0 = -view.ty / view.k - m;
