@@ -1,0 +1,165 @@
+import { COLORS } from "../scale";
+
+// Vehículos vistos en planta. Una pose es [x, y, du, dv]: posición en pantalla y sentido de avance;
+// los autos agregan un quinto valor, 1 si van frenados por congestión.
+type Shape = [number, number][];
+
+const CAR_L = 4.4;
+const CAR_W = 1.8;
+const CAR_BODY: Shape = [
+  [CAR_L / 2 - 0.55, CAR_W / 2],
+  [CAR_L / 2, CAR_W / 2 - 0.45],
+  [CAR_L / 2, -CAR_W / 2 + 0.45],
+  [CAR_L / 2 - 0.55, -CAR_W / 2],
+  [-CAR_L / 2 + 0.3, -CAR_W / 2],
+  [-CAR_L / 2, -CAR_W / 2 + 0.3],
+  [-CAR_L / 2, CAR_W / 2 - 0.3],
+  [-CAR_L / 2 + 0.3, CAR_W / 2],
+];
+const CAR_WINDSHIELD: Shape = [
+  [1.25, 0.62],
+  [1.25, -0.62],
+  [0.55, -0.74],
+  [0.55, 0.74],
+];
+const CAR_REAR: Shape = [
+  [-1.05, 0.7],
+  [-1.05, -0.7],
+  [-1.55, -0.62],
+  [-1.55, 0.62],
+];
+
+const CAR_BRAKES: Shape[] = [
+  [
+    [-CAR_L / 2 + 0.2, CAR_W / 2 - 0.15],
+    [-CAR_L / 2 + 0.2, CAR_W / 2 - 0.65],
+    [-CAR_L / 2 - 0.45, CAR_W / 2 - 0.65],
+    [-CAR_L / 2 - 0.45, CAR_W / 2 - 0.15],
+  ],
+  [
+    [-CAR_L / 2 + 0.2, -CAR_W / 2 + 0.65],
+    [-CAR_L / 2 + 0.2, -CAR_W / 2 + 0.15],
+    [-CAR_L / 2 - 0.45, -CAR_W / 2 + 0.15],
+    [-CAR_L / 2 - 0.45, -CAR_W / 2 + 0.65],
+  ],
+];
+export const CAR_STRIDE = 5;
+const BRAKE = "#e0342b";
+
+const BUS_L = 12;
+const BUS_W = 2.55;
+const BUS_BODY: Shape = [
+  [BUS_L / 2 - 0.5, BUS_W / 2],
+  [BUS_L / 2, BUS_W / 2 - 0.35],
+  [BUS_L / 2, -BUS_W / 2 + 0.35],
+  [BUS_L / 2 - 0.5, -BUS_W / 2],
+  [-BUS_L / 2 + 0.25, -BUS_W / 2],
+  [-BUS_L / 2, -BUS_W / 2 + 0.25],
+  [-BUS_L / 2, BUS_W / 2 - 0.25],
+  [-BUS_L / 2 + 0.25, BUS_W / 2],
+];
+const BUS_WINDSHIELD: Shape = [
+  [BUS_L / 2 - 0.15, 1.0],
+  [BUS_L / 2 - 0.15, -1.0],
+  [BUS_L / 2 - 0.75, -1.1],
+  [BUS_L / 2 - 0.75, 1.1],
+];
+const BUS_ROOF: Shape[] = [
+  [
+    [3.6, 0.65],
+    [3.6, -0.65],
+    [1.8, -0.65],
+    [1.8, 0.65],
+  ],
+  [
+    [-1.2, 0.65],
+    [-1.2, -0.65],
+    [-3.0, -0.65],
+    [-3.0, 0.65],
+  ],
+];
+
+/** Agrega al path actual la figura girada y escalada en la pose i. */
+function addShape(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], i: number, s: number, dx = 0, dy = 0) {
+  const x = poses[i] + dx;
+  const y = poses[i + 1] + dy;
+  const fx = poses[i + 2] * s;
+  const fy = poses[i + 3] * s;
+  for (let k = 0; k < shape.length; k++) {
+    const [a, b] = shape[k];
+    const px = x + a * fx - b * fy;
+    const py = y + a * fy + b * fx;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function fillAll(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], s: number, stride: number, dx = 0, dy = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < poses.length; i += stride) addShape(ctx, shape, poses, i, s, dx, dy);
+  ctx.fill();
+}
+
+/** Autos: carrocería de tinta con parabrisas y luneta claros, y luces de freno si van en taco. */
+export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: number) {
+  if (!poses.length) return;
+  // Bajo cierto zoom se exagera el tamaño para que el auto siga leyéndose.
+  const s = Math.max(ppm, 0.95);
+  const detailed = s * CAR_W >= 4.5;
+
+  ctx.fillStyle = "rgba(17, 27, 43, 0.16)";
+  fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE, 0.8, 1);
+
+  ctx.fillStyle = COLORS.tinta;
+  ctx.globalAlpha = 0.9;
+  fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE);
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = BRAKE;
+  ctx.beginPath();
+  for (let i = 0; i < poses.length; i += CAR_STRIDE) {
+    if (poses[i + 4]) for (const light of CAR_BRAKES) addShape(ctx, light, poses, i, s);
+  }
+  ctx.fill();
+
+  if (detailed) {
+    ctx.fillStyle = "rgba(251, 250, 246, 0.82)";
+    ctx.beginPath();
+    for (let i = 0; i < poses.length; i += CAR_STRIDE) {
+      addShape(ctx, CAR_WINDSHIELD, poses, i, s);
+      addShape(ctx, CAR_REAR, poses, i, s);
+    }
+    ctx.fill();
+  }
+}
+
+/** Buses: carrocería del color del recorrido, borde de papel, parabrisas oscuro y equipos en el techo. */
+export function drawBuses(ctx: CanvasRenderingContext2D, byColor: Map<string, number[]>, ppm: number) {
+  const s = Math.max(ppm, 0.85);
+  const detailed = s * BUS_W >= 4;
+
+  for (const poses of byColor.values()) {
+    ctx.fillStyle = "rgba(17, 27, 43, 0.18)";
+    fillAll(ctx, BUS_BODY, poses, s, 4, 1, 1.3);
+  }
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = COLORS.papel;
+  for (const [color, poses] of byColor) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < poses.length; i += 4) addShape(ctx, BUS_BODY, poses, i, s);
+    ctx.stroke();
+    ctx.fill();
+  }
+  if (!detailed) return;
+
+  const all = [...byColor.values()].flat();
+  ctx.fillStyle = "rgba(17, 27, 43, 0.85)";
+  fillAll(ctx, BUS_WINDSHIELD, all, s, 4);
+  ctx.fillStyle = "rgba(251, 250, 246, 0.55)";
+  ctx.beginPath();
+  for (let i = 0; i < all.length; i += 4) for (const roof of BUS_ROOF) addShape(ctx, roof, all, i, s);
+  ctx.fill();
+}
