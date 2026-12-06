@@ -2008,6 +2008,56 @@ button {
   color: var(--tinta);
 }
 
+.before-after {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 2px 0 0;
+}
+
+.before-after-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.before-after-label {
+  width: 96px;
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.before-after-track {
+  flex: 1;
+  height: 10px;
+  background: var(--plano);
+}
+
+.before-after-fill {
+  display: block;
+  height: 100%;
+  animation: grow 600ms var(--ease) 320ms backwards;
+}
+
+.before-after-fill.today {
+  background: var(--gris);
+}
+
+.before-after-fill.with-project {
+  background: var(--marca);
+}
+
+.before-after-value {
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .evaluation-loading > p {
   margin: var(--s-6) 0 0;
   font-size: var(--t-md);
