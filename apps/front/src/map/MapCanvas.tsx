@@ -839,7 +839,7 @@ function ScaleBar({ metersPerPx }: { metersPerPx: number }) {
   const width = meters / metersPerPx;
   const label = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
   return (
-    <div className="scale-bar" aria-label={`Escala: la barra mide ${label}`}>
+    <div className="scale-bar" style={{ width }} aria-label={`Escala: la barra mide ${label}`}>
       <span className="scale-bar-ticks" style={{ width }}>
         <i />
         <i />

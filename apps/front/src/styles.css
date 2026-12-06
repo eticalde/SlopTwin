@@ -2062,9 +2062,38 @@ button {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
+  /* Sin evaluación, los pasos ocupan la columna izquierda entera: la cinta y las leyendas van a su derecha. */
+  .app:not(.split) .overlay-bottom {
+    left: calc(var(--panel) + 2 * var(--gap));
+    grid-template-columns: minmax(auto, 1fr) minmax(0, 600px) minmax(0, 1fr);
+    column-gap: var(--s-3);
+  }
+
+  .app:not(.split) .map-controls {
+    bottom: calc(2 * var(--gap) + 46px);
+  }
+
+  .scale-bar {
+    left: auto;
+    right: calc(var(--pane) + 2 * var(--gap) + 140px);
+    bottom: calc(2 * var(--gap) + 46px);
+  }
+
   /* La cinta del día llega hasta el borde del mapa: los controles quedan encima de ella. */
   .split .map-controls {
     bottom: calc(2 * var(--gap) + 46px);
+  }
+}
+
+/* Con la evaluación abierta en pantallas medianas el mapa queda angosto: solo lo esencial. */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .split .layers-active,
+  .split .layers-more,
+  .split .timeline-ribbon,
+  .split .rates,
+  .split .scale-bar,
+  .split .map-controls .reset {
+    display: none;
   }
 }
 
@@ -2139,6 +2168,7 @@ button {
   bottom: 0;
   width: var(--pane);
   box-sizing: border-box;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 22px clamp(20px, 3vw, 36px) 48px;
   background: var(--papel);
@@ -3414,6 +3444,14 @@ button {
 
 .imiv-comparison tbody th {
   font-size: var(--t-xs);
+}
+
+.imiv-comparison td {
+  white-space: normal;
+}
+
+.imiv-comparison td small {
+  overflow-wrap: normal;
 }
 
 .imiv-rates {
