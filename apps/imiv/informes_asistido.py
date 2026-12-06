@@ -1165,7 +1165,7 @@ def _ubicar_medida(medida: dict, zona: str, ancla) -> tuple:
     calles = _calles_de_zona(zona)
     if calles and ancla:
         for parte in medida["ubicacion"].split(";"):
-            punto, _, _, _ = ubicar.locate(parte, calles, ancla, ancla[1])
+            punto = ubicar.locate(parte, calles, ancla, ancla[1]).punto
             if punto:
                 return punto[0], punto[1], "cruce"
     return None, None, ""
