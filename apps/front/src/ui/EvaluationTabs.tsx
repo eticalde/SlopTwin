@@ -1,13 +1,14 @@
 import type { KeyboardEvent } from "react";
 import type { MapStep } from "./sheetMap";
 
-export const EVALUATION_TABS = ["imiv", "movilidad", "ajustar"] as const;
+export const EVALUATION_TABS = ["imiv", "movilidad", "accesos", "ajustar"] as const;
 
 export type EvaluationTab = (typeof EVALUATION_TABS)[number];
 
 const TAB_LABEL: Record<EvaluationTab, string> = {
   imiv: "IMIV",
   movilidad: "Movilidad",
+  accesos: "Accesos",
   ajustar: "Ajustar",
 };
 
@@ -15,6 +16,7 @@ const TAB_LABEL: Record<EvaluationTab, string> = {
 export const TAB_TO_MAP_STEP: Record<EvaluationTab, MapStep> = {
   imiv: "veredicto",
   movilidad: "movilidad",
+  accesos: "proyecto",
   ajustar: "proyecto",
 };
 

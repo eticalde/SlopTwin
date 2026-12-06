@@ -48,6 +48,8 @@ import { EvaluationPane, worstCostPeriod } from "./ui/EvaluationPane";
 import { type EvaluationTab, TAB_TO_MAP_STEP } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
+import { AccessCompare } from "./ui/AccessCompare";
+import { Ficha } from "./ui/Ficha";
 import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
@@ -277,7 +279,10 @@ export function App() {
   const [closed, setClosed] = useState(Boolean(URL_STATE.plot));
   const [promotor, setPromotor] = useState<Promotor>(URL_STATE.promotor ?? "privado");
   const [tipo, setTipo] = useState(URL_STATE.tipo ?? "mall");
-  const [features, setFeatures] = useState<Features>({});
+  const [features, setFeatures] = useState<Features>({
+    ...(URL_STATE.acceso ? { acceso: URL_STATE.acceso } : {}),
+    ...(URL_STATE.superficie !== null ? { superficie_m2: URL_STATE.superficie } : {}),
+  });
   // La opción del optimizador que se aplicó; vale mientras sus obras sigan en `features`.
   const [opcion, setOpcion] = useState<Candidate | null>(null);
   const [requested, setRequested] = useState(urlSimulates);
@@ -308,6 +313,7 @@ export function App() {
   const [fitError, setFitError] = useState<string | null>(null);
   const [fitSize, setFitSize] = useState(40_000);
   const [fitHover, setFitHover] = useState<FitCell | null>(null);
+  const [fichaOpen, setFichaOpen] = useState(URL_STATE.ficha);
   const reducedMotion = useReducedMotion();
   // El mapa sigue la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
   const [following, setFollowing] = useState(true);
@@ -694,6 +700,7 @@ export function App() {
     setSimError(null);
     setLoading(false);
     setEscenario("proyecto");
+    setFichaOpen(false);
     goHome();
   };
   const redraw = () => {
@@ -957,9 +964,18 @@ export function App() {
             }}
           />
         }
+        accesos={
+          <AccessCompare
+            key={JSON.stringify([polygon, tipo, promotor, features.superficie_m2])}
+            request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
+            current={features.acceso}
+            onPick={(acceso) => setFeatures((f) => ({ ...f, acceso, obras: undefined }))}
+          />
+        }
         opcion={opcion && features.obras === opcion.obras ? opcion : null}
         onRedraw={redraw}
         onClose={closeEvaluation}
+        onFicha={() => setFichaOpen(true)}
         imiv={imivSection(true) || null}
         wide={sheetWide}
         onWide={() => setWide(!wide)}
@@ -1177,6 +1193,13 @@ export function App() {
           scenario={!phone && scenarioSwitch}
         />
       </div>
+      {fichaOpen && result && (
+        <Ficha
+          result={result}
+          request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
+          onClose={() => setFichaOpen(false)}
+        />
+      )}
     </main>
   );
 }
