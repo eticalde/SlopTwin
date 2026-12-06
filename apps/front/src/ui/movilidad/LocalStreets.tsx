@@ -28,7 +28,7 @@ export function LocalStreets({ desvio }: { desvio: DesvioLocal }) {
       </ul>
       <p className="movilidad-foot">
         Autos al día: hoy más los que suma el proyecto, en el tramo más cargado de cada calle. Calles de barrio son las vías locales,
-        no avenidas. {desvio.calles_total} reciben autos del proyecto; suman {integer.format(desvio.autos_km_dia_locales)} autos-km al día.
+        no avenidas. {desvio.calles_total} reciben autos del proyecto; suman {integer.format(desvio.autos_km_dia_locales)} kilómetros recorridos en auto al día.
       </p>
     </div>
   );

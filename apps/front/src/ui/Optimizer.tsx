@@ -24,7 +24,7 @@ function Measures({ c }: { c: Candidate }) {
           {m.motivo} en {m.calles.join(", ")}: {integer.format(m.uf)} UF.
         </dd>
       ))}
-      {c.requiere_uoct && <dd className="norma">Los semáforos los aprueba la UOCT; el desarrollador los propone y los paga.</dd>}
+      {c.requiere_uoct && <dd className="norma">Los semáforos los aprueba el Centro de control de semáforos; el desarrollador los propone y los paga.</dd>}
     </>
   );
 }

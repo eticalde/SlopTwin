@@ -1,4 +1,16 @@
+import type { AccessItem, AccessSide } from "../access";
 import type { Works, WorkTool } from "../works";
+
+/** Entrada y salida de autos marcadas en el terreno, con las herramientas para marcarlas. */
+export interface AccessPanel {
+  items: AccessItem[];
+  tool: AccessSide | null;
+  hint: string | null;
+  onTool: (side: AccessSide | null) => void;
+  onRemove: (side: AccessSide) => void;
+  /** Si el modelo que respondió no leyó los accesos, por ser una versión anterior a ellos. */
+  ignored: boolean;
+}
 
 interface Props {
   works: Works;
@@ -8,6 +20,7 @@ interface Props {
   hint: string | null;
   onTool: (tool: WorkTool | null) => void;
   onRemove: (id: string) => void;
+  access: AccessPanel;
   /** Dentro del paso «Proyecto» va como un campo más; suelto, como panel propio. */
   embedded?: boolean;
   /** Por obra, lo que hizo en el último cálculo; vacío si el proyecto no se ha simulado. */
@@ -24,14 +37,25 @@ function steps(tool: WorkTool, draftPoints: number): string {
   return "Haz clic en la calle donde termina. Un clic fuera de las calles agrega una curva.";
 }
 
-/** Semáforos y calles que el proyecto suma a la red, con las herramientas para marcarlos en el mapa. */
-export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false, effects = {}, evaluated = false, ignored = false }: Props) {
+function accessSteps(side: AccessSide): string {
+  return `Haz clic en el borde del terreno por donde ${side === "entrada" ? "entran" : "salen"} los autos.`;
+}
+
+/** Por dónde entran y salen los autos del proyecto y qué semáforos y calles suma a la red, con las herramientas para marcarlos en el mapa. */
+export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, access, embedded = false, effects = {}, evaluated = false, ignored = false }: Props) {
   const items = [...works.signals, ...works.streets];
   const Frame = embedded ? "div" : "section";
+  const title = "Accesos y obras del proyecto";
+  const busy = Boolean(tool || access.tool);
   return (
     <Frame className={embedded ? "field works" : "scenarios works panel"} role={embedded ? "group" : undefined} aria-labelledby="works-title">
-      {embedded ? <span id="works-title">Obras del proyecto</span> : <h2 id="works-title">Obras del proyecto</h2>}
+      {embedded ? <span id="works-title">{title}</span> : <h2 id="works-title">{title}</h2>}
       <div className="works-tools">
+        {(["entrada", "salida"] as const).map((side) => (
+          <button key={side} type="button" aria-pressed={access.tool === side} onClick={() => access.onTool(access.tool === side ? null : side)}>
+            {access.tool === side ? "Cancelar" : `${access.items.some((item) => item.side === side) ? "Mover" : "Marcar"} ${side}`}
+          </button>
+        ))}
         <button type="button" aria-pressed={tool === "signal"} onClick={() => onTool(tool === "signal" ? null : "signal")}>
           {tool === "signal" ? "Cancelar" : "Agregar semáforo"}
         </button>
@@ -39,15 +63,32 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
           {tool === "street" ? "Cancelar" : "Agregar calle"}
         </button>
       </div>
-      {tool ? (
+      {access.tool ? (
+        <p className="works-hint" role="status">
+          {access.hint ?? accessSteps(access.tool)}
+        </p>
+      ) : tool ? (
         <p className="works-hint" role="status">
           {hint ?? steps(tool, draftPoints)}
         </p>
       ) : (
-        items.length === 0 && <p className="works-note works-intro">Marca en el mapa un semáforo o una calle nueva y mira cómo cambia el tránsito.</p>
+        items.length + access.items.length === 0 && (
+          <p className="works-note works-intro">Marca en el mapa por dónde entran y salen los autos, un semáforo o una calle nueva, y mira cómo cambia el tránsito.</p>
+        )
       )}
-      {items.length > 0 && (
+      {items.length + access.items.length > 0 && (
         <ul className="works-list">
+          {access.items.map((item) => (
+            <li key={item.side} data-access={item.side}>
+              <span>
+                {item.label}
+                {item.effect && <small className="works-effect">{item.effect}</small>}
+              </span>
+              <button type="button" onClick={() => access.onRemove(item.side)} aria-label={`Quitar: ${item.label}`}>
+                Quitar
+              </button>
+            </li>
+          ))}
           {items.map((item) => (
             <li key={item.id}>
               <span>
@@ -61,7 +102,14 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
           ))}
         </ul>
       )}
-      {items.length > 0 && !tool && (
+      {access.items.length > 0 && !busy && (!evaluated || access.ignored) && (
+        <p className="works-note">
+          {evaluated
+            ? "El modelo que está corriendo no reconoce la entrada y la salida marcadas. Reinícialo para que el informe, los colores y los autos las usen."
+            : "Al simular, los autos del proyecto entran y salen por donde marcaste."}
+        </p>
+      )}
+      {items.length > 0 && !busy && (
         <p className="works-note">
           {!evaluated
             ? "Los autos del mapa ya circulan con estas obras. Al simular, el informe también las considera."

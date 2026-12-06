@@ -255,6 +255,7 @@ export function MapCanvas({
   const dirty = useRef(new Set<CanvasName>(CANVASES));
   const frame = useRef(0);
   const binRef = useRef(-1);
+  const hourRef = useRef(-1);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
   const propsRef = useRef({ layers, selection, mode, marks, imiv, drawing, onRoutesInView });
   propsRef.current = { layers, selection, mode, marks, imiv, drawing, onRoutesInView };
@@ -651,6 +652,12 @@ export function MapCanvas({
 
     // Las calles se redibujan 16 veces por bin para que el color cambie de a poco.
     const unsubscribe = clock.subscribe(() => {
+      // Las fichas de la entrada y la salida del proyecto dicen los autos de la hora en curso.
+      const hour = Math.floor(clock.get().t / 3600);
+      if (hour !== hourRef.current) {
+        hourRef.current = hour;
+        if (propsRef.current.marks?.puertas.length) schedule(["labels"]);
+      }
       const step = Math.floor(clock.get().t / (reducedMotion.matches ? binS : binS / 16));
       if (step !== binRef.current) {
         binRef.current = step;

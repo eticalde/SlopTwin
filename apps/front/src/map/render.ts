@@ -1,8 +1,10 @@
 import { interpolateLab, scaleLinear } from "d3";
 import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, SourceKind, TwinData } from "../data";
+import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
+import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
 import { drawIcon, type IconName } from "../iconShapes";
@@ -1066,10 +1068,125 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.proyecto);
 }
 
+const GATE_LABEL: Record<GateMark["lado"], string> = { entrada: "Entrada", salida: "Salida", ambas: "Entrada y salida" };
+const GATE_PILL_H = 20;
+// Largo en pantalla desde el que el paso entre la calle y el terreno lleva una flecha con el sentido de los autos.
+const GATE_ARROW_MIN_PX = 18;
+
+/**
+ * Entrada y salida marcadas en el terreno: el paso entre la calle y el punto marcado, y una ficha con su
+ * nombre y los autos del proyecto que pasan por ahí a esta hora.
+ */
+function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, marks: MapMarks, boxes: Box[]) {
+  if (!marks.puertas.length) return;
+  const sim = simOf(data).projectGates;
+  const at = (p: { u: number; v: number }) => [view.tx + view.k * p.u, view.ty + view.k * p.v] as const;
+  const n = marks.terreno.length || 1;
+  const [cx, cy] = at({ u: marks.terreno.reduce((sum, p) => sum + p.u, 0) / n, v: marks.terreno.reduce((sum, p) => sum + p.v, 0) / n });
+  const near = zoomOf(view) >= 15;
+  const hour = Math.floor(clock.get().t / 3600) % 24;
+  const arriving = sim?.trips.arrive[hour] ?? 0;
+  const leaving = sim?.trips.leave[hour] ?? 0;
+  const pills: { x: number; y: number; w: number }[] = [];
+  // Si el modelo no usó lo marcado, los autos siguen por su portón de siempre y las fichas no lo tapan.
+  const usual = sim ? null : simOf(data).projectGate;
+  if (usual) pills.push({ x: at(usual)[0], y: at(usual)[1], w: 19 });
+  ctx.font = `600 11px ${FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.lineCap = "round";
+  for (const gate of marks.puertas) {
+    const [x, y] = at(gate);
+    const [sx, sy] = at(sim ? (gate.lado === "salida" ? sim.out : sim.in) : gate.calle);
+    const len = Math.hypot(x - sx, y - sy);
+    if (len > 3) {
+      for (const [color, width] of [
+        [COLORS.papel, 7],
+        [COLORS.proyecto, 3],
+      ] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+    }
+    if (len >= GATE_ARROW_MIN_PX && gate.lado !== "ambas") {
+      // La flecha va al medio del paso, hacia el terreno en la entrada y hacia la calle en la salida.
+      const sign = gate.lado === "entrada" ? 1 : -1;
+      const dx = (sign * (x - sx)) / len;
+      const dy = (sign * (y - sy)) / len;
+      const mx = (x + sx) / 2 + dx * 5;
+      const my = (y + sy) / 2 + dy * 5;
+      ctx.fillStyle = COLORS.proyecto;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx - dx * 11 - dy * 6.5, my - dy * 11 + dx * 6.5);
+      ctx.lineTo(mx - dx * 11 + dy * 6.5, my - dy * 11 - dx * 6.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    }
+    for (const [px, py, r] of [
+      [sx, sy, 3.5],
+      [x, y, 5.5],
+    ] as const) {
+      ctx.fillStyle = COLORS.proyecto;
+      ctx.strokeStyle = COLORS.papel;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (!near) continue;
+    const name = GATE_LABEL[gate.lado];
+    const cars = gate.lado === "entrada" ? arriving : gate.lado === "salida" ? leaving : arriving + leaving;
+    const rate = cars >= 1 ? `${Math.round(cars)} autos/h` : "";
+    const nameW = ctx.measureText(name).width + 14;
+    const rateW = rate ? ctx.measureText(rate).width + 14 : 0;
+    const w = nameW + rateW;
+    // La ficha queda del lado del terreno, para no tapar la calle ni los autos que entran.
+    const away = Math.hypot(cx - sx, cy - sy) || 1;
+    const ax = (cx - sx) / away;
+    const ay = (cy - sy) / away;
+    const reach = 10 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
+    const pill = { x: x + ax * reach, y: y + ay * reach, w };
+    // Dos fichas marcadas muy cerca se apilan en vez de taparse.
+    while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += GATE_PILL_H + 4;
+    pills.push(pill);
+    const left = Math.round(pill.x - w / 2);
+    const top = Math.round(pill.y - GATE_PILL_H / 2);
+    ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
+    ctx.fillRect(left + 1.5, top + 1.5, w, GATE_PILL_H);
+    ctx.fillStyle = COLORS.papel;
+    ctx.fillRect(left, top, w, GATE_PILL_H);
+    ctx.fillStyle = COLORS.proyecto;
+    ctx.fillRect(left, top, nameW, GATE_PILL_H);
+    ctx.strokeStyle = COLORS.proyecto;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(left + 0.75, top + 0.75, w - 1.5, GATE_PILL_H - 1.5);
+    ctx.fillStyle = COLORS.papel;
+    ctx.fillText(name, left + 7, top + GATE_PILL_H / 2 + 0.5);
+    if (rate) {
+      ctx.fillStyle = COLORS.tinta;
+      ctx.fillText(rate, left + nameW + 7, top + GATE_PILL_H / 2 + 0.5);
+    }
+    boxes.push({ x: pill.x, y: pill.y, r: w / 2 });
+  }
+  ctx.lineCap = "butt";
+}
+
 /** Portón del proyecto: la ficha en la vereda por donde entran y salen sus autos en la simulación. */
 function drawProjectGate(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
-  const gate = simOf(data).projectGate;
-  if (!gate || zoomOf(view) < 15) return;
+  const sim = simOf(data);
+  const gate = sim.projectGate;
+  // Con la entrada y la salida marcadas en el terreno, sus fichas ya dicen por dónde pasan los autos.
+  if (!gate || sim.projectGates || zoomOf(view) < 15) return;
   const size = 19;
   const h = size / 2;
   const x = view.tx + view.k * gate.u;
@@ -1137,6 +1254,7 @@ export function drawLabels(
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
+  if (marks) drawGates(ctx, view, data, marks, boxes);
   if (marks?.sitio && layers.vehicles) drawProjectGate(ctx, view, data, boxes);
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);

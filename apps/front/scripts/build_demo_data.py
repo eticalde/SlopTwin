@@ -32,6 +32,19 @@ MIN_MEASURED_SEGMENTS = 3
 # en todas las zonas medidas, así que un factor sobre 1 sale de pocos tramos atípicos y no se extiende a la clase.
 FACTOR_CLASE_MIN = 0.3
 FACTOR_CLASE_MAX = 1.0
+# Cómo escala una zona sus tramos sin conteo, si scripts/areas.json no fija otro en "calibracion". "clase": mediana
+# de la razón conteo/estimación de su tipo de calle. "osm": ridge sobre esa razón con tipo de calle y atributos OSM.
+METODO_CLASE = "clase"
+METODO_OSM = "osm"
+CALIBRACION_POR_DEFECTO = {"metodo": METODO_CLASE, "factor_min": FACTOR_CLASE_MIN}
+# Ajuste "osm": las clases entran como diferencia respecto de primary, que no lleva columna propia.
+CLASES_AJUSTE = ["secondary", "tertiary", "residential", "unclassified", "trunk", "link", "motorway"]
+PENALIZACION_RIDGE = 1.0
+# Minutos contados que necesita una hora de reloj para entrar, escalados a 60. Un conteo de 07:30 a 08:30 deja
+# media hora en las 7 y media en las 8; con este mínimo ambas medias horas entran en vez de perderse.
+MIN_MINUTOS_HORA = 30
+# Acceso numérico que su informe no traduce a letra: se lee con la numeración más común de los IMIV.
+ACCESO_NUMERICO_TO_LETRA = {"1": "N", "2": "S", "3": "P", "4": "O"}
 
 
 def road_class(highway):
@@ -174,7 +187,6 @@ def hourly_counts(imiv, area_id):
     for r in csv.DictReader((imiv / f"accesos_{area_id}.csv").open(encoding="utf-8")):
         if r["segmento"]:
             accesos[(r["informe"], r["cruce"], r["acceso"])] = r["segmento"]
-    cardinal = {"1": "N", "2": "S", "3": "P", "4": "O"}
 
     # (clave, fecha, hora) -> autos contados y minutos cubiertos
     sums = defaultdict(float)
@@ -187,7 +199,7 @@ def hourly_counts(imiv, area_id):
         if minutes > 60:
             continue
         hour = start // 60
-        side = cardinal.get(r["acceso"], r["acceso"])
+        side = ACCESO_NUMERICO_TO_LETRA.get(r["acceso"], r["acceso"])
         for key in (("seg", accesos.get((r["informe"], r["cruce"], side))), ("cruce", (r["informe"], r["cruce"]))):
             if key[1] is None:
                 continue
@@ -197,7 +209,7 @@ def hourly_counts(imiv, area_id):
     per_day = defaultdict(lambda: defaultdict(list))
     for (key, fecha, hour), total in sums.items():
         minutes = len(covered[(key, fecha, hour)])
-        if minutes >= 45:
+        if minutes >= MIN_MINUTOS_HORA:
             per_day[key][hour].append(total * 60 / minutes)
 
     by_segment = {}
@@ -224,13 +236,87 @@ def hourly_counts(imiv, area_id):
     return by_segment, points
 
 
-def calibrate(segments, measured):
-    """Tramos medidos toman el conteo; el resto escala su demanda con el factor medido/sintético de su clase.
+def osm_features(seg):
+    """Fila del ajuste "osm": intercepto, tipo de calle, log de pistas, velocidad máxima sobre la de su tipo y un sentido."""
+    row = [1.0] + [1.0 if seg["cls"] == cls else 0.0 for cls in CLASES_AJUSTE]
+    row += [math.log(seg["lanes"]), (seg["vf"] - CLASSES[seg["cls"]]["vf"]) / 10, 1.0 if seg["oneway"] else 0.0]
+    return row
 
-    Una clase con menos de MIN_MEASURED_SEGMENTS tramos medidos usa el factor general: volumen medido sobre volumen
-    estimado de todos los tramos medidos. Devuelve el factor de cada clase y si es propio o general.
+
+def solve(matrix, vector):
+    """Resuelve matrix · x = vector por eliminación de Gauss con pivoteo parcial."""
+    n = len(vector)
+    rows = [list(matrix[i]) + [vector[i]] for i in range(n)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(rows[r][col]))
+        rows[col], rows[pivot] = rows[pivot], rows[col]
+        for r in range(n):
+            if r != col and rows[r][col]:
+                ratio = rows[r][col] / rows[col][col]
+                rows[r] = [a - ratio * b for a, b in zip(rows[r], rows[col])]
+    return [rows[i][n] / rows[i][i] for i in range(n)]
+
+
+def fit_ridge(rows, targets):
+    """Ridge (XᵀX + λI) β = Xᵀy sin penalizar el intercepto."""
+    k = len(rows[0])
+    xtx = [[sum(r[i] * r[j] for r in rows) + (PENALIZACION_RIDGE if i == j and i > 0 else 0.0) for j in range(k)] for i in range(k)]
+    xty = [sum(r[i] * y for r, y in zip(rows, targets)) for i in range(k)]
+    return solve(xtx, xty)
+
+
+def scale_by_osm(segments, scales, factor_min):
+    """Escala cada tramo sin conteo con exp(Xβ) de un ridge sobre log(escala) de los tramos medidos de la zona.
+
+    Args:
+        segments: tramos de la zona; los medidos ya llevan su conteo.
+        scales: (tramo medido, escala medida/sintética) de la zona.
+        factor_min: piso del factor de un tramo sin conteo.
+
+    Returns:
+        Método, límites, coeficientes y factor mediano por tipo de calle, para meta.json.
+    """
+    beta = fit_ridge([osm_features(seg) for seg, _ in scales], [math.log(scale) for _, scale in scales])
+    class_to_factors = defaultdict(list)
+    for seg in segments:
+        if seg.get("measured"):
+            continue
+        level = math.exp(sum(b * x for b, x in zip(beta, osm_features(seg))))
+        factor = min(max(level, factor_min), FACTOR_CLASE_MAX)
+        seg["demand"] = [x * factor for x in seg["demand"]]
+        seg["measured"] = False
+        class_to_factors[seg["cls"]].append(factor)
+    names = ["intercepto"] + [f"clase_{cls}" for cls in CLASES_AJUSTE] + ["log_pistas", "vf_sobre_clase_10kmh", "un_sentido"]
+    return {
+        "metodo": METODO_OSM,
+        "limits": [factor_min, FACTOR_CLASE_MAX],
+        "measured_segments": len(scales),
+        "coefficients": {name: round(b, 4) for name, b in zip(names, beta)},
+        "classes": {
+            cls: {"segments": len(factors), "median_factor": round(sorted(factors)[len(factors) // 2], 4)}
+            for cls, factors in sorted(class_to_factors.items())
+        },
+    }
+
+
+def calibrate(segments, measured, metodo, factor_min):
+    """Tramos medidos toman el conteo; el resto escala su demanda según el método de calibración de la zona.
+
+    Con el método "clase", cada tramo sin conteo usa la mediana de la razón medido/sintético de su clase. Una clase
+    con menos de MIN_MEASURED_SEGMENTS tramos medidos usa el factor general: volumen medido sobre volumen estimado de
+    todos los tramos medidos. Con el método "osm", usa el ajuste de scale_by_osm.
+
+    Args:
+        segments: tramos de la zona con su demanda sintética.
+        measured: autos por hora contados, por tramo y hora.
+        metodo: "clase" u "osm".
+        factor_min: piso del factor de un tramo sin conteo; el techo es FACTOR_CLASE_MAX.
+
+    Returns:
+        Calibración para meta.json: con "clase", el factor de cada clase y si es propio o general.
     """
     factors = defaultdict(list)
+    scales = []
     measured_volume = estimated_volume = 0.0
     by_id = {seg["id"]: seg for seg in segments}
     for seg_id, hours in measured.items():
@@ -249,6 +335,7 @@ def calibrate(segments, measured):
             continue
         scale = mean_meas / mean_syn
         factors[seg["cls"]].append(scale)
+        scales.append((seg, scale))
         measured_volume += mean_meas * cap
         estimated_volume += mean_syn * cap
         demand = [x * scale for x in seg["demand"]]
@@ -259,9 +346,11 @@ def calibrate(segments, measured):
         seg["measured"] = True
         seg["measured_hours"] = sorted(target)
 
+    if metodo == METODO_OSM:
+        return scale_by_osm(segments, scales, factor_min)
     medians = {cls: sorted(v)[len(v) // 2] for cls, v in factors.items() if len(v) >= MIN_MEASURED_SEGMENTS}
     overall = measured_volume / estimated_volume if estimated_volume else 1.0
-    class_to_factor = {cls: min(max(medians.get(cls, overall), FACTOR_CLASE_MIN), FACTOR_CLASE_MAX) for cls in {s["cls"] for s in segments}}
+    class_to_factor = {cls: min(max(medians.get(cls, overall), factor_min), FACTOR_CLASE_MAX) for cls in {s["cls"] for s in segments}}
     for seg in segments:
         if seg.get("measured"):
             continue
@@ -525,9 +614,9 @@ def build_area(area_id, raw, out, seed):
     measured, points = hourly_counts(raw.parent / "imiv", area_id)
     calibration = None
     if measured:
-        calibration = calibrate(segments, measured)
-        own = {cls: c["factor"] for cls, c in calibration["classes"].items() if c["own"]}
-        print(f"{area_id}: {sum(1 for s in segments if s['measured'])} tramos medidos, factor propio {own}, general {calibration['overall']:.2f}")
+        ajuste = {**CALIBRACION_POR_DEFECTO, **AREA.get("calibracion", {})}
+        calibration = calibrate(segments, measured, ajuste["metodo"], ajuste["factor_min"])
+        print(f"{area_id}: {sum(1 for s in segments if s['measured'])} tramos medidos, calibración {ajuste['metodo']}, piso {ajuste['factor_min']}")
     finish_segments(segments)
     ratio, speed = network_profile(segments)
     stops, buses = build_transit(raw / AREA["gtfs"])

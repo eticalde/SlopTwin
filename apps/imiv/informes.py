@@ -43,6 +43,12 @@ COLUMNAS_GEH = [
     "informe", "periodo", "a_nodo", "b_nodo", "c_nodo", "observado", "modelado", "capacidad", "geh",
 ]
 CAMPOS_CATALOGO = ["nombre", "tipo", "fecha", "consultora", "titular", "lon", "lat", "carpeta"]
+# Punto del terreno que imprime el informe. Solo informes.py lo lee: los CSV de la lectura asistida no lo traen.
+COLUMNAS_PUNTO_INFORME = ["lon_informe", "lat_informe"]
+# El catálogo ubica muchos proyectos a algunos km de su terreno. Un punto impreso más lejos que esto es de otro
+# proyecto o tiene un error de tipeo.
+DISTANCIA_MAX_PUNTO_CATALOGO_M = 10_000
+M_POR_GRADO = 111_320
 
 # Códigos de período de los IMIV (sin guiones y en mayúsculas). L es laboral; F, S son fin de semana.
 PERIODO_TO_COLUMNA = {
@@ -94,6 +100,8 @@ FILA_IMPACTO_RE = re.compile(
     PERIODO_IMPACTO_RE + r"\s+(?P<valores>[-$\d.,%\s]*\d%?)\s*(?P<cumple>S[IÍ]|NO)?\s*$", re.I
 )
 ANO_RE = re.compile(r"\b(20\d\d)\b")
+LATITUD_RE = re.compile(r"latitud[^\d-]{0,30}(-\s?\d{1,2}[.,]\d{3,})", re.I)
+LONGITUD_RE = re.compile(r"longitud[^\d-]{0,30}(-\s?\d{1,3}[.,]\d{3,})", re.I)
 FILA_ARCO_RE = re.compile(r"^\s*(?P<arco>\d+\s*-\s*\d+)\s{2,}(?P<interseccion>\S.*?)\s*$")
 FILA_NUMERICA_RE = re.compile(r"^\s*-?\d[\d.,]*(\s+-?\d[\d.,]*)+\s*$")
 INFORME_ARCHIVO_RE = re.compile(r"informe|imiv|eistu|ivb|avb|mho", re.I)
@@ -566,6 +574,39 @@ def _texto_fuentes(fuentes, sin_texto):
     return "; ".join(partes)
 
 
+def _grados(texto: str) -> str:
+    """Coordenada impresa como «-33,451959» o «- 33.45», escrita «-33.451959»."""
+    return texto.replace(" ", "").replace(",", ".")
+
+
+def _distancia_m(a, b) -> float:
+    """Distancia aproximada en metros entre dos puntos (lon, lat)."""
+    dx = (a[0] - b[0]) * M_POR_GRADO * math.cos(math.radians(b[1]))
+    dy = (a[1] - b[1]) * M_POR_GRADO
+    return math.hypot(dx, dy)
+
+
+def _punto_informe(documentos, punto_catalogo):
+    """Primer punto del terreno impreso en una línea con «Latitud» y «Longitud» que queda cerca del catálogo.
+
+    Args:
+        documentos: documentos con texto, en el orden en que se revisan.
+        punto_catalogo: punto (lon, lat) del proyecto en el catálogo.
+
+    Returns:
+        Tupla ((lon, lat) como texto, documento, página), o None si ningún documento trae un punto válido.
+    """
+    for doc in documentos:
+        for pagina, linea, _ in doc.lineas:
+            latitud, longitud = LATITUD_RE.search(linea), LONGITUD_RE.search(linea)
+            if not (latitud and longitud):
+                continue
+            lon, lat = _grados(longitud.group(1)), _grados(latitud.group(1))
+            if _distancia_m((float(lon), float(lat)), punto_catalogo) <= DISTANCIA_MAX_PUNTO_CATALOGO_M:
+                return (lon, lat), doc, pagina
+    return None
+
+
 def _primero(documentos, lector):
     """Primer resultado no vacío de lector sobre los documentos, con el documento que lo dio."""
     for doc in documentos:
@@ -575,16 +616,17 @@ def _primero(documentos, lector):
     return None, None
 
 
-def leer_informe(carpeta: Path, documentos: list[Documento]) -> dict:
+def leer_informe(carpeta: Path, documentos: list[Documento], punto_catalogo=None) -> dict:
     """Extrae los datos de un informe a partir de los PDF de su carpeta.
 
-    Busca la superficie y los usos primero en la ficha SEIM y después en las primeras páginas de los
+    Busca la superficie, los usos y el punto del terreno primero en la ficha SEIM y después en los
     informes; las tablas, en los informes de más páginas primero. Cada dato sale del primer documento
     que lo trae.
 
     Args:
         carpeta: carpeta del informe en data/imiv/docs/<zona>/.
         documentos: los PDF de la carpeta ya extraídos.
+        punto_catalogo: punto (lon, lat) del proyecto en el catálogo. Sin él no se lee el punto del terreno.
 
     Returns:
         Diccionario con los campos de informes_<zona>.csv que salen de los PDF, más las listas
@@ -632,6 +674,11 @@ def leer_informe(carpeta: Path, documentos: list[Documento]) -> dict:
     fila["geh"], fila["geh_descartadas"] = (geh[0], geh[1]) if geh else ([], 0)
     if geh:
         _anotar(fuentes, doc.nombre, *geh[2])
+
+    punto = _punto_informe(fichas + informes, punto_catalogo) if punto_catalogo else None
+    if punto:
+        (fila["lon_informe"], fila["lat_informe"]), doc, pagina = punto
+        _anotar(fuentes, doc.nombre, pagina)
 
     leidas = [(leer_resolucion(d), d) for d in resoluciones]
     leidas = [(r, d) for r, d in leidas if r["resolucion"]]
@@ -721,8 +768,9 @@ def procesar_zona(zona: str) -> None:
     informes, impactos, razones, saturaciones, gehs = [], [], [], [], []
     descartadas = 0
     for carpeta in carpetas:
-        fila = leer_informe(carpeta, carpeta_to_documentos[carpeta])
         catalogo = carpeta_to_catalogo.get(carpeta.name, {})
+        punto_catalogo = (float(catalogo["lon"]), float(catalogo["lat"])) if catalogo.get("lon") and catalogo.get("lat") else None
+        fila = leer_informe(carpeta, carpeta_to_documentos[carpeta], punto_catalogo)
         fila.update({campo: catalogo.get(campo, "") for campo in CAMPOS_CATALOGO})
         if "usos" in fila:
             fila["usos"] = json.dumps({uso: _numero_json(m2) for uso, m2 in fila["usos"].items()}, ensure_ascii=False)
@@ -739,7 +787,7 @@ def procesar_zona(zona: str) -> None:
         descartadas += fila.pop("geh_descartadas")
         informes.append(fila)
 
-    _escribir(f"informes_{zona}.csv", COLUMNAS_INFORMES, informes)
+    _escribir(f"informes_{zona}.csv", COLUMNAS_INFORMES + COLUMNAS_PUNTO_INFORME, informes)
     _escribir(f"impacto_{zona}.csv", COLUMNAS_IMPACTO, impactos)
     _escribir(f"razones_{zona}.csv", COLUMNAS_RAZONES, razones)
     _escribir(f"saturacion_{zona}.csv", COLUMNAS_SATURACION, saturaciones)

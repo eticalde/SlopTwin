@@ -10,6 +10,8 @@ export interface AppSnapshot {
   selection: { kind: string; id: string } | null;
   drawing: boolean;
   plot: [number, number][];
+  /** Entrada y salida de autos marcadas en el terreno; null si no se marcó ninguna. */
+  access: { entrada?: { lon: number; lat: number }; salida?: { lon: number; lat: number } } | null;
   catalog: "loading" | "ready" | "down";
   evaluation: EvaluationSnapshot | null;
 }

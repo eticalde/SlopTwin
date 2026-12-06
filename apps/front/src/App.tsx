@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ACCESS_SIDES,
+  accessFronts,
+  accessItems,
+  accessSummary,
+  gateMarks,
+  gateSpots,
+  markedAccess,
+  type AccessMarks,
+  type AccessSide,
+} from "./access";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU, uToLon, vToLat, zoomFromScale } from "./geo";
@@ -38,18 +49,20 @@ import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { setSimProject } from "./sim/micro";
 import { tripsOf } from "./sim/trips";
+import { useAccess } from "./useAccess";
 import { useWorks } from "./useWorks";
 import { drawnWorks, workEffects, type WorkTool } from "./works";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel, ProjectsUnavailable, SimulateBar } from "./ui/ProjectPanel";
-import { EvaluationPane, worstCostPeriod } from "./ui/EvaluationPane";
-import { type EvaluationTab, TAB_TO_MAP_STEP } from "./ui/EvaluationTabs";
+import { EvaluationFooter, EvaluationPane } from "./ui/EvaluationPane";
+import { type PageId, stackMapStep } from "./ui/pages";
+import { projectPeakPeriod, worstCostPeriod } from "./ui/verdict";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
 import { ImivDossier } from "./ui/ImivDossier";
-import { ImivSection } from "./ui/ImivSection";
+import { ImivSection, type ImivVariant, nearbyCounts, nearbySummary } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { ProjectCarsLegend } from "./ui/ProjectCarsLegend";
@@ -58,7 +71,7 @@ import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
 import { QualityLegend } from "./ui/QualityLegend";
-import { applicableRegulations, evaluateRegulations } from "./regulations";
+import { evaluateRegulations } from "./regulations";
 import { ClockJumps, Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { type Detent, Sheet, type Stage, STAGES } from "./ui/Sheet";
@@ -107,6 +120,18 @@ const SELECTION_TO_LAYER: Partial<Record<NonNullable<Selection>["kind"], keyof L
   imiv: "imiv",
 };
 const URL_STATE = readUrlState();
+
+/** Entrada y salida de autos pedidas en la URL, que valen junto con su terreno. */
+function urlAccess(): AccessMarks {
+  const marks: AccessMarks = {};
+  for (const side of ACCESS_SIDES) {
+    const point = URL_STATE[side];
+    if (URL_STATE.plot && point) marks[side] = { u: lonToU(point.lon), v: latToV(point.lat) };
+  }
+  return marks;
+}
+
+const URL_ACCESS = urlAccess();
 // Movimiento del puntero sobre el mapa que ya cuenta como arrastre y suelta el mapa de la hoja.
 const DRAG_DETACH_PX = 6;
 // Metros por grado de latitud y, en el ecuador, de longitud.
@@ -125,6 +150,29 @@ const DETENT_TO_TOKEN: Record<Detent, string> = { peek: "--sheet-peek", half: "-
 // Estado del mapa al que lleva cada paso del encabezado de la hoja; «Simular» es una acción y no tiene sección.
 const STAGE_TO_MAP_STEP: Record<Stage, MapStep> = { terreno: "terreno", proyecto: "proyecto", simular: "veredicto", evaluar: "veredicto" };
 const LINKED_STAGES: Stage[] = ["terreno", "proyecto", "evaluar"];
+
+// Capas que enciende el estado del mapa de una página, y cómo las nombra el rótulo «Mostrando».
+const STEP_TO_LAYERS: Partial<Record<MapStep, (keyof LayerVisibility)[]>> = {
+  normas: ["zones", "sensitive"],
+  base: ["imiv"],
+  calculo: ["measured"],
+};
+const STEP_TO_LAYER_LABEL: Partial<Record<MapStep, string>> = {
+  normas: "zonas del plan regulador, colegios y salud",
+  base: "informes IMIV cercanos",
+  calculo: "estaciones de conteo",
+};
+// Escenario que pinta el mapa en cada estado de página.
+const STEP_TO_ESCENARIO: Partial<Record<MapStep, Escenario>> = {
+  veredicto: "diferencia",
+  transito: "diferencia",
+  movilidad: "proyecto",
+  proyecto: "proyecto",
+  tramite: "proyecto",
+  normas: "base",
+  base: "base",
+  calculo: "base",
+};
 
 /** Valor numérico de un token de tokens.css, en píxeles o en porcentaje. */
 function tokenNumber(name: string): number {
@@ -200,6 +248,30 @@ function jumpToWorstPeriod(result: ProjectResult) {
   clock.jump((h0 + 0.5) * SECONDS_PER_HOUR, `${label}, el período que decide el veredicto`);
 }
 
+/** Lleva el reloj a la hora punta del proyecto, la del trámite, salvo que ya esté en ella. */
+function jumpToProjectPeak(result: ProjectResult) {
+  const { label, h0, h1 } = projectPeakPeriod(result);
+  const t = clock.get().t;
+  if (t >= h0 * SECONDS_PER_HOUR && t < h1 * SECONDS_PER_HOUR) return;
+  clock.jump((h0 + 0.5) * SECONDS_PER_HOUR, `${label}, la hora punta del proyecto`);
+}
+
+/** Rectángulo [oeste, sur, este, norte] de la zona estudiada: las cuadras del área de influencia. */
+function studyZoneBox(data: TwinData, result: ProjectResult): [number, number, number, number] | null {
+  const ids = new Set(result.area_influencia ?? []);
+  const lons: number[] = [];
+  const lats: number[] = [];
+  for (const seg of data.segments) {
+    if (!ids.has(seg.id)) continue;
+    for (let i = 0; i < seg.center.u.length; i++) {
+      lons.push(uToLon(seg.center.u[i]));
+      lats.push(vToLat(seg.center.v[i]));
+    }
+  }
+  if (!lons.length) return null;
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
 function nearestLevel(levels: number[], target: number) {
   return levels.reduce((best, l) => (Math.abs(l - target) < Math.abs(best - target) ? l : best), levels[0]);
 }
@@ -268,7 +340,7 @@ export function App() {
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [capa, setCapa] = useState<CapaMovilidad | null>(null);
   const [ocupacion, setOcupacion] = useState(OCUPACION_INICIAL);
-  const [tab, setTab] = useState<EvaluationTab>(URL_STATE.tab ?? "imiv");
+  const [stack, setStack] = useState<PageId[]>(URL_STATE.pages);
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
@@ -282,9 +354,15 @@ export function App() {
   const [opcion, setOpcion] = useState<Candidate | null>(null);
   const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
+  // El resultado anterior al último ajuste, para mostrar qué cambió.
+  const [previous, setPrevious] = useState<ProjectResult | null>(null);
+  const resultRef = useRef<ProjectResult | null>(null);
+  resultRef.current = result;
   const [loading, setLoading] = useState(false);
   // El modelo respondió sin leer las obras del pedido: es una versión anterior a ellas.
   const [worksIgnored, setWorksIgnored] = useState(false);
+  // Lo mismo con la entrada y la salida marcadas en el terreno.
+  const [accessIgnored, setAccessIgnored] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
@@ -315,12 +393,24 @@ export function App() {
   // Última sección cuyo estado se llevó al mapa, o que ya estaba a la vista al cambiar el contenido de la hoja.
   const lastShown = useRef<MapStep | null>(null);
   const dragFrom = useRef<[number, number] | null>(null);
+  // Capas que encendió el estado del mapa de la página abierta; se apagan al dejarla.
+  const stepLayers = useRef<(keyof LayerVisibility)[]>([]);
+  const [layerStep, setLayerStep] = useState<MapStep | null>(null);
 
   const isHome = areaId === HOME_AREA;
   const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
   const obras = useWorks(data, isHome, redrawMap, escenario !== "base");
   const drawn = useMemo(() => drawnWorks(obras.works), [obras.works]);
   const effects = useMemo(() => workEffects(result?.obras_dibujadas), [result]);
+  const acceso = useAccess(isHome ? data : null, polygon, URL_ACCESS);
+  const marked = useMemo(() => markedAccess(acceso.marks), [acceso.marks]);
+  // La calle frente a cada acceso se busca en la red del mapa, que cambia con las obras.
+  const fronts = useMemo(() => (data ? accessFronts(data, acceso.marks) : {}), [data, acceso.marks, version]);
+  const gates = accessIgnored ? undefined : result?.accesos_marcados;
+  const accessList = useMemo(
+    () => accessItems(acceso.marks, fronts, gates, Math.round((result?.criterios.saturacion_max ?? 0) * 100)),
+    [acceso.marks, fronts, gates, result],
+  );
   const addedSignals = obras.works.signals.length;
   // Un semáforo recién agregado se tiene que ver: se prende su capa.
   useEffect(() => {
@@ -335,11 +425,13 @@ export function App() {
       terrenoAbierto: drawing,
       sitio: result ? at(stampAnchor(result.sitio, polygon, result.accesos[0])) : null,
       etiqueta: result ? (SHORT_LABEL[result.tipo] ?? result.nombre) : "",
-      accesos: result ? result.accesos.map(at) : [],
+      // Con la entrada y la salida marcadas, sus fichas ya muestran por dónde pasan los autos.
+      accesos: result && !gates?.entrada ? result.accesos.map(at) : [],
       verde: tipo === "parque",
       ganan: result?.bienestar?.ganan_acceso.map(([lon, lat]) => at({ lon, lat })) ?? [],
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
       obras: obras.marks,
+      puertas: escenario === "base" ? [] : gateMarks(acceso.marks, fronts),
       cabe:
         fitOpen && fit
           ? {
@@ -350,7 +442,7 @@ export function App() {
             }
           : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks]);
+  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks, acceso.marks, fronts, gates, escenario]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const stage: Stage | null = !isHome ? null : split ? (result ? "evaluar" : "simular") : terrainReady ? "proyecto" : "terreno";
@@ -393,7 +485,8 @@ export function App() {
   // Vista a la que vuelve el mapa: el terreno dibujado o, sin terreno, el centro de la zona.
   const home = isHome ? plotView : null;
   const sheetLinked = terrainReady && !fitOpen && Boolean(data);
-  const { reading, scrolled, hold } = useReadingStep(sheetBody, [stage, tab, Boolean(result)].join("|"), sheetLinked);
+  const evaluating = split && Boolean(result);
+  const { reading, scrolled, hold } = useReadingStep(sheetBody, [stage, stack.join("/"), Boolean(result)].join("|"), sheetLinked);
   const goHome = () => {
     if (home) setFocus({ ...home, key: `home:${Date.now()}` });
     else if (data && !isHome) setFocus(wholeArea(data.meta.bbox, areaId));
@@ -412,10 +505,11 @@ export function App() {
     if (!data || !isHome) return;
     const shown = escenario === "base" ? null : result;
     const type = catalog?.tipos.find((t) => t.id === shown?.tipo);
-    const plot = polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
-    const access = shown?.accesos[0];
-    const near = access ? { u: lonToU(access.lon), v: latToV(access.lat) } : null;
-    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near) : null);
+    const at = (p: { lon: number; lat: number }) => ({ u: lonToU(p.lon), v: latToV(p.lat) });
+    const plot = polygon.map(([lon, lat]) => at({ lon, lat }));
+    const near = shown?.accesos[0] ? at(shown.accesos[0]) : null;
+    const spots = gateSpots(shown?.accesos_marcados, at);
+    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near, spots) : null);
   }, [data, isHome, result, escenario, catalog, polygon, obras.works]);
 
   useEffect(() => {
@@ -432,13 +526,16 @@ export function App() {
             poligono: polygon,
             caracteristicas: features,
             obras_dibujadas: drawn,
+            accesos_marcados: marked,
             situacion_base: situacionBase.length ? situacionBase : undefined,
           },
           controller.signal,
         )
           .then((r) => {
+            setPrevious(resultRef.current);
             setResult(r);
             setWorksIgnored(Boolean(drawn) && !r.obras_dibujadas);
+            setAccessIgnored(Boolean(marked) && !r.accesos_marcados);
             setLoading(false);
           })
           .catch((err: Error) => {
@@ -454,7 +551,7 @@ export function App() {
       controller.abort();
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
-  }, [requested, closed, polygon, tipo, promotor, features, drawn, situacionBaseKey]);
+  }, [requested, closed, polygon, tipo, promotor, features, drawn, marked, situacionBaseKey]);
 
   useEffect(() => {
     setSweep(null);
@@ -468,18 +565,23 @@ export function App() {
       .catch((err: Error) => setSimError(err.message))
       .finally(() => setSweeping(false));
   };
-  const pickCombination = (superficie: number, acceso: string) =>
-    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso, obras: undefined }));
+  // Elegir el acceso por su calle deja sin efecto la entrada y la salida marcadas en el terreno.
+  const pickCombination = (superficie: number, street: string) => {
+    acceso.reset();
+    setFeatures((f) => ({ ...f, superficie_m2: superficie, acceso: street, obras: undefined }));
+  };
   // Las obras del optimizador valen para su acceso y estacionamientos; un cambio a mano las descarta.
   const editFeatures = (f: Features) => setFeatures({ ...f, obras: undefined });
 
   const startDraw = () => {
     obras.reset();
+    acceso.reset();
     setSelection(null);
     setPolygon([]);
     setFeatures({});
     setSummed([]);
     setResult(null);
+    setPrevious(null);
     setRequested(false);
     setSimError(null);
     setClosed(false);
@@ -519,6 +621,7 @@ export function App() {
   };
   const loadExample = () => {
     obras.reset();
+    acceso.reset();
     setSelection(null);
     setDrawing(false);
     setPolygon(EXAMPLE.poligono);
@@ -533,13 +636,26 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
   };
-  /** Lleva el mapa al estado de una sección de la hoja: escenario, capa de movilidad, hora y encuadre. */
+  /** Enciende las capas que pide un estado del mapa y apaga las que había encendido el anterior. */
+  const applyStepLayers = (step: MapStep) => {
+    const wanted = (STEP_TO_LAYERS[step] ?? []).filter((k) => (k === "zones" ? Boolean(data?.zoning) : k === "sensitive" ? Boolean(data?.sensitive.length) : true));
+    const next = { ...layers };
+    for (const k of stepLayers.current) if (!wanted.includes(k)) next[k] = false;
+    const added = wanted.filter((k) => !layers[k]);
+    for (const k of wanted) next[k] = true;
+    stepLayers.current = [...stepLayers.current.filter((k) => wanted.includes(k)), ...added];
+    if (Object.keys(next).some((k) => next[k as keyof LayerVisibility] !== layers[k as keyof LayerVisibility])) setLayers(next);
+    setLayerStep(wanted.length ? step : null);
+  };
+  /** Lleva el mapa al estado de una sección de la hoja: escenario, capas, hora y encuadre. */
   const showStep = (step: MapStep | null) => {
     if (!step || step === "keep") return;
     lastShown.current = step;
     if (!isHome || !data) return;
     const key = `paso:${step}:${Date.now()}`;
     if (step !== "movilidad") setCapa(null);
+    applyStepLayers(step);
+    if (result && STEP_TO_ESCENARIO[step]) setEscenario(STEP_TO_ESCENARIO[step]!);
     if (step === "terreno") {
       if (result) setEscenario("base");
       setFocus(plotView ? { ...plotView, key } : wholeArea(data.meta.bbox, areaId));
@@ -555,10 +671,15 @@ export function App() {
       setFocus({ lon, lat, zoom: Math.min(PLOT_ZOOM, widthZoom), key, box });
       return;
     }
-    if (result) setEscenario(step === "veredicto" ? "diferencia" : "proyecto");
-    if (step === "veredicto" && result) jumpToWorstPeriod(result);
+    if ((step === "veredicto" || step === "transito") && result) jumpToWorstPeriod(result);
+    if (step === "tramite" && result) jumpToProjectPeak(result);
     // Con una tarjeta de movilidad elegida el mapa ya está en la calle que nombra.
     if (step === "movilidad" && capa) return;
+    const zone = result && (step === "veredicto" || step === "transito" || step === "tramite" || step === "calculo") ? studyZoneBox(data, result) : null;
+    if (zone) {
+      setFocus({ lon: (zone[0] + zone[2]) / 2, lat: (zone[1] + zone[3]) / 2, zoom: PLOT_ZOOM, key, box: zone });
+      return;
+    }
     if (plotView) setFocus({ ...plotView, key });
   };
   /** Pedido explícito, como «Ver en el mapa» o un paso: el mapa pasa a la sección y vuelve a seguir la hoja. */
@@ -581,27 +702,44 @@ export function App() {
   };
   const sheetMap: SheetMapLink = { show: showOnMap, reach: reachStep };
 
-  const chooseTab = (next: EvaluationTab) => {
-    if (next === tab) return;
-    setTab(next);
+  /** Pasa la hoja a otra pila de páginas y el mapa al estado de la de arriba, si sigue la hoja. */
+  const showStack = (next: PageId[]) => {
+    setStack(next);
+    const step = stackMapStep(next);
     if (following) {
-      reachStep(TAB_TO_MAP_STEP[next]);
+      reachStep(step);
       return;
     }
-    hold(TAB_TO_MAP_STEP[next]);
-    // Las capas de movilidad solo se ven con su pestaña abierta.
-    if (next !== "movilidad" && capa) {
+    hold(step);
+    // Las capas de movilidad solo se ven con la página del barrio abierta.
+    if (step !== "movilidad" && capa) {
       setCapa(null);
       goHome();
     }
+  };
+  /** Abre una página sobre la de arriba; si ya estaba en la pila, vuelve a ella. */
+  const pushPage = (page: PageId) => {
+    const at = stack.indexOf(page);
+    showStack(at >= 0 ? stack.slice(0, at + 1) : [...stack, page]);
+  };
+  /** Vuelve a la página de abajo; lo elegido en el mapa se suelta al cerrar su página. */
+  const backPage = () => {
+    if (stack.at(-1) === "seleccion") setSelection(null);
+    showStack(stack.slice(0, -1));
+  };
+  /** Con la hoja ancha, el riel abre una categoría en lugar de la pila. */
+  const railPage = (page: PageId) => {
+    setSelection(null);
+    showStack([page]);
   };
   /** Paso del encabezado de la hoja: lleva la hoja a su sección y el mapa a su estado. */
   const goToStage = (target: Stage) => {
     const behavior = reducedMotion ? "auto" : "smooth";
     if (split) {
       // En la evaluación el proyecto se ajusta en su pestaña; el terreno y el veredicto se leen arriba.
-      if (target === "proyecto") setTab("ajustar");
-      if (target === "evaluar") setTab("imiv");
+      if (target === "proyecto") setStack(["ajustar"]);
+      if (target === "evaluar") setStack([]);
+      setSelection(null);
       sheetBody.current?.scrollTo({ top: 0, behavior });
     } else {
       const anchor = document.getElementById(target === "terreno" ? "step-terrain" : "step-project");
@@ -660,6 +798,7 @@ export function App() {
     if (!cell) return;
     setFitHover(null);
     obras.reset();
+    acceso.reset();
     const type = catalog?.tipos.find((t) => t.id === tipo);
     const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
     const terrain = squareAround(cell.lon, cell.lat, area);
@@ -687,9 +826,11 @@ export function App() {
   const closeEvaluation = () => {
     setCapa(null);
     setWide(false);
-    setTab("imiv");
+    setStack([]);
+    setSelection(null);
     setRequested(false);
     setResult(null);
+    setPrevious(null);
     setSweep(null);
     setSimError(null);
     setLoading(false);
@@ -791,13 +932,14 @@ export function App() {
       selection: selection && { kind: selection.kind, id: selection.id },
       drawing,
       plot: polygon,
+      access: marked ?? null,
       catalog: !catalogLoaded ? "loading" : catalog ? "ready" : "down",
       evaluation: split
         ? {
             loading,
             error: simError,
             escenario,
-            tab,
+            tab: stack.at(-1) ?? "resumen",
             tipo: result?.tipo ?? null,
             carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
             imivCategory: result?.metricas.categoria_imiv ?? null,
@@ -819,15 +961,29 @@ export function App() {
     // Solo cuando cambia la sección leída, no con cada render.
   }, [reading, scrolled]);
 
+  // Lo elegido en el mapa se abre como una página más de la evaluación, y su página se cierra al soltarlo.
+  useEffect(() => {
+    if (!evaluating) return;
+    setStack((s) => {
+      const top = s.at(-1);
+      if (selection && top !== "seleccion") return [...s, "seleccion"];
+      if (!selection && top === "seleccion") return s.slice(0, -1);
+      return s;
+    });
+  }, [selection, evaluating]);
+
   const onKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
   onKeyRef.current = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     // Escape cierra lo abierto sobre el mapa aunque el foco esté en un botón.
     if (event.key === "Escape") {
+      if (acceso.tool) return acceso.choose(null);
       if (obras.tool) return obras.choose(null);
       if (drawing) cancelDraw();
       if (fitOpen) closeFit();
-      setSelection(null);
+      if (selection) return setSelection(null);
+      // Escape dentro de la hoja vuelve a la página anterior, salvo en un diálogo, que se cierra solo.
+      if (evaluating && stack.length && target.closest(".sheet") && !target.closest("dialog")) backPage();
       return;
     }
     // Estos controles usan las flechas y el espacio para sí mismos.
@@ -869,7 +1025,7 @@ export function App() {
     );
   }
 
-  const imivSection = (defaultOpen: boolean) =>
+  const imivSection = (variant: ImivVariant) =>
     terrainReady && (
       <ImivSection
         groups={nearby}
@@ -883,14 +1039,26 @@ export function App() {
         result={result}
         loading={loading}
         error={simError}
-        defaultOpen={defaultOpen}
+        variant={variant}
+        onChangeSum={() => pushPage("ajustar")}
       />
     );
 
   const chooseWorkTool = (tool: WorkTool | null) => {
     // Las obras son parte del proyecto: se marcan sobre el mapa con proyecto.
     if (tool && escenario === "base") setEscenario("proyecto");
+    if (tool) acceso.choose(null);
     obras.choose(tool);
+  };
+  const chooseAccessTool = (side: AccessSide | null) => {
+    if (side && escenario === "base") setEscenario("proyecto");
+    if (side) obras.choose(null);
+    acceso.choose(side);
+  };
+  const pickAccess = (lon: number, lat: number) => {
+    if (!acceso.pick(lon, lat)) return;
+    // El acceso por calle y las obras del optimizador valían para otra entrada.
+    setFeatures((f) => (f.acceso || f.obras ? { ...f, acceso: undefined, obras: undefined } : f));
   };
 
   const worksPanel = (embedded: boolean) => (
@@ -905,10 +1073,61 @@ export function App() {
       hint={obras.hint}
       onTool={chooseWorkTool}
       onRemove={obras.remove}
+      access={{
+        items: accessList,
+        tool: acceso.tool,
+        hint: acceso.hint,
+        onTool: chooseAccessTool,
+        onRemove: acceso.remove,
+        ignored: accessIgnored,
+      }}
     />
   );
 
+  const inspector = (
+    <Inspector
+      key={selection ? `${selection.kind}:${selection.id}` : "none"}
+      data={data}
+      selection={selection}
+      onClose={() => setSelection(null)}
+      onSelectRoute={selectRoute}
+      compareLabel="Sin proyecto"
+    />
+  );
+  const dossierPanel = openStudy && (
+    <ImivDossier
+      key={openStudy.id}
+      study={openStudy}
+      versions={studies.filter((s) => s.grupo === openStudy.grupo)}
+      detail={openDetail}
+      loading={dossier.loading}
+      failed={dossier.failed}
+      distanceM={plotCentroid ? distanceM(plotCentroid[0], plotCentroid[1], openStudy.lon, openStudy.lat) : null}
+      onOpenVersion={openImiv}
+      onClose={() => setSelection(null)}
+    />
+  );
+  const selectionDetail = (
+    <>
+      {inspector}
+      {dossierPanel}
+    </>
+  );
+  const type = catalog?.tipos.find((t) => t.id === tipo);
+  const draftBuilt = features.superficie_m2 ?? (type ? Math.max(100, Math.round((areaM2 * type.constructibilidad) / 100) * 100) : 0);
+  const draftProject = {
+    tipo,
+    terreno_m2: areaM2,
+    caracteristicas: {
+      superficie_m2: draftBuilt,
+      estacionamientos: features.estacionamientos ?? (type ? Math.round((draftBuilt * type.estacionamientos_por_100m2) / 100) : 0),
+    },
+    metricas: null,
+    criterios: null,
+  };
+
   const homeArea = areas.find((a) => a.id === HOME_AREA);
+  const nearbyCount = terrainReady ? nearbyCounts(nearby, summed, data.meta.bbox) : null;
   const sheetContent = !isHome ? (
     <ProjectsUnavailable homeName={homeArea?.name ?? "Conchalí"} onGoHome={() => switchArea(HOME_AREA)} />
   ) : split ? (
@@ -917,19 +1136,23 @@ export function App() {
         title={result ? projectLabel(result) : (catalog.tipos.find((t) => t.id === tipo)?.nombre ?? "Proyecto")}
         subtitle={
           result
-            ? `Terreno de ${integer.format(result.terreno_m2)} m², acceso por ${result.caracteristicas.acceso}`
+            ? `Terreno de ${integer.format(result.terreno_m2)} m², ${accessSummary(gates) ?? `acceso por ${result.caracteristicas.acceso}`}`
             : `Terreno de ${integer.format(areaM2)} m²`
         }
         result={result}
+        previous={previous}
         loading={loading}
         error={simError}
+        stack={stack}
+        onPush={pushPage}
+        onBack={backPage}
+        onRail={railPage}
         capa={capa}
         onCapa={chooseCapa}
         ocupacion={ocupacion}
         onOcupacion={setOcupacion}
-        tab={tab}
-        onTab={chooseTab}
         rules={result && evaluateRegulations(result, polygon, data)}
+        selectionDetail={selectionDetail}
         fields={
           <ProjectFields
             catalog={catalog}
@@ -952,6 +1175,7 @@ export function App() {
             key={JSON.stringify([polygon, tipo, features.superficie_m2])}
             request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
             onApply={(c) => {
+              acceso.reset();
               setOpcion(c);
               setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }));
             }}
@@ -960,7 +1184,10 @@ export function App() {
         opcion={opcion && features.obras === opcion.obras ? opcion : null}
         onRedraw={redraw}
         onClose={closeEvaluation}
-        imiv={imivSection(true) || null}
+        imiv={terrainReady ? (variant: ImivVariant) => imivSection(variant) : null}
+        nearby={nearbyCount}
+        imivParts={nearbyCount && nearbySummary(nearbyCount, imivRadius)}
+        worksCount={obras.works.signals.length + obras.works.streets.length}
         wide={sheetWide}
         onWide={() => setWide(!wide)}
       />
@@ -992,15 +1219,18 @@ export function App() {
       features={features}
       onFeatures={editFeatures}
       result={result}
-      applicable={applicableRegulations({ tipo, ...features, terreno_m2: areaM2, polygon: closed ? polygon : [] }, data)}
+      rules={closed ? evaluateRegulations(draftProject, polygon, data) : undefined}
       works={worksPanel(true)}
-      base={imivSection(false)}
+      base={imivSection("pre")}
       onOpenFields={() => setDetentChoice({ stage, detent: "full" })}
     />
   );
-  const sheetFooter = isHome && !split && !fitOpen && catalog && (
-    <SimulateBar closed={closed} drawing={drawing} loading={loading} error={simError} onSimulate={simulate} />
-  );
+  const sheetFooter =
+    isHome && !split && !fitOpen && catalog ? (
+      <SimulateBar closed={closed} drawing={drawing} loading={loading} error={simError} onSimulate={simulate} />
+    ) : evaluating && result && !stack.length ? (
+      <EvaluationFooter result={result} opcion={opcion && features.obras === opcion.obras ? opcion : null} onAdjust={() => pushPage("ajustar")} />
+    ) : null;
   const showScenario = split && Boolean(result);
   const shownLayer: MapLayerShown = fitOpen
     ? { kind: "fit" }
@@ -1031,6 +1261,7 @@ export function App() {
       periodos={showScenario && result ? result.periodos : {}}
       following={sheetLinked && !reducedMotion ? following : null}
       onFollow={followSheet}
+      overlay={layerStep && (STEP_TO_LAYERS[layerStep] ?? []).some((k) => layers[k]) ? (STEP_TO_LAYER_LABEL[layerStep] ?? null) : null}
     />
   );
   const scenarioSwitch = showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />;
@@ -1039,7 +1270,7 @@ export function App() {
 
   return (
     <main
-      className={["app", split ? "split" : "", sheetWide ? "wide" : "", selection ? "has-detail" : ""].filter(Boolean).join(" ")}
+      className={["app", split ? "split" : "", sheetWide ? "wide" : "", selection && !evaluating ? "has-detail" : ""].filter(Boolean).join(" ")}
       data-detent={detent}
       style={appStyle}
       onPointerDown={(event) => {
@@ -1111,32 +1342,12 @@ export function App() {
         {split && closed && !drawing && !fitOpen && worksPanel(false)}
       </div>
       <div className="overlay overlay-right">
-        {selection && (
+        {selection && !evaluating && (
           <button type="button" className="detail-back" onClick={() => setSelection(null)}>
             Volver
           </button>
         )}
-        <Inspector
-          key={selection ? `${selection.kind}:${selection.id}` : "none"}
-          data={data}
-          selection={selection}
-          onClose={() => setSelection(null)}
-          onSelectRoute={selectRoute}
-          compareLabel="Sin proyecto"
-        />
-        {openStudy && (
-          <ImivDossier
-            key={openStudy.id}
-            study={openStudy}
-            versions={studies.filter((s) => s.grupo === openStudy.grupo)}
-            detail={openDetail}
-            loading={dossier.loading}
-            failed={dossier.failed}
-            distanceM={plotCentroid ? distanceM(plotCentroid[0], plotCentroid[1], openStudy.lon, openStudy.lat) : null}
-            onOpenVersion={openImiv}
-            onClose={() => setSelection(null)}
-          />
-        )}
+        {!evaluating && selectionDetail}
       </div>
       <MapCanvas
         key={areaId}
@@ -1152,8 +1363,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
-        onPickPoint={obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
-        onHoverPoint={obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
+        onPickPoint={acceso.tool ? pickAccess : obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
+        onHoverPoint={acceso.tool || obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         home={home}
         fitHome={!isHome}

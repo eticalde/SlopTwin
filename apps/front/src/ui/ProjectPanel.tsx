@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from "react";
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
-import type { Applicable } from "../regulations";
+import type { Rule } from "../regulations";
 import { integer } from "./ResultsPanel";
 import { Select } from "./Select";
+import { NormasList, ruleVerdicts } from "./NormasList";
 import { mapStep, MapStepButton } from "./sheetMap";
+import { VerdictCounts } from "./status";
 
 interface FieldsProps {
   catalog: Catalog;
@@ -25,7 +27,8 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   onStartDraw: () => void;
   onExample: () => void;
   onFit: () => void;
-  applicable?: Applicable[];
+  /** Normas del proyecto, con la misma lista que la evaluación. */
+  rules?: Rule[];
   /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
   works?: ReactNode;
   /** Situación base del IMIV: una fila más del proyecto, una vez marcado el terreno. */
@@ -138,53 +141,6 @@ export function DrawBar({ points, onClose, onCancel }: DrawBarProps) {
   );
 }
 
-export function Requirements({ result }: { result: ProjectResult }) {
-  const notSimulated = result.kpis.filter((k) => !k.simulable);
-  return (
-    <>
-      <details className="results-section" open>
-        <summary>Qué te van a exigir</summary>
-        <dl className="summary-list">
-          {result.permisos.map((p) => (
-            <div key={p.nombre}>
-              <dt>
-                {p.resultado ?? p.nombre}
-                {p.estado === "por_verificar" && <span className="verdict pending">Por verificar</span>}
-                {p.estado === "corregido" && <span className="verdict ok">Corregido por el agente</span>}
-                {p.estado === "sin_fuente" && <span className="verdict pending">Sin fuente</span>}
-              </dt>
-              <dd>
-                {p.organismo}. {p.cuando}
-              </dd>
-              <dd className="norma">{p.norma}</dd>
-              {p.cita && (
-                <dd className="norma">
-                  «{p.cita}» ({p.fuente})
-                </dd>
-              )}
-              {p.nota && <dd className="norma">{p.nota}</dd>}
-            </div>
-          ))}
-        </dl>
-      </details>
-      {notSimulated.length > 0 && (
-        <details className="results-section">
-          <summary>Exigidos que el gemelo no simula ({notSimulated.length})</summary>
-          <dl className="summary-list">
-            {notSimulated.map((k) => (
-              <div key={k.id}>
-                <dt>{k.nombre}</dt>
-                <dd>{k.umbral}</dd>
-                <dd className="norma">{k.norma}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-    </>
-  );
-}
-
 function shownPark(result: ProjectResult | null, tipo: string) {
   return result?.tipo === tipo ? result.caracteristicas.area_verde_m2 : 0;
 }
@@ -264,25 +220,14 @@ export function ProjectFields(props: FieldsProps) {
   );
 }
 
-/** Normas que el proyecto deberá cumplir, visibles antes de simular: punto lleno si aplica, hueco si depende. */
-function ApplicableList({ rules }: { rules: Applicable[] }) {
+/** Normas del proyecto antes de simular, plegadas en una fila con su conteo. */
+function RulesPreview({ rules }: { rules: Rule[] }) {
   return (
-    <details className="applicable">
+    <details className="rules-preview">
       <summary>
-        Normas <b>{rules.filter((r) => r.aplica === "si").length} aplican</b>
-        <span>, {rules.filter((r) => r.aplica === "depende").length} según el caso</span>
+        Normas <VerdictCounts list={ruleVerdicts(rules)} />
       </summary>
-      <ul>
-        {rules.map((r) => (
-          <li key={r.id} className={`applicable-${r.aplica}`} title={r.norma}>
-            <span className="applicable-dot" aria-hidden="true" />
-            <span>
-              <b>{r.nombre}</b>
-              <small>{r.motivo}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <NormasList rules={rules} showCounts={false} />
     </details>
   );
 }
@@ -364,7 +309,7 @@ export function ProjectPanel(props: Props) {
           <>
             <ProjectFields {...props} catalog={catalog} />
             {closed && props.works}
-            {props.applicable && <ApplicableList rules={props.applicable} />}
+            {props.rules && <RulesPreview rules={props.rules} />}
           </>
         ) : (
           <p className="step-later-hint">Se completa después de dibujar el terreno.</p>

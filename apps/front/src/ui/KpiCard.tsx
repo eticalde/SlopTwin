@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-export type Status = "ok" | "fail" | "info";
+/** Estado de una tarjeta: cumple o no un límite, pasa una referencia del modelo, o es un dato sin umbral. */
+export type Status = "ok" | "fail" | "review" | "info";
 
-const STATUS_LABEL: Record<Status, string> = { ok: "Cumple", fail: "No cumple", info: "" };
-const STATUS_MARK: Record<Status, string> = { ok: "✓", fail: "✕", info: "i" };
+const STATUS_LABEL: Record<Status, string> = { ok: "Cumple", fail: "No cumple", review: "Revisar", info: "" };
+const STATUS_MARK: Record<Status, string> = { ok: "✓", fail: "✕", review: "!", info: "i" };
 
 /** Barra del valor contra su límite; el límite queda marcado con una raya. */
 export function Gauge({ value, max, limit }: { value: number; max: number; limit?: number }) {
@@ -24,9 +25,11 @@ interface CardProps {
   unit?: string;
   gauge?: ReactNode;
   children?: ReactNode;
+  /** Lo que va bajo la nota, como el valor de cada período. */
+  detail?: ReactNode;
 }
 
-export function KpiCard({ title, status, value, unit, gauge, children }: CardProps) {
+export function KpiCard({ title, status, value, unit, gauge, children, detail }: CardProps) {
   return (
     <article className={`kpi kpi-${status}`}>
       <header>
@@ -46,6 +49,7 @@ export function KpiCard({ title, status, value, unit, gauge, children }: CardPro
       </p>
       {gauge}
       {children && <p className="kpi-note">{children}</p>}
+      {detail}
     </article>
   );
 }

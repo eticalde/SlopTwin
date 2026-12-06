@@ -1,7 +1,8 @@
 """Lo que el modelo necesita de una zona del gemelo, leído del `zona.json` que está junto a su red.
 
 La carpeta de cada zona sale de `apps/front/public/data/areas.json`. Las rutas de `zona.json` son relativas a la
-raíz del repositorio; `paraderos` y `buses`, si faltan, son `stops.json` y `buses.json` de la carpeta de la zona.
+raíz del repositorio; `paraderos` y `buses`, si faltan, son `stops.json` y `buses.json` de la carpeta de la zona. El
+factor de bus es siempre `factor_bus.json` de esa carpeta, si existe.
 """
 
 import json
@@ -15,6 +16,7 @@ ARCHIVO_ZONA = "zona.json"
 ARCHIVO_RED = "network.json"
 ARCHIVO_PARADEROS = "stops.json"
 ARCHIVO_BUSES = "buses.json"
+ARCHIVO_FACTOR_BUS = "factor_bus.json"
 ZONA_POR_DEFECTO = "conchali"
 # Funciones del modelo que dependen de datos opcionales de la zona, y los campos de zona.json que necesitan.
 BIENESTAR = "bienestar"
@@ -37,6 +39,7 @@ class Zona:
     red: Path
     paraderos: Path
     buses: Path
+    factor_bus: Path
     limite: Path | None
     mapa_base: Path | None
     poblacion: int | None
@@ -91,6 +94,7 @@ def cargar_zona(zona_id):
         red=carpeta / ARCHIVO_RED,
         paraderos=_ruta(datos.get("paraderos")) or carpeta / ARCHIVO_PARADEROS,
         buses=_ruta(datos.get("buses")) or carpeta / ARCHIVO_BUSES,
+        factor_bus=carpeta / ARCHIVO_FACTOR_BUS,
         limite=_ruta(datos.get("limite")),
         mapa_base=_ruta(datos.get("mapa_base")),
         poblacion=poblacion.get("habitantes"),

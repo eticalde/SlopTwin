@@ -1,4 +1,4 @@
-"""Colas por sobredemanda: autos que llegan a un tramo cuando ya no le cabe más flujo y esperan al bin siguiente."""
+"""Colas: autos detenidos en un tramo, en los que esperan detrás de él y en el rojo de su semáforo."""
 
 from .parametros import FUENTE_METROS_POR_AUTO, METROS_POR_AUTO_EN_COLA
 
@@ -22,27 +22,6 @@ def ultima_cuadra_m(red):
     return largos
 
 
-def serie_cola_autos(demanda_veh_h, capacidad_veh_h, horas_por_bin):
-    """Cola acumulada en cada bin con el análisis determinístico de entrada y salida.
-
-    La cola crece con lo que llega por sobre la capacidad y se vacía con la holgura de los bines siguientes.
-
-    Args:
-        demanda_veh_h: autos por hora que quieren pasar en cada bin.
-        capacidad_veh_h: autos por hora que puede pasar el tramo.
-        horas_por_bin: duración de un bin, en horas.
-
-    Returns:
-        Autos en cola al final de cada bin.
-    """
-    cola = 0.0
-    serie = []
-    for demanda in demanda_veh_h:
-        cola = max(0.0, cola + (demanda - capacidad_veh_h) * horas_por_bin)
-        serie.append(cola)
-    return serie
-
-
 def _metros(serie_autos, pistas):
     return [round(autos * METROS_POR_AUTO_EN_COLA / max(pistas, 1)) for autos in serie_autos]
 
@@ -58,31 +37,38 @@ def _ventana(serie_m, pico):
     return desde, hasta
 
 
+def cola_total(esc, i):
+    """Autos en cola de un tramo por bin: los detenidos en él, los que esperan aguas arriba y los que no caben en la cadena."""
+    return [c + n for c, n in zip(esc.cola_cadena[i], esc.no_cabe[i])]
+
+
 def calcular(contexto):
-    """Colas por sobredemanda en los tramos que cambian con el proyecto.
+    """Colas en los tramos que cambian con el proyecto.
 
     Args:
         contexto: el `Contexto` de la simulación.
 
     Returns:
-        `tramos`: cada tramo con cola, de la más larga a la más corta, con su cola por bin en metros,
-        los autos detenidos en el peor momento, la de la situación base, el largo de su última cuadra y si la cola pasa al cruce anterior.
+        `tramos`: cada tramo con cola, del que más crece con el proyecto al que menos, con su cola por bin en metros, los autos en cola
+        en el peor momento (con los que esperan aguas arriba), los que caben en el tramo, la demora por auto, los mismos
+        valores de la situación base, el largo de su última cuadra y si la cola pasa al cruce anterior.
         `metros_por_auto` y `fuente_metros_por_auto`: el largo que ocupa cada auto detenido.
     """
     red, base, esc = contexto.red, contexto.base, contexto.esc
-    horas = contexto.horas_por_bin
     cuadras = ultima_cuadra_m(red)
     tramos = []
     for i in sorted(esc.cambiados):
         tramo = red.tramos[i]
-        capacidad_esc = esc.capacidad(i)
-        capacidad_base = base.capacidad(i)
-        autos = serie_cola_autos([x * capacidad_esc for x in esc.x[i]], capacidad_esc, horas)
+        # La cola del tramo con la parte que espera en los tramos de atrás y la que ni cabe en esa cadena: así una
+        # mitigación se ve aunque la cola llene la cadena antes y después.
+        autos = cola_total(esc, i)
         con = _metros(autos, esc.pistas[i])
         if max(con) < COLA_MIN_M:
             continue
-        sin = _metros(serie_cola_autos([x * capacidad_base for x in base.x[i]], capacidad_base, horas), tramo.pistas)
+        autos_base = cola_total(base, i)
+        sin = _metros(autos_base, tramo.pistas)
         pico = max(range(len(con)), key=lambda b: con[b])
+        libre_s = tramo.largo / (tramo.vf / 3.6)
         desde, hasta = _ventana(con, pico)
         tramos.append(
             {
@@ -92,13 +78,20 @@ def calcular(contexto):
                 "cola_max_m": con[pico],
                 "autos_max": round(autos[pico]),
                 "cola_max_base_m": max(sin),
+                "autos_max_base": round(max(autos_base), 1),
+                "autos_en_tramo": round(esc.cola[i][pico], 1),
+                "demora_s_auto": round(esc.tiempo_s[i][pico] - libre_s, 1),
+                "demora_s_auto_base": round(base.tiempo_s[i][pico] - libre_s, 1),
+                "autos_exacto": round(autos[pico], 2),
                 "bin_max": pico,
                 "desde_bin": desde,
                 "hasta_bin": hasta,
                 "pasa_al_cruce": con[pico] > cuadras[i],
+                "almacen_autos": round(tramo.largo * esc.pistas[i] / METROS_POR_AUTO_EN_COLA, 1),
+                "no_cabe_autos": round(esc.no_cabe[i][pico], 1),
                 "serie_m": con,
             }
         )
-    tramos.sort(key=lambda t: (-t["cola_max_m"], t["id"]))
+    tramos.sort(key=lambda t: (-(t["cola_max_m"] - t["cola_max_base_m"]), t["id"]))
     resultado = {"tramos": tramos, "metros_por_auto": METROS_POR_AUTO_EN_COLA, "fuente_metros_por_auto": FUENTE_METROS_POR_AUTO}
     return resultado

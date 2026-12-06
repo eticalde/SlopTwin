@@ -24,14 +24,16 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
 | Reproducir o pausar | Botón o barra espaciadora |
 | Cambiar la hora | Arrastrar la cinta del día, o flechas izquierda y derecha (15 min) |
 | Ir a una hora punta | Mañana, Mediodía y Tarde, en la franja de la hora al pie de la pantalla. Tras cualquier salto del reloj, «Volver a» regresa a la hora anterior |
-| Ver el detalle | Clic en una calle o en un paradero; Escape cierra |
+| Ver el detalle | Clic en una calle o en un paradero; Escape cierra. Con la evaluación abierta, el detalle se abre como una página más de la hoja |
+| Leer la evaluación | El resumen da la respuesta y una fila por categoría (Tránsito, Barrio, Normas y permisos, Trámite IMIV); cada fila abre su página, con «‹» o Escape para volver. La página del trámite abre con lo que impide ingresar el IMIV y una barra con los 8 puntos que revisa la SEREMI; cada punto abre la página que lo trata. «Ajustar proyecto», al pie, abre los campos, el barrido y el optimizador |
 | Prender o apagar capas | Las fichas de arriba prenden o apagan su grupo; su flecha abre la lista del grupo y «Capas» las muestra todas |
 | Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda (abajo a la izquierda): el mapa lo encuadra entero |
 | Seguir el proyecto | La hoja de la izquierda (abajo en el teléfono) lleva los pasos Terreno, Proyecto, Simular y Evaluar. Su asa cambia la altura con un clic o con las flechas arriba y abajo |
-| Ver una sección en el mapa | Al leer una sección de la hoja, o con un clic en su paso, pestaña o índice, el mapa pasa a su escenario, capa, hora y encuadre. Arrastrar o acercar el mapa lo suelta; «Seguir el panel», un paso o «Ver en el mapa» lo vuelven a unir. Con movimiento reducido solo cambia con clics |
+| Ver una sección en el mapa | Al leer una sección de la hoja, o con un clic en su paso o al abrir una página de la evaluación, el mapa pasa a su escenario, capa, hora y encuadre. Arrastrar o acercar el mapa lo suelta; «Seguir el panel», un paso o «Ver en el mapa» lo vuelven a unir. Con movimiento reducido solo cambia con clics |
 | Comparar escenarios | Sin proyecto, Con proyecto y Diferencia, junto al reloj en la franja de la hora; el rótulo de la franja (arriba del mapa en el teléfono) dice escenario, período y capa |
 | Centrar el mapa | El botón redondo bajo el zoom, a la derecha: lleva al terreno dibujado o, sin terreno, al centro de la zona |
-| Sumar obras al proyecto | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en la barra de obras arriba del mapa: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
+| Marcar por dónde entran y salen los autos | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en el panel de accesos y obras arriba del mapa: «Marcar entrada» o «Marcar salida» y un clic en el borde del terreno que da a la calle. Escape cancela |
+| Sumar obras al proyecto | En el mismo panel: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
 | Ver los atajos | El botón «?» de la franja de la hora |
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
@@ -48,9 +50,11 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `paused` | `paused` | No echa a andar el reloj |
 | `layers` | `speed,signals,stops` | Capas encendidas; las demás quedan apagadas |
 | `plot` | `-70.696,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675` | Terreno ya cerrado, esquinas `lon,lat` (solo Conchalí) |
+| `entrada`, `salida` | `entrada=-70.66725,-33.3956&salida=-70.6656,-33.3958` | Entrada y salida de autos marcadas en el terreno, cada una `lon,lat`; valen junto con `plot` |
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
-| `tab` | `movilidad` | Pestaña de la evaluación que se abre: `imiv`, `movilidad` o `ajustar` |
+| `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
+| `tab` | `movilidad` | Nombre anterior de `page`: `imiv` abre el trámite, `movilidad` el barrio y `ajustar` Ajustar |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
 
@@ -84,9 +88,22 @@ La velocidad con que se pinta cada calle sale de su flujo por pista (`citySpeeds
 
 Al simular un proyecto, sus viajes en auto también son agentes. El modelo entrega los viajes en auto de la hora punta (`viajes_auto_punta`); el mapa los reparte en el día con el perfil horario de la tipología y los divide entre llegadas y salidas. Los que llegan entran por la orilla de la red y siguen la ruta más rápida hasta el acceso del proyecto; los que salen parten del acceso hacia la orilla. Se dibujan en índigo y el acceso lleva una marca en la vereda. El tránsito de fondo usa los flujos de hoy, sin el proyecto, así que estos autos no se cuentan dos veces. `state().drawn.projectCars` dice cuántos hay en pantalla.
 
+### Entrada y salida del proyecto
+
+Sin marcar nada, el modelo elige el acceso: la calle con nombre más cercana al terreno, por sus dos sentidos. Con «Marcar entrada» y «Marcar salida» se dice por dónde pasan los autos: un clic dentro del terreno o a 40 m o menos de su borde, con una calle a 80 m o menos. Con un solo lado marcado, los autos entran y salen por ahí.
+
+Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj, y los autos del proyecto entran por un portón y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+
+Límites:
+
+- El modelo carga el tramo entero de la calle, de cruce a cruce: el mapa pinta toda la cuadra y no solo la parte que va hasta el portón.
+- Elegir un acceso por su calle, con «Cuánto proyecto cabe» o «Cómo hacer que cumpla», quita la entrada y la salida marcadas. Esas dos herramientas calculan sin ellas.
+- Si el modelo que responde es anterior a los accesos marcados y no devuelve `accesos_marcados`, como las respuestas grabadas, el panel avisa que hay que reiniciarlo y los autos siguen por el acceso que eligió el modelo.
+- `state().access` trae lo marcado. Con `entrada` y `salida` en la URL se abre con los accesos puestos; lo que se marca después no vuelve a la URL.
+
 ### Obras del proyecto
 
-Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado; después de simular, desde la barra de obras arriba del mapa. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
+Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado; después de simular, desde el panel de accesos y obras arriba del mapa. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
 
 Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras. Si el modelo que responde es anterior a las obras y no devuelve `obras_dibujadas`, como las respuestas grabadas, la lista avisa que hay que reiniciarlo.
 
@@ -115,7 +132,12 @@ Los cruces con semáforo salen de OSM (`highway=traffic_signals`, descargados po
 
 Las fuentes de autos (estacionamientos, comercio, colegios, industrias y edificios grandes) también salen de OSM: `python3 -I scripts/build_sources.py --raw ../../data/raw --out public/data` estima los autos por hora que mueve cada recinto en su punta a partir de su superficie, sus pisos y su tipo (en un estacionamiento, de sus cupos), ubica su portón en la calle más cercana y escribe `sources.json`. Las tasas por tipo son supuestos de trabajo.
 
-El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conteos de los IMIV aprobados (`data/imiv/`, ver `apps/imiv`). Suma los vehículos contados en día laboral por hora y por acceso, deja las horas casi completas y promedia entre días; `accesos_<zona>.csv` dice a qué tramo de la red entra cada acceso. En un tramo medido, el flujo de las horas contadas es el conteo y el resto del día sigue la demanda estimada, escalada a la misma proporción. Los tramos sin conteo usan la demanda estimada (punta mañana hacia el polo de empleo de la zona y punta tarde de vuelta) multiplicada por la mediana de la razón entre conteo y estimación de su tipo de calle, con un tope arriba y abajo. Un tipo de calle con muy pocos tramos medidos usa la razón general, el volumen contado sobre el estimado de todos los tramos medidos, para que uno o dos conteos no fijen el flujo de todo el tipo. `meta.json` anota en `calibration` el factor de cada tipo y si es propio o general. La velocidad sale de una curva BPR. Una zona sin conteos, como la Av. Caracas, queda solo con la demanda estimada. `meta.json` describe la fuente en `sources.traffic` y lista los cruces medidos en `measured_points`. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
+El tránsito de autos lo arma `scripts/build_demo_data.py` a partir de los conteos de los IMIV aprobados (`data/imiv/`, ver `apps/imiv`). Suma los vehículos contados en día laboral por hora y por acceso, deja las horas casi completas y promedia entre días; `accesos_<zona>.csv` dice a qué tramo de la red entra cada acceso. En un tramo medido, el flujo de las horas contadas es el conteo y el resto del día sigue la demanda estimada, escalada a la misma proporción. Los tramos sin conteo usan la demanda estimada (punta mañana hacia el polo de empleo de la zona y punta tarde de vuelta) multiplicada por la mediana de la razón entre conteo y estimación de su tipo de calle, con un tope arriba y abajo. Un tipo de calle con muy pocos tramos medidos usa la razón general, el volumen contado sobre el estimado de todos los tramos medidos, para que uno o dos conteos no fijen el flujo de todo el tipo. `meta.json` anota en `calibration` el factor de cada tipo y si es propio o general. Cada zona elige su método en `calibracion` de `scripts/areas.json`; sin esa clave usa la mediana por tipo de calle con piso 0,30. El método `osm` ajusta una regresión ridge sobre el log de la razón con el tipo de calle, las pistas, la velocidad máxima y el sentido único de cada tramo, y `meta.json` anota sus coeficientes y el factor mediano por tipo:
+
+- Conchalí y Santa Lucía usan `osm` con piso 0,25: con piso 0,30 la mediana por tipo deja casi todos los tipos en el piso y sobrestima los estudios que se dejan fuera del ajuste.
+- El Cortijo usa la mediana por tipo con piso 0,30: el ajuste `osm` sube su volumen sin conteo y rompe la validación del tiempo de viaje de los buses.
+
+La velocidad sale de una curva BPR. Una zona sin conteos, como la Av. Caracas, queda solo con la demanda estimada. `meta.json` describe la fuente en `sources.traffic` y lista los cruces medidos en `measured_points`. La red, los edificios, los recorridos de buses, sus frecuencias y los paraderos son reales: OSM, GTFS DTPM de noviembre 2026 en Santiago y GTFS TransMilenio de octubre 2026 en Bogotá, donde las frecuencias salen de `stop_times`. En Bogotá la línea punteada es el eje de la Línea 1 del Metro, en obras sobre la Caracas (de Croma, `data/bogota_metro_l1.geojson`). Los escenarios y el proyecto dibujado solo funcionan en Conchalí, porque el modelo usa esa red.
 
 ### Informes de mitigación (IMIV)
 
@@ -125,7 +147,7 @@ npm run data:imiv
 
 `scripts/build_imiv.py` lee `data/imiv/catalogo.csv` y los CSV de cada zona descargada (`informes_`, `impacto_`, `razones_`, `saturacion_`, `modelo_vs_observado_`, `conteos_` y `cruces_<zona>.csv`, ver `apps/imiv`). Completa lo que esos CSV dejan vacío con la lectura asistida de `data/imiv/asistido/` (ver «Lectura asistida» en `apps/imiv/README.md`) y le suma a cada estudio aprobado sus medidas de mitigación comprometidas (`asistido/modelo_medidas_<zona>.csv`). Escribe en `public/data/imiv/`:
 
-- `index.json`: todos los estudios del catálogo con su ubicación, dictamen, autos en punta tarde, superficie, qué datos se leyeron, el grupo que junta las versiones de un mismo proyecto y `origen`. El mapa lo carga al partir.
+- `index.json`: todos los estudios del catálogo con su ubicación (el punto del terreno que imprime el informe o, si no lo trae, el del catálogo; `fuente_punto` dice cuál), dictamen, autos en punta tarde, superficie, qué datos se leyeron, el grupo que junta las versiones de un mismo proyecto y `origen`. El mapa lo carga al partir.
 - `<id>.json`: el detalle de cada estudio con datos leídos (impacto, razones de rechazo, arcos saturados, calibración del modelo, cruces con su hora punta, medidas comprometidas y `origen`). Se carga al abrir su ficha: la pestaña «Medidas» las lista y el mapa marca con un rombo las que tienen punto.
 
 Un dato que el informe no trae queda en `null`. La capa IMIV del mapa y la sección «Situación base de tu IMIV» necesitan estos archivos; sin `index.json` no aparecen.
@@ -186,10 +208,12 @@ src/
   imiv.ts          índice y fichas de los IMIV, búsqueda por radio y situación base
   works.ts         obras del proyecto: semáforos y calles nuevas, y cómo se suman a la red
   useWorks.ts      estado de las obras y de la herramienta para marcarlas en el mapa
+  access.ts        entrada y salida de autos marcadas en el terreno: qué clic sirve, el pedido al modelo y lo que dice el panel
+  useAccess.ts     estado de la entrada y la salida y de la herramienta para marcarlas en el mapa
   sim/micro.ts     simulación de agentes: una ecuación por auto o bus, integrada con Euler
   sim/network.ts   red de la simulación: cruces, semáforos, fuentes y demanda de cada intervalo
   sim/transit.ts   recorridos de bus y paraderos calzados sobre la red
-  sim/trips.ts     viajes del proyecto: acceso, rutas de llegada y de salida
+  sim/trips.ts     viajes del proyecto: portón de entrada y de salida, rutas de llegada y de salida
   sim/stream.ts    curvas de velocidad y flujo de cada tramo, e interpolación entre intervalos
   sim/clock.ts     reloj del día (reproducir, pausar, velocidad)
   map/render.ts    dibujo en canvas: mapa base, velocidad, vehículos, etiquetas
@@ -197,7 +221,7 @@ src/
   movilidad.ts     tipos de los indicadores de movilidad y su paso al mapa (colas por tramo, demora por recorrido)
   map/imiv.ts      pines de los IMIV, radio de búsqueda, y cruces y medidas del estudio abierto
   ui/              paneles: capas, cinta del día, inspector y leyenda
-  ui/WorksPanel.tsx  obras del proyecto: botones para agregar semáforos y calles, y la lista de las ya puestas
+  ui/WorksPanel.tsx  accesos y obras del proyecto: botones para marcar la entrada y la salida y agregar semáforos y calles, y la lista de lo ya puesto
   ui/movilidad/    sección Movilidad de la evaluación: tarjetas, detalle de cada indicador y leyenda de sus capas
   ui/ImivSection.tsx  situación base de tu IMIV: informes cercanos, «Sumar», tasas y observaciones de la SEREMITT
   ui/ImivDossier.tsx  ficha de un informe: cifras, pronóstico, conteos, modelo y resolución

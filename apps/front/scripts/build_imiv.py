@@ -17,6 +17,9 @@ WORKDAY = "laboral"
 DESISTED = "desistido"
 RESOLUTIONS = {"aprobado", "rechazado", DESISTED}
 DEFAULT_TIPOLOGIA = "mall"
+# De dónde sale el punto de un estudio: el que imprime su informe o, si no lo trae, el del catálogo.
+POINT_FROM_REPORT = "informe"
+POINT_FROM_CATALOG = "catalogo"
 
 ASSISTED = "asistido"
 # Métodos de lectura asistida que pasaron la verificación contra el texto del informe (los de OCR, con segunda lectura).
@@ -188,20 +191,23 @@ def assign_ids(catalog):
     return ids
 
 
-def assign_groups(entries):
-    """Junta las versiones de un mismo proyecto: mismas coordenadas a 4 decimales y mismo nombre normalizado.
+def assign_groups(ids, catalog):
+    """Junta las versiones de un mismo proyecto: mismas coordenadas del catálogo a 4 decimales y mismo nombre normalizado.
+
+    El catálogo repite el punto en todas las versiones de un proyecto; el que imprime cada informe puede variar entre ellas.
 
     Args:
-        entries: entradas del índice con `id`, `nombre`, `lon` y `lat`, en orden de fecha.
+        ids: id de cada estudio, en el orden de `catalog`.
+        catalog: filas de `catalogo.csv`, en orden de fecha.
 
     Returns:
         Diccionario `id_to_group` con el id del grupo de cada estudio, que es el id de su primera versión.
     """
     key_to_group = {}
     id_to_group = {}
-    for entry in entries:
-        key = (round(entry["lon"], GROUP_COORD_DIGITS), round(entry["lat"], GROUP_COORD_DIGITS), project_name(entry["nombre"]))
-        id_to_group[entry["id"]] = key_to_group.setdefault(key, entry["id"])
+    for study_id, row in zip(ids, catalog):
+        key = (round(float(row["lon"]), GROUP_COORD_DIGITS), round(float(row["lat"]), GROUP_COORD_DIGITS), project_name(row["nombre"]))
+        id_to_group[study_id] = key_to_group.setdefault(key, study_id)
     return id_to_group
 
 
@@ -376,7 +382,8 @@ def report_fields(row):
         Diccionario con las columnas del informe y `fuentes`, la lista de PDF citados.
     """
     numeric = {"superficie_m2", "veh_h_pm", "veh_h_md", "veh_h_pt", "veh_h_sab", "impacto_max_pct", "arcos_no_cumplen"}
-    fields = {k: (_number(v) if k in numeric else _text(v)) for k, v in row.items() if k not in {"lon", "lat", "usos"}}
+    point = {"lon", "lat", "lon_informe", "lat_informe"}
+    fields = {k: (_number(v) if k in numeric else _text(v)) for k, v in row.items() if k not in point | {"usos"}}
     fields["usos"] = json.loads(row["usos"]) if row["usos"] else None
     fields["resolucion"] = row["resolucion"] if row["resolucion"] in RESOLUTIONS else None
     fields["fuentes"] = source_files(row["fuente"])
@@ -550,6 +557,22 @@ def has_detail(entry):
     return entry["superficie_m2"] is not None or any(entry["tiene"].values())
 
 
+def study_point(row, report):
+    """Punto de un estudio en el mapa: el que imprime su informe o, si no lo trae, el del catálogo.
+
+    Args:
+        row: fila de `catalogo.csv`.
+        report: fila de `informes_<zona>.csv` del estudio, o vacío.
+
+    Returns:
+        Tupla (lon, lat, fuente), con `fuente` igual a `POINT_FROM_REPORT` o `POINT_FROM_CATALOG`.
+    """
+    lon, lat = _number(report.get("lon_informe")), _number(report.get("lat_informe"))
+    if lon is not None and lat is not None:
+        return round(lon, COORD_DIGITS), round(lat, COORD_DIGITS), POINT_FROM_REPORT
+    return round(float(row["lon"]), COORD_DIGITS), round(float(row["lat"]), COORD_DIGITS), POINT_FROM_CATALOG
+
+
 def index_entry(study_id, row, data):
     """Entrada del índice de un estudio del catálogo.
 
@@ -564,6 +587,7 @@ def index_entry(study_id, row, data):
     report = data["row"] if data else {}
     resolucion = report.get("resolucion") if report.get("resolucion") in RESOLUTIONS else None
     veh_h_pt = _number(report.get("veh_h_pt"))
+    lon, lat, point_source = study_point(row, report)
     return {
         "id": study_id,
         "nombre": row["nombre"].strip(),
@@ -571,8 +595,9 @@ def index_entry(study_id, row, data):
         "fecha": row["fecha"],
         "comuna": _text(row["comuna"]),
         "consultora": _text(row["consultora"]),
-        "lon": round(float(row["lon"]), COORD_DIGITS),
-        "lat": round(float(row["lat"]), COORD_DIGITS),
+        "lon": lon,
+        "lat": lat,
+        "fuente_punto": point_source,
         "carpeta": folder_url(row["carpeta"]),
         "resolucion": resolucion or resolution_from_name(row["nombre"]),
         "veh_h_pt": veh_h_pt,
@@ -768,7 +793,8 @@ def build(imiv_dir, out):
     key_to_data = {catalog_key(d["row"]): d for d in informe_to_data.values()}
     matched = set()
     entries = []
-    for study_id, row in zip(assign_ids(catalog), catalog):
+    ids = assign_ids(catalog)
+    for study_id, row in zip(ids, catalog):
         data = key_to_data.get(catalog_key(row))
         merged = merge_assisted(data) if data else None
         entry = index_entry(study_id, row, merged)
@@ -776,7 +802,7 @@ def build(imiv_dir, out):
             matched.add(data["row"]["informe"])
             entry["origen"] = assisted_index_fields(entry, data, merged)
         entries.append((entry, row, merged))
-    id_to_group = assign_groups([e for e, _, _ in entries])
+    id_to_group = assign_groups(ids, catalog)
     for entry, _, _ in entries:
         entry["grupo"] = id_to_group[entry["id"]]
     unmatched = sorted(set(informe_to_data) - matched)

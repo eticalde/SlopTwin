@@ -64,12 +64,19 @@ export interface DrawnWorks {
   calles: { id: string; puntos: [number, number][] }[];
 }
 
+/** Entrada y salida de autos marcadas en el terreno, como las recibe el modelo. */
+export interface MarkedAccess {
+  entrada?: { lon: number; lat: number };
+  salida?: { lon: number; lat: number };
+}
+
 export interface ProjectRequest {
   tipo: string;
   promotor: Promotor;
   poligono: [number, number][];
   caracteristicas: Features;
   obras_dibujadas?: DrawnWorks;
+  accesos_marcados?: MarkedAccess;
   situacion_base?: AprobadoBase[];
 }
 
@@ -86,9 +93,37 @@ export interface SituacionBase {
 /** Qué hizo cada obra marcada en el mapa dentro del cálculo. */
 export interface DrawnWorksEffect {
   /** `principal` es null si el modelo no tiene una calle en ese punto. */
-  semaforos: { id: string; principal: string | null; ganan: string[]; gana_pct: number; pierde_pct: number }[];
+  semaforos: {
+    id: string;
+    principal: string | null;
+    cruzan: string[];
+    ciclo_s: number | null;
+    verde_principal_s: number | null;
+    verde_cruce_s: number | null;
+  }[];
   /** `unida` es false si el modelo no pudo unir la calle a la red por dos cruces distintos. */
   calles: { id: string; unida: boolean; veh_h_punta: number }[];
+}
+
+/** Calle por la que pasan los autos de un acceso marcado y cuánto se carga. */
+export interface AccessGate {
+  /** Punto de la calle frente al acceso. */
+  punto: { lon: number; lat: number };
+  calle: string;
+  /** Tramo, con su sentido, por el que pasan los autos. */
+  tramo: string;
+  /** Autos del proyecto que pasan por ahí en su hora más cargada. */
+  veh_h_punta: number;
+  /** Parte de la capacidad del tramo que se usa en los períodos del proyecto, en porcentaje. */
+  saturacion_pct: { hoy: number; con_proyecto: number };
+}
+
+/** Qué hizo el modelo con la entrada y la salida marcadas; un lado sin marcar usa la calle del otro. */
+export interface MarkedAccessEffect {
+  entrada: AccessGate | null;
+  salida: AccessGate | null;
+  /** Lados que se marcaron lejos de toda calle. */
+  sin_calle: ("entrada" | "salida")[];
 }
 
 export interface ProjectResult {
@@ -104,6 +139,8 @@ export interface ProjectResult {
   metricas: Metrics;
   base_viajes?: { tasa_veh_h_100m2: number; factor_auto: number };
   accesos: { lon: number; lat: number }[];
+  /** Tramos de la zona estudiada. */
+  area_influencia?: string[];
   permisos: Permiso[];
   kpis: Kpi[];
   supuestos: string[];
@@ -111,6 +148,7 @@ export interface ProjectResult {
   movilidad: Movilidad;
   overlay: Overlay;
   obras_dibujadas?: DrawnWorksEffect;
+  accesos_marcados?: MarkedAccessEffect;
   situacion_base?: SituacionBase;
   segundos: number;
 }
