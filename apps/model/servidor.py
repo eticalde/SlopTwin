@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from bienestar import Bienestar
-from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
+from accesos import cola_por_grupo, peor_cola, veredicto
+from indicadores import Contexto, calcular_movilidad, emparejar_recorridos, colas
 from indicadores.desvio_local import reparto_por_clase
 from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
 from mitigar import mitigar
@@ -22,6 +23,8 @@ from zona import BIENESTAR, GRILLA, ZONA_POR_DEFECTO, cargar_zona
 
 AQUI = Path(__file__).parent
 SIN_ACCESO = {"motorway", "motorway_link", "trunk_link"}
+RADIO_AUTOPISTA_M = 300
+ACCESOS_COMPARAR = 3
 ESCALAS_BARRIDO = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)
 ACCESOS_BARRIDO = 3
 CELDA_M = 250
@@ -65,6 +68,25 @@ def area_y_centroide(poligono):
     else:
         x, y = cx / (6 * a), cy / (6 * a)
     return abs(a), (lon0 + x / kx, lat0 + y / 110_540)
+
+
+def autopistas_cercanas(red, sitio, radio_m=RADIO_AUTOPISTA_M, maximo=6):
+    """Autopistas con nombre a la distancia indicada del sitio, de la más cercana a la más lejana."""
+    distancia = {}
+    for tramo in red.tramos:
+        if not tramo.nombre or tramo.cls != "motorway":
+            continue
+        d = min(distancia_m(p, sitio) for p in tramo.puntos)
+        if d <= radio_m and d < distancia.get(tramo.nombre, math.inf):
+            distancia[tramo.nombre] = d
+    autopistas = sorted(distancia, key=distancia.get)[:maximo]
+    return autopistas
+
+
+def es_autopista(red, acceso):
+    """¿El acceso nombra un tramo de autopista?"""
+    calle = acceso.lower()
+    return any(t.cls == "motorway" and calle in t.nombre.lower() for t in red.tramos)
 
 
 def calles_cercanas(red, sitio, radio_m=350, maximo=6):
@@ -215,7 +237,9 @@ class Modelo:
         calles = calles_cercanas(self.red, sitio)
         if not calles:
             raise ValueError("No hay calles cerca del terreno")
-        acceso = pedidas.get("acceso") if pedidas.get("acceso") in calles else calles[0]
+        autopistas = autopistas_cercanas(self.red, sitio)
+        acceso_pedido = pedidas.get("acceso")
+        acceso = acceso_pedido if acceso_pedido in calles or acceso_pedido in autopistas else calles[0]
         factor_auto = factor_estacionamientos(estacionamientos, referencia)
         return {
             "tipo": tipo,
@@ -228,18 +252,19 @@ class Modelo:
             "referencia": referencia,
             "estacionamientos": estacionamientos,
             "calles": calles,
+            "autopistas": autopistas,
             "acceso": acceso,
             "factor_auto": factor_auto,
             "obras": self.validar_obras(pedidas.get("obras", [])),
         }
 
-    def intervenciones(self, tipo, superficie, factor_auto, acceso):
+    def intervenciones(self, tipo, superficie, factor_auto, acceso, ramal=False):
         generador = {
             "tipo": "generador",
             "superficie_m2": superficie,
             "tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"],
             "perfil": tipo["perfil"],
-            "accesos": [{"calle": acceso, "excluir_cls": sorted(SIN_ACCESO)}],
+            "accesos": [{"calle": acceso, "excluir_cls": [] if ramal else sorted(SIN_ACCESO)}],
         }
         if "cuota_entrada" in tipo:
             generador["cuota_entrada"] = tipo["cuota_entrada"]
@@ -317,7 +342,7 @@ class Modelo:
             "area_influencia_m": 1500,
             "umbral_veh_h": max(5, min(30, punta * 0.1)),
         }
-        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)
+        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso, ramal=es_autopista(red, acceso)) + list(obras)
         esc = Escenario(red, spec, {"intervenciones": intervenciones})
         area = area_influencia(red, spec, [esc])
         resumen = metricas(red, spec, base, esc, area)
@@ -437,6 +462,8 @@ class Modelo:
             ]
         else:
             supuestos.insert(1, f"Área verde de {datos['area_verde']} m² y {datos['superficie']} m² de edificaciones complementarias.")
+        if es_autopista(red, datos["acceso"]):
+            supuestos.append(f"El acceso por {datos['acceso']} supone una rampa nueva de entrada y salida unida a la calzada más cercana.")
         contexto = Contexto(
             red=red,
             base=hoy,
@@ -468,9 +495,11 @@ class Modelo:
                 "estacionamientos": datos["estacionamientos"],
                 "estacionamientos_referencia": datos["referencia"],
                 "acceso": datos["acceso"],
+                "acceso_autopista": es_autopista(red, datos["acceso"]),
                 "area_verde_m2": datos["area_verde"],
             },
             "calles_cercanas": datos["calles"],
+            "autopistas_cercanas": datos["autopistas"],
             "periodos": spec["periodos"],
             "criterios": spec["criterios"],
             "metricas": resumen,
@@ -571,6 +600,63 @@ class Modelo:
         }
         return respuesta
 
+    def comparar_un_acceso(self, tipo_id, sitio, superficie, factor_auto, acceso):
+        """Simula el proyecto con un acceso y resume costo social, tramos sobre el tope y colas."""
+        spec, _, esc, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
+        contexto = Contexto(
+            red=self.red,
+            base=self.base,
+            esc=esc,
+            periodos=spec["periodos"],
+            criterios=spec["criterios"],
+            recorridos=self.recorridos,
+            valor_tiempo=self.perfil.valor_tiempo,
+        )
+        tramos_cola = colas.calcular(contexto)["tramos"]
+        periodos = resumen["periodos"].values()
+        return {
+            "calle": acceso,
+            "es_autopista": es_autopista(self.red, acceso),
+            "cumple": resumen["cumple"],
+            "costo_social_max": max(p["costo_social_delta_pct"] for p in periodos),
+            "tramos_sobre_tope": max(len(p["arcos_sobre_85"]) for p in periodos),
+            "tramos_nuevos": max(sum(f["tipo"] == "nuevo" for f in p["arcos_sobre_85"]) for p in periodos),
+            "pct_local_max": max(p["pct_local"] for p in periodos),
+            "cola_m": cola_por_grupo(self.red, tramos_cola),
+            "cola_peor": peor_cola(self.red, tramos_cola),
+            "viajes_auto_punta": resumen["viajes_auto_punta"],
+        }
+
+    def comparar_accesos(self, pedido, pool):
+        """Simula el mismo proyecto con cada acceso candidato y compara qué calles se alivian o cargan."""
+        inicio = time.time()
+        datos = self.preparar(pedido)
+        accesos = [datos["acceso"]]
+        for calle in datos["calles"]:
+            if calle != datos["acceso"] and len(accesos) < ACCESOS_COMPARAR:
+                accesos.append(calle)
+        for autopista in datos["autopistas"]:
+            if autopista not in accesos:
+                accesos.append(autopista)
+        tareas = [(datos["tipo"]["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], a) for a in accesos]
+        items = pool.map(_acceso, tareas) if pool else [self.comparar_un_acceso(*t) for t in tareas]
+        viajes = None
+        for item in items:
+            viajes = item.pop("viajes_auto_punta")
+        for i, item in enumerate(items):
+            if i == 0:
+                item["veredicto"] = {"clase": "referencia", "texto": "Acceso actual del proyecto."}
+            else:
+                item["veredicto"] = veredicto(items[0]["cola_m"], item["cola_m"])
+            item["concesion"] = None
+        return {
+            "superficie_m2": datos["superficie"],
+            "viajes_auto_punta": viajes,
+            "referencia": datos["acceso"],
+            "accesos": items,
+            "segundos": round(time.time() - inicio, 2),
+        }
+
 
     def minimo_estacionamientos(self, tipo, superficie):
         m2 = tipo.get("m2_util_por_estacionamiento_minimo")
@@ -589,7 +675,7 @@ class Modelo:
         """Simula acceso, estacionamientos y semáforo nuevo; si no cumple, le agrega obras con mitigar.py."""
         tipo = self.tipos[tipo_id]
         factor = factor_estacionamientos(estacionamientos, referencia)
-        base = self.intervenciones(tipo, superficie, factor, acceso)
+        base = self.intervenciones(tipo, superficie, factor, acceso, ramal=es_autopista(self.red, acceso))
         if semaforo_nuevo:
             base.append({"tipo": "editar_semaforo", "en": "accesos", "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo en el acceso"})
         spec, _, _, area, _ = self.simular(tipo_id, sitio, superficie, factor, acceso)
@@ -732,6 +818,10 @@ def _punto(tarea):
     return MODELO.punto(*tarea)
 
 
+def _acceso(tarea):
+    return MODELO.comparar_un_acceso(*tarea)
+
+
 def _candidato(tarea):
     return MODELO.candidato(*tarea)
 
@@ -758,6 +848,7 @@ def servir(modelo, puerto, pool):
                 "/api/barrido": lambda pedido: modelo.barrido(pedido, pool),
                 "/api/donde-cabe": lambda pedido: modelo.donde_cabe(pedido, pool),
                 "/api/optimizar": lambda pedido: modelo.optimizar(pedido, pool),
+                "/api/comparar-accesos": lambda pedido: modelo.comparar_accesos(pedido, pool),
                 "/api/explicar": explicar,
                 "/api/redactar": redactar,
             }

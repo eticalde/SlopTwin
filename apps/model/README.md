@@ -44,6 +44,8 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
 
 - `POST /api/barrido` con el mismo cuerpo: simula seis tamaños (de 25 % a 150 % de la superficie) con las tres calles de acceso más cercanas, en paralelo, en menos de un segundo. Devuelve por combinación los autos en la punta, el peor costo social, los tramos sobre el tope, la parte por calles locales y el reparto de autos-km por tipo de calle. Mantiene la proporción de estacionamientos.
 
+- `POST /api/comparar-accesos` con el mismo cuerpo: simula el mismo proyecto (misma superficie y mismos viajes en auto) con el acceso actual y las demás calles cercanas y las autopistas cercanas, y dice por cada una si alivia la cola o la traslada a otras calles. El acceso actual es la referencia.
+
 Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
 
 ### Situación base
