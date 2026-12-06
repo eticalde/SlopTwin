@@ -266,10 +266,23 @@ interface AjustarProps {
   optimizer: ReactNode;
 }
 
+/** Lo que la simulación del mapa considera y que el barrido y el optimizador dejan fuera, en una frase; null si no dejan nada fuera. */
+function leftOutByTools(result: ProjectResult): string | null {
+  const parts = [
+    result.accesos_marcados && "la entrada y la salida marcadas",
+    result.obras_dibujadas && "las obras dibujadas",
+    result.situacion_base && "los proyectos aprobados sumados",
+  ].filter((part): part is string => Boolean(part));
+  if (!parts.length) return null;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} ni ${parts[parts.length - 1]}`;
+  return `Calcula sin ${list}, que el mapa sí considera.`;
+}
+
 /** Todo lo que cambia la simulación: el proyecto, los proyectos sumados, la ocupación, el barrido y el optimizador. */
 function AjustarPage(props: AjustarProps) {
   const { result } = props;
   const park = result.tipo === "parque";
+  const leftOut = leftOutByTools(result);
   return (
     <>
       {props.previous && (
@@ -299,6 +312,7 @@ function AjustarPage(props: AjustarProps) {
       {!park && (
         <section className="panel-section">
           <h3 className="panel-subhead">Cuánto proyecto cabe</h3>
+          {leftOut && <p className="scenario-hint">{leftOut}</p>}
           {props.sweep ? (
             <>
               <SweepChart sweep={props.sweep} current={result.caracteristicas.superficie_m2} onPick={props.onPickCombination} />
@@ -317,6 +331,7 @@ function AjustarPage(props: AjustarProps) {
       {!park && (
         <section className="panel-section">
           <h3 className="panel-subhead">{result.metricas.cumple ? "Opciones con menos obras" : "Cómo hacer que cumpla"}</h3>
+          {leftOut && <p className="scenario-hint">{leftOut}</p>}
           {props.optimizer}
         </section>
       )}
