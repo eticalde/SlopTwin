@@ -3,6 +3,7 @@ import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } 
 import type { Segment, TwinData } from "../data";
 import { forEachVehicle } from "../sim/stream";
 import type { MapMarks } from "../scenarios";
+import { drawIcon, type IconName } from "../iconShapes";
 import { CLASS_RANK, COLORS, diffColor, ratioColor } from "../scale";
 
 export interface View {
@@ -482,32 +483,29 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
   ctx.globalAlpha = 1;
 }
 
-/** Cruces con conteo IMIV: un rombo de tinta, como un punto de control en un plano. */
+/** Ficha cuadrada con el mismo ícono de la barra de capas; invertida si está seleccionada. */
+function drawIconBadge(ctx: CanvasRenderingContext2D, name: IconName, x: number, y: number, size: number, selected: boolean) {
+  const bg = selected ? COLORS.tinta : COLORS.papel;
+  const ink = selected ? COLORS.papel : COLORS.tinta;
+  const h = size / 2;
+  ctx.fillStyle = "rgba(17, 27, 43, 0.18)";
+  ctx.fillRect(x - h + 1.5, y - h + 1.5, size, size);
+  ctx.fillStyle = bg;
+  ctx.fillRect(x - h, y - h, size, size);
+  ctx.strokeStyle = COLORS.tinta;
+  ctx.lineWidth = 1.25;
+  ctx.strokeRect(x - h + 0.5, y - h + 0.5, size - 1, size - 1);
+  drawIcon(ctx, name, x, y, size - 5, ink, bg);
+}
+
+/** Cruces con conteo IMIV, con el ícono de conteo. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
     const x = view.tx + view.k * p.u;
     const y = view.ty + view.k * p.v;
     if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
-    const r = p.id === selectedId ? 8 : 6;
-    ctx.beginPath();
-    ctx.moveTo(x, y - r);
-    ctx.lineTo(x + r, y);
-    ctx.lineTo(x, y + r);
-    ctx.lineTo(x - r, y);
-    ctx.closePath();
-    ctx.fillStyle = COLORS.tinta;
-    ctx.strokeStyle = COLORS.papel;
-    ctx.lineWidth = 2;
-    ctx.fill();
-    ctx.stroke();
-    if (p.id === selectedId) {
-      ctx.strokeStyle = COLORS.tinta;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(x, y, 13, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    boxes.push({ x, y, r: r + 4 });
+    drawIconBadge(ctx, "count", x, y, 22, p.id === selectedId);
+    boxes.push({ x, y, r: 13 });
   }
 }
 
@@ -615,22 +613,8 @@ export function drawLabels(
           boxes.push({ x: x + 14 + ctx.measureText(stop.name).width / 2, y, r: ctx.measureText(stop.name).width / 2 });
         }
       } else if (z >= 16) {
-        const size = isSelected ? 9 : 6;
-        ctx.fillStyle = COLORS.tinta;
-        ctx.strokeStyle = COLORS.papel;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.rect(x - size / 2, y - size / 2, size, size);
-        ctx.fill();
-        ctx.stroke();
-        if (isSelected) {
-          ctx.strokeStyle = COLORS.tinta;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(x, y, 10, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        boxes.push({ x, y, r: 6 });
+        drawIconBadge(ctx, "stop", x, y, 18, isSelected);
+        boxes.push({ x, y, r: 10 });
       }
     }
   }

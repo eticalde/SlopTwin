@@ -5,6 +5,7 @@ import type { Selection } from "../map/MapCanvas";
 import { formatClock, useClock } from "../sim/clock";
 import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
+import { Icon } from "./icons";
 
 interface Props {
   data: TwinData;
@@ -51,7 +52,10 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
     return (
       <aside className="inspector panel" aria-live="polite">
         <header>
-          <h2>{point.cruce}</h2>
+          <h2 className="with-icon">
+            <Icon name="count" className="inspector-icon" />
+            {point.cruce}
+          </h2>
           <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
             ×
           </button>
@@ -163,7 +167,10 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
   return (
     <aside className="inspector panel" aria-live="polite">
       <header>
-        <h2>{stop!.name}</h2>
+        <h2 className="with-icon">
+          {stop!.kind === "bus" && <Icon name="stop" className="inspector-icon" />}
+          {stop!.name}
+        </h2>
         <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
           ×
         </button>

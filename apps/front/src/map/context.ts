@@ -188,14 +188,26 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
     ctx.restore();
   }
 
-  // Rótulo pegado al borde superior del área, por fuera.
   const label = "Fuera de este marco no se simula el tránsito";
   ctx.font = `600 11px ${FONT}`;
   const tw = ctx.measureText(label).width;
   const pad = 6;
-  const bx = Math.max(8, Math.min(x0 + 12, view.w - tw - 2 * pad - 8));
-  const by = y0 - 20;
-  if (by > 4 && by < view.h - 24 && x1 > 0 && x0 < view.w) {
+  const bw = tw + 2 * pad;
+  const clampX = (x: number) => Math.max(8, Math.min(x, view.w - bw - 8));
+  // Rótulo por fuera del borde: arriba a la izquierda, arriba a la derecha o abajo, donde no lo tape un panel.
+  const spots = [
+    { bx: clampX(x0 + 12), by: y0 - 20 },
+    { bx: clampX(x1 - bw - 12), by: y0 - 20 },
+    { bx: clampX(x0 + 12), by: y1 + 2 },
+  ];
+  const panels = panelRects(ctx.canvas);
+  const fits = ({ bx, by }: { bx: number; by: number }) =>
+    by > 4 &&
+    by < view.h - 24 &&
+    !panels.some((r) => bx < r.right && bx + bw > r.left && by < r.bottom && by + 18 > r.top);
+  const spot = spots.find(fits);
+  if (spot && x1 > 0 && x0 < view.w) {
+    const { bx, by } = spot;
     ctx.fillStyle = COLORS.papel;
     ctx.fillRect(bx, by, tw + 2 * pad, 18);
     ctx.strokeStyle = COLORS.tinta;
@@ -206,4 +218,15 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
     ctx.textBaseline = "middle";
     ctx.fillText(label, bx + pad, by + 9.5);
   }
+}
+
+/** Paneles flotantes sobre el mapa, en coordenadas del canvas. */
+function panelRects(canvas: HTMLCanvasElement) {
+  const origin = canvas.getBoundingClientRect();
+  const nodes = document.querySelectorAll(".overlay > *, .layer-bar ul");
+  const rects = Array.from(nodes, (node) => {
+    const r = node.getBoundingClientRect();
+    return { left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top };
+  });
+  return rects;
 }

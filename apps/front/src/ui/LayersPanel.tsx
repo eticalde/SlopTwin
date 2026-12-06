@@ -1,5 +1,5 @@
 import type { LayerVisibility } from "../map/render";
-import { BuildingIcon, BusIcon, CarIcon, CountIcon, FilterIcon, RouteIcon, SpeedIcon, StopIcon } from "./icons";
+import { Icon } from "./icons";
 
 interface Props {
   layers: LayerVisibility;
@@ -19,49 +19,49 @@ const ROWS: Row[] = [
   {
     key: "speed",
     label: "Velocidad",
-    icon: <SpeedIcon />,
+    icon: <Icon name="speed" />,
     hint: "Color de cada calle según su velocidad respecto del flujo libre",
   },
   {
     key: "vehicles",
     label: "Autos",
-    icon: <CarIcon />,
+    icon: <Icon name="car" />,
     hint: "Se ven al acercarse (zoom 15 o más)",
   },
   {
     key: "buses",
     label: "Buses",
-    icon: <BusIcon />,
+    icon: <Icon name="bus" />,
     hint: "Buses en movimiento; se ven al acercarse (zoom 15 o más)",
   },
   {
     key: "routes",
     label: "Recorridos",
-    icon: <RouteIcon />,
+    icon: <Icon name="route" />,
     hint: "Trazado de los recorridos de buses",
   },
   {
     key: "stops",
     label: "Paraderos",
-    icon: <StopIcon />,
+    icon: <Icon name="stop" />,
     hint: "Paraderos y estaciones; los de bus se ven desde zoom 16",
   },
   {
     key: "buildings",
     label: "Edificios",
-    icon: <BuildingIcon />,
+    icon: <Icon name="building" />,
   },
   {
     key: "measured",
     label: "Conteos",
-    icon: <CountIcon />,
+    icon: <Icon name="count" />,
     hint: "Cruces con conteo de un estudio de impacto vial aprobado",
     measuredOnly: true,
   },
   {
     key: "onlyMeasured",
     label: "Solo medidos",
-    icon: <FilterIcon />,
+    icon: <Icon name="filter" />,
     hint: "Oculta las calles con tránsito estimado",
     measuredOnly: true,
   },
