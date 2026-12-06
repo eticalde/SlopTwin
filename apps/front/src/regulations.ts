@@ -177,14 +177,20 @@ function insideLine(p: Point, line: { u: ArrayLike<number>; v: ArrayLike<number>
   return hit;
 }
 
+/** Id of the land-use zone under the centre of the site. */
+function zoneAt(data: TwinData, ring: Point[]): string | undefined {
+  if (!data.zoning || ring.length < 3) return undefined;
+  const centre = { u: ring.reduce((s, p) => s + p.u, 0) / ring.length, v: ring.reduce((s, p) => s + p.v, 0) / ring.length };
+  return data.zoning.polygons.find((p) => insideLine(centre, p.line))?.zone;
+}
+
 /** Land use of the zone under the centre of the site; null when the area has no zoning or the type has no use. */
 function landUse(result: ProjectResult, data: TwinData, ring: Point[]): Rule | null {
   const wanted = USE_OF_TYPE[result.tipo];
   if (!data.zoning || !wanted) return null;
   const norma = "Plan regulador comunal (ordenanza local)";
   const nombre = "Uso de suelo";
-  const centre = { u: ring.reduce((s, p) => s + p.u, 0) / ring.length, v: ring.reduce((s, p) => s + p.v, 0) / ring.length };
-  const id = data.zoning.polygons.find((p) => insideLine(centre, p.line))?.zone;
+  const id = zoneAt(data, ring);
   const zone = id ? data.zoning.zones[id] : undefined;
   if (!id || !zone) {
     return { id: "suelo", nombre, norma, estado: "sin_dato", detalle: "El terreno no cae en una zona con normas cargadas.", falta: "Falta la norma de esa zona en la ordenanza." };
@@ -239,4 +245,122 @@ export function evaluateRegulations(result: ProjectResult, polygon: [number, num
     ...MISSING_LAYERS.filter((r) => !(park && r.id === "aire") && !(r.id === "suelo" && data.zoning)),
   ].filter((r): r is Rule => Boolean(r));
   return rules.sort((a, b) => ORDER.indexOf(a.estado) - ORDER.indexOf(b.estado));
+}
+
+/** Whether a regulation reaches the project: yes, or only if a condition still unknown holds. */
+export type Applies = "si" | "depende";
+
+export interface Applicable {
+  id: string;
+  nombre: string;
+  norma: string;
+  aplica: Applies;
+  /** Why it applies, or what decides it. */
+  motivo: string;
+}
+
+export interface ProjectDraft {
+  tipo: string;
+  superficie_m2?: number;
+  estacionamientos?: number;
+  terreno_m2: number;
+  polygon: [number, number][];
+}
+
+const EQUIPMENT = new Set(["mall", "clinica", "jardin", "colegio"]);
+/** OGUC art. 2.1.36: occupancy load -> scale and the lowest road category that may front the site. */
+const SCALES = [
+  { upTo: 250, label: "básico", road: "local" },
+  { upTo: 1_000, label: "menor", road: "de servicio" },
+  { upTo: 6_000, label: "mediano", road: "colectora" },
+  { upTo: Infinity, label: "mayor", road: "troncal o expresa" },
+];
+
+/**
+ * Regulations a project must meet, known before simulating. Each rule is decided by three things only:
+ * the project type, its size (built area, parking, site area) and where it is (zone and neighbours).
+ * Rules that cannot reach the project are left out.
+ */
+export function applicableRegulations(draft: ProjectDraft, data: TwinData): Applicable[] {
+  const { tipo, terreno_m2: site } = draft;
+  const parking = draft.estacionamientos ?? 0;
+  const built = draft.superficie_m2 ?? 0;
+  const ring = draft.polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
+  const zone = zoneAt(data, ring);
+  const park = tipo === "parque";
+  const bySize = site >= SEIA_SITE_M2 || parking >= SEIA_PARKING;
+  const factor = OCCUPANCY_M2[tipo];
+  const scale = factor && built > 0 ? SCALES.find((s) => built / factor[0] <= s.upTo) : undefined;
+  const near = ring.length >= 3 ? data.sensitive.filter((p) => distanceToSite(p, ring, data.mpu) <= ALCOHOL_RADIUS_M).length : null;
+
+  const rules: (Applicable | false)[] = [
+    {
+      id: "traffic",
+      nombre: "Impacto vial",
+      norma: "DS 30/2017 MTT",
+      aplica: park ? "depende" : "si",
+      motivo: park ? "Solo si atrae 20 autos por hora o más." : "Por los autos que atrae; el tipo de informe sale de la simulación.",
+    },
+    {
+      id: "suelo",
+      nombre: "Uso de suelo",
+      norma: "Plan regulador comunal",
+      aplica: "si",
+      motivo: zone ? `El terreno está en la zona ${zone}.` : "Según la zona donde quede el terreno.",
+    },
+    EQUIPMENT.has(tipo) && {
+      id: "escala",
+      nombre: "Calle que lo enfrenta",
+      norma: "OGUC, art. 2.1.36",
+      aplica: "si",
+      motivo: scale ? `Por su tamaño (escala ${scale.label}) debe enfrentar una calle ${scale.road} o mayor.` : "A más personas, mayor categoría de calle exigida.",
+    },
+    !park && {
+      id: "seia",
+      nombre: "Evaluación ambiental",
+      norma: "DS 40/2012 MMA, art. 3",
+      aplica: bySize ? "si" : "depende",
+      motivo: bySize
+        ? site >= SEIA_SITE_M2
+          ? "El terreno pasa las 7 ha."
+          : "Pasa los 1.000 estacionamientos."
+        : tipo === "residencial"
+          ? "Desde 300 viviendas, 7 ha o 1.000 estacionamientos."
+          : "Desde 5.000 personas, 7 ha o 1.000 estacionamientos.",
+    },
+    !park && {
+      id: "aire",
+      nombre: "Emisiones al aire",
+      norma: "DS 31/2016 MMA, art. 64",
+      aplica: "depende",
+      motivo: "Solo si ingresa a evaluación ambiental.",
+    },
+    {
+      id: "ruido",
+      nombre: "Ruido de obra y operación",
+      norma: "DS 38/2011 MMA",
+      aplica: "si",
+      motivo: "La obra es fuente regulada; el límite lo fija la zona de cada vecino.",
+    },
+    tipo === "mall" && {
+      id: "alcohol",
+      nombre: "Venta de alcohol",
+      norma: "Ley 19.925, art. 8",
+      aplica: "depende",
+      motivo:
+        near === null
+          ? "Si tendrá locales con patente: ninguno a menos de 100 m de colegios o salud."
+          : near > 0
+            ? `Si tendrá locales con patente: hay ${near} colegio${near > 1 ? "s" : ""} o centro${near > 1 ? "s" : ""} de salud a menos de 100 m.`
+            : "Si tendrá locales con patente; no hay colegios ni salud a 100 m.",
+    },
+    {
+      id: "patrimonio",
+      nombre: "Patrimonio y áreas protegidas",
+      norma: "Ley 17.288; Ley 19.300",
+      aplica: "depende",
+      motivo: "Solo si el terreno toca una zona protegida.",
+    },
+  ];
+  return rules.filter((r): r is Applicable => Boolean(r));
 }

@@ -55,7 +55,7 @@ import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
 import { QualityLegend } from "./ui/QualityLegend";
 import { RegulationsPanel } from "./ui/RegulationsPanel";
-import { evaluateRegulations } from "./regulations";
+import { applicableRegulations, evaluateRegulations } from "./regulations";
 import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { routeIndex } from "./routes";
@@ -762,6 +762,7 @@ export function App() {
             result={result}
             loading={loading}
             error={simError}
+            applicable={applicableRegulations({ tipo, ...features, terreno_m2: areaM2, polygon: closed ? polygon : [] }, data)}
           />
         )}
       </div>

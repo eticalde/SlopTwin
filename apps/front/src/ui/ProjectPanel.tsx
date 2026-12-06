@@ -1,4 +1,5 @@
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
+import type { Applicable } from "../regulations";
 import { integer } from "./ResultsPanel";
 
 interface FieldsProps {
@@ -22,6 +23,7 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   onSimulate: () => void;
   loading: boolean;
   error: string | null;
+  applicable?: Applicable[];
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -252,6 +254,29 @@ export function ProjectFields(props: FieldsProps) {
   );
 }
 
+/** Normas que el proyecto deberá cumplir, visibles antes de simular: punto lleno si aplica, hueco si depende. */
+function ApplicableList({ rules }: { rules: Applicable[] }) {
+  return (
+    <details className="applicable">
+      <summary>
+        Normas que deberá cumplir <b>{rules.filter((r) => r.aplica === "si").length}</b>
+        <span> + {rules.filter((r) => r.aplica === "depende").length} según el caso</span>
+      </summary>
+      <ul>
+        {rules.map((r) => (
+          <li key={r.id} className={`applicable-${r.aplica}`} title={r.norma}>
+            <span className="applicable-dot" aria-hidden="true" />
+            <span>
+              <b>{r.nombre}</b>
+              <small>{r.motivo}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ProjectPanel(props: Props) {
   const { catalog, closed, onSimulate, loading, error } = props;
   const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
@@ -286,6 +311,7 @@ export function ProjectPanel(props: Props) {
           Proyecto
         </h2>
         <ProjectFields {...props} catalog={catalog} />
+        {props.applicable && <ApplicableList rules={props.applicable} />}
       </li>
       <li className={closed ? "step panel current" : "step panel"}>
         <h2>
