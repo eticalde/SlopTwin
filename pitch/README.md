@@ -59,7 +59,7 @@ El tiempo de cada lámina va entre paréntesis. Si hay demo en vivo, va en la l�
 
 ### 10. Partners y sponsors (20 s)
 
-«Para Holding Patagónica, El Cortijo es el caso: probar el acceso desde Vespucio Norte antes de ingresar el IMIV. Para la CChC, complementamos a Revi con la parte de movilidad. Croma ya está adentro: velocidad de buses y Ley Chile. Payku cobra los estudios y las suscripciones. Los partners que buscamos son el MTT, las consultoras RECIMIV, los municipios y, afuera, la Secretaría de Movilidad de Bogotá.»
+«Para Holding Patagónica, El Cortijo es el caso: probar el acceso desde Vespucio Norte antes de ingresar el IMIV. Para la CChC, complementamos a Revi con la parte de movilidad. Con Croma verificamos normas en Ley Chile, y el recolector de velocidad real de los buses está listo para correr apenas tengamos la key. Payku cobra los estudios y las suscripciones. Los partners que buscamos son el MTT, las consultoras RECIMIV, los municipios y, afuera, la Secretaría de Movilidad de Bogotá.»
 
 ### 11. Roadmap (15 s)
 
