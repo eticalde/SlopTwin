@@ -16,6 +16,13 @@ const CAR_BODY: Shape = [
   [-CAR_L / 2, CAR_W / 2 - 0.3],
   [-CAR_L / 2 + 0.3, CAR_W / 2],
 ];
+// Con poco zoom el auto mide pocos píxeles y no se le ven las esquinas: la caja tiene la mitad de vértices.
+const CAR_BOX: Shape = [
+  [CAR_L / 2, CAR_W / 2],
+  [CAR_L / 2, -CAR_W / 2],
+  [-CAR_L / 2, -CAR_W / 2],
+  [-CAR_L / 2, CAR_W / 2],
+];
 const CAR_WINDSHIELD: Shape = [
   [1.25, 0.62],
   [1.25, -0.62],
@@ -114,22 +121,23 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   // Bajo cierto zoom se exagera el tamaño para que el auto siga leyéndose.
   const s = Math.max(ppm, 0.95);
   const detailed = s * CAR_W >= 4.5;
+  const outline = detailed ? CAR_BODY : CAR_BOX;
 
   ctx.globalAlpha = alpha;
   ctx.fillStyle = "rgba(21, 24, 51, 0.16)";
-  fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE, 0.8, 1);
+  fillAll(ctx, outline, poses, s, CAR_STRIDE, 0.8, 1);
 
   if (body) {
     ctx.strokeStyle = COLORS.papel;
     ctx.lineWidth = 2.5;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    for (let i = 0; i < poses.length; i += CAR_STRIDE) addShape(ctx, CAR_BODY, poses, i, s);
+    for (let i = 0; i < poses.length; i += CAR_STRIDE) addShape(ctx, outline, poses, i, s);
     ctx.stroke();
   }
   ctx.fillStyle = body ?? COLORS.tinta;
   ctx.globalAlpha = (body ? 1 : 0.9) * alpha;
-  fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE);
+  fillAll(ctx, outline, poses, s, CAR_STRIDE);
   ctx.globalAlpha = alpha;
 
   ctx.fillStyle = BRAKE;
