@@ -12,7 +12,7 @@ from pathlib import Path
 from bienestar import Bienestar
 from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
-from metricas import area_influencia, categoria_imiv, metricas
+from metricas import area_influencia, categoria_imiv, metricas, metricas_periodo
 from mitigar import mitigar
 from red import Red, distancia_m
 from simular import Escenario
@@ -35,6 +35,8 @@ ELASTICIDAD_ESTAC = 0.2  # viajes en auto frente a cupos; literatura 0,1 a 0,3 (
 PCT_SEMAFORO_NUEVO = 15
 # Punto medio de los rangos referenciales en UF, con ingeniería, obra y recepción.
 COSTO_UF = {"semaforo_nuevo": 2650, "reprogramacion_tramo": 300, "pista_100m": 2250, "ensanche_100m": 4000}
+TIPO_APROBADO_POR_DEFECTO = "mall"
+CAMPOS_NUMERICOS_APROBADO = ("lon", "lat", "veh_h_punta")
 MODELO = None
 
 
@@ -108,6 +110,41 @@ def grilla_comuna(ruta_limite, celda_m):
             lon += dlon
         lat += dlat
     return celdas, dlon, dlat
+
+
+def indicadores_situacion(metricas_de_periodo):
+    """Resume las métricas de un período en el costo social y los tramos que no cumplen el criterio del 85 %.
+
+    Args:
+        metricas_de_periodo: métricas de un período, como las devuelve `metricas_periodo`.
+
+    Returns:
+        `costo_social_delta_pct` y `tramos_sobre_85`.
+    """
+    return {
+        "costo_social_delta_pct": metricas_de_periodo["costo_social_delta_pct"],
+        "tramos_sobre_85": len(metricas_de_periodo["arcos_sobre_85"]),
+    }
+
+
+def validar_situacion_base(aprobados):
+    """Revisa que la situación base sea una lista de proyectos con coordenadas y flujo numéricos.
+
+    Args:
+        aprobados: valor de `situacion_base` en el pedido.
+
+    Returns:
+        Nada. Lanza ValueError si el valor no tiene esa forma.
+    """
+    if not isinstance(aprobados, list):
+        raise ValueError("situacion_base debe ser una lista de proyectos")
+    for aprobado in aprobados:
+        if not isinstance(aprobado, dict):
+            raise ValueError("Cada proyecto de situacion_base debe ser un objeto")
+        for campo in CAMPOS_NUMERICOS_APROBADO:
+            valor = aprobado.get(campo)
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+                raise ValueError(f"situacion_base: «{campo}» debe ser un número")
 
 
 class Modelo:
@@ -205,14 +242,15 @@ class Modelo:
             "area_influencia_m": 1500,
             "umbral_veh_h": max(5, min(30, punta * 0.1)),
         }
-        esc = Escenario(self.red, spec, {"intervenciones": self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)})
+        intervenciones = self.intervenciones(tipo, superficie, factor_auto, acceso) + list(obras)
+        esc = Escenario(self.red, spec, {"intervenciones": intervenciones})
         area = area_influencia(self.red, spec, [esc])
         resumen = metricas(self.red, spec, self.base, esc, area)
-        return spec, esc, area, resumen
+        return spec, intervenciones, esc, area, resumen
 
     def punto(self, tipo_id, sitio, superficie, factor_auto, acceso):
         """Resumen corto de una combinación, para el barrido."""
-        _, esc, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
+        _, _, esc, _, resumen = self.simular(tipo_id, sitio, superficie, factor_auto, acceso)
         periodos = resumen["periodos"].values()
         resultado = {
             "acceso": acceso,
@@ -227,11 +265,70 @@ class Modelo:
         }
         return resultado
 
+    def generador_aprobado(self, aprobado):
+        """Arma el generador de un proyecto aprobado, con acceso por la calle con nombre más cercana que no sea autopista.
+
+        Args:
+            aprobado: proyecto de la situación base, con `id`, `nombre`, `lon`, `lat`, `veh_h_punta` y `tipo`.
+
+        Returns:
+            La intervención `generador` y el nombre de la calle de acceso.
+        """
+        sitio = (aprobado["lon"], aprobado["lat"])
+        calles = calles_cercanas(self.red, sitio)
+        if not calles:
+            raise ValueError(f"No hay calles cerca de «{aprobado['nombre']}»")
+        tipo = self.tipos.get(aprobado["tipo"], self.tipos[TIPO_APROBADO_POR_DEFECTO])
+        generador = {
+            "tipo": "generador",
+            "sitio": {"lon": sitio[0], "lat": sitio[1]},
+            "veh_h_punta": aprobado["veh_h_punta"],
+            "perfil": tipo["perfil"],
+            "accesos": [{"calle": calles[0], "excluir_cls": sorted(SIN_ACCESO)}],
+        }
+        if "cuota_entrada" in tipo:
+            generador["cuota_entrada"] = tipo["cuota_entrada"]
+        return generador, calles[0]
+
+    def situacion_base(self, aprobados, spec, intervenciones, area, resumen):
+        """Compara el proyecto dibujado con la red de hoy y con la situación base, que suma los proyectos aprobados.
+
+        Usa el área de influencia y los períodos del proyecto dibujado en las tres comparaciones.
+
+        Args:
+            aprobados: proyectos aprobados de la situación base.
+            spec: especificación del escenario del proyecto dibujado.
+            intervenciones: intervenciones del proyecto dibujado.
+            area: tramos del área de influencia del proyecto dibujado.
+            resumen: métricas del proyecto dibujado sobre la red de hoy.
+
+        Returns:
+            Los proyectos aprobados con su acceso y, por período, los indicadores de `solo_proyecto`
+            (proyecto sobre hoy), `sobre_base` (proyecto sobre la base) y `acumulado` (base y proyecto sobre hoy).
+        """
+        generadores, proyectos = [], []
+        for aprobado in aprobados:
+            generador, acceso = self.generador_aprobado(aprobado)
+            generadores.append(generador)
+            proyectos.append({"id": aprobado["id"], "nombre": aprobado["nombre"], "veh_h_punta": aprobado["veh_h_punta"], "acceso": acceso})
+        base = Escenario(self.red, spec, {"intervenciones": generadores})
+        acumulado = Escenario(self.red, spec, {"intervenciones": intervenciones}, sobre=base)
+        periodos = {}
+        for periodo, horas in spec["periodos"].items():
+            periodos[periodo] = {
+                "solo_proyecto": indicadores_situacion(resumen["periodos"][periodo]),
+                "sobre_base": indicadores_situacion(metricas_periodo(self.red, base, acumulado, area, horas, spec["criterios"])),
+                "acumulado": indicadores_situacion(metricas_periodo(self.red, self.base, acumulado, area, horas, spec["criterios"])),
+            }
+        return {"proyectos": proyectos, "periodos": periodos}
+
     def proyecto(self, pedido):
         inicio = time.time()
         datos = self.preparar(pedido)
+        if pedido.get("situacion_base"):
+            validar_situacion_base(pedido["situacion_base"])
         tipo = datos["tipo"]
-        spec, esc, area, resumen = self.simular(tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], datos["obras"])
+        spec, intervenciones, esc, area, resumen = self.simular(tipo["id"], datos["sitio"], datos["superficie"], datos["factor_auto"], datos["acceso"], datos["obras"])
         kpis = [{"id": k, **self.catalogo["kpis"][k]} for k in tipo["kpis"]]
         permisos = []
         dueños = [("comun", p) for p in self.catalogo["permisos_comunes"]] + [(tipo["id"], p) for p in tipo["permisos"]]
@@ -298,6 +395,9 @@ class Modelo:
             "overlay": esc.overlay(),
             "segundos": round(time.time() - inicio, 2),
         }
+        if pedido.get("situacion_base"):
+            respuesta["situacion_base"] = self.situacion_base(pedido["situacion_base"], spec, intervenciones, area, resumen)
+            respuesta["segundos"] = round(time.time() - inicio, 2)
         return respuesta
 
     def niveles(self, tipo_id):
@@ -315,7 +415,7 @@ class Modelo:
         tramo = None
         while bajo <= alto:
             medio = (bajo + alto) // 2
-            _, _, _, resumen = self.simular(tipo_id, sitio, niveles[medio], 1.0, calles[0])
+            *_, resumen = self.simular(tipo_id, sitio, niveles[medio], 1.0, calles[0])
             if resumen["cumple"]:
                 mejor = medio
                 bajo = medio + 1
@@ -397,7 +497,7 @@ class Modelo:
         base = self.intervenciones(tipo, superficie, factor, acceso)
         if semaforo_nuevo:
             base.append({"tipo": "editar_semaforo", "en": "accesos", "capacidad_pct": PCT_SEMAFORO_NUEVO, "motivo": "Semáforo nuevo en el acceso"})
-        spec, _, area, _ = self.simular(tipo_id, sitio, superficie, factor, acceso)
+        spec, _, _, area, _ = self.simular(tipo_id, sitio, superficie, factor, acceso)
         final, _, historia = mitigar(self.red, spec, self.base, {"intervenciones": base}, area, ensanchar=True)
         resumen = historia[-1]["metricas"]
         medidas = final["intervenciones"][2:]
@@ -520,7 +620,7 @@ def servir(modelo, puerto, pool):
                 largo = int(self.headers.get("Content-Length", 0))
                 pedido = json.loads(self.rfile.read(largo))
                 self._responder(200, rutas[self.path](pedido))
-            except (KeyError, ValueError) as error:
+            except (KeyError, TypeError, ValueError) as error:
                 self._responder(400, {"error": str(error)})
 
         def log_message(self, formato, *args):

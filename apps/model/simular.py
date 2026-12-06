@@ -74,20 +74,23 @@ def zonas(red, sitio, distribucion):
 
 
 class Escenario:
-    """Aplica las intervenciones de una especificación sobre la red y calcula velocidad y flujo por tramo."""
+    """Aplica las intervenciones de una especificación sobre la red y calcula velocidad y flujo por tramo.
 
-    def __init__(self, red, spec, escenario):
+    Con `sobre`, parte de los autos agregados y los accesos de otro escenario ya simulado que solo tenga generadores.
+    """
+
+    def __init__(self, red, spec, escenario, sobre=None):
         self.red = red
         self.sitio = punto(spec["sitio"])
         self.distribucion = {**DISTRIBUCION, **spec.get("distribucion", {})}
         n = len(red.tramos)
         self.pistas = [t.pistas for t in red.tramos]
         self.cap_pct = [0.0] * n
-        self.agregado = [[0.0] * BINS for _ in range(n)]
+        self.agregado = [fila[:] for fila in sobre.agregado] if sobre else [[0.0] * BINS for _ in range(n)]
         self.factor_auto = 1.0
         self.restringir_locales = None
         self.generadores = []
-        self.accesos = []
+        self.accesos = list(sobre.accesos) if sobre else []
         for op in escenario.get("intervenciones", []):
             getattr(self, "_" + op["tipo"])(op)
         self.tocados = {i for i in range(n) if self.pistas[i] != red.tramos[i].pistas or self.cap_pct[i]}
@@ -110,12 +113,13 @@ class Escenario:
         return seleccion
 
     def _generador(self, op):
+        sitio = punto(op["sitio"]) if "sitio" in op else self.sitio
         accesos = []
         for acceso in op["accesos"]:
             excluir = set(acceso.get("excluir_cls", []))
             calle = acceso["calle"].lower()
             nodo = self.red.nodo_cercano(
-                self.sitio,
+                sitio,
                 lambda t, calle=calle, excluir=excluir: calle in t.nombre.lower() and t.cls not in excluir,
                 radio_m=acceso.get("radio_m", 500),
             )
@@ -123,7 +127,7 @@ class Escenario:
                 raise ValueError(f"No hay un tramo de «{acceso['calle']}» cerca del sitio")
             accesos.append(nodo)
         self.accesos.extend(accesos)
-        self.generadores.append({**op, "nodos": accesos})
+        self.generadores.append({**op, "nodos": accesos, "sitio": sitio})
 
     def _editar_tramo(self, op):
         for i in self._seleccion(op):
@@ -212,9 +216,12 @@ class Escenario:
         return self._penalidad
 
     def _asignar(self, generador):
-        pesos = zonas(self.red, self.sitio, self.distribucion)
+        pesos = zonas(self.red, generador["sitio"], self.distribucion)
         perfil = {int(h): f for h, f in generador.get("perfil", PERFIL_MALL).items()}
-        punta = generador["superficie_m2"] / 100 * generador["tasa_veh_h_100m2"] * self.factor_auto
+        if "veh_h_punta" in generador:
+            punta = generador["veh_h_punta"]
+        else:
+            punta = generador["superficie_m2"] / 100 * generador["tasa_veh_h_100m2"] * self.factor_auto
         self.viajes_hora = {}
         for hora in range(24):
             total = punta * perfil.get(hora, 0)
