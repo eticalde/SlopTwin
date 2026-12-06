@@ -767,6 +767,12 @@ def main(zonas):
         Nada.
     """
     for zona in zonas or ZONES:
+        if not (DOCS / zona).is_dir():
+            print(
+                f"{zona}: se omite, falta data/imiv/docs/{zona}/. Bájalo con "
+                f"python3 apps/imiv/fetch.py --zones {zona} y python3 apps/imiv/publish_docs.py"
+            )
+            continue
         procesar_zona(zona)
 
 

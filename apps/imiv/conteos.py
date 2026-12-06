@@ -383,7 +383,15 @@ def main(zonas):
     pending = []
     by_zone = defaultdict(list)
     read_ok = Counter()
+    procesadas = set()
     for zona in zonas:
+        if not (DOCS / zona).is_dir():
+            print(
+                f"{zona}: se omite, falta data/imiv/docs/{zona}/. Bájalo con "
+                f"python3 apps/imiv/fetch.py --zones {zona} y python3 apps/imiv/publish_docs.py"
+            )
+            continue
+        procesadas.add(zona)
         files = sorted(p for p in (DOCS / zona).rglob("*") if p.is_file() and wanted(p))
         for path in files:
             rel = path.relative_to(DOCS / zona)
@@ -443,7 +451,13 @@ def main(zonas):
         print(f"{zona}: {read_ok[zona]} archivos leídos, {len(rows)} filas, {len(cruces)} cruces")
         print("  horas:", " ".join(f"{h}h:{n}" for h, n in sorted(hours.items())))
 
-    with open(OUT / "conteos_pendientes.csv", "w", newline="", encoding="utf-8") as fh:
+    pendientes_csv = OUT / "conteos_pendientes.csv"
+    if pendientes_csv.exists():
+        with open(pendientes_csv, newline="", encoding="utf-8") as fh:
+            pending += [r for r in csv.DictReader(fh) if r["zona"] not in procesadas]
+    zona_to_orden = {zona: i for i, zona in enumerate(ZONES)}
+    pending.sort(key=lambda r: zona_to_orden.get(r["zona"], len(zona_to_orden)))
+    with open(pendientes_csv, "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=["zona", "informe", "archivo", "motivo"])
         writer.writeheader()
         writer.writerows(pending)

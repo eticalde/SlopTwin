@@ -2,7 +2,7 @@
 
 Simula una especificación de problema (ver [docs/GENERALIZACION.md](../../docs/GENERALIZACION.md)) sobre la red del front y calcula los indicadores del IMIV. Cumple el contrato `simular(especificación) → network.json + métricas`, así que un modelo más fino, por ejemplo con UXsim, puede reemplazarlo sin cambiar el front ni los agentes.
 
-Solo usa la biblioteca estándar de Python.
+Solo usa la biblioteca estándar de Python. El servidor también lee `data/raw/conchali/osm_base.json`, que no se versiona.
 
 ## Correr
 
@@ -19,10 +19,16 @@ Escribe en `apps/front/public/data/`:
 ## Simular un proyecto dibujado
 
 ```bash
+bash apps/front/scripts/fetch_raw.sh conchali   # una vez: baja data/raw/conchali/
 python3 apps/model/servidor.py
 ```
 
-Levanta `http://127.0.0.1:8765`; el front lo usa a través del proxy `/api` de Vite.
+Levanta `http://127.0.0.1:8765`; el front lo usa a través del proxy `/api` de Vite. Para usar otro puerto, pásalo con `--puerto` y dale la misma URL al front en `INERCIA_MODEL_URL`:
+
+```bash
+python3 apps/model/servidor.py --puerto 8790
+INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev   # en apps/front
+```
 
 - `GET /api/tipologias`: el catálogo de tipos de proyecto de `tipologias.json`, con características, tasas, perfil horario, permisos y KPIs.
 - `POST /api/proyecto` con `{tipo, poligono: [[lon, lat], …], caracteristicas: {superficie_m2, estacionamientos, acceso}}`: simula el proyecto en menos de un segundo. Devuelve los indicadores, los permisos con la categoría del IMIV calculada, los KPIs del tipo, las calles cercanas para el acceso y la capa del mapa con el mismo formato que `scenarios/<id>/network.json`.

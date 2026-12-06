@@ -1,8 +1,9 @@
+/// <reference types="node" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { recordedModel } from "./scripts/recordedModel.js";
 
-const MODEL_URL = "http://127.0.0.1:8765";
+const MODEL_URL = process.env.INERCIA_MODEL_URL ?? "http://127.0.0.1:8765";
 // Con `vite --mode recorded`, /api responde con respuestas grabadas en fixtures/model/.
 const RECORDED_MODE = "recorded";
 

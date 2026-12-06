@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { defineConfig } from "@playwright/test";
 
 // Puerto propio, para no chocar con un `npm run dev` abierto.
@@ -19,6 +20,6 @@ export default defineConfig({
   webServer: {
     command: `npm run dev:recorded -- --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
   },
 });

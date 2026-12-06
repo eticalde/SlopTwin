@@ -12,6 +12,12 @@ npm run dev
 
 Abre http://localhost:5173.
 
+El proxy `/api` de Vite apunta al modelo en `http://127.0.0.1:8765`. Si el modelo corre en otro puerto (`python3 apps/model/servidor.py --puerto 8790`), indica su URL en `INERCIA_MODEL_URL`:
+
+```bash
+INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
+```
+
 | Acción | Cómo |
 |---|---|
 | Moverse y acercar | Arrastrar y rueda del mouse |
@@ -49,7 +55,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 
 **Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público y el barrido del mall, sin importar el terreno dibujado.
 
-**Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199, abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
+**Pruebas de punta a punta.** `npm run smoke` corre las pruebas de Playwright de `e2e/` en el Chrome instalado: levanta su propio servidor con las respuestas grabadas en el puerto 5199 (fuera de CI reutiliza el que ya escuche en ese puerto; con `CI=1` siempre levanta el suyo), abre Conchalí, los semáforos de Santa Lucía, un mall y un parque, y revisa `window.__inercia`. También corre una revisión de accesibilidad con axe que solo informa, sin hacer fallar la prueba. `npx playwright show-report` abre el informe, con trazas de las pruebas que fallan.
 
 **Agentes.** En la raíz del repo, `.claude/agents/` trae los agentes de Playwright que planifican, escriben y reparan pruebas (usan el servidor MCP `playwright-test` de `.mcp.json` y parten de `e2e/seed.spec.ts`), y `.claude/skills/playwright-cli/` enseña a manejar un navegador desde la terminal con `npx playwright-cli`, ejecutado dentro de `apps/front`.
 
@@ -61,7 +67,7 @@ Los archivos que lee el mapa vienen en el repo: Conchalí en `public/data/` (es 
 
 ```bash
 npm run data:fetch                    # GTFS de Santiago y Bogotá, y red OSM de cada zona, a data/raw/ (no se versiona)
-bash scripts/fetch_raw.sh santa-lucia # solo una zona
+bash scripts/fetch_raw.sh santa-lucia # solo una zona y su GTFS
 npm run data                          # arma public/data/ para todas las zonas con datos en data/raw/
 ```
 
