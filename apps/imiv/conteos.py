@@ -313,13 +313,14 @@ def read_long(rows, sheet):
         if "intervalo" in cols:
             minute, length = parse_time(cell("intervalo"))
             date = date or parse_date(cell("intervalo"))
+        if minute is None and "cuarto" in cols:
+            minute = parse_quarter(cell("cuarto"))
+            length = MINUTOS_CUARTO if minute is not None else None
         if minute is None and "hora" in cols:
             minute, length = parse_time(cell("hora"))
             extra = number(cell("min"))
             if minute is not None and extra is not None and minute % 60 == 0:
                 minute += int(extra)
-        if minute is None and "cuarto" in cols:
-            minute = parse_quarter(cell("cuarto"))
         if minute is None:
             continue
 
