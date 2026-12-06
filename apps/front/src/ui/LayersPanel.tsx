@@ -116,13 +116,6 @@ const ROWS: Row[] = [
     hint: "Autos en movimiento; aparecen al acercar el mapa",
   },
   {
-    key: "agents",
-    group: "transito",
-    label: "Autos como agentes",
-    icon: <Icon name="car" />,
-    hint: "Cada auto sale de un acceso o de la orilla y recorre sus calles, mirando al de adelante y al semáforo; sin esto, cada calle muestra por separado el flujo y la cola que calcula el modelo",
-  },
-  {
     key: "buses",
     group: "transito",
     label: "Buses",

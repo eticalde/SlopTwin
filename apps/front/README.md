@@ -54,7 +54,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
 | `page` | `normas` | Página de la evaluación que se abre: `transito`, `barrio`, `normas`, `tramite`, `aprobados`, `ajustar`, `calculo` o `beneficio` |
-| `render` | `model` | Autos del modelo en vez de los del motor de agentes, como apagar la capa «Autos como agentes» |
+| `render` | `model` | Autos dibujados desde las series del modelo en vez de los del motor de agentes; es la única forma de verlos, el panel de capas no trae interruptor |
 | `tab` | `movilidad` | Nombre anterior de `page`: `imiv` abre el trámite, `movilidad` el barrio y `ajustar` Ajustar |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
@@ -81,7 +81,7 @@ Chrome sin ventana necesita la GPU para los canvas: no uses `--disable-gpu`. Con
 
 ### Autos del modelo
 
-Con la capa «Autos como agentes» apagada, o con `render=model` en la URL, los autos del mapa siguen los números del modelo. Cada tramo se dibuja por separado: un auto no sigue de una calle a la otra. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
+Con `render=model` en la URL, los autos del mapa siguen los números del modelo; sirve para revisar esos números y no tiene interruptor en el panel de capas. Cada tramo se dibuja por separado: un auto no sigue de una calle a la otra. Al abrir una zona el mapa pide `/api/base?area=<zona>`: por tramo y por intervalo de 15 minutos, los autos que entran, la capacidad y la cola. Con un proyecto, los tramos que cambia usan las mismas series de la capa de `/api/proyecto`. El código está en `src/sim/modelCars.ts`.
 
 - **Llegadas y salidas.** Cada tramo lleva la curva de autos que llegan a su línea de detención y la de los que salen; la diferencia es la cola. Un auto va a velocidad libre hasta su puesto en la cola, a 7,5 m por auto y pista.
 - **Semáforos.** La cola sigue el verde que dibuja la capa de luces: crece en rojo y se descarga en verde a flujo de saturación. Con el verde, la cola parte desde adelante y cada auto sale cuando la onda de partida llega a su puesto, así la cola crece por atrás un rato más. Lo más larga que llega en el ciclo es la cola del modelo; al final del verde queda la que el modelo arrastra al ciclo siguiente.
