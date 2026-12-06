@@ -62,13 +62,13 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
     <div className="movilidad-block">
       <h4>Quién pierde el tiempo</h4>
       <div className="bar-track tall" aria-hidden="true">
-        <span style={{ width: `${shareBus * 100}%`, background: COLORS.azulProfundo }} />
-        <span style={{ width: `${(1 - shareBus) * 100}%`, background: COLORS.fluido }} />
+        <span style={{ width: `${shareBus * 100}%`, background: COLORS.marcaProfunda }} />
+        <span style={{ width: `${(1 - shareBus) * 100}%`, background: COLORS.marcaClara }} />
       </div>
       <dl className="movilidad-split">
         <div>
           <dt>
-            <span className="chip" style={{ background: COLORS.azulProfundo }} /> Pasajeros de buses
+            <span className="chip" style={{ background: COLORS.marcaProfunda }} /> Pasajeros de buses
           </dt>
           <dd>
             {decimal.format(ph.buses)} horas · {clp(ph.buses)}
@@ -76,7 +76,7 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
         </div>
         <div>
           <dt>
-            <span className="chip" style={{ background: COLORS.fluido }} /> Personas en auto
+            <span className="chip" style={{ background: COLORS.marcaClara }} /> Personas en auto
           </dt>
           <dd>
             {decimal.format(ph.autos)} horas · {clp(ph.autos)}

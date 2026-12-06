@@ -1,5 +1,5 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, type PointOnLine, uToLon, vToLat } from "../geo";
+import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
@@ -10,7 +10,7 @@ import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
-import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad } from "../movilidad";
+import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad, NEUTRO } from "../movilidad";
 
 export interface View {
   tx: number;
@@ -311,7 +311,7 @@ const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 
 
 export type StreetMode = "speed" | "diff" | CapaMovilidad;
 
-const NEUTRAL_STREET = "#CFC8B8";
+const NEUTRAL_STREET = NEUTRO;
 const LOCAL_RANK = 1;
 const QUEUE_MIN_PX = 4;
 // Tramos hacia atrás que se recorren como máximo al dibujar una cola larga.

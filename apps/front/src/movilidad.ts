@@ -95,21 +95,26 @@ export interface Clase {
   label: string;
 }
 
+/** Gris de las calles sin dato, el mismo del mapa de diferencias. */
+export const NEUTRO = "#C9C9D6";
+/** Primer escalón de las escalas de movilidad: más claro que el amarillo y el rojo de la escala de velocidad. */
+export const LEVE = "#F2D48A";
+
 /** Clases de dibujo, no umbrales normativos: separan lo poco, lo intermedio y lo mucho. */
 export const CLASES_DESVIO: Clase[] = [
-  { hasta: 500, color: "#E8B48C", label: "Menos de 500" },
+  { hasta: 500, color: LEVE, label: "Menos de 500" },
   { hasta: 1500, color: COLORS.medio, label: "500 a 1.500" },
   { hasta: Infinity, color: COLORS.lento, label: "Más de 1.500" },
 ];
 
 export const CLASES_COLA: Clase[] = [
-  { hasta: 0.5, color: "#E8B48C", label: "Hasta media cuadra" },
+  { hasta: 0.5, color: LEVE, label: "Hasta media cuadra" },
   { hasta: 1, color: COLORS.medio, label: "Más de media cuadra" },
   { hasta: Infinity, color: COLORS.lento, label: "Pasa al cruce anterior" },
 ];
 
 export const CLASES_DURACION: Clase[] = [
-  { hasta: 1, color: "#E8B48C", label: "Hasta 1 hora más" },
+  { hasta: 1, color: LEVE, label: "Hasta 1 hora más" },
   { hasta: 2, color: COLORS.medio, label: "1 a 2 horas más" },
   { hasta: Infinity, color: COLORS.lento, label: "Más de 2 horas más" },
 ];

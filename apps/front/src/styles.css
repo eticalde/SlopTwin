@@ -2687,7 +2687,7 @@ button {
 }
 
 .queue-over {
-  background: repeating-linear-gradient(45deg, var(--lento) 0 3px, var(--durazno) 3px 6px);
+  background: repeating-linear-gradient(45deg, var(--lento) 0 3px, var(--mal-suave) 3px 6px);
 }
 
 .spark {
@@ -2802,7 +2802,7 @@ button {
 }
 
 .strip-row .over {
-  color: var(--naranja);
+  color: var(--mal);
   font-weight: 700;
 }
 
@@ -2877,7 +2877,7 @@ button {
 }
 
 .kpi-select.selected > .kpi {
-  outline: 3px solid var(--azul);
+  outline: 3px solid var(--marca);
   outline-offset: -1px;
 }
 
@@ -2886,7 +2886,7 @@ button {
   right: 8px;
   bottom: -9px;
   padding: 1px 6px;
-  background: var(--azul);
+  background: var(--marca);
   color: var(--papel);
   font-size: 10.5px;
   font-weight: 700;
@@ -2903,8 +2903,8 @@ button {
   top: -22px;
   display: flex;
   gap: 4px;
-  margin-top: 0;
-  padding-top: 22px;
+  margin: 0 -10px;
+  padding: 22px 10px 0;
   border-bottom: 1.5px solid var(--tinta);
   background: var(--papel);
 }
@@ -2966,7 +2966,7 @@ button {
   bottom: 9px;
   font-size: var(--t-xs);
   font-weight: 600;
-  color: var(--azul);
+  color: var(--marca);
   pointer-events: none;
 }
 

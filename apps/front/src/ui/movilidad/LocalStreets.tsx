@@ -1,4 +1,4 @@
-import type { DesvioLocal } from "../../movilidad";
+import { type DesvioLocal, NEUTRO } from "../../movilidad";
 import { COLORS } from "../../scale";
 import { integer } from "./format";
 
@@ -20,7 +20,7 @@ export function LocalStreets({ desvio }: { desvio: DesvioLocal }) {
               </span>
             </div>
             <div className="bar-track" aria-hidden="true">
-              <span style={{ width: pct(c.autos_dia_hoy), background: "#CFC8B8" }} />
+              <span style={{ width: pct(c.autos_dia_hoy), background: NEUTRO }} />
               <span style={{ width: pct(c.autos_dia_agregados), background: COLORS.lento }} />
             </div>
           </li>

@@ -1,4 +1,4 @@
-import type { Duracion } from "../../movilidad";
+import { type Duracion, LEVE } from "../../movilidad";
 import { COLORS } from "../../scale";
 import { decimal } from "./format";
 
@@ -10,7 +10,7 @@ const HOUR_TICKS = [0, 6, 12, 18, 24];
 function cellColor(x: number, tope: number): string {
   if (x > 1) return COLORS.lento;
   if (x > tope) return COLORS.medio;
-  if (x > LIGHT_LOAD) return "#E8B48C";
+  if (x > LIGHT_LOAD) return LEVE;
   return COLORS.plano;
 }
 
@@ -58,7 +58,7 @@ export function CongestionStrip({ duracion }: { duracion: Duracion }) {
         </div>
       </div>
       <p className="movilidad-foot">
-        Cada tramo: arriba sin proyecto, abajo con proyecto, cada 15 minutos. Durazno: 70 a {pct} % de saturación. Naranjo: sobre{" "}
+        Cada tramo: arriba sin proyecto, abajo con proyecto, cada 15 minutos. Amarillo claro: 70 a {pct} % de saturación. Amarillo: sobre{" "}
         {pct} %, el tope del IMIV. Rojo: sobre 100 %. A la derecha, horas al día sobre {pct} %.
       </p>
     </div>

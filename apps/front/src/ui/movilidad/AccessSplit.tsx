@@ -1,12 +1,12 @@
-import type { GrupoCalle } from "../../movilidad";
+import { type GrupoCalle, NEUTRO } from "../../movilidad";
 import type { Sweep } from "../../project";
 import { COLORS } from "../../scale";
 import { decimal } from "./format";
 
 const GROUPS: { id: GrupoCalle; label: string; color: string }[] = [
-  { id: "autopista", label: "Autopista", color: COLORS.azulProfundo },
-  { id: "troncal", label: "Troncal", color: COLORS.fluido },
-  { id: "colectora", label: "Colectora", color: "#CFC8B8" },
+  { id: "autopista", label: "Autopista", color: COLORS.marcaProfunda },
+  { id: "troncal", label: "Troncal", color: COLORS.marcaClara },
+  { id: "colectora", label: "Colectora", color: NEUTRO },
   { id: "local", label: "Local", color: COLORS.lento },
 ];
 
