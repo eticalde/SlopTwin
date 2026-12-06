@@ -19,6 +19,8 @@ const a: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
 const b: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
 // Pares (acceso, estado) de las luces en pantalla en el cuadro actual; se reutiliza entre cuadros.
 let shown = new Int32Array(0);
+// Estado de cada plan y grupo en el cuadro actual; -1 mientras no se calcula.
+let planStates = new Int8Array(0);
 
 function headsOf(net: MicroNet): Heads {
   let heads = cache.get(net);
@@ -59,6 +61,9 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
   const r = Math.max(2.6, Math.min(1.25 * ppm, 6.5));
   const { tx, ty, k } = view;
   if (shown.length < links.length * 2) shown = new Int32Array(links.length * 2);
+  const slots = net.signals.length * 2;
+  if (planStates.length < slots) planStates = new Int8Array(slots);
+  planStates.fill(-1, 0, slots);
   let count = 0;
   for (let q = 0; q < links.length; q++) {
     const x = tx + k * geo[q * STRIDE + 4];
@@ -66,7 +71,13 @@ export function drawLights(ctx: CanvasRenderingContext2D, view: View, net: Micro
     if (x < -30 || y < -30 || x > view.w + 30 || y > view.h + 30) continue;
     const l = links[q];
     shown[count++] = q;
-    shown[count++] = signalState(net.signals[net.signal[l]], net.group[l], t);
+    const slot = net.signal[l] * 2 + net.group[l];
+    let state = planStates[slot];
+    if (state < 0) {
+      state = signalState(net.signals[net.signal[l]], net.group[l], t);
+      planStates[slot] = state;
+    }
+    shown[count++] = state;
   }
   if (!count) return 0;
 
