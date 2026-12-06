@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from "react";
 import type { AreaInfo } from "../data";
 
 interface Props {
@@ -7,17 +8,104 @@ interface Props {
 }
 
 export function AreaPicker({ areas, selected, onSelect }: Props) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const current = areas.find((a) => a.id === selected);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    list.current?.focus();
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
   if (areas.length < 2) return null;
+
+  const show = () => {
+    setActive(Math.max(0, areas.findIndex((a) => a.id === selected)));
+    setOpen(true);
+  };
+  const choose = (index: number) => {
+    setOpen(false);
+    button.current?.focus();
+    if (areas[index].id !== selected) onSelect(areas[index].id);
+  };
+  const onKey = (event: React.KeyboardEvent) => {
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => setActive((i) => Math.min(areas.length - 1, i + 1)),
+      ArrowUp: () => setActive((i) => Math.max(0, i - 1)),
+      Home: () => setActive(0),
+      End: () => setActive(areas.length - 1),
+      Enter: () => choose(active),
+      " ": () => choose(active),
+      Escape: () => {
+        setOpen(false);
+        button.current?.focus();
+      },
+      Tab: () => setOpen(false),
+    };
+    const action = keys[event.key];
+    if (!action) return;
+    if (event.key !== "Tab") event.preventDefault();
+    action();
+  };
+
   return (
-    <label className="area-picker">
-      <span className="visually-hidden">Zona</span>
-      <select value={selected} onChange={(event) => onSelect(event.target.value)}>
-        {areas.map((area) => (
-          <option key={area.id} value={area.id}>
-            {area.name} · {area.place}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="area-picker" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="area-button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            show();
+          }
+        }}
+      >
+        <span className="visually-hidden">Zona: </span>
+        <span className="area-name">{current?.name}</span>
+        <span className="area-place">{current?.place}</span>
+        <span className="area-chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul
+          ref={list}
+          id={`${id}-list`}
+          className="area-list panel"
+          role="listbox"
+          tabIndex={-1}
+          aria-label="Zona del mapa"
+          aria-activedescendant={`${id}-${active}`}
+          onKeyDown={onKey}
+        >
+          {areas.map((area, i) => (
+            <li
+              key={area.id}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={area.id === selected}
+              className={i === active ? "active" : undefined}
+              onPointerEnter={() => setActive(i)}
+              onClick={() => choose(i)}
+            >
+              <span className="area-name">{area.name}</span>
+              <span className="area-place">{area.place}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

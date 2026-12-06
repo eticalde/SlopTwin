@@ -32,7 +32,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
   speed: true,
   vehicles: true,
   buses: true,
-  stops: true,
+  routes: false,
+  stops: false,
   buildings: true,
   measured: true,
   onlyMeasured: false,
@@ -298,15 +299,8 @@ export function App() {
             onEscenario={setEscenario}
           />
         )}
-        <LayersPanel
-          layers={layers}
-          onChange={setLayers}
-          zoomHint
-          transitSource={data.meta.sources.transit}
-          hasMeasured={data.measured.length > 0}
-          trafficSource={data.meta.synthetic_traffic ? undefined : data.meta.sources.traffic}
-        />
       </div>
+      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} />
       <div className="overlay overlay-right">
         {isHome && result && (
           <ResultsPanel

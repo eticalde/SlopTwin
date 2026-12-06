@@ -1,100 +1,92 @@
-import { useState } from "react";
 import type { LayerVisibility } from "../map/render";
-import { COLORS, ratioColor } from "../scale";
+import { BuildingIcon, BusIcon, CarIcon, CountIcon, FilterIcon, RouteIcon, SpeedIcon, StopIcon } from "./icons";
 
 interface Props {
   layers: LayerVisibility;
   onChange: (layers: LayerVisibility) => void;
-  zoomHint: boolean;
-  transitSource?: string;
-  trafficSource?: string;
   hasMeasured?: boolean;
 }
 
-// Capas que solo existen donde hay conteos.
-const MEASURED_ONLY = new Set<keyof LayerVisibility>(["measured", "onlyMeasured"]);
+interface Row {
+  key: keyof LayerVisibility;
+  label: string;
+  icon: React.ReactNode;
+  hint?: string;
+  measuredOnly?: boolean;
+}
 
-const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode; note?: string }[] = [
+const ROWS: Row[] = [
   {
     key: "speed",
-    label: "Velocidad por calle",
-    swatch: (
-      <span
-        className="swatch swatch-line"
-        style={{
-          background: `linear-gradient(90deg, ${ratioColor(0.2)}, ${ratioColor(0.55)}, ${ratioColor(0.9)})`,
-        }}
-      />
-    ),
+    label: "Velocidad",
+    icon: <SpeedIcon />,
+    hint: "Color de cada calle según su velocidad respecto del flujo libre",
   },
   {
     key: "vehicles",
     label: "Autos",
-    swatch: <span className="swatch swatch-car" style={{ background: COLORS.tinta }} />,
-    note: "Desde z15",
+    icon: <CarIcon />,
+    hint: "Se ven al acercarse (zoom 15 o más)",
   },
   {
     key: "buses",
     label: "Buses",
-    swatch: <span className="swatch swatch-bus" />,
-    note: "Desde z15",
+    icon: <BusIcon />,
+    hint: "Buses en movimiento; se ven al acercarse (zoom 15 o más)",
+  },
+  {
+    key: "routes",
+    label: "Recorridos",
+    icon: <RouteIcon />,
+    hint: "Trazado de los recorridos de buses",
   },
   {
     key: "stops",
-    label: "Paraderos y estaciones",
-    swatch: <span className="swatch swatch-stop" />,
+    label: "Paraderos",
+    icon: <StopIcon />,
+    hint: "Paraderos y estaciones; los de bus se ven desde zoom 16",
   },
   {
     key: "buildings",
     label: "Edificios",
-    swatch: <span className="swatch swatch-building" />,
+    icon: <BuildingIcon />,
   },
   {
     key: "measured",
-    label: "Cruces con conteo",
-    swatch: <span className="swatch swatch-measured" />,
+    label: "Conteos",
+    icon: <CountIcon />,
+    hint: "Cruces con conteo de un estudio de impacto vial aprobado",
+    measuredOnly: true,
   },
   {
     key: "onlyMeasured",
-    label: "Solo datos medidos",
-    swatch: <span className="swatch swatch-line swatch-measured-line" />,
-    note: "Oculta las calles estimadas",
+    label: "Solo medidos",
+    icon: <FilterIcon />,
+    hint: "Oculta las calles con tránsito estimado",
+    measuredOnly: true,
   },
 ];
 
-export function LayersPanel({
-  layers,
-  onChange,
-  zoomHint,
-  transitSource = "GTFS DTPM de noviembre 2026",
-  trafficSource,
-  hasMeasured = false,
-}: Props) {
-  const [initiallyOpen] = useState(() => window.matchMedia("(min-width: 601px)").matches);
-  const rows = ROWS.filter((row) => hasMeasured || !MEASURED_ONLY.has(row.key));
+export function LayersPanel({ layers, onChange, hasMeasured = false }: Props) {
+  const rows = ROWS.filter((row) => hasMeasured || !row.measuredOnly);
   return (
-    <details className="layers panel" open={initiallyOpen}>
-      <summary>Capas</summary>
-      <ul>
+    <nav className="layer-bar" aria-label="Capas del mapa">
+      <ul className="panel">
         {rows.map((row) => (
           <li key={row.key}>
-            <label>
-              <input
-                type="checkbox"
-                checked={layers[row.key]}
-                onChange={(event) => onChange({ ...layers, [row.key]: event.target.checked })}
-              />
-              {row.swatch}
-              <span className="layer-label">{row.label}</span>
-              {row.note && (zoomHint || MEASURED_ONLY.has(row.key)) && <span className="layer-note">{row.note}</span>}
-            </label>
+            <button
+              type="button"
+              className="layer-toggle"
+              aria-pressed={layers[row.key]}
+              title={row.hint}
+              onClick={() => onChange({ ...layers, [row.key]: !layers[row.key] })}
+            >
+              {row.icon}
+              {row.label}
+            </button>
           </li>
         ))}
       </ul>
-      <p className="data-note">
-        Autos: {trafficSource ?? "tránsito sintético, sin calibrar"}. Calles y edificios: OpenStreetMap. Buses,
-        frecuencias y paraderos: {transitSource}.
-      </p>
-    </details>
+    </nav>
   );
 }

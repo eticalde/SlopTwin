@@ -18,6 +18,7 @@ export interface LayerVisibility {
   speed: boolean;
   vehicles: boolean;
   buses: boolean;
+  routes: boolean;
   stops: boolean;
   buildings: boolean;
   measured: boolean;
@@ -464,6 +465,23 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
   });
 }
 
+/** Trazado de cada recorrido de bus, con su color, bajo los rótulos. */
+function drawRoutes(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const z = zoomOf(view);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = z >= 16 ? 2.5 : z >= 14.5 ? 2 : 1.4;
+  for (const route of data.buses) {
+    if (!visible(view, route.line.bbox)) continue;
+    ctx.strokeStyle = route.color;
+    ctx.beginPath();
+    tracePath(ctx, view, route.line);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** Cruces con conteo IMIV: un rombo de tinta, como un punto de control en un plano. */
 function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
   for (const p of data.measured) {
@@ -561,6 +579,7 @@ export function drawLabels(
   const z = zoomOf(view);
   const boxes: Box[] = [];
 
+  if (layers.routes) drawRoutes(ctx, view, data);
   drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
