@@ -161,7 +161,7 @@ export interface ImivDetail {
   medidas: ImivMeasure[];
   origen: ImivOrigen;
   /** Estudios de otros grupos con un proyecto parecido (mezcla de usos, superficie y autos en punta), por similitud coseno. */
-  similares: { id: string; score: number }[];
+  similares: { id: string; nombre: string | null; score: number }[];
 }
 
 export type SearchRadius = "terreno" | "1500" | "3000";

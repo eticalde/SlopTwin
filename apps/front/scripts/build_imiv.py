@@ -753,8 +753,9 @@ def build(imiv_dir, out):
         stale.unlink()
     details = [detail(entry, row, data) for entry, row, data in entries if data and has_detail(entry)]
     id_to_similar = similar_studies(details)
+    id_to_name = {d["id"]: d["nombre"] for d in details}
     for d in details:
-        d["similares"] = id_to_similar.get(d["id"], [])
+        d["similares"] = [{**s, "nombre": id_to_name[s["id"]]} for s in id_to_similar.get(d["id"], [])]
         write_json(out / f"{d['id']}.json", d)
     size = write_json(out / "index.json", {"estudios": [e for e, _, _ in entries]})
     print(f"index.json: {len(entries)} estudios, {size / 1e3:.0f} kB; {len(details)} archivos de detalle, {len(id_to_similar)} con similares")
