@@ -16,7 +16,8 @@ description: Launch and drive the Inercia traffic twin (apps/front map plus apps
 
 - Open a state directly with URL parameters instead of clicking: `?area=santa-lucia&zoom=16.4&time=18:00&paused&layers=speed,signals,stops`, or a project: `?plot=lon,lat;lon,lat;lon,lat&tipo=mall&simulate`. The full table is in `apps/front/README.md`, section "Probar con agentes y scripts".
 - In the dev server, read the app through `window.__inercia`: wait for `isReady()`, then `state()` (area, view, clock, layers, evaluation result, `drawn` mark counts per layer), `errors()`, and `toPage(lon, lat)` for click coordinates on the canvas map.
-- `npm run smoke` (with the dev server up) runs three checks and saves screenshots; exit code 1 on failure.
+- `npm run smoke` runs the Playwright tests in `apps/front/e2e/`. They start their own recorded-model server on port 5199 and use the installed Chrome, so neither Python nor a running dev server is needed. `npx playwright show-report` opens the report.
+- To check one thing with a throwaway test, write it in `apps/front/e2e/` (reuse `openTwin`, `twinState` and `waitForTwin` from `e2e/twin.ts`), run `npx playwright test e2e/<file>`, and delete it afterwards. A test file outside `apps/front` cannot import `@playwright/test`.
 
 ## Gotchas
 
