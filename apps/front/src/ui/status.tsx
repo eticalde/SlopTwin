@@ -82,6 +82,19 @@ export function StatusTag({ verdict, label }: { verdict: Verdict; label?: string
 }
 
 /**
+ * Sello de un dato que no es un veredicto, como la categoría del IMIV.
+ *
+ * Args:
+ *   label: palabra del sello.
+ *
+ * Returns:
+ *   La etiqueta.
+ */
+export function InfoTag({ label }: { label: string }) {
+  return <span className="status-tag status-info">{label}</span>;
+}
+
+/**
  * Estado de un punto del trámite, con la misma marca que su equivalente evaluado.
  *
  * Args:

@@ -7,6 +7,7 @@ import {
   type Optimization,
   type ProjectRequest,
 } from "../project";
+import { StatusTag } from "./status";
 
 const integer = new Intl.NumberFormat("es-CL");
 const seconds = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
@@ -94,7 +95,7 @@ export function Optimizer({ request, onApply }: Props) {
             <dt>
               {integer.format(c.estacionamientos)} estacionamientos, acceso por {c.acceso}
               {c.semaforo_nuevo && " con semáforo nuevo"}
-              <span className={`verdict ${c.cumple ? "ok" : "fail"}`}>{c.cumple ? "Cumple" : "No cumple"}</span>
+              <StatusTag verdict={c.cumple ? "cumple" : "falla"} />
             </dt>
             <Measures c={c} />
             <dd className="norma">
@@ -103,7 +104,7 @@ export function Optimizer({ request, onApply }: Props) {
             </dd>
             <dd>
               {c.acceso === enUso.acceso && c.estacionamientos === enUso.estacionamientos && c.obras.length === (request.caracteristicas.obras?.length ?? 0) ? (
-                <span className="verdict ok">En uso en el mapa</span>
+                <span className="panel-meta">En uso en el mapa</span>
               ) : (
                 <button type="button" className="secondary" onClick={() => onApply(c)}>
                   Usar esta opción
@@ -121,7 +122,7 @@ export function Optimizer({ request, onApply }: Props) {
       {explanation ? (
         <div>
           <Explanation text={explanation.texto} />
-          <details className="results-section">
+          <details className="disclosure panel-section">
             <summary>Qué leyó el agente ({explanation.pasos.length} búsquedas)</summary>
             <ol>
               {explanation.pasos.map((p, i) => (

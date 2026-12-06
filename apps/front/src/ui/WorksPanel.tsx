@@ -128,11 +128,7 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, a
     </div>
   );
 
-  const chevron = (
-    <svg viewBox="0 0 10 6" aria-hidden="true" className="works-chevron" width="12" height="8">
-      <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  const chevron = <span className="disclosure-mark" aria-hidden="true" />;
 
   if (chip) {
     return (

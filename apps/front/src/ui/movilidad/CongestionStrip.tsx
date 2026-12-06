@@ -38,9 +38,9 @@ export function CongestionStrip({ duracion }: { duracion: Duracion }) {
           <div key={t.id} className="strip-row">
             <strong>{t.nombre}</strong>
             <Strip serie={t.x_base} tope={tope} label={`${t.nombre} sin proyecto`} />
-            <span className="mono small">{decimal.format(t.horas_base)} h</span>
+            <span className="num small">{decimal.format(t.horas_base)} h</span>
             <Strip serie={t.x_con} tope={tope} label={`${t.nombre} con proyecto`} />
-            <span className="mono small over">
+            <span className="num small over">
               {decimal.format(t.horas_con)} h (+{decimal.format(t.horas_con - t.horas_base)})
             </span>
           </div>

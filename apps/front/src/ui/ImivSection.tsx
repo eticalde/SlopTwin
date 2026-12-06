@@ -117,7 +117,7 @@ function GroupRow({
       {(sumState === "si" || sumState === "fuera") && (
         <button
           type="button"
-          className="imiv-sum"
+          className="secondary small imiv-sum"
           aria-pressed={summed}
           disabled={sumState === "fuera"}
           title={sumState === "fuera" ? "Queda fuera de la red que simula el modelo" : "Sumar a la situación base y volver a simular"}
@@ -197,8 +197,8 @@ function RateBars({ result, groups }: { result: ProjectResult | null; groups: Im
   const top = Math.max(...rows.map((r) => r.rate)) || 1;
   const anyAssisted = rows.some((r) => r.assisted);
   return (
-    <div className="imiv-block">
-      <h3 className="imiv-subhead">Tu tasa frente a proyectos cercanos</h3>
+    <div className="panel-section">
+      <h3 className="panel-subhead">Tu tasa frente a proyectos cercanos</h3>
       <p className="scenario-hint">Autos por hora por cada 100 m² construidos. Los informes usan la punta tarde; tu proyecto, su hora punta.</p>
       <ul className={anyAssisted ? "imiv-rates with-assisted" : "imiv-rates"}>
         {rows.map((r) => (
@@ -239,12 +239,12 @@ function ProjectSimilar({ result, onOpen }: { result: ProjectResult; onOpen: (id
   if (!similar.length) return null;
   const current = reasons?.key === request ? reasons.porQue : null;
   return (
-    <div className="imiv-block">
-      <h3 className="imiv-subhead">
+    <div className="panel-section">
+      <h3 className="panel-subhead">
         IMIV parecidos a tu proyecto {current && Object.keys(current).length > 0 && <AssistedMark />}
       </h3>
       <p className="scenario-hint">Similares en base a sus características.</p>
-      <ul className="imiv-list">
+      <ul className="panel-list">
         {similar.map((s) => (
           <li key={s.id}>
             <button type="button" className="link imiv-similar" onClick={() => onOpen(s.id)}>
@@ -277,7 +277,7 @@ function Observations({ rejected }: { rejected: ImivStudy[] }) {
     .map((s) => idToDetail.get(s.id))
     .filter((d): d is ImivDetail => d !== undefined && d.razones.length > 0);
   return (
-    <details className="rule-group imiv-observations">
+    <details className="disclosure rule-group imiv-observations">
       <summary>
         <span className="rule-group-plain">
           Lo que la SEREMI de Transportes ya observó aquí ({rejected.length === 1 ? "1 informe rechazado" : `${rejected.length} informes rechazados`})
@@ -426,8 +426,8 @@ export function ImivSection(props: Props) {
         </button>
       )}
       {canToggle && summed.length > 0 && (
-        <div className="imiv-block" aria-busy={loading}>
-          <h3 className="imiv-subhead">Con la situación base</h3>
+        <div className="panel-section imiv-block" aria-busy={loading}>
+          <h3 className="panel-subhead">Con la situación base</h3>
           {error && <p className="scenario-error">{error}</p>}
           {loading && !current && <p className="scenario-hint">Simulando con los proyectos aprobados…</p>}
           {result && base && <Comparison result={result} base={base} studies={groups.flatMap((g) => g.versions)} />}
@@ -441,7 +441,7 @@ export function ImivSection(props: Props) {
   );
   if (variant !== "pre") return <div className="imiv-section">{body}</div>;
   return (
-    <details className="results-section imiv-section" {...mapStep("base")}>
+    <details className="disclosure results-section imiv-section" {...mapStep("base")}>
       <summary>
         Sumar proyectos aprobados (opcional)
         <span className="summary-count">{summed.length === 1 ? "1 sumado" : `${summed.length} sumados`}</span>

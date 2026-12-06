@@ -28,7 +28,7 @@ export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: n
                 {acceso}
                 {acceso === sweep.acceso_actual && " (actual)"}
               </strong>
-              <span className="mono">{decimal.format(point.reparto_pct.local)} % local en el día</span>
+              <span className="num">{decimal.format(point.reparto_pct.local)} % local en el día</span>
             </div>
             <div className="bar-track tall bordered" aria-hidden="true">
               {GROUPS.map((g) => (

@@ -123,7 +123,7 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
               <li key={f.nombre}>
                 <div className="movilidad-row">
                   <strong>{f.nombre}</strong>
-                  <span className="mono">
+                  <span className="num">
                     {decimal.format(f.horas)} h · {integer.format((100 * f.horas) / ph.total)} %
                   </span>
                 </div>
@@ -156,16 +156,16 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
                   <th scope="row">
                     <div className="movilidad-route">
                       <span>
-                        <span className="mono">{r.ruta}</span> {r.destino}
+                        <span className="num">{r.ruta}</span> {r.destino}
                       </span>
                       <RouteDelayStrip minutes={r.min_por_bus} binS={binS} max={sharedMax} reason={`recorrido ${r.ruta}`} />
-                      <span className="mono small">
+                      <span className="num small">
                         Hasta {short.format(worst)} min más por viaje a las {binClock(worstBin, binS)}
                       </span>
                     </div>
                   </th>
-                  <td className="mono">{integer.format(r.segundos)}</td>
-                  <td className="mono">{integer.format(r.bus_h_dia * MINUTOS_POR_HORA)}</td>
+                  <td className="num">{integer.format(r.segundos)}</td>
+                  <td className="num">{integer.format(r.bus_h_dia * MINUTOS_POR_HORA)}</td>
                 </tr>
               );
             })}

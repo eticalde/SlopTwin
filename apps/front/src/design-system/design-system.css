@@ -65,19 +65,20 @@ body.ds {
   line-height: 1.1;
 }
 
-.ds-main h2 {
+/* Las muestras de componentes llevan los estilos de la aplicación, no los de esta página. */
+.ds-main h2:not(.ds-demo *) {
   margin: 0 0 var(--s-3);
   font-family: var(--font-display);
   font-size: var(--t-xl);
 }
 
-.ds-main h3 {
+.ds-main h3:not(.ds-demo *) {
   margin: var(--s-6) 0 var(--s-2);
   font-family: var(--font-display);
   font-size: var(--t-lg);
 }
 
-.ds-main p {
+.ds-main p:not(.ds-demo *) {
   max-width: 62ch;
   margin: 0 0 var(--s-3);
   font-size: var(--t-md);
@@ -85,7 +86,7 @@ body.ds {
   color: var(--grafito);
 }
 
-.ds-main section {
+.ds-main section:not(.ds-demo *) {
   margin-top: var(--s-8);
   padding-top: var(--s-6);
   border-top: 1.5px solid var(--tinta);
@@ -265,6 +266,14 @@ body.ds {
 .ds-panel-demo {
   padding: var(--s-4);
   font-size: var(--t-sm);
+}
+
+.ds-roles li {
+  grid-template-columns: minmax(0, 1fr) 150px 260px;
+}
+
+.ds-panel-language {
+  width: min(100%, var(--sheet-w));
 }
 
 .ds-rules {

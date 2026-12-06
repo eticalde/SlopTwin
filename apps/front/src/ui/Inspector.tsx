@@ -93,10 +93,10 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
             ×
           </button>
         </header>
-        <p className="inspector-sub">Buses por hora en cada sentido</p>
-        <dl className="inspector-stats">
+        <p className="panel-meta inspector-sub">Buses por hora en cada sentido</p>
+        <dl className="figures">
           {[...directions].map(([headsign, bph]) => (
-            <div key={headsign} className="inspector-row">
+            <div key={headsign} className="figure">
               <dt>Hacia {headsign.replace(/^© /, "")}</dt>
               <dd>{number.format(bph)}</dd>
             </div>
@@ -122,16 +122,16 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
             ×
           </button>
         </header>
-        <p className="inspector-sub">Medición del estudio {point.estudio}, el {d}-{m}-{y}</p>
-        <dl className="inspector-stats">
-          <div className="inspector-row">
+        <p className="panel-meta inspector-sub">Medición del estudio {point.estudio}, el {d}-{m}-{y}</p>
+        <dl className="figures">
+          <div className="figure">
             <dt>Autos que entran al cruce</dt>
             <dd>
               {now === null ? (
                 <small>Sin medición a esta hora</small>
               ) : (
                 <>
-                  {number.format(now)} <span className="inspector-unit">autos/h</span>
+                  {number.format(now)} <small>autos/h</small>
                 </>
               )}
             </dd>
@@ -170,33 +170,28 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
             ×
           </button>
         </header>
-        <p className="inspector-sub">
+        <p className="panel-meta inspector-sub">
           {CLASS_LABEL[segment.cls] ?? "Vía"} · {segment.lanes} {segment.lanes === 1 ? "pista" : "pistas"} · libre {segment.vf} km/h
         </p>
-        <dl className="inspector-stats">
-          <div className="inspector-row">
+        <dl className="figures">
+          <div className="figure">
             <dt>Velocidad</dt>
             <dd>
-              <span className="chip" style={{ background: ratioColor(ratio) }} aria-hidden="true" />
-              {speedNow.toFixed(0)} <span className="inspector-unit">km/h</span>
-              <span className="inspector-status" style={{ color: ratioColor(ratio) }}>
-                {speedStatus(ratio)}
-              </span>
+              {speedNow.toFixed(0)} <small>km/h</small>
+            </dd>
+            <dd className="figure-caption">
+              <span className="chip" style={{ background: ratioColor(ratio) }} aria-hidden="true" /> {speedStatus(ratio)}
+              {changed && Math.round(baseNow) !== Math.round(speedNow) && ` · ${compareLabel.toLowerCase()} ${baseNow.toFixed(0)} km/h`}
             </dd>
           </div>
-          <div className="inspector-row">
+          <div className="figure">
             <dt>Flujo</dt>
             <dd>
-              {number.format(segment.flow[bin])} <span className="inspector-unit">autos/h</span>
+              {number.format(segment.flow[bin])} <small>autos/h</small>
             </dd>
+            <dd className="figure-caption">{changed && added > 0 && `+ ${number.format(added)} del proyecto`}</dd>
           </div>
         </dl>
-        {changed && Math.round(baseNow) !== Math.round(speedNow) && (
-          <p className="inspector-compare">
-            {compareLabel}: <span className="mono">{baseNow.toFixed(0)} km/h</span>
-          </p>
-        )}
-        {changed && added > 0 && <p className="inspector-added">+ {number.format(added)} autos/h del proyecto</p>}
         <DayRibbon
           values={ratios}
           heights={loads}
@@ -245,13 +240,13 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           ×
         </button>
       </header>
-      <p className="inspector-sub">
+      <p className="panel-meta inspector-sub">
         {kindLabel} · {stopRoutes.length} {stopRoutes.length === 1 ? "recorrido" : "recorridos"}
       </p>
       {stopRoutes.length > 0 ? (
         <>
-          <dl className="inspector-stats">
-            <div className="inspector-row">
+          <dl className="figures">
+            <div className="figure">
               <dt>Buses por hora</dt>
               <dd>{number.format(busesNow)}</dd>
             </div>

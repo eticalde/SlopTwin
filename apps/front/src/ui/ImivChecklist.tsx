@@ -268,7 +268,7 @@ export function ImivChecklist({ result }: { result: ProjectResult }) {
           <dd>{facts.ingreso}</dd>
         </div>
       </dl>
-      <h3 id={IMIV_CHECKLIST_ID} className="page-subhead" tabIndex={-1}>
+      <h3 id={IMIV_CHECKLIST_ID} className="panel-subhead" tabIndex={-1}>
         Qué debe traer el IMIV {categoria.toLowerCase()}
       </h3>
       <div className="imiv-summary">
@@ -285,7 +285,7 @@ export function ImivChecklist({ result }: { result: ProjectResult }) {
         ))}
       </ol>
       {counts.listo > 0 && (
-        <details className="rule-group">
+        <details className="disclosure rule-group">
           <summary>
             <TaskTag task="listo" /> <span className="rule-group-plain">({counts.listo})</span>
           </summary>

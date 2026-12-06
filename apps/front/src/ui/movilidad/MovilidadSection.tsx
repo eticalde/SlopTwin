@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { type CapaMovilidad, colasPorAumento, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
 import type { ProjectResult } from "../../project";
 import { PERIOD_LABEL } from "../ResultsPanel";
+import { StatusTag } from "../status";
 import { BeforeAfter } from "./BeforeAfter";
 import { CongestionStrip } from "./CongestionStrip";
 import { DelayBreakdown, personasHora } from "./DelayBreakdown";
@@ -91,12 +92,8 @@ function BarrioRow({ id, title, review, value, unit, gauge, note, empty, selecte
     <>
       <span className="barrio-row-head">
         <span className="barrio-row-title">{title}</span>
-        {review && !empty && <span className="barrio-chip">Revisar</span>}
-        {!empty && (
-          <span className="barrio-chevron" aria-hidden="true">
-            {selected ? "▾" : "▸"}
-          </span>
-        )}
+        {review && !empty && <StatusTag verdict="revisar" />}
+        {!empty && <span className="disclosure-mark" aria-hidden="true" />}
       </span>
       <span className="barrio-row-value">
         {value}
@@ -135,7 +132,7 @@ function BarrioRow({ id, title, review, value, unit, gauge, note, empty, selecte
 function PeriodIndicators({ result }: { result: ProjectResult }) {
   const periods = Object.keys(result.periodos);
   return (
-    <details className="barrio-periods">
+    <details className="disclosure barrio-periods">
       <summary>Otros indicadores</summary>
       <div className="scenario-metrics">
         <table>
