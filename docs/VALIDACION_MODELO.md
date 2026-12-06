@@ -66,12 +66,12 @@ Salvo que se indique otra cosa, los informes se simulan en el punto que imprime 
 |---|---|---|---|---|
 | M1 | 85 % (se informa) | 10 % | 92 %¹ | — |
 | M2, por estudio | ≥ 2/3 dentro de ±15 % | 2/4 | 3/6 | **4/6** |
-| M2, en conjunto | ≤ 16 % y \|sesgo\| ≤ 5 % | 25,8 %, +25,8 % | 21,9 %, +14,5 % | 18,3 %, −0,3 % |
+| M2, en conjunto | ≤ 16 % y \|sesgo\| ≤ 5 % | 25,8 %, +25,8 % | 21,9 %, +14,5 % | 18,4 %, −1,0 % |
 | M3 | 85 % (se informa) | 17 % | 16 % | 23 % |
 | M4, abril 2024 / abril 2026 | ≥ 59,4 % / ≥ 72,0 % (90 % del techo) | Sin factor de bus: el bus observado tarda 2,6–3,8 veces el auto del modelo | **67,0 % / 73,7 %** | **69,9 % / 75,4 %** |
 | Perfil punta/mediodía de Conchalí en la tarde, dentro de ±10 % de bip! (se informa) | — | — | Sí (1,16 contra 1,19) | No (1,06) |
 | M5 | 2 de 3 casos detectables | No decidible | No decidible | No decidible |
-| P2 | ≥ 85 % | 43/48 (90 %) | 35/42 (83 %) | **37/42 (88 %)** |
+| P2 | ≥ 85 % | 43/48 (90 %) | 35/42 (83 %) | **42/47 (89 %)** |
 | P3 | ≥ 2 de 3, ≤ 1 falsa alarma | 0 de 3, 0 | 1 de 3, 0 | 0 de 3, 0 |
 | P4, V3 / V2, punto del informe | V3 ≤ 5 %, V2 > 5 % | — | 6,6 / 29,5 % | **2,5 / 11,2 %** |
 | P4, V3 / V2, punto del catálogo | V3 ≤ 5 %, V2 > 5 % | 0,8 / 1,3 % | **2,7 / 7,6 %** | 1,6 / 3,7 % |
@@ -79,10 +79,10 @@ Salvo que se indique otra cosa, los informes se simulan en el punto que imprime 
 | P6 | 0 | — | 18 | 21 |
 | P7 | 100 % | — | 21 de 23 pruebas; un semáforo dibujado no baja la demora de la calle que cruza en ninguno de 4 sitios¹ | — |
 | P8 | ≤ 2 s | **0,8 s** | **0,6–1,3 s**; hasta 2,1 s el primer pedido en un año de horizonte nuevo¹ | — |
-| S1, sesgo / error | ≤ 1 / ≤ 1,5 puntos | −3,55 / 3,61 | −1,33 / 2,90¹ | −2,98 / 3,17 |
-| S2 | ≥ 0,46 | −0,09 | 0,28¹ | **0,54** |
+| S1, sesgo / error | ≤ 1 / ≤ 1,5 puntos | −3,55 / 3,61 | −1,33 / 2,90¹ | −2,90 / 3,09 |
+| S2 | ≥ 0,46 | −0,09 | 0,28¹ | 0,38 |
 
-En negrita, lo que cumple. «—»: no se midió con esa versión. P4 se mide con el costo en la punta tarde, V3 en 2027 y V2 en 2031. Con el punto del informe, algunos informes quedan fuera de la red, así que P2 cuenta 42 informes no rechazados y no 48.
+En negrita, lo que cumple. «—»: no se midió con esa versión. P4 se mide con el costo en la punta tarde, V3 en 2027 y V2 en 2031. Con el punto del informe, algunos informes quedan fuera de la red, así que P2 cuenta 47 informes no rechazados y no 48: el de Miraflores DS 49 queda 5 km al oeste de Conchalí.
 
 La columna «Con #47» sale de los scripts de `apps/model/validacion/`. Plaza Premium se dimensiona con los autos de punta tarde que declara cada versión, igual que los demás informes, y la regresión de cada zona usa una fila por calle.
 
@@ -95,8 +95,8 @@ El modelo BPR cumplía P2 y P5 porque casi no respondía al proyecto: su costo e
 | Estado | Métricas | Por qué |
 |---|---|---|
 | Se cumple | M2 (por estudio), M4, P2, P4 en el punto del informe | El factor de bus por zona y período, ajustado en un corte de bip!, reproduce los otros cortes casi tan bien como los propios datos. La calibración híbrida baja el tránsito de las calles sin conteo de Conchalí y Santa Lucía al nivel que piden los conteos, y eso saca de la falla a El Olivo, a Monjitas 690 y al V3 de Plaza Premium |
-| Cerca | M2 en conjunto | 18,3 % contra una meta de 16 %. Miraflores (1,32 veces lo contado) y Quilicura (0,69) quedan fuera de ±15 % |
-| No se cumple | P3 | Descansa en tres informes de Santa Lucía. Bajar el tránsito sin conteo, que pide M2, lleva San Francisco de 8,7 % a 2,1 % y Prat II de 4,4 % a 2,1 %, y ningún cambio probado sube Brasil-Rosas sobre 5 %. Ajustar Santa Lucía a esos tres informes sería calibrar con los datos que juzgan |
+| Cerca | M2 en conjunto | 18,4 % contra una meta de 16 %. Miraflores (1,32 veces lo contado) y Quilicura (0,69) quedan fuera de ±15 % |
+| No se cumple | P3 | Descansa en tres informes de Santa Lucía. Bajar el tránsito sin conteo, que pide M2, lleva San Francisco de 8,7 % a 2,1 % y Prat II de 4,4 % a 2,1 %, y ningún cambio probado sube Brasil-Rosas sobre 5 %. Ampliar la red de Santa Lucía para cubrir los puntos de esos informes tampoco los sube: el modelo responde poco a proyectos residenciales chicos. Ajustar Santa Lucía a esos tres informes sería calibrar con los datos que juzgan |
 | No se cumple | P4 en el punto del catálogo | Con menos tránsito sin conteo, V2 baja a 3,7 % en el punto del catálogo, a 470 m del punto del informe |
 | No se cumple | P5, P6 | El área de influencia sale de un umbral de autos del proyecto: una red más cargada suma tramos al área y diluye el porcentaje. El área fija lo resolvía y rompía P4 ([decisión 7](DECISIONES_MODELO.md#7-área-de-influencia-fija-no-adoptada)). La calibración híbrida suma un cambio de veredicto y tres violaciones |
 | No se cumple | P7 | Los cruces de prioridad no tienen demora por ceder el paso, así que un semáforo nuevo solo le quita verde a la calle lateral ([decisión 8](DECISIONES_MODELO.md#8-aceptación-de-brechas-en-cruces-de-prioridad-no-adoptada)) |
