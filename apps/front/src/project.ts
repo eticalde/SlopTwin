@@ -39,6 +39,10 @@ export interface ProjectType {
   constructibilidad: number;
   estacionamientos_por_100m2: number;
   promotor: Promotor[];
+  /** Viajes de cada hora respecto de la punta, por hora del día. */
+  perfil?: Record<string, number>;
+  /** Parte de los viajes que llega al proyecto: una sola o por hora. */
+  cuota_entrada?: number | Record<string, number>;
 }
 
 export interface Catalog {

@@ -101,8 +101,11 @@ function fillAll(ctx: CanvasRenderingContext2D, shape: Shape, poses: number[], s
   ctx.fill();
 }
 
-/** Autos: carrocería de tinta con parabrisas y luneta claros, y luces de freno si van frenando o detenidos. */
-export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: number, alpha = 1) {
+/**
+ * Autos: carrocería de tinta con parabrisas y luneta claros, y luces de freno si van frenando o detenidos.
+ * Con `body` van de ese color y con borde de papel, para distinguirlos del resto.
+ */
+export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: number, alpha = 1, body?: string) {
   if (!poses.length || alpha <= 0) return;
   // Bajo cierto zoom se exagera el tamaño para que el auto siga leyéndose.
   const s = Math.max(ppm, 0.95);
@@ -112,8 +115,16 @@ export function drawCars(ctx: CanvasRenderingContext2D, poses: number[], ppm: nu
   ctx.fillStyle = "rgba(21, 24, 51, 0.16)";
   fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE, 0.8, 1);
 
-  ctx.fillStyle = COLORS.tinta;
-  ctx.globalAlpha = 0.9 * alpha;
+  if (body) {
+    ctx.strokeStyle = COLORS.papel;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let i = 0; i < poses.length; i += CAR_STRIDE) addShape(ctx, CAR_BODY, poses, i, s);
+    ctx.stroke();
+  }
+  ctx.fillStyle = body ?? COLORS.tinta;
+  ctx.globalAlpha = (body ? 1 : 0.9) * alpha;
   fillAll(ctx, CAR_BODY, poses, s, CAR_STRIDE);
   ctx.globalAlpha = alpha;
 

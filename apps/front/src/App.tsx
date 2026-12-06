@@ -35,6 +35,8 @@ import { type MapFocus, MapCanvas, type Selection } from "./map/MapCanvas";
 import type { ImivMarks } from "./map/imiv";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
+import { setSimProject } from "./sim/micro";
+import { tripsOf } from "./sim/trips";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
@@ -47,6 +49,7 @@ import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
+import { ProjectCarsLegend } from "./ui/ProjectCarsLegend";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
 import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
@@ -276,6 +279,17 @@ export function App() {
     applyMobility(data, result?.movilidad ?? null, ocupacion);
     setVersion((v) => v + 1);
   }, [data, isHome, result, escenario, ocupacion]);
+
+  // Los autos del proyecto entran y salen por su acceso en la simulación, salvo en el escenario de hoy.
+  useEffect(() => {
+    if (!data || !isHome) return;
+    const shown = escenario === "base" ? null : result;
+    const type = catalog?.tipos.find((t) => t.id === shown?.tipo);
+    const plot = polygon.map(([lon, lat]) => ({ u: lonToU(lon), v: latToV(lat) }));
+    const access = shown?.accesos[0];
+    const near = access ? { u: lonToU(access.lon), v: latToV(access.lat) } : null;
+    setSimProject(data, shown ? tripsOf(shown.metricas.viajes_auto_punta, type, shown.caracteristicas.acceso, plot, near) : null);
+  }, [data, isHome, result, escenario, catalog, polygon]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -814,6 +828,7 @@ export function App() {
       <div className="overlay overlay-bottom">
         <div className="bottom-legends">
           {split && capa ? <MobilityLegend capa={capa} /> : diff && <Legend diffLabel="el proyecto" />}
+          {split && result && escenario !== "base" && layers.vehicles && <ProjectCarsLegend />}
           {layers.metro && data.metro && data.metro.lines.length > 0 && <MetroLegend lines={data.metro.lines} />}
           {layers.routes && data.buses.length > 0 && (
             <RoutesLegend

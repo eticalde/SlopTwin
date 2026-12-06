@@ -48,7 +48,7 @@ export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0 };
+export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -517,11 +517,15 @@ const carPoses: number[] = [];
 // Autos que van apareciendo o desapareciendo, agrupados por opacidad.
 const FADE_STEPS = 4;
 const fading: number[][] = Array.from({ length: FADE_STEPS }, () => []);
+// Los autos del proyecto van aparte, para pintarlos de su color.
+const tripPoses: number[] = [];
+const tripFading: number[][] = Array.from({ length: FADE_STEPS }, () => []);
 const CAR_POSE_LENGTH = 5;
 const BUS_POSE_LENGTH = 4;
 
-function pushCar(alpha: number, brake: number) {
-  const list = alpha >= 1 ? carPoses : fading[Math.min(FADE_STEPS - 1, Math.floor(alpha * FADE_STEPS))];
+function pushCar(alpha: number, brake: number, project: boolean) {
+  const step = Math.min(FADE_STEPS - 1, Math.floor(alpha * FADE_STEPS));
+  const list = project ? (alpha >= 1 ? tripPoses : tripFading[step]) : alpha >= 1 ? carPoses : fading[step];
   list.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, brake);
 }
 
@@ -542,7 +546,7 @@ function visitVehicle(i: number) {
   vSim.pose(i, scratch);
   const bus = vSim.busOf(i);
   if (bus >= 0) pushBus(bus, vSim.fade(i));
-  else pushCar(vSim.fade(i), vSim.brake[i]);
+  else pushCar(vSim.fade(i), vSim.brake[i], vSim.dest[i] >= 0);
 }
 
 export function drawVehicles(
@@ -554,6 +558,7 @@ export function drawVehicles(
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   drawnCounts.cars = 0;
+  drawnCounts.projectCars = 0;
   drawnCounts.buses = 0;
   drawnCounts.lights = 0;
   if (!vehiclesVisible(view)) return;
@@ -569,7 +574,9 @@ export function drawVehicles(
   if (!moving || sim.alpha <= 0) return;
 
   carPoses.length = 0;
+  tripPoses.length = 0;
   for (const list of fading) list.length = 0;
+  for (const list of tripFading) list.length = 0;
   for (const pts of busPts.values()) pts.length = 0;
   for (const pts of busFading.values()) pts.length = 0;
   vSim = sim;
@@ -579,16 +586,19 @@ export function drawVehicles(
   for (const g of sim.ghosts) {
     const alpha = Math.min(sim.ghostPose(g, scratch), 0.99);
     if (g.bus >= 0) pushBus(g.bus, alpha);
-    else pushCar(alpha, 0);
+    else pushCar(alpha, 0, g.project);
   }
   drawCars(ctx, carPoses, ppm, sim.alpha);
   for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS);
+  drawCars(ctx, tripPoses, ppm, sim.alpha, COLORS.proyecto);
+  for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, tripFading[k], ppm, (sim.alpha * (k + 0.5)) / FADE_STEPS, COLORS.proyecto);
   ctx.globalAlpha = sim.alpha;
   drawBuses(ctx, busPts, ppm);
   ctx.globalAlpha = sim.alpha * 0.5;
   drawBuses(ctx, busFading, ppm);
   ctx.globalAlpha = 1;
-  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH;
+  drawnCounts.projectCars = tripFading.reduce((n, list) => n + list.length, tripPoses.length) / CAR_POSE_LENGTH;
+  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH + drawnCounts.projectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
 }
@@ -898,6 +908,25 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.proyecto);
 }
 
+/** Portón del proyecto: la ficha en la vereda por donde entran y salen sus autos en la simulación. */
+function drawProjectGate(ctx: CanvasRenderingContext2D, view: View, data: TwinData, boxes: Box[]) {
+  const gate = simOf(data).projectGate;
+  if (!gate || zoomOf(view) < 15) return;
+  const size = 19;
+  const h = size / 2;
+  const x = view.tx + view.k * gate.u;
+  const y = view.ty + view.k * gate.v;
+  ctx.fillStyle = "rgba(21, 24, 51, 0.18)";
+  ctx.fillRect(x - h + 1.5, y - h + 1.5, size, size);
+  ctx.fillStyle = COLORS.proyecto;
+  ctx.fillRect(x - h, y - h, size, size);
+  ctx.strokeStyle = COLORS.papel;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - h, y - h, size, size);
+  drawIcon(ctx, "car", x, y, size - 5, COLORS.papel, COLORS.proyecto);
+  boxes.push({ x, y, r: 11 });
+}
+
 /** Horas de las calles donde más tiempo se pierde, sobre las marcas del proyecto para que el acceso no las tape. */
 export function drawLostTimeLabels(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
   const focos = data.segments.filter((s) => s.lostTime && s.lostTime.rank < LOST_LABELS);
@@ -948,6 +977,7 @@ export function drawLabels(
   if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
+  if (marks?.sitio && layers.vehicles) drawProjectGate(ctx, view, data, boxes);
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
   if (layers.sources) drawSources(ctx, view, data, boxes);

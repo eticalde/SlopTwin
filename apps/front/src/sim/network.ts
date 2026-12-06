@@ -47,7 +47,7 @@ const GATE_SNAP_M = 6;
 const GATE_SPAN_M = 16;
 const GATE_SHIFT_M = 60;
 // La marca del portón va en la vereda, a esta distancia del eje de la pista del borde.
-const GATE_MARK_M = 6.5;
+export const GATE_MARK_M = 6.5;
 
 function day(night: number, ...spans: [number, number, number][]): Float32Array {
   const levels = new Float32Array(24).fill(night);
@@ -892,7 +892,8 @@ function startBalance(net: MicroNet, bin: number): Balance {
   const hour = Math.floor((bin * net.data.meta.bin_s) / 3600) % 24;
   const nSlots = turnTo.length;
   const q = new Float64Array(nLinks);
-  for (let l = 0; l < nLinks; l++) q[l] = Math.max(segs[net.seg[l]].flow[bin % segs[net.seg[l]].flow.length], 0);
+  // Los flujos de hoy: los autos de un proyecto se simulan aparte, uno por uno.
+  for (let l = 0; l < nLinks; l++) q[l] = Math.max(segs[net.seg[l]].baseFlow[bin % segs[net.seg[l]].baseFlow.length], 0);
   const cap = capacityOf(net, q);
   const pull = new Float64Array(nLinks);
   // Autos que nacen y que terminan en las fuentes de cada arco: lo que les toca a esa hora y su tope.

@@ -311,6 +311,27 @@ button {
   border-radius: 0;
 }
 
+.trip-legend {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+}
+
+.trip-legend figcaption {
+  margin: 0;
+}
+
+.trip-legend-car {
+  flex: none;
+  width: 18px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--marca);
+  box-shadow: 0 0 0 1.5px var(--papel), 0 0 0 2.5px var(--linea);
+}
+
 .legend-ticks {
   display: flex;
   justify-content: space-between;

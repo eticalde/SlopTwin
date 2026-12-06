@@ -23,6 +23,7 @@ import {
 } from "./network";
 import { DAY_S } from "./stream";
 import { type BusRun, matchRoutes, stopsByLink } from "./transit";
+import { planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
 
 export const CAR_LEN = 4.4;
 export const BUS_LEN = 12;
@@ -75,6 +76,8 @@ export interface Ghost {
   drift: number;
   /** Índice del recorrido en data.buses si era un bus; -1 si era un auto. */
   bus: number;
+  /** Si era un auto del proyecto. */
+  project: boolean;
 }
 
 function mulberry(seed: number) {
@@ -112,7 +115,7 @@ export class MicroSim {
   count = 0;
   top = 0;
   ghosts: Ghost[] = [];
-  stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+  stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0, projectIn: 0, projectOut: 0 };
 
   alive = new Uint8Array(0);
   x = new Float64Array(0);
@@ -162,6 +165,8 @@ export class MicroSim {
   /** Tramo de recorrido que sigue cada bus; -1 si es un auto. */
   private route = new Int32Array(0);
   private routePos = new Int32Array(0);
+  /** Destino del auto si es del proyecto: 0 su portón, k + 1 la salida k de la red; -1 si es un auto cualquiera. */
+  dest = new Int32Array(0);
   /** Paradero de la cuadra donde va a parar el bus y cuánto le queda detenido ahí. */
   private stopAt = new Float32Array(0);
   private dwell = new Float32Array(0);
@@ -201,6 +206,11 @@ export class MicroSim {
   private readonly rand = mulberry(20261206);
   private dem: Demand;
   private demBin = -1;
+  private project: TripPlan | null = null;
+  private tripDueIn = 0;
+  private tripNeedIn = 1;
+  private tripDueOut = 0;
+  private tripNeedOut = 1;
   private stepNo = 0;
   private lastReal = 0;
   private aim = 0;
@@ -264,6 +274,35 @@ export class MicroSim {
   busOf(i: number): number {
     const r = this.route[i];
     return r < 0 ? -1 : this.runs[r].route;
+  }
+
+  /**
+   * Fija el proyecto cuyos autos se simulan, o ninguno. Sus autos quedan repartidos por sus rutas
+   * de inmediato; los del proyecto anterior siguen como autos cualquiera.
+   */
+  setProject(trips: ProjectTrips | null) {
+    this.dest.fill(-1);
+    this.project = trips ? planTrips(this.net, trips, this.linkV0) : null;
+    this.tripDueIn = 0;
+    this.tripDueOut = 0;
+    if (this.seeded) this.seedProject();
+  }
+
+  /** Portón por el que entran y salen los autos del proyecto. */
+  get projectGate(): TripGate | null {
+    return this.project?.gate ?? null;
+  }
+
+  /** Autos del proyecto que van circulando: los que llegan y los que se van. */
+  projectCars(): { arriving: number; leaving: number } {
+    let arriving = 0;
+    let leaving = 0;
+    for (let i = 0; i < this.top; i++) {
+      if (!this.alive[i] || this.dest[i] < 0) continue;
+      if (this.dest[i] === 0) arriving++;
+      else leaving++;
+    }
+    return { arriving, leaving };
   }
 
   private grow(cap: number) {
@@ -331,6 +370,7 @@ export class MicroSim {
     this.order = i32(this.order);
     this.movedAt = i32(this.movedAt);
     this.route = i32(this.route);
+    this.dest = i32(this.dest);
     this.routePos = i32(this.routePos);
     this.stopAt = f32(this.stopAt);
     this.dwell = f32(this.dwell);
@@ -447,6 +487,7 @@ export class MicroSim {
     this.boxOf[i] = -1;
     this.movedAt[i] = -1;
     this.route[i] = -1;
+    this.dest[i] = -1;
     this.stopAt[i] = Infinity;
     this.dwell[i] = 0;
     this.turnV[i] = Infinity;
@@ -474,12 +515,35 @@ export class MicroSim {
   private plan(i: number, l: number, lane: number, n1: number, born = false) {
     const net = this.net;
     const lanes = net.lanes[l];
+    const trip = this.dest[i] >= 0 ? this.project : null;
     this.next[i] = n1;
     this.next2[i] = UNPLANNED;
     this.wantLo[i] = 0;
     this.wantHi[i] = lanes - 1;
     this.sinkSide[i] = 0;
-    if (n1 < 0) {
+    if (n1 < 0 && trip) {
+      this.turnK[i] = TURN_STRAIGHT;
+      this.turnV[i] = Infinity;
+      this.nextLane[i] = 0;
+      this.sinkX[i] = Infinity;
+      // El que se va del proyecto deja la red al final del arco; el que llega entra por el portón si alcanza a frenar.
+      if (this.dest[i] > 0) return;
+      const gate = trip.gate;
+      const vi = this.v[i];
+      const reach = Math.max(6, (vi * vi - GATE_V * GATE_V) / 4.4 + 4);
+      if (l === gate.link && gate.x >= this.x[i] + reach) {
+        const gateLane = gate.side > 0 ? lanes - 1 : 0;
+        this.sinkX[i] = gate.x;
+        this.sinkSide[i] = gate.side;
+        this.wantLo[i] = gateLane;
+        this.wantHi[i] = gateLane;
+        return;
+      }
+      // Se pasó del portón: da la vuelta a la manzana.
+      n1 = this.draw(l, true);
+      this.next[i] = n1;
+      if (n1 < 0) return;
+    } else if (n1 < 0) {
       // El viaje termina en una fuente del arco a la que alcance a frenar, o al salir de la red.
       const leaves = this.dem.sink[l] === 1 || net.turnStart[l + 1] === net.turnStart[l];
       // El que recién salió de una fuente no entra a otra de la misma cuadra.
@@ -531,7 +595,7 @@ export class MicroSim {
     }
     this.nextLane[i] = this.laneFor(kind, lane, lanes, net.lanes[n1], true);
     // Si sigue derecho y después vira, se va ubicando desde ya en la pista de ese viraje.
-    const n2 = this.draw(n1);
+    const n2 = trip ? trip.hops[this.dest[i]][n1] : this.draw(n1);
     this.next2[i] = n2;
     if (kind !== TURN_STRAIGHT || n2 < 0 || lanes !== net.lanes[n1] || net.len[n1] > 160) return;
     const slot2 = this.slotOf(n1, n2);
@@ -567,7 +631,17 @@ export class MicroSim {
     this.xp[i] = this.x[i];
     const planned = this.next2[i];
     const bus = this.route[i] >= 0;
-    this.plan(i, l, lane, bus ? this.onRoute(i, 1) : planned === UNPLANNED ? this.draw(l, born) : planned, born);
+    let n1 = bus ? this.onRoute(i, 1) : planned === UNPLANNED ? this.draw(l, born) : planned;
+    if (this.dest[i] >= 0) {
+      const trip = this.project;
+      const dest = this.dest[i];
+      const goal = trip ? (dest === 0 ? trip.gate.link : trip.exits[dest - 1]) : NONE;
+      const hop = trip ? trip.hops[dest][l] : NONE;
+      // Si desde aquí ya no se llega al destino, sigue como un auto cualquiera.
+      if (hop === NONE && l !== goal) this.dest[i] = -1;
+      else n1 = hop;
+    }
+    this.plan(i, l, lane, n1, born);
     if (bus) this.pickStop(i, l, this.x[i] + this.len[i] / 2 + 20);
     const arr = this.laneVeh[this.net.laneBase[l] + lane];
     let p = arr.length;
@@ -588,7 +662,17 @@ export class MicroSim {
   /** Saca el auto del tránsito; sigue un instante a la vista mientras se desvanece. */
   private retire(i: number, drift: number) {
     this.pose(i, poseA);
-    this.ghosts.push({ u: poseA.u, v: poseA.v, du: poseA.du, dv: poseA.dv, speed: this.v[i], t0: this.t, drift, bus: this.busOf(i) });
+    this.ghosts.push({
+      u: poseA.u,
+      v: poseA.v,
+      du: poseA.du,
+      dv: poseA.dv,
+      speed: this.v[i],
+      t0: this.t,
+      drift,
+      bus: this.busOf(i),
+      project: this.dest[i] >= 0,
+    });
     this.release(i);
   }
 
@@ -612,8 +696,8 @@ export class MicroSim {
     return last;
   }
 
-  /** Entra un auto por el inicio del arco, desde la orilla de la red. */
-  private spawn(l: number): boolean {
+  /** Entra un auto por el inicio del arco, desde la orilla de la red; con `dest` es un auto del proyecto. */
+  private spawn(l: number, dest = -1): boolean {
     const net = this.net;
     const lanes = net.lanes[l];
     const first = Math.floor(this.rand() * lanes);
@@ -629,6 +713,7 @@ export class MicroSim {
       this.x[i] = xNew;
       this.v[i] = back >= 0 && gapF < 40 ? Math.min(cruise, this.v[back] + gapF / 3) : cruise;
       this.born[i] = this.t;
+      this.dest[i] = dest;
       this.enter(i, l, lane);
       this.stats.spawned++;
       return true;
@@ -638,9 +723,16 @@ export class MicroSim {
 
   /** Sale un auto de una de las fuentes del arco, si hay espacio en la calle para entrar. */
   private spawnAtGate(l: number): boolean {
-    const net = this.net;
     const gate = this.pickGate(l, 0);
-    if (!gate) return false;
+    if (!gate || !this.leaveGate(gate, -1)) return false;
+    this.stats.fromGates++;
+    return true;
+  }
+
+  /** Sale un auto por el portón, si hay espacio en la calle para entrar; con `dest` es un auto del proyecto. */
+  private leaveGate(gate: { link: number; x: number; side: number }, dest: number): boolean {
+    const net = this.net;
+    const l = gate.link;
     const lane = gate.side > 0 ? net.lanes[l] - 1 : 0;
     const xNew = gate.x;
     const arr = this.laneVeh[net.laneBase[l] + lane];
@@ -661,10 +753,93 @@ export class MicroSim {
     this.v[i] = front >= 0 ? Math.min(GATE_V, this.v[front] + gapF / 3) : GATE_V;
     this.born[i] = this.t;
     this.side[i] = gate.side;
+    this.dest[i] = dest;
     this.enter(i, l, lane, true);
     this.stats.spawned++;
-    this.stats.fromGates++;
     return true;
+  }
+
+  private pick(cum: Float32Array): number {
+    const r = this.rand();
+    let k = 0;
+    while (k < cum.length - 1 && cum[k] <= r) k++;
+    return k;
+  }
+
+  /** Autos del proyecto: llegan por las entradas de la red y salen por su portón, uno a la vez. */
+  private spawnProject(h: number) {
+    const plan = this.project;
+    if (!plan) return;
+    const hour = Math.floor(this.t / 3600) % 24;
+    this.tripDueIn += (plan.trips.arrive[hour] / 3600) * h;
+    while (this.tripDueIn >= this.tripNeedIn) {
+      if (!this.spawn(plan.entries[this.pick(plan.entryCum)], 0)) {
+        this.tripDueIn = Math.min(this.tripDueIn, this.tripNeedIn + 3);
+        break;
+      }
+      this.tripDueIn -= this.tripNeedIn;
+      this.tripNeedIn = -Math.log(1 - this.rand());
+    }
+    this.tripDueOut += (plan.trips.leave[hour] / 3600) * h;
+    if (this.tripDueOut < this.tripNeedOut) return;
+    if (this.leaveGate(plan.gate, this.pick(plan.exitCum) + 1)) {
+      this.tripDueOut -= this.tripNeedOut;
+      this.tripNeedOut = -Math.log(1 - this.rand());
+      this.stats.projectOut++;
+    } else {
+      this.tripDueOut = Math.min(this.tripDueOut, this.tripNeedOut + 3);
+    }
+  }
+
+  /** Reparte los autos del proyecto a lo largo de sus rutas, como si llevaran rato llegando y saliendo. */
+  private seedProject() {
+    const plan = this.project;
+    if (!plan || !this.carsOn) return;
+    const net = this.net;
+    const hour = Math.floor(this.t / 3600) % 24;
+    const along = (dest: number, start: number, x0: number, rate: number) => {
+      const path: number[] = [];
+      let seconds = 0;
+      for (let l = start; l !== NONE && path.length < 400; l = plan.hops[dest][l]) {
+        path.push(l);
+        seconds += net.len[l] / this.linkV0[l];
+      }
+      // En camino van los que parten por segundo por lo que dura el viaje, con sus esperas.
+      const n = Math.floor(rate * seconds * 1.3 + this.rand());
+      for (let k = 0; k < n; k++) {
+        let left = this.rand() * seconds;
+        for (let q = 0; q < path.length; q++) {
+          const l = path[q];
+          const time = net.len[l] / this.linkV0[l];
+          if (left > time && q + 1 < path.length) {
+            left -= time;
+            continue;
+          }
+          const lo = q === 0 ? Math.max(x0, net.a[l] + 1) : net.a[l] + 1;
+          const hi = dest === 0 && q === path.length - 1 ? plan.gate.x - 12 : net.len[l] - net.b[l] - 1;
+          const xNew = (left / time) * net.len[l];
+          if (xNew < lo || xNew > hi) break;
+          const lane = Math.floor(this.rand() * net.lanes[l]);
+          let free = true;
+          for (const j of this.laneVeh[net.laneBase[l] + lane]) if (Math.abs(this.x[j] - xNew) < CAR_LEN + 3) free = false;
+          if (!free) break;
+          const i = this.create(CAR_LEN);
+          this.x[i] = xNew;
+          this.v[i] = this.linkV0[l] * this.v0f[i] * 0.8;
+          this.dest[i] = dest;
+          this.enter(i, l, lane);
+          break;
+        }
+      }
+    };
+    const arrive = plan.trips.arrive[hour] / 3600;
+    const leave = plan.trips.leave[hour] / 3600;
+    for (let k = 0; k < plan.entries.length; k++) {
+      along(0, plan.entries[k], 0, arrive * (plan.entryCum[k] - (k ? plan.entryCum[k - 1] : 0)));
+    }
+    for (let k = 0; k < plan.exits.length; k++) {
+      along(k + 1, plan.gate.link, plan.gate.x + 8, leave * (plan.exitCum[k] - (k ? plan.exitCum[k - 1] : 0)));
+    }
   }
 
   /** Buses por segundo que salen por el tramo de recorrido `r` a esta hora. */
@@ -751,6 +926,9 @@ export class MicroSim {
         this.enter(i, l, lane);
       }
     }
+    this.tripDueIn = 0;
+    this.tripDueOut = 0;
+    this.seedProject();
     if (!this.busesOn) return;
     // Los buses quedan repartidos a lo largo de su recorrido, como si llevaran rato circulando.
     for (let r = 0; r < this.runs.length; r++) {
@@ -1258,7 +1436,8 @@ export class MicroSim {
         this.stats.stuck++;
       } else {
         this.stats.arrived++;
-        this.stats.toGates++;
+        if (this.dest[i] === 0) this.stats.projectIn++;
+        else this.stats.toGates++;
         this.passes[this.link[i]]++;
       }
       this.detach(i);
@@ -1294,6 +1473,8 @@ export class MicroSim {
         this.gateDue[l] = this.gateNeed[l] + 3;
       }
     }
+
+    if (this.carsOn) this.spawnProject(h);
 
     for (let r = 0; this.busesOn && r < this.runs.length; r++) {
       this.busDue[r] += this.busRate(r) * h;
@@ -1568,7 +1749,7 @@ export class MicroSim {
     this.passes.fill(0);
     this.occupied.fill(0);
     this.travelled.fill(0);
-    this.stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0 };
+    this.stats = { spawned: 0, fromGates: 0, toGates: 0, lost: 0, stuck: 0, arrived: 0, replanned: 0, clamped: 0, projectIn: 0, projectOut: 0 };
   }
 }
 
@@ -1585,4 +1766,9 @@ export function simOf(data: TwinData): MicroSim {
 
 export function invalidateSim(data: TwinData) {
   sims.get(data)?.invalidate();
+}
+
+/** Fija el proyecto cuyos autos se simulan sobre la red de `data`, o ninguno. */
+export function setSimProject(data: TwinData, trips: ProjectTrips | null) {
+  simOf(data).setProject(trips);
 }
