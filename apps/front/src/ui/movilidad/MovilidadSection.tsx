@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { type CapaMovilidad, colasPorAumento, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
 import type { ProjectResult } from "../../project";
-import { KpiCard } from "../KpiCard";
 import { PERIOD_LABEL } from "../ResultsPanel";
 import { BeforeAfter } from "./BeforeAfter";
 import { CongestionStrip } from "./CongestionStrip";
@@ -72,71 +71,109 @@ export function readBarrio(movilidad: Movilidad, ocupacion: Ocupacion, binS: num
   return { toReview, headline, sentence };
 }
 
-interface SelectableProps {
-  label: string;
+interface BarrioRowProps {
+  id: CapaMovilidad;
+  title: string;
+  review: boolean;
+  value: string;
+  unit?: string;
+  gauge?: ReactNode;
+  note: ReactNode;
+  empty: boolean;
   selected: boolean;
   onSelect: () => void;
-  children: ReactNode;
+  detail: ReactNode;
 }
 
-/** Tarjeta que también elige qué detalle se ve debajo y qué capa muestra el mapa; un botón la cubre entera. */
-function SelectableCard({ label, selected, onSelect, children }: SelectableProps) {
-  return (
-    <div className={selected ? "kpi-select selected" : "kpi-select"}>
-      {children}
-      <button type="button" aria-pressed={selected} aria-label={`Ver ${label} en el mapa y en detalle`} onClick={onSelect} />
-      <span className={selected ? "kpi-select-tag" : "kpi-select-cue"} aria-hidden="true">
-        {selected ? "En el mapa y abajo" : "Ver detalle"}
+/** Fila de un indicador del barrio; una fila vacía es un div sin interacción. */
+function BarrioRow({ id, title, review, value, unit, gauge, note, empty, selected, onSelect, detail }: BarrioRowProps) {
+  const content = (
+    <>
+      <span className="barrio-row-head">
+        <span className="barrio-row-title">{title}</span>
+        {review && !empty && <span className="barrio-chip">Revisar</span>}
+        {!empty && (
+          <span className="barrio-chevron" aria-hidden="true">
+            {selected ? "▾" : "▸"}
+          </span>
+        )}
       </span>
+      <span className="barrio-row-value">
+        {value}
+        {unit && <small>{unit}</small>}
+      </span>
+      {gauge}
+      <span className="barrio-row-note">{note}</span>
+    </>
+  );
+  return (
+    <div className="barrio-row-wrap">
+      {empty ? (
+        <div className="barrio-row empty">{content}</div>
+      ) : (
+        <button
+          type="button"
+          className="barrio-row"
+          aria-pressed={selected}
+          aria-expanded={selected}
+          aria-controls={`barrio-detail-${id}`}
+          onClick={onSelect}
+        >
+          {content}
+        </button>
+      )}
+      {!empty && selected && (
+        <div id={`barrio-detail-${id}`} className="barrio-detail">
+          {detail}
+        </div>
+      )}
     </div>
   );
-}
-
-/** Una tarjeta sin nada que mostrar no abre un detalle vacío. */
-function MaybeSelectable({ empty, children, ...props }: SelectableProps & { empty: boolean }) {
-  return empty ? <div className="kpi-select empty">{children}</div> : <SelectableCard {...props}>{children}</SelectableCard>;
 }
 
 /** Autos del proyecto por calles de barrio y velocidad en los corredores, en cada período. */
 function PeriodIndicators({ result }: { result: ProjectResult }) {
   const periods = Object.keys(result.periodos);
   return (
-    <div className="scenario-metrics barrio-periods">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Otros indicadores</th>
-            {periods.map((p) => (
-              <th key={p} scope="col">
-                {PERIOD_LABEL[p] ?? p}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Autos del proyecto por calles de barrio</th>
-            {periods.map((p) => (
-              <td key={p}>{decimal.format(result.metricas.periodos[p].pct_local)} %</td>
-            ))}
-          </tr>
-          <tr>
-            <th scope="row">Velocidad en Independencia y Vespucio</th>
-            {periods.map((p) => {
-              const v = result.metricas.periodos[p].vel_corredores;
-              return (
-                <td key={p}>
-                  {v.con_proyecto === null ? "—" : `${integer.format(v.con_proyecto)} km/h`}
-                  {v.base !== null && v.con_proyecto !== null && (
-                    <small>{Math.round(v.base) === Math.round(v.con_proyecto) ? "igual" : `antes ${integer.format(v.base)}`}</small>
-                  )}
-                </td>
-              );
-            })}
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <details className="barrio-periods">
+      <summary>Otros indicadores</summary>
+      <div className="scenario-metrics">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Otros indicadores</th>
+              {periods.map((p) => (
+                <th key={p} scope="col">
+                  {PERIOD_LABEL[p] ?? p}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Autos del proyecto por calles de barrio</th>
+              {periods.map((p) => (
+                <td key={p}>{decimal.format(result.metricas.periodos[p].pct_local)} %</td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row">Velocidad en Independencia y Vespucio</th>
+              {periods.map((p) => {
+                const v = result.metricas.periodos[p].vel_corredores;
+                return (
+                  <td key={p}>
+                    {v.con_proyecto === null ? "—" : `${integer.format(v.con_proyecto)} km/h`}
+                    {v.base !== null && v.con_proyecto !== null && (
+                      <small>{Math.round(v.base) === Math.round(v.con_proyecto) ? "igual" : `antes ${integer.format(v.base)}`}</small>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
@@ -145,14 +182,14 @@ interface Props {
   ocupacion: Ocupacion;
   /** Lleva a donde se cambia la ocupación. */
   onChangeOcupacion: () => void;
-  /** Capa del mapa elegida; su tarjeta queda marcada y su detalle se ve debajo. */
+  /** Capa del mapa elegida; su fila queda marcada y su detalle se ve debajo. */
   capa: CapaMovilidad | null;
   /** Cambia la capa del mapa; con `tramo`, también centra el mapa en esa calle. */
   onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
 }
 
 /**
- * Lo que cambia en el barrio: una frase, cuatro tarjetas que eligen la capa del mapa y el detalle de la elegida.
+ * Lo que cambia en el barrio: una frase, cuatro filas que eligen la capa del mapa y el detalle de la elegida.
  *
  * Args:
  *   props: resultado, ocupación, capa elegida y cómo cambiarla.
@@ -178,7 +215,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
     demora: focosDeDemora(demora, ocupacion)[0]?.id,
     duracion: congestion?.id,
   };
-  // Cada tarjeta cambia el mapa: su capa, la calle que nombra y, si su capa cambia con la hora, su peor momento.
+  // Cada fila cambia el mapa: su capa, la calle que nombra y, si su capa cambia con la hora, su peor momento.
   const choose = (next: CapaMovilidad) => {
     if (vista === next) {
       onCapa(null);
@@ -193,27 +230,22 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
   return (
     <section className="movilidad">
       <p className="page-lead">{reading.sentence}</p>
-      <p className="scenario-hint">Cada tarjeta compara con hoy; elige una para ver su detalle y su capa en el mapa.</p>
+      <p className="barrio-caption">Elige una fila para ver el detalle y su capa en el mapa.</p>
 
-      <div className="kpi-grid movilidad-grid">
-        <MaybeSelectable empty={!calle} label="calles de barrio" selected={vista === "desvio"} onSelect={() => choose("desvio")}>
-          <KpiCard
-            title="Autos nuevos en calles de barrio"
-            status="info"
-            value={!calle ? 0 : subePct !== null ? `+${integer.format(subePct)} %` : `+${integer.format(calle.autos_dia_agregados)}`}
-            unit={!calle ? "autos" : subePct !== null ? undefined : "autos al día"}
-            gauge={
-              calle ? (
-                <BeforeAfter
-                  before={calle.autos_dia_hoy}
-                  after={calle.autos_dia_hoy + calle.autos_dia_agregados}
-                  unit="autos al día"
-                  format={integer.format}
-                />
-              ) : undefined
-            }
-          >
-            {calle ? (
+      <div className="barrio-list">
+        <BarrioRow
+          id="desvio"
+          title="Autos nuevos en calles de barrio"
+          review={false}
+          value={!calle ? "0" : subePct !== null ? `+${integer.format(subePct)} %` : `+${integer.format(calle.autos_dia_agregados)}`}
+          unit={!calle ? "autos" : subePct !== null ? undefined : "autos al día"}
+          gauge={
+            calle ? (
+              <BeforeAfter before={calle.autos_dia_hoy} after={calle.autos_dia_hoy + calle.autos_dia_agregados} unit="autos al día" format={integer.format} />
+            ) : undefined
+          }
+          note={
+            calle ? (
               <>
                 En <strong>{calle.nombre}</strong>, que pasa de {integer.format(calle.autos_dia_hoy)} a{" "}
                 {integer.format(calle.autos_dia_hoy + calle.autos_dia_agregados)} autos al día.
@@ -221,18 +253,22 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
               </>
             ) : (
               "Los autos del proyecto no pasan por calles de barrio."
-            )}
-          </KpiCard>
-        </MaybeSelectable>
-        <MaybeSelectable empty={!cola} label="colas" selected={vista === "colas"} onSelect={() => choose("colas")}>
-          <KpiCard
-            title="La cola que más crece"
-            status={cola?.pasa_al_cruce ? "review" : "info"}
-            value={cola ? integer.format(cola.autos_max) : 0}
-            unit="autos esperando"
-            gauge={cola ? <BeforeAfter before={cola.cola_max_base_m} after={cola.cola_max_m} unit="m" format={integer.format} /> : undefined}
-          >
-            {cola ? (
+            )
+          }
+          empty={!calle}
+          selected={vista === "desvio"}
+          onSelect={() => choose("desvio")}
+          detail={<LocalStreets desvio={desvio} />}
+        />
+        <BarrioRow
+          id="colas"
+          title="La cola que más crece"
+          review={Boolean(cola?.pasa_al_cruce)}
+          value={cola ? integer.format(cola.autos_max) : "0"}
+          unit="autos esperando"
+          gauge={cola ? <BeforeAfter before={cola.cola_max_base_m} after={cola.cola_max_m} unit="m" format={integer.format} /> : undefined}
+          note={
+            cola ? (
               <>
                 En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}
                 {cola.autos_en_tramo !== undefined && `, ${integer.format(cola.autos_en_tramo)} en su cuadra`}: una fila de {integer.format(cola.cola_max_m)} m por pista,{" "}
@@ -240,54 +276,60 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
               </>
             ) : (
               "Ninguna calle recibe más autos de los que puede pasar."
-            )}
-          </KpiCard>
-        </MaybeSelectable>
-        <MaybeSelectable empty={ph.total <= 0} label="tiempo perdido" selected={vista === "demora"} onSelect={() => choose("demora")}>
-          <KpiCard title="Tiempo que pierden quienes ya circulan" status="info" value={decimal.format(ph.total)} unit="horas al día">
-            {ph.total > 0 ? (
+            )
+          }
+          empty={!cola}
+          selected={vista === "colas"}
+          onSelect={() => choose("colas")}
+          detail={<QueueList colas={colas.tramos} metrosPorAuto={colas.metros_por_auto} binS={binS} onFocus={(id) => onCapa("colas", id)} />}
+        />
+        <BarrioRow
+          id="demora"
+          title="Tiempo que pierden quienes ya circulan"
+          review={false}
+          value={decimal.format(ph.total)}
+          unit="horas al día"
+          note={
+            ph.total > 0 ? (
               <>
-                Suma del tiempo extra de todos los viajes en auto y bus. {integer.format((100 * ph.buses) / ph.total)} % lo pierden pasajeros de
-                buses. Equivale a {formatPesos(ph.total * demora.valor_tiempo_clp_h)} al día.
+                Suma del tiempo extra de todos los viajes en auto y bus. {integer.format((100 * ph.buses) / ph.total)} % lo pierden pasajeros de buses. Equivale a{" "}
+                {formatPesos(ph.total * demora.valor_tiempo_clp_h)} al día.
               </>
             ) : (
               "Nadie que ya circula pierde tiempo con el proyecto."
-            )}
-          </KpiCard>
-        </MaybeSelectable>
-        <MaybeSelectable empty={!congestion} label="hora punta" selected={vista === "duracion"} onSelect={() => choose("duracion")}>
-          <KpiCard
-            title="Hora punta más larga"
-            status={peakLonger ? "review" : "info"}
-            value={congestion ? `+${short.format(congestion.horas_con - congestion.horas_base)}` : "0"}
-            unit={congestion ? "horas al día" : "horas más"}
-            gauge={
-              congestion ? (
-                <BeforeAfter
-                  before={congestion.horas_base}
-                  after={congestion.horas_con}
-                  unit="horas"
-                  format={short.format}
-                />
-              ) : undefined
-            }
-          >
-            {congestion ? (
+            )
+          }
+          empty={ph.total <= 0}
+          selected={vista === "demora"}
+          onSelect={() => choose("demora")}
+          detail={<DelayBreakdown demora={demora} ocupacion={ocupacion} onChangeOcupacion={onChangeOcupacion} />}
+        />
+        <BarrioRow
+          id="duracion"
+          title="Hora punta más larga"
+          review={peakLonger}
+          value={congestion ? `+${short.format(congestion.horas_con - congestion.horas_base)}` : "0"}
+          unit={congestion ? "horas al día" : "horas más"}
+          gauge={
+            congestion ? (
+              <BeforeAfter before={congestion.horas_base} after={congestion.horas_con} unit="horas" format={short.format} />
+            ) : undefined
+          }
+          note={
+            congestion ? (
               <>
-                <strong>{congestion.nombre}</strong> pasa de {short.format(congestion.horas_base)} a {short.format(congestion.horas_con)} horas
-                al día casi llena: sobre el {tope} % de su capacidad, el límite del IMIV.
+                <strong>{congestion.nombre}</strong> pasa de {short.format(congestion.horas_base)} a {short.format(congestion.horas_con)} horas al día casi llena: sobre el {tope} % de su capacidad, el límite del IMIV.
               </>
             ) : (
               "Igual que hoy: ninguna calle pasa más tiempo casi llena."
-            )}
-          </KpiCard>
-        </MaybeSelectable>
+            )
+          }
+          empty={!congestion}
+          selected={vista === "duracion"}
+          onSelect={() => choose("duracion")}
+          detail={<CongestionStrip duracion={duracion} />}
+        />
       </div>
-
-      {vista === "desvio" && <LocalStreets desvio={desvio} />}
-      {vista === "colas" && <QueueList colas={colas.tramos} metrosPorAuto={colas.metros_por_auto} binS={binS} onFocus={(id) => onCapa("colas", id)} />}
-      {vista === "demora" && <DelayBreakdown demora={demora} ocupacion={ocupacion} onChangeOcupacion={onChangeOcupacion} />}
-      {vista === "duracion" && <CongestionStrip duracion={duracion} />}
 
       <PeriodIndicators result={result} />
     </section>

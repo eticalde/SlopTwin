@@ -23,11 +23,11 @@ test("los autos salen del modelo y la cola del mapa calza con la tarjeta", async
   const errors = await openTwin(page, `/?plot=${MALL_PLOT}&tipo=mall&simulate&paused&page=barrio`);
   await waitForTwin(page, (s) => s.evaluation?.loading === false && s.evaluation.carTripsPeak !== null);
 
-  const card = page.locator(".kpi-select", { hasText: "La cola que más crece" });
+  const card = page.locator(".barrio-row", { hasText: "La cola que más crece" });
   const text = await card.innerText();
   const onBlock = Number(/(\d+) en su cuadra/.exec(text)?.[1]);
   expect(onBlock).toBeGreaterThan(0);
-  await card.getByRole("button", { name: "Ver colas en el mapa y en detalle" }).click();
+  await card.click();
   await waitForTwin(page, (s) => s.cars === "model" && s.drawn.modelCars > 0 && (s.view?.zoom ?? 0) >= 15);
 
   // El tramo de la tarjeta, elegido como lo elige la tarjeta, de la respuesta grabada que la llenó.

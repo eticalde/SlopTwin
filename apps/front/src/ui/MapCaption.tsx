@@ -66,13 +66,14 @@ export function MapCaption({ escenario, layer, periodos, following, onFollow, ov
   const hour = Math.floor(t / SECONDS_PER_HOUR);
   const period = periodAt(periodos, hour) ?? `${String(hour).padStart(2, "0")}:00`;
   const scenario = escenario ? ESCENARIOS.find((e) => e.id === escenario)?.label : NO_PROJECT_LABEL;
-  const text = `${scenario} · ${period} · ${layerText(layer)}${overlay ? ` y ${overlay}` : ""}`;
+  const meta = `${scenario} · ${period}${overlay ? ` · ${overlay}` : ""}`;
   return (
     <div className="map-caption">
-      <p className="map-caption-text" title={text}>
-        <span className="visually-hidden">Mostrando </span>
-        {text}
-      </p>
+      <div className="map-caption-text">
+        <span className="map-caption-label">Mostrando</span>
+        <span className="map-caption-layer">{layerText(layer)}</span>
+        <span className="map-caption-meta">{meta}</span>
+      </div>
       {following !== null && (
         <button
           type="button"

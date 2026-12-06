@@ -8,6 +8,13 @@ const CAPTION: Record<CapaMovilidad, string> = {
   duracion: "Horas más al día que cada calle pasa casi llena",
 };
 
+const TITLE: Record<CapaMovilidad, string> = {
+  desvio: "Autos extra por calle",
+  colas: "Cola de autos por calle",
+  demora: "Calles que pierden más tiempo",
+  duracion: "Horas casi llenas",
+};
+
 const CAPA_A_CLASES: Record<Exclude<CapaMovilidad, "demora">, Clase[]> = {
   desvio: CLASES_DESVIO,
   colas: CLASES_COLA,
@@ -20,10 +27,18 @@ const ANCHOS_DEMORA = [
   { label: "Más horas", height: 10 },
 ];
 
+/** Leyenda de la capa de movilidad elegida, con su título y la explicación larga en el atributo title.
+ *
+ * Args:
+ *   capa: la capa de movilidad que pinta el mapa.
+ *
+ * Returns:
+ *   La figura de la leyenda.
+ */
 export function MobilityLegend({ capa }: { capa: CapaMovilidad }) {
   return (
-    <figure className="legend panel" aria-label={CAPTION[capa]}>
-      <figcaption>{CAPTION[capa]}</figcaption>
+    <figure className="legend" title={CAPTION[capa]}>
+      <figcaption>{TITLE[capa]}</figcaption>
       <ul className="legend-classes">
         {capa === "demora"
           ? ANCHOS_DEMORA.map((w) => (

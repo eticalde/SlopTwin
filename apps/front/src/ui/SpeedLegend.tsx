@@ -15,7 +15,7 @@ const RATIO_HI = 0.85;
 export function SpeedLegend() {
   const gradient = STOPS.map((s) => `${ratioColor(RATIO_LO + (RATIO_HI - RATIO_LO) * s)} ${s * 100}%`).join(", ");
   return (
-    <figure className="legend panel speed-legend" aria-label="Escala de velocidad respecto del flujo libre">
+    <figure className="legend speed-legend" aria-label="Escala de velocidad respecto del flujo libre">
       <figcaption>Velocidad respecto del flujo libre</figcaption>
       <div className="legend-bar" style={{ background: `linear-gradient(90deg, ${gradient})` }} />
       <div className="legend-ticks">

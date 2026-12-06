@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 import type { TwinData } from "../data";
-import { bearingLabel } from "../geo";
 import type { Selection } from "../map/MapCanvas";
-import { formatClock, useClockStep } from "../sim/clock";
+import { clock, formatClock, useClockStep } from "../sim/clock";
 import { projectRoutesThrough } from "../sim/micro";
 import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
@@ -18,10 +17,27 @@ interface Props {
 }
 
 const NEAR_STOP_M = 25;
+const RATIO_SLOW = 0.55;
+const RATIO_FAST = 0.85;
+const RIBBON_HEIGHT = 28;
 
 /** "Av. X (60 %), Y (25 %)" a partir de la parte de autos de cada calle. */
 function formatShares(list: { street: string; share: number }[]): string {
   return list.map((r) => `${r.street} (${Math.round(r.share * 100)} %)`).join(", ");
+}
+
+/** Estado de la calle según la razón entre velocidad actual y libre. */
+function speedStatus(ratio: number): string {
+  if (ratio < RATIO_SLOW) return "Lenta";
+  if (ratio < RATIO_FAST) return "Media";
+  return "Fluida";
+}
+
+/** Etiqueta del tipo de paradero, sin el conteo de recorridos. */
+function stopKindLabel(kind: "metro" | "brt" | "bus", code: string): string {
+  if (kind === "metro") return "Estación de Metro";
+  if (kind === "brt") return "Estación de TransMilenio";
+  return `Paradero ${code}`;
 }
 
 export function Inspector({ data, selection, onClose, onSelectRoute, compareLabel = "Sin proyecto" }: Props) {
@@ -66,22 +82,21 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
       directions.set(variant.headsign, (directions.get(variant.headsign) ?? 0) + at);
     }
     return (
-      <aside className="inspector panel">
+      <aside className="inspector panel" aria-labelledby="inspector-title">
         <header>
-          <h2 className="with-icon">
+          <h2 id="inspector-title">
             <span className="route-chip static" style={{ borderLeftColor: route.color }}>
               {route.route}
             </span>
-            Recorrido {route.route}
           </h2>
           <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
             ×
           </button>
         </header>
-        <p className="inspector-sub">Buses por hora en cada sentido a las {formatClock(t)}</p>
-        <dl className="stats">
+        <p className="inspector-sub">Buses por hora en cada sentido</p>
+        <dl className="inspector-stats">
           {[...directions].map(([headsign, bph]) => (
-            <div key={headsign}>
+            <div key={headsign} className="inspector-row">
               <dt>Hacia {headsign.replace(/^© /, "")}</dt>
               <dd>{number.format(bph)}</dd>
             </div>
@@ -97,9 +112,9 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
     const hours = point.flow.flatMap((f, h) => (f === null ? [] : [h]));
     const [y, m, d] = point.fecha.split("-");
     return (
-      <aside className="inspector panel">
+      <aside className="inspector panel" aria-labelledby="inspector-title">
         <header>
-          <h2 className="with-icon">
+          <h2 id="inspector-title" className="with-icon">
             <Icon name="count" className="inspector-icon" />
             {point.cruce}
           </h2>
@@ -107,18 +122,18 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
             ×
           </button>
         </header>
-        <p className="inspector-sub">
-          Conteo del {point.estudio}, medido el {d}-{m}-{y}
-        </p>
-        <dl className="stats">
-          <div>
-            <dt>Autos que entran al cruce a las {formatClock(t)}</dt>
-            <dd>{now === null ? <small>Sin medición a esta hora</small> : <>{number.format(now)} <small>veh/h</small></>}</dd>
-          </div>
-          <div>
-            <dt>Horas medidas</dt>
+        <p className="inspector-sub">Medición del estudio {point.estudio}, el {d}-{m}-{y}</p>
+        <dl className="inspector-stats">
+          <div className="inspector-row">
+            <dt>Autos que entran al cruce</dt>
             <dd>
-              <small>{hours.map((h) => `${h}:00`).join(", ")}</small>
+              {now === null ? (
+                <small>Sin medición a esta hora</small>
+              ) : (
+                <>
+                  {number.format(now)} <span className="inspector-unit">autos/h</span>
+                </>
+              )}
             </dd>
           </div>
         </dl>
@@ -126,7 +141,7 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           {hours.map((h) => (
             <li key={h} className={h === hour ? "now" : undefined}>
               <span>{h}:00</span>
-              <span>{number.format(point.flow[h]!)} veh/h</span>
+              <span>{number.format(point.flow[h]!)} autos/h</span>
             </li>
           ))}
         </ul>
@@ -146,85 +161,71 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
     const changed = segment.speed !== segment.baseSpeed;
     const baseNow = segment.baseSpeed[bin];
     const added = segment.added?.[bin] ?? 0;
+    const ratio = speedNow / segment.vf;
     return (
-      <aside className="inspector panel">
+      <aside className="inspector panel" aria-labelledby="inspector-title">
         <header>
-          <h2>{segment.name || "Calle sin nombre"}</h2>
+          <h2 id="inspector-title">{segment.name || "Calle sin nombre"}</h2>
           <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
             ×
           </button>
         </header>
         <p className="inspector-sub">
-          {CLASS_LABEL[segment.cls] ?? "Vía"}, {bearingLabel(segment.center)}, {segment.lanes}{" "}
-          {segment.lanes === 1 ? "pista" : "pistas"}
+          {CLASS_LABEL[segment.cls] ?? "Vía"} · {segment.lanes} {segment.lanes === 1 ? "pista" : "pistas"} · libre {segment.vf} km/h
         </p>
-        <dl className="stats">
-          <div>
-            <dt>Velocidad a las {formatClock(t)}</dt>
+        <dl className="inspector-stats">
+          <div className="inspector-row">
+            <dt>Velocidad</dt>
             <dd>
-              <span className="chip" style={{ background: ratioColor(speedNow / segment.vf) }} aria-hidden="true" />
-              {speedNow.toFixed(0)} <small>km/h</small>
+              <span className="chip" style={{ background: ratioColor(ratio) }} aria-hidden="true" />
+              {speedNow.toFixed(0)} <span className="inspector-unit">km/h</span>
+              <span className="inspector-status" style={{ color: ratioColor(ratio) }}>
+                {speedStatus(ratio)}
+              </span>
             </dd>
-            {changed && Math.round(baseNow) !== Math.round(speedNow) && (
-              <dd className="stats-compare">
-                {compareLabel}: {baseNow.toFixed(0)} km/h
-              </dd>
-            )}
           </div>
-          <div>
+          <div className="inspector-row">
             <dt>Flujo</dt>
             <dd>
-              {number.format(segment.flow[bin])} <small>veh/h</small>
-            </dd>
-          </div>
-          {changed && added > 0 && (
-            <div>
-              <dt>Autos del proyecto</dt>
-              <dd>
-                {number.format(added)} <small>veh/h</small>
-              </dd>
-            </div>
-          )}
-          <div>
-            <dt>Flujo libre</dt>
-            <dd>
-              {segment.vf} <small>km/h</small>
+              {number.format(segment.flow[bin])} <span className="inspector-unit">autos/h</span>
             </dd>
           </div>
         </dl>
+        {changed && Math.round(baseNow) !== Math.round(speedNow) && (
+          <p className="inspector-compare">
+            {compareLabel}: <span className="mono">{baseNow.toFixed(0)} km/h</span>
+          </p>
+        )}
+        {changed && added > 0 && <p className="inspector-added">+ {number.format(added)} autos/h del proyecto</p>}
         <DayRibbon
           values={ratios}
           heights={loads}
           t={t}
-          height={22}
+          height={RIBBON_HEIGHT}
           axis
           label={`Autos y velocidad de ${segment.name || "esta calle"} durante el día`}
+          onScrub={(v) => clock.setTime(v)}
         />
         {changed && added > 0 && (
           <>
             {routes && routes.arrivals.length + routes.departures.length > 0 ? (
               <>
-                {routes.arrivals.length > 0 && (
-                  <p className="inspector-note">Llegan desde: {formatShares(routes.arrivals)}</p>
-                )}
-                {routes.departures.length > 0 && (
-                  <p className="inspector-note">Salen hacia: {formatShares(routes.departures)}</p>
-                )}
+                {routes.arrivals.length > 0 && <p className="inspector-note primary">Llegan desde: {formatShares(routes.arrivals)}</p>}
+                {routes.departures.length > 0 && <p className="inspector-note primary">Salen hacia: {formatShares(routes.departures)}</p>}
               </>
             ) : (
-              <p className="inspector-note">Ningún auto del proyecto usa esta calle</p>
+              <p className="inspector-note primary">Ningún auto del proyecto usa esta calle</p>
             )}
           </>
         )}
         <p className="inspector-note">
-          Lo más lento es de {formatClock(worst * binS)} a {formatClock((worst + 1) * binS)}, a{" "}
-          {segment.speed[worst].toFixed(0)} km/h.
+          Lo más lento entre las {formatClock(worst * binS)} y las {formatClock((worst + 1) * binS)}: {segment.speed[worst].toFixed(0)} km/h
         </p>
         {data.measured.length > 0 && (
           <p className="inspector-note">
             {segment.measured
               ? "Tránsito contado en un IMIV aprobado"
-              : `Tránsito estimado: esta calle no tiene conteo${data.quality ? ` (error típico ±${data.quality.typical_error_pct} %)` : ""}`}
+              : `Tránsito estimado: sin conteo oficial${data.quality ? ` (error típico ±${data.quality.typical_error_pct} %)` : ""}`}
           </p>
         )}
       </aside>
@@ -235,11 +236,12 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
     (sum, r) => sum + r.ids.reduce((s, id) => s + (data.buses.find((b) => b.id === id)?.bph[bin] ?? 0), 0),
     0,
   );
+  const kindLabel = stopKindLabel(stop!.kind, stop!.code);
 
   return (
-    <aside className="inspector panel">
+    <aside className="inspector panel" aria-labelledby="inspector-title">
       <header>
-        <h2 className="with-icon">
+        <h2 id="inspector-title" className="with-icon">
           {stop!.kind === "bus" && <Icon name="stop" className="inspector-icon" />}
           {stop!.name}
         </h2>
@@ -247,17 +249,15 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           ×
         </button>
       </header>
-      <p className="inspector-sub">{stop!.kind === "metro" ? "Estación de Metro" : stop!.kind === "brt" ? "Estación de TransMilenio" : `Paradero ${stop!.code}`}</p>
+      <p className="inspector-sub">
+        {kindLabel} · {stopRoutes.length} {stopRoutes.length === 1 ? "recorrido" : "recorridos"}
+      </p>
       {stopRoutes.length > 0 ? (
         <>
-          <dl className="stats">
-            <div>
-              <dt>Buses por hora a las {formatClock(t)}</dt>
+          <dl className="inspector-stats">
+            <div className="inspector-row">
+              <dt>Buses por hora</dt>
               <dd>{number.format(busesNow)}</dd>
-            </div>
-            <div>
-              <dt>Recorridos</dt>
-              <dd>{stopRoutes.length}</dd>
             </div>
           </dl>
           <ul className="routes">
@@ -268,6 +268,7 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
                   className="route-chip"
                   style={{ borderLeftColor: r.color }}
                   onClick={() => onSelectRoute?.(r.route)}
+                  aria-label={`Recorrido ${r.route}`}
                   disabled={!onSelectRoute}
                 >
                   {r.route}
@@ -277,7 +278,7 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           </ul>
         </>
       ) : (
-        <p className="inspector-note">No hay recorridos de buses a menos de {NEAR_STOP_M} m en el área cargada.</p>
+        <p className="inspector-note">No hay recorridos de bus a menos de {NEAR_STOP_M} m.</p>
       )}
     </aside>
   );

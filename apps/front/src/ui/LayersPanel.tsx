@@ -19,15 +19,14 @@ interface Props {
 
 type GroupId = "transito" | "publico" | "contexto" | "datos";
 
-// La ficha muestra el nombre corto; el menú y la flecha usan el completo.
-const GROUPS: { id: GroupId; label: string; short: string; icon: IconName }[] = [
-  { id: "transito", label: "Tránsito", short: "Tránsito", icon: "speed" },
-  { id: "publico", label: "Transporte público", short: "Transporte", icon: "bus" },
-  { id: "contexto", label: "Ciudad", short: "Ciudad", icon: "building" },
-  { id: "datos", label: "Datos de respaldo", short: "Datos", icon: "imiv" },
+const GROUPS: { id: GroupId; label: string; icon: IconName }[] = [
+  { id: "transito", label: "Tránsito", icon: "speed" },
+  { id: "publico", label: "Transporte público", icon: "bus" },
+  { id: "contexto", label: "Ciudad", icon: "building" },
+  { id: "datos", label: "Datos de respaldo", icon: "imiv" },
 ];
 
-// Capas que enciende la ficha de un grupo apagado; las demás del grupo quedan en su menú.
+// Capas que enciende el interruptor de un grupo apagado; las demás del grupo quedan en su lista.
 const GROUP_TO_PRESET: Record<GroupId, (keyof LayerVisibility)[]> = {
   transito: ["speed", "vehicles", "buses"],
   publico: ["routes", "metro", "stops"],
@@ -35,11 +34,8 @@ const GROUP_TO_PRESET: Record<GroupId, (keyof LayerVisibility)[]> = {
   datos: ["measured", "imiv"],
 };
 
-type MenuId = GroupId | "all";
-
-// Ancho de los menús y aire con los bordes de la pantalla.
-const GROUP_MENU_W = 320;
-const ALL_MENU_W = 600;
+// Ancho del menú y aire con los bordes de la pantalla.
+const MENU_WIDTH = 340;
 const MENU_GAP = 8;
 const PHONE_MAX_W = 900;
 
@@ -81,14 +77,13 @@ function RowLegend({ layer }: { layer: keyof LayerVisibility }) {
   return null;
 }
 
-/** Posición fija del menú bajo su botón, sin salirse de la pantalla. */
-function menuPlacement(anchor: HTMLElement, menu: MenuId): React.CSSProperties {
+/** Posición fija del menú bajo el botón, sin salirse de la pantalla. */
+function menuPlacement(anchor: HTMLElement): React.CSSProperties {
   const rect = anchor.getBoundingClientRect();
   const top = rect.bottom + MENU_GAP;
   if (window.innerWidth <= PHONE_MAX_W) return { top, left: MENU_GAP, width: window.innerWidth - 2 * MENU_GAP };
-  const width = menu === "all" ? ALL_MENU_W : GROUP_MENU_W;
-  const left = Math.max(MENU_GAP, Math.min(rect.left, window.innerWidth - width - MENU_GAP));
-  return { top, left, width };
+  const left = Math.max(MENU_GAP, Math.min(rect.left, window.innerWidth - MENU_WIDTH - MENU_GAP));
+  return { top, left, width: MENU_WIDTH };
 }
 
 interface Row {
@@ -211,7 +206,23 @@ const ROWS: Row[] = [
   },
 ];
 
-/** Fichas de los grupos de capas: la ficha prende o apaga su grupo y su flecha abre la lista; «Capas» las muestra todas. */
+/**
+ * Botón «Capas» y su menú: un interruptor por grupo y una fila por capa.
+ *
+ * Args:
+ *   layers: estado de visibilidad de cada capa.
+ *   onChange: pide cambiar el estado de las capas.
+ *   onReset: pide volver a las capas iniciales.
+ *   hasMeasured: hay conteos de estudios aprobados.
+ *   metroLines: líneas de Metro cargadas.
+ *   hasSignals: hay cruces con semáforo.
+ *   hasImiv: hay informes IMIV cargados.
+ *   hasSensitive: hay sitios sensibles.
+ *   hasZones: hay zonas del plan regulador.
+ *
+ * Returns:
+ *   El botón «Capas» y su menú desplegable.
+ */
 export function LayersPanel({
   layers,
   onChange,
@@ -232,7 +243,7 @@ export function LayersPanel({
       (hasSensitive || !row.sensitiveOnly) &&
       (hasZones || !row.zonesOnly),
   );
-  const [open, setOpen] = useState<MenuId | null>(null);
+  const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -242,8 +253,8 @@ export function LayersPanel({
       if (e instanceof KeyboardEvent) {
         if (e.key !== "Escape") return;
         trigger.current?.focus();
-        setOpen(null);
-      } else if (!ref.current?.contains(e.target as Node)) setOpen(null);
+        setOpen(false);
+      } else if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -253,14 +264,14 @@ export function LayersPanel({
     };
   }, [open]);
 
-  const toggleMenu = (menu: MenuId, button: HTMLButtonElement) => {
-    if (open === menu) {
-      setOpen(null);
+  const toggleMenu = (button: HTMLButtonElement) => {
+    if (open) {
+      setOpen(false);
       return;
     }
     trigger.current = button;
-    setPlacement(menuPlacement(button, menu));
-    setOpen(menu);
+    setPlacement(menuPlacement(button));
+    setOpen(true);
   };
   const groupRows = (group: GroupId) => rows.filter((row) => row.group === group);
   const toggleGroup = (group: GroupId) => {
@@ -272,90 +283,81 @@ export function LayersPanel({
   };
   const active = rows.filter((row) => layers[row.key]).length;
   const shownGroups = GROUPS.filter((group) => groupRows(group.id).length > 0);
-  const menuGroups = open === "all" ? shownGroups : shownGroups.filter((group) => group.id === open);
 
   return (
-    <div ref={ref} className="layer-chips" role="group" aria-label="Capas del mapa">
-      <div className="layer-chips-scroll">
-        {shownGroups.map((group) => {
-          const on = groupRows(group.id).some((row) => layers[row.key]);
-          return (
-            <div key={group.id} className={on ? "layer-chip on" : "layer-chip"}>
-              <button
-                type="button"
-                className="layer-chip-toggle"
-                aria-pressed={on}
-                title={`${on ? "Apagar" : "Prender"} ${group.label}`}
-                onClick={() => toggleGroup(group.id)}
-              >
-                <Icon name={group.icon} />
-                {group.short}
-              </button>
-              <button
-                type="button"
-                className="layer-chip-caret"
-                aria-expanded={open === group.id}
-                aria-controls="layers-menu"
-                aria-label={`Elegir en ${group.label}`}
-                title={`Elegir en ${group.label}`}
-                onClick={(e) => toggleMenu(group.id, e.currentTarget)}
-              >
-                <span className="area-chevron" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+    <div ref={ref} className="layers">
       <button
+        ref={trigger}
         type="button"
-        className="layers-open"
-        aria-expanded={open === "all"}
+        className="layers-trigger"
+        aria-label={`Capas del mapa, ${active} de ${rows.length} activas`}
+        aria-expanded={open}
         aria-controls="layers-menu"
-        onClick={(e) => toggleMenu("all", e.currentTarget)}
+        title="Capas del mapa"
+        onClick={(e) => toggleMenu(e.currentTarget)}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3 3 8l9 5 9-5-9-5Z" />
           <path d="m3 13 9 5 9-5" />
         </svg>
-        Capas
-        <span className="layers-more">
-          {active} de {rows.length}
-        </span>
+        <span className="layers-trigger-label">Capas</span>
+        <span className="layers-badge">{active}</span>
       </button>
       {open && (
-        <div id="layers-menu" className={open === "all" ? "layers-menu all panel" : "layers-menu panel"} style={placement}>
-          {menuGroups.map((group) => (
-            <fieldset key={group.id}>
-              <legend>{group.label}</legend>
-              {groupRows(group.id).map((row) => (
-                <div key={row.key}>
-                  <label className="layer-row">
-                    <input type="checkbox" checked={layers[row.key]} onChange={() => onChange({ ...layers, [row.key]: !layers[row.key] })} />
-                    {row.icon}
-                    <span className="layer-text">
-                      <span className="layer-label">{row.label}</span>
-                      {row.hint && <small>{row.hint}</small>}
-                      <RowLegend layer={row.key} />
+        <div id="layers-menu" className="layers-menu panel" role="dialog" aria-label="Capas del mapa" style={placement}>
+          {shownGroups.map((group) => {
+            const groupItems = groupRows(group.id);
+            const on = groupItems.some((row) => layers[row.key]);
+            const activeCount = groupItems.filter((row) => layers[row.key]).length;
+            return (
+              <section className="layers-group" key={group.id}>
+                <div className="layers-group-head">
+                  <Icon name={group.icon} />
+                  <span className="layers-group-name">{group.label}</span>
+                  <button
+                    type="button"
+                    className="layers-switch"
+                    aria-pressed={on}
+                    aria-label={`${on ? "Apagar" : "Prender"} ${group.label}`}
+                    title={`${on ? "Apagar" : "Prender"} ${group.label}`}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 12.5 10 18 20 6" />
+                    </svg>
+                    <span className="layers-group-count">
+                      {activeCount}/{groupItems.length}
                     </span>
-                  </label>
-                  {row.key === "measured" && layers.measured && (
-                    <label className="layer-row layer-sub">
-                      <input type="checkbox" checked={layers.onlyMeasured} onChange={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })} />
+                  </button>
+                </div>
+                {groupItems.map((row) => (
+                  <div key={row.key}>
+                    <label className="layer-row">
+                      <input type="checkbox" checked={layers[row.key]} onChange={() => onChange({ ...layers, [row.key]: !layers[row.key] })} />
+                      {row.icon}
                       <span className="layer-text">
-                        <span className="layer-label">Ocultar calles sin conteo</span>
-                        <small>Deja solo las calles cuyo tránsito viene de un conteo real; el resto es estimado</small>
+                        <span className="layer-label">{row.label}</span>
+                        {row.hint && <small>{row.hint}</small>}
+                        <RowLegend layer={row.key} />
                       </span>
                     </label>
-                  )}
-                </div>
-              ))}
-            </fieldset>
-          ))}
-          {open === "all" && (
-            <button type="button" className="layers-reset" onClick={onReset}>
-              Volver a las capas iniciales
-            </button>
-          )}
+                    {row.key === "measured" && layers.measured && (
+                      <label className="layer-row layer-sub">
+                        <input type="checkbox" checked={layers.onlyMeasured} onChange={() => onChange({ ...layers, onlyMeasured: !layers.onlyMeasured })} />
+                        <span className="layer-text">
+                          <span className="layer-label">Ocultar calles sin conteo</span>
+                          <small>Deja solo las calles cuyo tránsito viene de un conteo real; el resto es estimado</small>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                ))}
+              </section>
+            );
+          })}
+          <button type="button" className="layers-reset" onClick={onReset}>
+            Volver a las capas iniciales
+          </button>
         </div>
       )}
     </div>

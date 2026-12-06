@@ -12,6 +12,17 @@ interface Props {
   onSelect: (route: string | null) => void;
 }
 
+/** Leyenda de los recorridos de buses que cruzan lo que se ve del mapa.
+ *
+ * Args:
+ *   buses: recorridos de buses del mapa.
+ *   inView: recorridos que cruzan lo que se ve del mapa.
+ *   selected: recorrido destacado, o null.
+ *   onSelect: elige o deselecciona un recorrido.
+ *
+ * Returns:
+ *   La sección de la leyenda.
+ */
 export function RoutesLegend({ buses, inView, selected, onSelect }: Props) {
   const { byRoute } = routeIndex(buses);
   const visible = inView.flatMap((route) => byRoute.get(route) ?? []).sort((a, b) => perDay(b.variants) - perDay(a.variants));
@@ -20,7 +31,7 @@ export function RoutesLegend({ buses, inView, selected, onSelect }: Props) {
   if (picked && !shown.includes(picked)) shown.push(picked);
   const rest = visible.length - shown.filter((r) => visible.includes(r)).length;
   return (
-    <section className="routes-legend panel" aria-label="Recorridos de buses en el mapa">
+    <section className="routes-legend" aria-label="Recorridos de buses en el mapa">
       <h2>
         Recorridos en esta zona <span>{visible.length}</span>
       </h2>
