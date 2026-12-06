@@ -7,7 +7,7 @@ const GROUPS: { id: GrupoCalle; label: string; color: string }[] = [
   { id: "autopista", label: "Autopista", color: COLORS.marcaProfunda },
   { id: "troncal", label: "Troncal", color: COLORS.marcaClara },
   { id: "colectora", label: "Colectora", color: NEUTRO },
-  { id: "local", label: "Local", color: COLORS.lento },
+  { id: "local", label: "Calles de barrio", color: COLORS.lento },
 ];
 
 /** Por qué tipo de calle viajan los autos del proyecto con cada acceso, al tamaño actual. */
@@ -47,7 +47,7 @@ export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: n
       </p>
       <p className="movilidad-foot">
         Autos-km del proyecto por tipo de calle en toda la red y en todo el día, con la superficie más cercana a la actual. La tabla de
-        arriba mide solo la hora punta dentro del área de influencia, por eso su parte por calles locales es distinta.
+        arriba mide solo la hora punta dentro de la zona estudiada, por eso su parte por calles de barrio es distinta.
       </p>
     </div>
   );
