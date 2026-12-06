@@ -44,7 +44,7 @@ const CAR_BRAKES: Shape[] = [
   ],
 ];
 export const CAR_STRIDE = 5;
-const BRAKE = "#e0342b";
+const BRAKE = COLORS.lento;
 
 const BUS_L = 12;
 const BUS_W = 2.55;

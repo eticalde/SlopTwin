@@ -1,5 +1,6 @@
 import { interpolateLab, scaleLinear } from "d3";
 
+/** Colores del canvas; los compartidos con la interfaz tienen el mismo valor que tokens.css. */
 export const COLORS = {
   plano: "#F2F2F5",
   planoOut: "#E7E7ED",
@@ -19,9 +20,18 @@ export const COLORS = {
   edificioBorde: "#D3D4E0",
   verdeBici: "#3F8F66",
   verde: "#1E7A4E",
+  ok: "#196B44",
+  mal: "#B42D1B",
+  neutro: "#C9C9D6",
   gris: "#8B8EA6",
   grilla: "rgba(67, 56, 202, 0.06)",
 };
+
+/** Un color de la paleta con transparencia, para rellenos del canvas. */
+export function alpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
 
 export const ratioColor = scaleLinear<string>()
   .domain([0.25, 0.55, 0.85])
@@ -33,7 +43,7 @@ export const DIFF_KMH = 8;
 
 export const diffColor = scaleLinear<string>()
   .domain([-DIFF_KMH, 0, DIFF_KMH])
-  .range([COLORS.lento, "#C9C9D6", COLORS.fluido])
+  .range([COLORS.lento, COLORS.neutro, COLORS.fluido])
   .interpolate(interpolateLab)
   .clamp(true);
 

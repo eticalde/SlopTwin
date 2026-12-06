@@ -1,9 +1,9 @@
 import type { FitMarks } from "../scenarios";
-import { COLORS } from "../scale";
+import { COLORS, alpha } from "../scale";
 import type { View } from "./render";
 
-const FILL_FITS = "rgba(30, 122, 78, 0.34)";
-const FILL_NOT = "rgba(200, 50, 31, 0.16)";
+const FILL_FITS = alpha(COLORS.ok, 0.34);
+const FILL_NOT = alpha(COLORS.mal, 0.16);
 const GAP_PX = 2;
 
 export function drawFit(ctx: CanvasRenderingContext2D, view: View, cabe: FitMarks) {
