@@ -37,7 +37,18 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "medidas", label: "Medidas" },
 ];
 
-const STAMP_LABEL: Record<string, string> = { aprobado: "Aprobado", rechazado: "Rechazado" };
+const RESOLUCION_BADGE: Record<string, { glyph: string; label: string }> = {
+  aprobado: { glyph: "✓", label: "Aprobado" },
+  rechazado: { glyph: "✕", label: "Rechazado" },
+  desistido: { glyph: "–", label: "Desistido" },
+};
+
+const STATUS_SUFFIX = /[-–—]\s*(aprobado|rechazado|desistido)\s*$/i;
+
+/** Quita el sufijo de dictamen del nombre del informe (" - DESISTIDO"), dejando solo la identificación. */
+function stripStatusSuffix(nombre: string): string {
+  return nombre.replace(STATUS_SUFFIX, "").trim();
+}
 
 const MODEL_PERIOD_LABEL: Record<string, string> = {
   punta_manana: "Punta mañana",
@@ -45,6 +56,21 @@ const MODEL_PERIOD_LABEL: Record<string, string> = {
   punta_tarde: "Punta tarde",
   sabado: "Sábado",
 };
+
+/** Traduce los códigos de período del impacto (PM, PMD, PT, PML, PTL, …) a nombres legibles. */
+function impactPeriodLabel(code: string): string {
+  const key = code
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (key.includes("pmd") || key.includes("md") || key.includes("mediodia")) return "Punta mediodía";
+  if (key.includes("pt") || key.includes("tarde")) return "Punta tarde";
+  if (key.includes("pm") || key.includes("manana")) return "Punta mañana";
+  return code;
+}
+
+const SIMILARES_VISIBLE = 3;
 
 function tabsWithData(detail: ImivDetail): Tab[] {
   const tabToHasData: Record<Tab, boolean> = {
@@ -63,58 +89,67 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
   const pt = detail?.veh_h_pt ?? study.veh_h_pt;
   const arcos = detail ? (detail.arcos_no_cumplen ?? (detail.saturacion.length || null)) : null;
   const origen = detail?.origen ?? study.origen;
-  const mark = (...keys: string[]) =>
-    isAssisted(origen, ...keys) && (
-      <dd className="stats-mark">
-        <AssistedMark />
-      </dd>
-    );
+  const mark = (...keys: string[]) => isAssisted(origen, ...keys) && <AssistedMark label="asistida" />;
   return (
-    <dl className="stats">
+    <dl className="dossier-figures">
       {superficie !== null && (
-        <div>
-          <dt>Superficie edificada</dt>
+        <div className="dossier-figure">
+          <dt>Superficie</dt>
           <dd>
             {integer.format(superficie)} <small>m²</small>
           </dd>
-          {mark("superficie_m2")}
-          {others.map((v) => (
-            <dd key={v.id} className="stats-compare">
-              {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
-              {isAssisted(v.origen, "superficie_m2") && <AssistedMark label="asistida" />}
-            </dd>
-          ))}
+          <p className="dossier-figure-caption">
+            {mark("superficie_m2")}
+            {others.length > 0 && (
+              <>
+                {" · "}
+                {others.map((v, i) => (
+                  <span key={v.id}>
+                    {i > 0 && " · "}
+                    {versionLabel(v)}: {integer.format(v.superficie_m2!)} m²
+                    {isAssisted(v.origen, "superficie_m2") && <AssistedMark label="asistida" />}
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
         </div>
       )}
       {detail?.impacto_max_pct != null && (
-        <div>
-          <dt>Peor impacto en costo social</dt>
+        <div className="dossier-figure">
+          <dt>Peor impacto</dt>
           <dd>
             {signed.format(detail.impacto_max_pct)} <small>%</small>
           </dd>
-          <dd className="stats-compare">
-            {detail.impacto_max_periodo}
+          <p className="dossier-figure-caption">
+            {mark("impacto_max_pct")}
+            {detail.impacto_max_periodo && `${impactPeriodLabel(detail.impacto_max_periodo)}`}
             {detail.impacto_max_corte && `, corte ${detail.impacto_max_corte}`}
-          </dd>
-          {mark("impacto_max_pct")}
+          </p>
         </div>
       )}
-      {pt !== null && (
-        <div>
-          <dt>Autos en punta tarde</dt>
+      {pt !== null ? (
+        <div className="dossier-figure">
+          <dt>Autos en punta</dt>
           <dd>
             {integer.format(pt)} <small>veh/h</small>
           </dd>
-          {detail?.veh_h_pm != null && <dd className="stats-compare">Punta mañana: {integer.format(detail.veh_h_pm)}</dd>}
-          {mark("veh_h_pt", "veh_h_pm")}
+          <p className="dossier-figure-caption">
+            {mark("veh_h_pt", "veh_h_pm")}
+            {`Punta tarde`}
+            {detail?.veh_h_pm != null && ` · mañana ${integer.format(detail.veh_h_pm)}`}
+          </p>
         </div>
-      )}
-      {arcos !== null && (
-        <div>
-          <dt>Arcos sobre 85 %</dt>
-          <dd>{integer.format(arcos)}</dd>
-          {mark("arcos_no_cumplen", "saturacion")}
-        </div>
+      ) : (
+        arcos !== null && (
+          <div className="dossier-figure">
+            <dt>Arcos 85 %</dt>
+            <dd>{integer.format(arcos)}</dd>
+            <p className="dossier-figure-caption">
+              {mark("arcos_no_cumplen", "saturacion")} Sobre el 85 %
+            </p>
+          </div>
+        )
       )}
     </dl>
   );
@@ -142,9 +177,15 @@ function Forecast({ detail }: { detail: ImivDetail }) {
             {detail.impacto.map((r) => (
               <tr key={`${r.corte}-${r.periodo}`}>
                 <td>{r.corte ?? "—"}</td>
-                <td>{r.periodo}</td>
+                <td>{impactPeriodLabel(r.periodo)}</td>
                 <td className={r.cumple === false ? "bad" : undefined}>{signed.format(r.impacto_pct)} %</td>
-                <td>{r.cumple === null ? "—" : r.cumple ? "Sí" : "No"}</td>
+                <td>
+                  {r.cumple === null ? (
+                    "—"
+                  ) : (
+                    <span className={r.cumple ? "dossier-ok" : "dossier-mal"}>{r.cumple ? "✓ Sí" : "✕ No"}</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -325,40 +366,52 @@ const TAB_TO_VIEW: Record<Tab, (props: { detail: ImivDetail }) => React.ReactNod
   medidas: Measures,
 };
 
+/**
+ * Ficha del estudio IMIV abierto en el mapa: encabezado con dictamen, cifras clave, pestañas de datos,
+ * proyectos parecidos y documentos fuente.
+ * Args: study (estudio seleccionado), versions (versiones del mismo grupo), detail (ficha leída, o null),
+ * loading/failed (estado de carga), distanceM (distancia al terreno, o null), onOpenVersion (abrir otra versión),
+ * onClose (cerrar la ficha).
+ * Returns: la ficha como <aside>.
+ */
 export function ImivDossier({ study, versions, detail, loading, failed, distanceM, onOpenVersion, onClose }: Props) {
   const others = versions.filter((v) => v.id !== study.id);
   const tabs = detail ? tabsWithData(detail) : [];
   const [picked, setPicked] = useState<Tab | null>(null);
+  const [showAllSimilar, setShowAllSimilar] = useState(false);
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
   const folder = safeFolderUrl(study.carpeta);
   const place = detail?.direccion ? `${detail.direccion}, ${study.comuna ?? ""}`.replace(/, $/, "") : study.comuna;
-  const stamp = study.resolucion ? STAMP_LABEL[study.resolucion] : undefined;
+  const badge = study.resolucion ? RESOLUCION_BADGE[study.resolucion] : null;
   const TabView = tab ? TAB_TO_VIEW[tab] : null;
+  const similarItems = detail?.similares ?? [];
+  const similarVisible = showAllSimilar ? similarItems : similarItems.slice(0, SIMILARES_VISIBLE);
+  const hasDocuments = Boolean(folder) || Boolean(detail && detail.fuentes.length > 0);
   return (
     <aside className="inspector dossier panel" aria-labelledby="dossier-title">
       <header>
         <h2 id="dossier-title" className="with-icon">
           <Icon name="imiv" className="inspector-icon" />
-          {study.nombre}
+          {stripStatusSuffix(study.nombre)}
         </h2>
         <button type="button" className="close" onClick={onClose} aria-label="Cerrar ficha">
           ×
         </button>
       </header>
-      <div className="dossier-head">
-        <p className="inspector-sub">
-          {study.tipo}, {study.fecha.slice(0, 4)}
-          {study.consultora && `. ${study.consultora}`}
-          {place && `. ${place}`}
-          {distanceM !== null && `. A ${formatDistance(distanceM)} de tu terreno`}
-          {study.resolucion === "desistido" && ". Desistido"}
+      <div className="dossier-badge-row">
+        <span className={`dossier-badge ${study.resolucion ?? "desconocido"}`}>
+          <span aria-hidden="true">{badge?.glyph ?? "○"}</span>
+          {badge?.label ?? "Sin resolución leída"}
+        </span>
+        {isAssisted(study.origen, "resolucion") && <AssistedMark />}
+      </div>
+      <div className="dossier-meta">
+        <p className="dossier-meta-line">
+          {study.tipo} · {study.fecha.slice(0, 4)}
         </p>
-        {stamp && (
-          <span className="dossier-stamp">
-            <span className={`verdict big imiv-${study.resolucion}`}>{stamp}</span>
-            {isAssisted(study.origen, "resolucion") && <AssistedMark alignEnd />}
-          </span>
-        )}
+        {study.consultora && <p className="dossier-meta-line">{study.consultora}</p>}
+        {place && <p className="dossier-meta-line">{place}</p>}
+        {distanceM !== null && <p className="dossier-meta-line">A {formatDistance(distanceM)} de tu terreno</p>}
       </div>
       {others.length > 0 && (
         <p className="imiv-meta dossier-versions">
@@ -379,7 +432,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
       {!loading && !failed && !tabs.length && <p className="inspector-note">No se leyeron datos de este informe.</p>}
       {tabs.length > 0 && (
         <>
-          <div className="segmented dossier-tabs" role="tablist" aria-label="Secciones del informe">
+          <div className="dossier-tabs" role="tablist" aria-label="Secciones del informe">
             {TABS.filter((t) => tabs.includes(t.id)).map((t) => (
               <button
                 key={t.id}
@@ -400,35 +453,63 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
         </>
       )}
       {detail && (
-        <div className="imiv-block">
-          <h3 className="imiv-subhead">
+        <section className="dossier-similar">
+          <h3 className="dossier-similar-head">
             Proyectos parecidos {detail.similares.some((s) => s.por_que) && <AssistedMark />}
           </h3>
-          <p className="scenario-hint">
+          <p className="dossier-hint">
             {detail.similares.length
               ? "Similares en base a sus características."
               : "Ni la ficha ni el nombre del informe dicen sus usos, así que no se puede comparar."}
           </p>
-          <ul className="imiv-list">
-            {detail.similares.map((s) => (
-              <li key={s.id}>
-                <button type="button" className="link imiv-similar" onClick={() => onOpenVersion(s.id)}>
-                  {s.nombre ?? s.id}
+          {detail.similares.length > 0 && (
+            <>
+              <ul className="dossier-similar-list">
+                {similarVisible.map((s) => (
+                  <li key={s.id}>
+                    <button type="button" className="link imiv-similar" onClick={() => onOpenVersion(s.id)}>
+                      {s.nombre ?? s.id}
+                    </button>
+                    {s.por_que && <span className="imiv-meta imiv-similar-reason">{s.por_que}</span>}
+                  </li>
+                ))}
+              </ul>
+              {detail.similares.length > SIMILARES_VISIBLE && (
+                <button
+                  type="button"
+                  className="dossier-more"
+                  aria-expanded={showAllSimilar}
+                  onClick={() => setShowAllSimilar((v) => !v)}
+                >
+                  {showAllSimilar ? "Mostrar menos" : `Ver ${detail.similares.length - SIMILARES_VISIBLE} más`}
                 </button>
-                {s.por_que && <span className="imiv-meta imiv-similar-reason">{s.por_que}</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
+              )}
+            </>
+          )}
+        </section>
       )}
-      {folder && (
-        <p className="inspector-note">
-          <a className="link" href={folder} target="_blank" rel="noopener noreferrer">
-            Abrir carpeta en la Biblioteca del MTT
-          </a>
-        </p>
+      {hasDocuments && (
+        <footer className="dossier-documents">
+          <h3 className="dossier-documents-head">Documentos</h3>
+          {folder && (
+            <p className="dossier-doc-link">
+              <a className="link" href={folder} target="_blank" rel="noopener noreferrer">
+                Abrir carpeta en la Biblioteca del MTT
+              </a>
+            </p>
+          )}
+          {detail && detail.fuentes.length > 0 && (
+            <details className="dossier-sources">
+              <summary>Archivos fuente ({detail.fuentes.length})</summary>
+              <ul>
+                {detail.fuentes.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </footer>
       )}
-      {detail && detail.fuentes.length > 0 && <p className="dossier-source">Fuente: {detail.fuentes.join("; ")}</p>}
     </aside>
   );
 }
