@@ -4676,7 +4676,7 @@ button {
 }
 
 .answer {
-  margin: var(--s-3) 0 0;
+  margin: var(--s-2) 0 0;
   font-family: var(--font-display);
   font-size: var(--t-md);
   font-weight: 600;
@@ -4685,7 +4685,7 @@ button {
 
 .verdict-hero {
   display: block;
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
   padding: 0;
   box-shadow: none;
   overflow: hidden;
@@ -4862,7 +4862,7 @@ button {
 }
 
 .summary-rows {
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
 }
 
 .summary-row {
