@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 
 export const DETENTS = ["peek", "half", "full"] as const;
 
@@ -30,22 +30,44 @@ interface Props {
   onDetent: (detent: Detent) => void;
   /** Acción principal que queda fija al pie, como «Simular». */
   footer?: ReactNode;
+  /** Elemento que desplaza el contenido, para seguir qué sección se lee. */
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  /** Pasos a los que se puede ir con un clic; cada uno lleva la hoja y el mapa a su sección. */
+  stepTargets?: Stage[];
+  onStep?: (stage: Stage) => void;
   children: ReactNode;
 }
 
-function Stepper({ stage }: { stage: Stage | null }) {
+interface StepperProps {
+  stage: Stage | null;
+  targets: Stage[];
+  onStep?: (stage: Stage) => void;
+}
+
+function Stepper({ stage, targets, onStep }: StepperProps) {
   const current = stage ? STAGES.indexOf(stage) : -1;
   return (
     <ol className="stepper" aria-label="Pasos del proyecto">
       {STAGES.map((s, i) => {
         const state = current < 0 ? "todo" : i < current ? "done" : i === current ? "current" : "todo";
-        return (
-          <li key={s} className={`stepper-item ${state}`} aria-current={state === "current" ? "step" : undefined}>
+        const content = (
+          <>
             <span className="step-n" aria-hidden="true">
               {state === "done" ? "✓" : i + 1}
             </span>
             <span className="stepper-label">{STAGE_TO_LABEL[s]}</span>
             {state === "done" && <span className="visually-hidden"> (listo)</span>}
+          </>
+        );
+        return (
+          <li key={s} className={`stepper-item ${state}`} aria-current={state === "current" ? "step" : undefined}>
+            {onStep && targets.includes(s) ? (
+              <button type="button" className="stepper-go" title={`Ir a ${STAGE_TO_LABEL[s]} en la hoja y en el mapa`} onClick={() => onStep(s)}>
+                {content}
+              </button>
+            ) : (
+              content
+            )}
           </li>
         );
       })}
@@ -61,12 +83,15 @@ function Stepper({ stage }: { stage: Stage | null }) {
  *   detent: altura de la hoja.
  *   onDetent: pide otra altura; el asa la cambia con clic o con las flechas arriba y abajo.
  *   footer: acción principal fija al pie.
+ *   bodyRef: recibe el elemento que desplaza el contenido.
+ *   stepTargets: pasos a los que se puede ir con un clic.
+ *   onStep: lleva la hoja y el mapa a un paso.
  *   children: contenido del paso, que se desplaza dentro de la hoja.
  *
  * Returns:
  *   La hoja con su asa, la lista de pasos, el contenido y el pie.
  */
-export function Sheet({ stage, detent, onDetent, footer, children }: Props) {
+export function Sheet({ stage, detent, onDetent, footer, bodyRef, stepTargets = [], onStep, children }: Props) {
   const ref = useRef<HTMLElement>(null);
   const shownStage = useRef(stage);
   const i = DETENTS.indexOf(detent);
@@ -105,8 +130,8 @@ export function Sheet({ stage, detent, onDetent, footer, children }: Props) {
       >
         <span aria-hidden="true" />
       </button>
-      <Stepper stage={stage} />
-      <div className="sheet-body" onFocus={onBodyFocus}>
+      <Stepper stage={stage} targets={stepTargets} onStep={onStep} />
+      <div ref={bodyRef} className="sheet-body" onFocus={onBodyFocus}>
         {children}
       </div>
       {footer && <div className="sheet-footer">{footer}</div>}

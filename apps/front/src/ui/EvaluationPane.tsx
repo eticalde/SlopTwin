@@ -10,7 +10,8 @@ import { ImivDraft } from "./ImivDraft";
 import { Gauge, KpiCard } from "./KpiCard";
 import { MovilidadSection } from "./movilidad/MovilidadSection";
 import { AccessSplit } from "./movilidad/AccessSplit";
-import { type EvaluationTab, EvaluationTabs, panelId, tabId } from "./EvaluationTabs";
+import { type EvaluationTab, EvaluationTabs, panelId, TAB_TO_MAP_STEP, tabId } from "./EvaluationTabs";
+import { type MapStep, mapStep, MapStepButton, useSheetMap } from "./sheetMap";
 import type { CapaMovilidad, Ocupacion } from "../movilidad";
 import { Requirements } from "./ProjectPanel";
 import { RegulationsPanel } from "./RegulationsPanel";
@@ -19,15 +20,15 @@ type Periodos = Record<string, [number, number]>;
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
-// Secciones de la pestaña IMIV a las que salta su índice.
-const IMIV_INDEX: { id: string; label: string }[] = [
-  { id: "ev-criterios", label: "Criterios" },
-  { id: "ev-normas", label: "Normas" },
-  { id: "ev-checklist", label: "Checklist" },
-  { id: "ev-borrador", label: "Borrador" },
-  { id: "ev-base", label: "Situación base" },
-  { id: "ev-periodos", label: "Períodos" },
-  { id: "ev-supuestos", label: "Supuestos" },
+// Secciones de la pestaña IMIV a las que salta su índice, con el estado del mapa de cada una.
+const IMIV_INDEX: { id: string; label: string; step: MapStep }[] = [
+  { id: "ev-criterios", label: "Criterios", step: "veredicto" },
+  { id: "ev-normas", label: "Normas", step: "keep" },
+  { id: "ev-checklist", label: "Checklist", step: "keep" },
+  { id: "ev-borrador", label: "Borrador", step: "keep" },
+  { id: "ev-base", label: "Situación base", step: "base" },
+  { id: "ev-periodos", label: "Períodos", step: "keep" },
+  { id: "ev-supuestos", label: "Supuestos", step: "keep" },
 ];
 
 /** Lleva la hoja a una sección y le pasa el foco, para que el teclado siga desde ahí. */
@@ -47,7 +48,20 @@ function goTo(h0: number, reason: string) {
 function worst(periodos: Periodos, score: (name: string) => number) {
   const names = Object.keys(periodos);
   const name = names.reduce((a, b) => (score(b) > score(a) ? b : a), names[0]);
-  return { name, label: (PERIOD_LABEL[name] ?? name).toLowerCase(), h0: periodos[name][0] };
+  return { name, label: (PERIOD_LABEL[name] ?? name).toLowerCase(), h0: periodos[name][0], h1: periodos[name][1] };
+}
+
+/**
+ * Período en que el proyecto más sube el costo social de la red, el que decide el veredicto.
+ *
+ * Args:
+ *   result: el resultado de la simulación.
+ *
+ * Returns:
+ *   El nombre del período en minúsculas y sus horas de inicio y fin.
+ */
+export function worstCostPeriod(result: ProjectResult) {
+  return worst(result.periodos, (n) => result.metricas.periodos[n].costo_social_delta_pct);
 }
 
 function PeriodLink({ label, h0 }: { label: string; h0: number }) {
@@ -244,6 +258,8 @@ interface Props {
  */
 export function EvaluationPane(props: Props) {
   const { result, loading, error } = props;
+  const { reach } = useSheetMap();
+  const tabStep = TAB_TO_MAP_STEP[props.tab];
   const publico = result?.promotor === "publico";
   const verdict = result && (publico ? (result.metricas.cumple ? "Suma" : "Resta") : result.metricas.cumple ? "Cumple" : "No cumple");
   const failing = props.rules ? failingLine(props.rules) : null;
@@ -254,7 +270,7 @@ export function EvaluationPane(props: Props) {
 
   return (
     <article className="evaluation" aria-labelledby="evaluation-title" aria-busy={loading}>
-      <div className="evaluation-summary">
+      <div className="evaluation-summary" {...mapStep(tabStep)}>
         <header className="evaluation-head">
           <div>
             <p className="evaluation-kicker">Evaluación del proyecto</p>
@@ -274,6 +290,7 @@ export function EvaluationPane(props: Props) {
           <button type="button" className="secondary sheet-widen" aria-pressed={props.wide} onClick={props.onWide}>
             {props.wide ? "Reducir" : "Ampliar"}
           </button>
+          {result && <MapStepButton step={tabStep} label="la evaluación" />}
         </div>
 
         {error && (
@@ -324,7 +341,14 @@ export function EvaluationPane(props: Props) {
                 {IMIV_INDEX.filter((item) => item.id !== "ev-borrador" || result.metricas.viajes_auto_punta >= 20)
                   .filter((item) => item.id !== "ev-base" || props.imiv)
                   .map((item) => (
-                    <button key={item.id} type="button" onClick={() => jumpTo(item.id)}>
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        reach(item.step);
+                        jumpTo(item.id);
+                      }}
+                    >
                       {item.label}
                     </button>
                   ))}
@@ -335,7 +359,7 @@ export function EvaluationPane(props: Props) {
           <div id={panelId(props.tab)} role="tabpanel" aria-labelledby={tabId(props.tab)} className="evaluation-panel">
             {props.tab === "imiv" && (
               <>
-                <div id="ev-criterios" className="kpi-grid kpi-criteria ev-anchor" tabIndex={-1}>
+                <div id="ev-criterios" className="kpi-grid kpi-criteria ev-anchor" tabIndex={-1} {...mapStep("veredicto")}>
                   <TrafficCards group="criteria" periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
                 </div>
                 <div className="kpi-grid kpi-reference">
@@ -350,16 +374,16 @@ export function EvaluationPane(props: Props) {
                 )}
 
                 {props.rules && (
-                  <div id="ev-normas" className="ev-anchor" tabIndex={-1}>
+                  <div id="ev-normas" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                     <RegulationsPanel rules={props.rules} />
                   </div>
                 )}
 
-                <div id="ev-checklist" className="ev-anchor" tabIndex={-1}>
+                <div id="ev-checklist" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                   <ImivChecklist result={result} />
                 </div>
                 {result.metricas.viajes_auto_punta >= 20 && (
-                  <div id="ev-borrador" className="ev-anchor" tabIndex={-1}>
+                  <div id="ev-borrador" className="ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                     <ImivDraft result={result} opcion={props.opcion} />
                   </div>
                 )}
@@ -370,7 +394,7 @@ export function EvaluationPane(props: Props) {
                   </div>
                 )}
 
-                <section id="ev-periodos" className="evaluation-section ev-anchor" tabIndex={-1}>
+                <section id="ev-periodos" className="evaluation-section ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                   <h3>Por período</h3>
                   <div className="scenario-metrics">
                     <MetricsTable periodos={result.periodos} criterios={result.criterios} metricas={result.metricas} />
@@ -379,7 +403,7 @@ export function EvaluationPane(props: Props) {
 
                 <Requirements result={result} />
 
-                <details id="ev-supuestos" className="results-section ev-anchor" tabIndex={-1}>
+                <details id="ev-supuestos" className="results-section ev-anchor" tabIndex={-1} {...mapStep("keep")}>
                   <summary>Supuestos</summary>
                   <ul className="assumptions">
                     {result.supuestos.map((s) => (

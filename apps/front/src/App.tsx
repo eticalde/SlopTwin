@@ -44,8 +44,8 @@ import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel, ProjectsUnavailable, SimulateBar } from "./ui/ProjectPanel";
-import { EvaluationPane } from "./ui/EvaluationPane";
-import type { EvaluationTab } from "./ui/EvaluationTabs";
+import { EvaluationPane, worstCostPeriod } from "./ui/EvaluationPane";
+import { type EvaluationTab, TAB_TO_MAP_STEP } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
 import { ImivDossier } from "./ui/ImivDossier";
@@ -61,9 +61,12 @@ import { QualityLegend } from "./ui/QualityLegend";
 import { applicableRegulations, evaluateRegulations } from "./regulations";
 import { ClockJumps, Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
-import { type Detent, Sheet, type Stage } from "./ui/Sheet";
+import { type Detent, Sheet, type Stage, STAGES } from "./ui/Sheet";
 import { ScenarioSwitch } from "./ui/ScenarioSwitch";
 import { MapCaption, type MapLayerShown } from "./ui/MapCaption";
+import { type MapStep, SheetMapContext, type SheetMapLink } from "./ui/sheetMap";
+import { useReadingStep } from "./ui/useReadingStep";
+import { useReducedMotion } from "./ui/useReducedMotion";
 import { LegendStack } from "./ui/LegendStack";
 import { useMediaQuery } from "./ui/useMediaQuery";
 import { routeIndex } from "./routes";
@@ -104,6 +107,12 @@ const SELECTION_TO_LAYER: Partial<Record<NonNullable<Selection>["kind"], keyof L
   imiv: "imiv",
 };
 const URL_STATE = readUrlState();
+// Movimiento del puntero sobre el mapa que ya cuenta como arrastre y suelta el mapa de la hoja.
+const DRAG_DETACH_PX = 6;
+// Metros por grado de latitud y, en el ecuador, de longitud.
+const M_PER_DEG_LAT = 110_540;
+const M_PER_DEG_LON = 111_320;
+const SECONDS_PER_HOUR = 3600;
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 
@@ -113,6 +122,9 @@ const ROOMY_QUERY = "(min-width: 1280px)";
 // Altura que el flujo da a la hoja en cada paso; quien la usa puede cambiarla con el asa.
 const STAGE_TO_DETENT: Record<Stage, Detent> = { terreno: "peek", proyecto: "half", simular: "full", evaluar: "full" };
 const DETENT_TO_TOKEN: Record<Detent, string> = { peek: "--sheet-peek", half: "--sheet-half", full: "--sheet-full" };
+// Estado del mapa al que lleva cada paso del encabezado de la hoja; «Simular» es una acción y no tiene sección.
+const STAGE_TO_MAP_STEP: Record<Stage, MapStep> = { terreno: "terreno", proyecto: "proyecto", simular: "veredicto", evaluar: "veredicto" };
+const LINKED_STAGES: Stage[] = ["terreno", "proyecto", "evaluar"];
 
 /** Valor numérico de un token de tokens.css, en píxeles o en porcentaje. */
 function tokenNumber(name: string): number {
@@ -152,6 +164,21 @@ function squareAround(lon: number, lat: number, areaM2: number): [number, number
     [lon + dlon, lat - dlat],
     [lon - dlon, lat - dlat],
   ];
+}
+
+/** Rectángulo [oeste, sur, este, norte] que contiene un círculo de `meters` alrededor de un punto. */
+function boxAround(lon: number, lat: number, meters: number): [number, number, number, number] {
+  const dlat = meters / M_PER_DEG_LAT;
+  const dlon = meters / (M_PER_DEG_LON * Math.cos((lat * Math.PI) / 180));
+  return [lon - dlon, lat - dlat, lon + dlon, lat + dlat];
+}
+
+/** Lleva el reloj al centro del período que decide el veredicto, salvo que ya esté en él. */
+function jumpToWorstPeriod(result: ProjectResult) {
+  const { label, h0, h1 } = worstCostPeriod(result);
+  const t = clock.get().t;
+  if (t >= h0 * SECONDS_PER_HOUR && t < h1 * SECONDS_PER_HOUR) return;
+  clock.jump((h0 + 0.5) * SECONDS_PER_HOUR, `${label}, el período que decide el veredicto`);
 }
 
 function nearestLevel(levels: number[], target: number) {
@@ -262,6 +289,13 @@ export function App() {
   const [fitError, setFitError] = useState<string | null>(null);
   const [fitSize, setFitSize] = useState(40_000);
   const [fitHover, setFitHover] = useState<FitCell | null>(null);
+  const reducedMotion = useReducedMotion();
+  // El mapa sigue la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
+  const [following, setFollowing] = useState(true);
+  const sheetBody = useRef<HTMLDivElement>(null);
+  // Última sección cuyo estado se llevó al mapa, o que ya estaba a la vista al cambiar el contenido de la hoja.
+  const lastShown = useRef<MapStep | null>(null);
+  const dragFrom = useRef<[number, number] | null>(null);
 
   const isHome = areaId === HOME_AREA;
   const redrawMap = useCallback(() => setVersion((v) => v + 1), []);
@@ -337,6 +371,8 @@ export function App() {
   const plotView = useMemo(() => (closed && polygon.length >= 3 ? { ...centroid(polygon), zoom: PLOT_ZOOM } : null), [closed, polygon]);
   // Vista a la que vuelve el mapa: el terreno dibujado o, sin terreno, el centro de la zona.
   const home = isHome ? plotView : null;
+  const sheetLinked = terrainReady && !fitOpen && Boolean(data);
+  const { reading, scrolled, hold } = useReadingStep(sheetBody, [stage, tab, Boolean(result)].join("|"), sheetLinked);
   const goHome = () => {
     if (home) setFocus({ ...home, key: `home:${Date.now()}` });
     else if (data && !isHome) setFocus(wholeArea(data.meta.bbox, areaId));
@@ -476,13 +512,78 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
   };
+  /** Lleva el mapa al estado de una sección de la hoja: escenario, capa de movilidad, hora y encuadre. */
+  const showStep = (step: MapStep | null) => {
+    if (!step || step === "keep") return;
+    lastShown.current = step;
+    if (!isHome || !data) return;
+    const key = `paso:${step}:${Date.now()}`;
+    if (step !== "movilidad") setCapa(null);
+    if (step === "terreno") {
+      if (result) setEscenario("base");
+      setFocus(plotView ? { ...plotView, key } : wholeArea(data.meta.bbox, areaId));
+      return;
+    }
+    if (step === "base") {
+      const meters = SEARCH_RADII.find((r) => r.id === imivRadius)?.meters ?? 0;
+      if (!plotCentroid || !meters) return;
+      const [lon, lat] = plotCentroid;
+      setFocus({ lon, lat, zoom: PLOT_ZOOM, key, box: boxAround(lon, lat, meters) });
+      return;
+    }
+    if (result) setEscenario(step === "veredicto" ? "diferencia" : "proyecto");
+    if (step === "veredicto" && result) jumpToWorstPeriod(result);
+    // Con una tarjeta de movilidad elegida el mapa ya está en la calle que nombra.
+    if (step === "movilidad" && capa) return;
+    if (plotView) setFocus({ ...plotView, key });
+  };
+  /** Pedido explícito, como «Ver en el mapa» o un paso: el mapa pasa a la sección y vuelve a seguir la hoja. */
+  const showOnMap = (step: MapStep) => {
+    setFollowing(true);
+    hold(step);
+    showStep(step);
+  };
+  /** La hoja salta a una sección desde su índice o sus pestañas: el mapa la sigue si no se soltó. */
+  const reachStep = (step: MapStep) => {
+    hold(step);
+    if (following) showStep(step);
+  };
+  const followSheet = (follow: boolean) => {
+    setFollowing(follow);
+    if (follow) showStep(reading === "keep" ? lastShown.current : reading);
+  };
+  const detachMap = () => {
+    if (sheetLinked && following) setFollowing(false);
+  };
+  const sheetMap: SheetMapLink = { show: showOnMap, reach: reachStep };
+
   const chooseTab = (next: EvaluationTab) => {
+    if (next === tab) return;
     setTab(next);
+    if (following) {
+      reachStep(TAB_TO_MAP_STEP[next]);
+      return;
+    }
+    hold(TAB_TO_MAP_STEP[next]);
     // Las capas de movilidad solo se ven con su pestaña abierta.
     if (next !== "movilidad" && capa) {
       setCapa(null);
       goHome();
     }
+  };
+  /** Paso del encabezado de la hoja: lleva la hoja a su sección y el mapa a su estado. */
+  const goToStage = (target: Stage) => {
+    const behavior = reducedMotion ? "auto" : "smooth";
+    if (split) {
+      // En la evaluación el proyecto se ajusta en su pestaña; el terreno y el veredicto se leen arriba.
+      if (target === "proyecto") setTab("ajustar");
+      if (target === "evaluar") setTab("imiv");
+      sheetBody.current?.scrollTo({ top: 0, behavior });
+    } else {
+      const anchor = document.getElementById(target === "terreno" ? "step-terrain" : "step-project");
+      anchor?.closest("section")?.scrollIntoView({ block: "start", behavior });
+    }
+    showOnMap(STAGE_TO_MAP_STEP[target]);
   };
   const chooseEscenario = (next: Escenario) => {
     setEscenario(next);
@@ -682,6 +783,18 @@ export function App() {
     });
   });
 
+  // Al leer otra sección el mapa pasa a su estado, si sigue la hoja; un cambio de contenido solo anota lo que ya se ve.
+  useEffect(() => {
+    if (!reading || reading === "keep") return;
+    if (!scrolled) {
+      lastShown.current = reading;
+      return;
+    }
+    if (!following || reducedMotion || reading === lastShown.current) return;
+    showStep(reading);
+    // Solo cuando cambia la sección leída, no con cada render.
+  }, [reading, scrolled]);
+
   const onKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
   onKeyRef.current = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
@@ -772,7 +885,7 @@ export function App() {
   );
 
   const homeArea = areas.find((a) => a.id === HOME_AREA);
-  const sheetBody = !isHome ? (
+  const sheetContent = !isHome ? (
     <ProjectsUnavailable homeName={homeArea?.name ?? "Conchalí"} onGoHome={() => switchArea(HOME_AREA)} />
   ) : split ? (
     catalog && (
@@ -886,6 +999,7 @@ export function App() {
       />
     ),
   ].filter(Boolean);
+  const stepTargets = stage && !drawing ? LINKED_STAGES.filter((s) => STAGES.indexOf(s) <= STAGES.indexOf(stage)) : [];
   const appStyle = { "--sheet-now": `${tokenNumber(DETENT_TO_TOKEN[detent])}%` } as React.CSSProperties;
 
   return (
@@ -893,6 +1007,22 @@ export function App() {
       className={["app", split ? "split" : "", sheetWide ? "wide" : "", selection ? "has-detail" : ""].filter(Boolean).join(" ")}
       data-detent={detent}
       style={appStyle}
+      onPointerDown={(event) => {
+        dragFrom.current = (event.target as HTMLElement).closest(".map-surface") ? [event.clientX, event.clientY] : null;
+      }}
+      onPointerMove={(event) => {
+        const from = dragFrom.current;
+        if (!from || !event.buttons) return;
+        if (Math.hypot(event.clientX - from[0], event.clientY - from[1]) < DRAG_DETACH_PX) return;
+        dragFrom.current = null;
+        detachMap();
+      }}
+      onWheel={(event) => {
+        if ((event.target as HTMLElement).closest(".map-surface")) detachMap();
+      }}
+      onClickCapture={(event) => {
+        if ((event.target as HTMLElement).closest(".map-controls")) detachMap();
+      }}
     >
       <header className="command-bar panel" data-covers="top">
         <h1 className="logo">
@@ -927,17 +1057,27 @@ export function App() {
         )}
       </header>
       <div className="overlay overlay-left" data-covers={phone ? "bottom" : "left"}>
-        <Sheet stage={stage} detent={detent} onDetent={(next) => setDetentChoice({ stage, detent: next })} footer={sheetFooter}>
-          {sheetBody}
-        </Sheet>
+        <SheetMapContext.Provider value={sheetMap}>
+          <Sheet
+            stage={stage}
+            detent={detent}
+            onDetent={(next) => setDetentChoice({ stage, detent: next })}
+            footer={sheetFooter}
+            bodyRef={sheetBody}
+            stepTargets={stepTargets}
+            onStep={goToStage}
+          >
+            {sheetContent}
+          </Sheet>
+        </SheetMapContext.Provider>
       </div>
       <div className="overlay overlay-top">
         <MapCaption
           escenario={showScenario ? escenario : null}
           layer={shownLayer}
           periodos={showScenario && result ? result.periodos : {}}
-          following={null}
-          onFollow={() => {}}
+          following={sheetLinked && !reducedMotion ? following : null}
+          onFollow={followSheet}
         />
         {split && closed && !drawing && !fitOpen && worksPanel(false)}
       </div>

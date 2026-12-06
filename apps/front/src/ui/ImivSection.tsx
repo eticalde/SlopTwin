@@ -17,6 +17,7 @@ import type { ComparisonMetrics, ProjectResult, SituacionBase } from "../project
 import { AssistedMark } from "./AssistedMark";
 import { decimal, integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { Select } from "./Select";
+import { mapStep, MapStepButton } from "./sheetMap";
 
 interface Props {
   groups: ImivGroup[];
@@ -258,11 +259,12 @@ export function ImivSection({ groups, radius, onRadius, summed, onToggleSum, ope
   const base = result?.situacion_base;
   const current = sameProjects(base, summed);
   return (
-    <details className="results-section imiv-section" open={defaultOpen}>
+    <details className="results-section imiv-section" open={defaultOpen} {...mapStep("base")}>
       <summary>
         Situación base de tu IMIV
         <span className="summary-count">{summed.length === 1 ? "1 sumado" : `${summed.length} sumados`}</span>
       </summary>
+      <MapStepButton step="base" label="radio de búsqueda de informes" />
       <p className="scenario-hint">
         El DS 30, art. 3.4.1, pide que la situación base del IMIV incluya los proyectos aprobados cercanos.
       </p>
