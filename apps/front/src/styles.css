@@ -4675,12 +4675,12 @@ button {
 
 .verdict-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 14px;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s-2);
   width: 100%;
   min-height: 44px;
-  padding: var(--s-2) 0;
+  padding: 12px 0;
   border: 0;
   border-bottom: 1px solid var(--linea);
   background: transparent;
@@ -4710,6 +4710,8 @@ button {
 .verdict-row-status {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
 }
 
 .verdict-row-main {
@@ -4725,11 +4727,12 @@ button {
 }
 
 .verdict-row-data {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   font-size: var(--t-sm);
   line-height: 1.4;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--grafito);
 }
 
@@ -4745,9 +4748,13 @@ button {
   color: var(--gris);
 }
 
-.verdict-plain {
+.verdict-row-status-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--t-sm);
   font-weight: 600;
+  white-space: nowrap;
   color: var(--grafito);
 }
 
@@ -5779,7 +5786,7 @@ button {
 }
 
 .evaluation-rail .verdict-row {
-  grid-template-columns: auto minmax(0, 1fr) 12px;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 12px;
   gap: var(--s-1);
   min-height: 40px;
   padding: var(--s-1) 0;
