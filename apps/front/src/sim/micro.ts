@@ -293,6 +293,11 @@ export class MicroSim {
     return this.project?.gate ?? null;
   }
 
+  /** Plan de rutas del proyecto simulado; null si no hay proyecto. */
+  get projectPlan(): TripPlan | null {
+    return this.project;
+  }
+
   /**
    * Portones del proyecto cuando su entrada y su salida se marcaron en el terreno, con sus viajes por hora;
    * null si el proyecto usa el acceso que eligió el modelo.
@@ -1764,6 +1769,9 @@ export class MicroSim {
 
 const sims = new WeakMap<TwinData, MicroSim>();
 
+/** Proyecto fijado por la última llamada a setSimProject; null si no hay ninguno. */
+let currentProject: { net: MicroNet; data: TwinData; plan: TripPlan } | null = null;
+
 export function simOf(data: TwinData): MicroSim {
   let sim = sims.get(data);
   if (!sim) {
@@ -1780,9 +1788,76 @@ export function invalidateSim(data: TwinData) {
 /** Descarta la simulación de `data`: la próxima se arma de nuevo, con la red como esté. */
 export function resetSim(data: TwinData) {
   sims.delete(data);
+  if (currentProject?.data === data) currentProject = null;
 }
 
 /** Fija el proyecto cuyos autos se simulan sobre la red de `data`, o ninguno. */
 export function setSimProject(data: TwinData, trips: ProjectTrips | null) {
-  simOf(data).setProject(trips);
+  const sim = simOf(data);
+  sim.setProject(trips);
+  currentProject = trips && sim.projectPlan ? { net: sim.net, data, plan: sim.projectPlan } : null;
+}
+
+// Barrera para que una ruta nunca recorra un arco más de lo que hay arcos en la red.
+const MAX_HOPS = 1000;
+const TOP_STREETS = 3;
+
+export interface ProjectRoutesThrough {
+  arrivals: { street: string; share: number }[];
+  departures: { street: string; share: number }[];
+  segmentIds: string[];
+}
+
+/**
+ * Rutas de los autos del proyecto que pasan por el tramo dado.
+ *
+ * Args: `segmentId` es el id del tramo en data.segments.
+ * Returns: Las calles desde las que llegan y hacia las que salen los autos del proyecto,
+ * con su parte del total de autos, y los tramos de la red por los que recorren esas rutas.
+ * Null si no hay proyecto simulado.
+ */
+export function projectRoutesThrough(segmentId: string): ProjectRoutesThrough | null {
+  const current = currentProject;
+  if (!current) return null;
+  const { net, data, plan } = current;
+  const segIndex = data.segments.findIndex((seg) => seg.id === segmentId);
+  if (segIndex < 0) return { arrivals: [], departures: [], segmentIds: [] };
+  const segIdOf = (l: number) => data.segments[net.seg[l]].id;
+  const walk = (from: number, hops: Int32Array, dest: number): number[] => {
+    const path: number[] = [];
+    let l = from;
+    for (let steps = 0; l !== NONE && steps < MAX_HOPS; steps++) {
+      path.push(l);
+      if (l === dest) break;
+      l = hops[l];
+    }
+    return path;
+  };
+  const segmentIds = new Set<string>();
+  const arrivalsByStreet = new Map<string, number>();
+  for (let i = 0; i < plan.entries.length; i++) {
+    const entry = plan.entries[i];
+    const weight = plan.entryCum[i] - (i > 0 ? plan.entryCum[i - 1] : 0);
+    const path = walk(entry, plan.hops[0], plan.gate.link);
+    if (!path.some((l) => net.seg[l] === segIndex)) continue;
+    const street = data.segments[net.seg[entry]].name;
+    arrivalsByStreet.set(street, (arrivalsByStreet.get(street) ?? 0) + weight);
+    for (const l of path) segmentIds.add(segIdOf(l));
+  }
+  const departuresByStreet = new Map<string, number>();
+  for (let k = 0; k < plan.exits.length; k++) {
+    const exit = plan.exits[k];
+    const weight = plan.exitCum[k] - (k > 0 ? plan.exitCum[k - 1] : 0);
+    const path = walk(plan.gateOut.link, plan.hops[k + 1], exit);
+    if (!path.some((l) => net.seg[l] === segIndex)) continue;
+    const street = data.segments[net.seg[exit]].name;
+    departuresByStreet.set(street, (departuresByStreet.get(street) ?? 0) + weight);
+    for (const l of path) segmentIds.add(segIdOf(l));
+  }
+  const top = (byStreet: Map<string, number>) =>
+    [...byStreet.entries()]
+      .map(([street, share]) => ({ street, share }))
+      .sort((a, b) => b.share - a.share)
+      .slice(0, TOP_STREETS);
+  return { arrivals: top(arrivalsByStreet), departures: top(departuresByStreet), segmentIds: [...segmentIds] };
 }
