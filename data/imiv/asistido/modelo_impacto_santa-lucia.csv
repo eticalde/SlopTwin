@@ -1,0 +1,13 @@
+informe,corte,periodo,costo_base,costo_proyecto,impacto_pct,cumple,metodo
+2022-12-28_IMIV_Intermedio_Edificio_Av._Espana,2026,PM,265015,266473,0.55,si,modelo_texto
+2022-12-28_IMIV_Intermedio_Edificio_Av._Espana,2026,PT,211649,212754,0.52,si,modelo_texto
+2024-04-10_IMIV_Intermedio_Edificio_Gorbea_-_DESISTIDO,2027,Punta Mañana,767281,774197,0.9,si,modelo_texto
+2024-04-10_IMIV_Intermedio_Edificio_Gorbea_-_DESISTIDO,2027,Punta Tarde,738217,759982,2.9,si,modelo_texto
+2024-06-12_IMIV_Intermedio_Edificio_Miraflores_476,2026,PM,1348973,1349517,0,si,modelo_texto
+2024-06-12_IMIV_Intermedio_Edificio_Miraflores_476,2026,PT,1356009,1368075,0.9,si,modelo_texto
+2024-07-19_IMIV_Intermedio_Edificio_Miraflores_476,2026,PM,1348973,1349517,0,si,modelo_texto
+2024-07-19_IMIV_Intermedio_Edificio_Miraflores_476,2026,PT,1356009,1368075,0.9,si,modelo_texto
+2025-03-06_IMIV_Edificio_SENTO_Curico,2028,PM,2952259,2957806,0.19,si,modelo_texto
+2025-03-06_IMIV_Edificio_SENTO_Curico,2028,PT,3220651,3325190,3.25,si,modelo_texto
+2025-03-06_IMIV_Edificio_SENTO_Curico,2028,PM,2169908,2179052,0.42,si,modelo_texto
+2025-03-06_IMIV_Edificio_SENTO_Curico,2028,PT,2321650,2336987,0.66,si,modelo_texto

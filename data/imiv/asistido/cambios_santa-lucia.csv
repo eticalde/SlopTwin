@@ -1,0 +1,52 @@
+informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,estado_despues,metodos,grupos_nuevos
+2015-06-17_EISTU_EDIFICIO_HABITACIONAL_MATUCANA_MAPOCHO,EISTU EDIFICIO HABITACIONAL MATUCANA  MAPOCHO,EISTU,-70.64919499999999,-33.433896,8.58,sin_datos,sin_datos,sin_datos,,
+2019-07-08_IVB_1_Y_2_JUZGADOS_DE_LETRAS_DEL_TRABAJO_Y_JUZGADO_DE_COBRANZA_LABORAL,IVB  1° Y 2° JUZGADOS DE LETRAS DEL TRABAJO Y JUZGADO DE COBRANZA LABORAL Y PREVISIONAL DE SANTIAGO,IVB,-70.649795,-33.436344,8.79,sin_datos,sin_datos,sin_datos,,
+2019-11-15_IVB_Edificio_Green_Concept_Sazie, IVB Edificio Green Concept Sazié,IVB,-70.648151,-33.4356,8.79,sin_datos,sin_datos,sin_datos,,
+2020-06-15_IVB_Edificio_Morande_Sur,IVB Edificio Morandé Sur,IVB,-70.650875,-33.441684,9.27,parcial,parcial,parcial,,
+2020-06-25_EISTU_Casa_del_Clero_Edificio_Apostol_Santiago,EISTU Casa del Clero – Edificio Apóstol Santiago,EISTU,-70.651091,-33.438036,8.9,sin_datos,sin_datos,sin_datos,,
+2020-06-26_IVB_-_Edificio_Toesca_Gay,IVB - Edificio Toesca Gay,IVB,-70.651619,-33.435468,8.62,sin_datos,sin_datos,sin_datos,,
+2020-07-07_IVB_Edificio_Vicuna_Mackenna,IVB Edificio Vicuña Mackenna ,IVB,-70.652495,-33.441444,9.18,sin_datos,sin_datos,sin_datos,,
+2020-08-12_IVB_Edificio_Manuel_Rodriguez,IVB Edificio Manuel Rodríguez,IVB,-70.649483,-33.440592,9.22,sin_datos,sin_datos,sin_datos,,
+2020-10-23_EISTU_Edificio_Santa_Isabel,EISTU Edificio Santa Isabel,EISTU,-70.65209899999999,-33.435108,8.57,sin_datos,sin_datos,sin_datos,,
+2020-10-28_IVB_Edificio_General_Jofre,IVB Edificio General Jofre,IVB,-70.634931,-33.44462,10.29,sin_datos,sin_datos,sin_datos,,
+2022-08-24_IMIV_Basico_Edificio_Vergara_Domeyko,IMIV Básico Edificio Vergara Domeyko,IMIV Básico,-70.653503,-33.440952,9.09,parcial,parcial,parcial,,
+2022-10-04_IMIV_Basico_Edificio_Eleuterio_Ramirez,IMIV Básico Edificio Eleuterio Ramírez,IMIV Básico,-70.646855,-33.436488,8.94,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
+2022-10-13_IMIV_Basico_Edificio_Vicuna_Mackenna,IMIV Básico Edificio Vicuña Mackenna,IMIV Básico,-70.648571,-33.438744,9.08,parcial,parcial,parcial,ocr+modelo,resolucion
+2022-10-19_IMIV_Intermedio_Edificio_Arturo_Prat,IMIV Intermedio Edificio Arturo Prat,IMIV Intermedio,-70.650803,-33.436355999999996,8.74,parcial,parcial,completo,modelo_texto,inducido
+2022-10-24_IMIV_Basico_Edificio_Viva_Marin,IMIV Básico Edificio Viva Marín,IMIV Básico,-70.650623,-33.436476,8.76,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
+2022-11-04_IMIV_Basico_Edificio_Grajales,IMIV Básico Edificio Grajales,IMIV Básico,-70.652723,-33.435276,8.55,parcial,parcial,parcial,modelo_texto,resolucion
+2022-11-07_IMIV_Basico_Local_Comercial_Vicuna_Mackenna_923,IMIV Básico Local Comercial Vicuña Mackenna 923,IMIV Básico,-70.647155,-33.442188,9.48,parcial,parcial,parcial,,
+2022-11-21_IMIV_Basico_Edificio_Santa_Elena_2,IMIV Básico Edificio Santa Elena 2,IMIV Básico,-70.645319,-33.435336,8.9,parcial,parcial,parcial,,
+2022-12-19_IMIV_Basico_Rondizonni_Wood,IMIV Básico Rondizonni Wood,IMIV Básico,-70.645259,-33.442584,9.6,parcial,parcial,parcial,modelo_texto,inducido
+2022-12-28_IMIV_Edificio_Espana_Sazi, IMIV Edificio España Sazi,IMIV (s/categoría),-70.645799,-33.440436,9.37,sin_datos,sin_datos,sin_datos,,
+2022-12-28_IMIV_Intermedio_Edificio_Av._Espana,IMIV Intermedio Edificio Av. España,IMIV Intermedio,-70.648595,-33.442811999999996,9.48,sin_datos,sin_datos,completo,modelo_texto,"ficha,inducido,impacto"
+2022-12-29_IMIV_Basico_Edificio_Grajales,IMIV Básico Edificio Grajales,IMIV Básico,-70.646315,-33.43668,8.98,parcial,parcial,parcial,,
+2023-02-13_IMIV_Mayor_Colegio_Pedro_de_Valdivia_Educacion_Media,IMIV Mayor Colegio Pedro de Valdivia Educación Media,IMIV Mayor,-70.64567,-33.440331,9.36,sin_datos,sin_datos,parcial,modelo_texto,"ficha,inducido"
+2023-02-15_IMIV_Mayor_Ampliacion_Colegio_Pedro_de_Valdivia_Ensenanza_Pre-Basica_y,IMIV Mayor Ampliación Colegio Pedro de Valdivia Enseñanza Pre-Básica y Básica,IMIV Mayor,-70.64567,-33.440331,9.36,sin_datos,parcial,parcial,"modelo_texto,ocr+modelo","ficha,inducido"
+2023-02-17_IMIV_Intermedio_Edificio_Viviendas_Nataniel_Cox,IMIV Intermedio Edificio Viviendas Nataniel Cox,IMIV Intermedio,-70.648883,-33.43254,8.46,parcial,parcial,parcial,,
+2023-02-23_IMIV_Basico_Edificio_Matta_-_Santa_Rosa,IMIV Básico Edificio Matta - Santa Rosa,IMIV Básico,-70.646819,-33.43638,8.93,parcial,parcial,parcial,modelo_texto,"inducido,resolucion"
+2023-02-23_IMIV_Basico_Jardin_Infantil_Catedral,IMIV Básico Jardín Infantil Catedral,IMIV Básico,-70.65197,-33.437425,8.8,parcial,parcial,parcial,,
+2023-04-21_IMIV_Intermedio_Edificio_Brasil_-_Rosas,IMIV Intermedio Edificio Brasil - Rosas,IMIV Intermedio,-70.651751,-33.439512,9.02,parcial,parcial,completo,modelo_texto,inducido
+2023-05-26_IMIV_Mayor_Proyecto_Carlos_Valdovinos,IMIV Mayor Proyecto Carlos Valdovinos,IMIV Mayor,-70.647335,-33.43962,9.22,parcial,parcial,parcial,modelo_texto,inducido
+2023-08-04_IMIV_Intermedio_Edificio_Morande_Norte_modificacion_de_proyecto_con_IM,"IMIV Intermedio Edificio Morandé Norte, modificación de proyecto con IMIV aprobado ID13111044 ",IMIV Intermedio,-70.648031,-33.443052,9.52,parcial,parcial,parcial,,
+2023-08-21_IMIV_Intermedio_Edificio_Santa_Isabel_350,IMIV Intermedio Edificio Santa Isabel 350,IMIV Intermedio,-70.64564299999999,-33.438648,9.2,parcial,parcial,parcial,modelo_texto,inducido
+2023-09-04_IMIV_Intermedio_Informe_de_Suficiencia_Edificio_Compania,IMIV Intermedio Informe de Suficiencia Edificio Compañía,IMIV Intermedio,-70.648583,-33.441456,9.34,sin_datos,sin_datos,sin_datos,,
+2023-09-15_IMIV_Intermedio_Edificio_Matta_Santa_Rosa_v3,IMIV Intermedio Edificio Matta Santa Rosa (v3),IMIV Intermedio,-70.651403,-33.442416,9.32,sin_datos,sin_datos,parcial,modelo_texto,ficha
+2023-11-24_IMIV_Basico_Edificio_Matta,IMIV Básico Edificio Matta,IMIV Básico,-70.65310699999999,-33.436224,8.63,parcial,parcial,parcial,,
+2023-12-21_IMIV_Intermedio_Edificio_Grajales,IMIV Intermedio Edificio Grajales,IMIV Intermedio,-70.653215,-33.442164,9.22,parcial,parcial,parcial,modelo_texto,inducido
+2024-01-02_IMIV_Intermedio_Espacio_18,IMIV Intermedio Espacio 18,IMIV Intermedio,-70.652819,-33.439044,8.92,parcial,parcial,completo,modelo_texto,inducido
+2024-01-17_IMIV_Intermedio_Edificio_Toesca,IMIV Intermedio Edificio Toesca,IMIV Intermedio,-70.651847,-33.435624,8.63,parcial,parcial,parcial,modelo_texto,inducido
+2024-02-16_IMIV_1_y_2_Juzgados_de_Letras_del_Trabajo_y_Juzgado_de_Cobranza_Labora,IMIV 1 y 2 Juzgados de Letras del Trabajo y Juzgado de Cobranza Laboral y Previsional de Santiago,IMIV (s/categoría),-70.653215,-33.442824,9.29,parcial,parcial,parcial,,
+2024-04-09_IMIV_Mayor_Informe_de_Suficiencia_Edificio_San_Diego_2381,IMIV Mayor Informe de Suficiencia Edificio San Diego 2381,IMIV Mayor,-70.651512,-33.444814,9.56,sin_datos,sin_datos,sin_datos,,
+2024-04-10_IMIV_Intermedio_Edificio_Gorbea_-_DESISTIDO,IMIV Intermedio Edificio Gorbea - DESISTIDO,IMIV Intermedio,-70.64983099999999,-33.434916,8.65,sin_datos,sin_datos,completo,modelo_texto,"ficha,inducido,impacto"
+2024-06-12_IMIV_Intermedio_Edificio_Miraflores_476,IMIV Intermedio Edificio Miraflores 476,IMIV Intermedio,-70.64566,-33.437905,9.13,sin_datos,sin_datos,parcial,modelo_texto,"ficha,impacto"
+2024-07-01_IMIV_Intermedio_Complementario_Edificio_San_Pablo_1236,IMIV Intermedio Complementario Edificio San Pablo 1236,IMIV Intermedio,-70.65103,-33.434214,8.52,parcial,parcial,parcial,modelo_texto,inducido
+2024-07-19_IMIV_Intermedio_Edificio_Miraflores_476,IMIV Intermedio Edificio Miraflores 476,IMIV Intermedio,-70.64566,-33.437905,9.13,parcial,parcial,parcial,modelo_texto,impacto
+2024-10-07_IMIV_Edificio_San_Francisco,IMIV Edificio San Francisco,IMIV (s/categoría),-70.646339,-33.437856,9.09,parcial,parcial,completo,modelo_texto,"ficha,inducido"
+2024-11-15_IMIV_Local_anexo_Colegio_Santa_Maria_de_Santiago,IMIV Local anexo Colegio Santa María de Santiago,IMIV (s/categoría),-70.647911,-33.433944,8.64,sin_datos,sin_datos,parcial,modelo_texto,"ficha,inducido"
+2024-11-25_IMIV_Campus_Urbano_Santa_Lucia,IMIV Campus Urbano Santa Lucía,IMIV (s/categoría),-70.646107,-33.443415,9.64,parcial,parcial,parcial,modelo_texto,inducido
+2025-01-14_IMIV_Edificio_Mapocho_Esperanza,IMIV Edificio Mapocho – Esperanza,IMIV (s/categoría),-70.648847,-33.439428,9.13,sin_datos,parcial,parcial,modelo_texto,inducido
+2025-02-05_IMIV_Intermedio_Edificio_Monjitas_690,IMIV Intermedio Edificio Monjitas 690,IMIV Intermedio,-70.648511,-33.43278,8.5,parcial,parcial,parcial,modelo_texto,inducido
+2025-03-06_IMIV_Edificio_SENTO_Curico,IMIV Edificio SENTO Curicó,IMIV (s/categoría),-70.648235,-33.443232,9.53,sin_datos,parcial,completo,"modelo_texto,ocr+modelo","ficha,inducido,impacto"
+2025-06-09_IMIV_Centro_Comercial_Outlet_Meiggs,IMIV Centro Comercial Outlet Meiggs,IMIV (s/categoría),-70.648163,-33.434484,8.68,sin_datos,sin_datos,parcial,modelo_texto,"ficha,geh"
+2026-04-30_IMIV_Intermedio_Edificio_Morande_Sur,IMIV Intermedio Edificio Morandé Sur,IMIV Intermedio,-70.649603,-33.435756,8.74,parcial,parcial,parcial,,

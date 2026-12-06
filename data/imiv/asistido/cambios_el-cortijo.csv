@@ -1,0 +1,32 @@
+informe,nombre,tipo,lon,lat,distancia_referencia_km,estado_antes,estado_ocr,estado_despues,metodos,grupos_nuevos
+2007-04-05_EISTU_Deposito_San_Marta_N7277,EISTU Depósito San Marta N°7277,EISTU,-70.676266,-33.355322,2.19,sin_datos,sin_datos,sin_datos,,
+2015-05-12_EISTU_Mirador_de_Lo_Campino,EISTU Mirador de Lo Campino,EISTU,-70.70771599999999,-33.359382999999994,1.44,sin_datos,sin_datos,sin_datos,,
+2017-10-05_EISTU_Condominio_Parcela_2_Hijuela_6_Fundo_Lo_Campino,EISTU Condominio Parcela 2 Hijuela 6 Fundo Lo Campino,EISTU,-70.716152,-33.363367,1.99,sin_datos,sin_datos,sin_datos,modelo_texto,geh
+2017-10-05_EISTU_Mirador_de_Lo_Campino_2,EISTU Mirador de Lo Campino 2,EISTU,-70.715504,-33.357690999999996,2.15,sin_datos,sin_datos,sin_datos,modelo_texto,geh
+2018-02-07_EISTU_Centro_Comercial_Buenaventura,EISTU Centro Comercial Buenaventura,EISTU,-70.723182,-33.362794,2.64,sin_datos,sin_datos,sin_datos,,
+2018-03-07_EISTU_Proyecto_Lo_Cruzat,EISTU Proyecto Lo Cruzat,EISTU,-70.715336,-33.357067,2.17,sin_datos,sin_datos,sin_datos,,
+2022-05-04_IMIV_Basico_Centro_de_pre_tratamiento_para_la_valorizacion_de_residuos,IMIV Básico Centro de pre tratamiento para la valorización de residuos (GIRI),IMIV Básico,-70.717724,-33.354631,2.5,parcial,parcial,parcial,ocr+modelo,resolucion
+2022-09-23_IMIV_Intermedio_Punto_Centro_Quilicura,IMIV Intermedio Punto Centro Quilicura,IMIV Intermedio,-70.711112,-33.359887,1.68,parcial,parcial,parcial,modelo_texto,resolucion
+2022-09-27_IMIV_Basico_Avanza_Park_Galvarino,IMIV Básico Avanza Park Galvarino,IMIV Básico,-70.710044,-33.359539,1.61,parcial,parcial,parcial,"modelo_texto,ocr+modelo","inducido,resolucion"
+2022-09-30_IMIV_Basico_Condominio_Brisas_de_la_Vina,IMIV Básico Condominio Brisas de la Viña,IMIV Básico,-70.674327,-33.351254,2.61,parcial,parcial,parcial,modelo_texto,inducido
+2022-10-11_IMIV_Basico_Nuevo_Sion,IMIV Básico Nuevo Sion,IMIV Básico,-70.717232,-33.363343,2.09,parcial,parcial,parcial,,
+2022-10-25_IMIV_Basico_Ramon_Rosales,IMIV Básico Ramón Rosales,IMIV Básico,-70.70607199999999,-33.360775,1.22,parcial,parcial,parcial,,
+2022-12-06_IMIV_Basico_Los_Sauces_3,IMIV Básico Los Sauces 3,IMIV Básico,-70.670435,-33.361639,2.38,sin_datos,sin_datos,parcial,modelo_texto,"ficha,resolucion"
+2023-01-04_IMIV_Intermedio_Proyecto_Ema_Briel,IMIV Intermedio Proyecto Ema Briel,IMIV Intermedio,-70.705113,-33.357231,1.42,parcial,parcial,parcial,,
+2023-01-17_IMIV_Mayor_Condominio_Parque_Quilicura,IMIV Mayor Condominio Parque Quilicura,IMIV Mayor,-70.708316,-33.365286999999995,1.23,sin_datos,parcial,sin_datos,,
+2023-02-09_IMIV_Intermedio_Avanza_Park_Galvarino,IMIV Intermedio Avanza Park Galvarino,IMIV Intermedio,-70.71588799999999,-33.364231,1.95,parcial,parcial,parcial,modelo_texto,inducido
+2023-02-20_IMIV_Basico_Ampliacion_Planta_Elaboradora_de_Alimentos_Frutale_Ltda.,IMIV Básico Ampliación Planta Elaboradora de Alimentos Frutale Ltda.,IMIV Básico,-70.706754,-33.344163,2.76,parcial,parcial,parcial,,
+2023-06-30_IMIV_Intermedio_Centro_de_Bodegaje_Americo_Vespucio_280,IMIV Intermedio Centro de Bodegaje Américo Vespucio 280,IMIV Intermedio,-70.708412,-33.356131,1.72,parcial,parcial,parcial,modelo_texto,"inducido,resolucion"
+2023-08-01_IMIV_Parque_Logistico_Centro_Norte,IMIV Parque Logístico Centro Norte,IMIV (s/categoría),-70.697689,-33.361074,0.7,sin_datos,sin_datos,parcial,modelo_texto,ficha
+2023-09-07_IMIV_Intermedio_Edificio_Los_Libertadores,IMIV Intermedio Edificio Los Libertadores,IMIV Intermedio,-70.689841,-33.362201,0.73,parcial,parcial,parcial,modelo_texto,"impacto,resolucion"
+2023-10-31_IMIV_Mayor_Informe_de_Suficiencia_Colegio_Grace_School,IMIV Mayor Informe de Suficiencia Colegio Grace School,IMIV Mayor,-70.676201,-33.359025,1.97,sin_datos,sin_datos,parcial,modelo_texto,ficha
+2023-12-15_IMIV_Intermedio_Piamonte,IMIV Intermedio Piamonte,IMIV Intermedio,-70.679592,-33.351437,2.26,parcial,parcial,completo,modelo_texto,inducido
+2024-04-09_IMIV_Intermedio_Ecopark_Center_Lautaro,IMIV Intermedio Ecopark Center Lautaro,IMIV Intermedio,-70.715204,-33.358878999999995,2.07,parcial,parcial,completo,modelo_texto,"inducido,impacto"
+2024-04-09_IMIV_Intermedio_Piamonte_V2_-_DESISTIDO,IMIV Intermedio Piamonte V2 - DESISTIDO,IMIV Intermedio,-70.679592,-33.351437,2.26,parcial,parcial,completo,modelo_texto,inducido
+2024-05-29_IMIV_Intermedio_Piamonte_V3,IMIV Intermedio Piamonte V3,IMIV Intermedio,-70.679592,-33.351437,2.26,parcial,parcial,completo,modelo_texto,inducido
+2024-06-03_IMIV_Intermedio_Punto_Centro_Quilicura_version_2_-_DESISTIDO,IMIV Intermedio Punto Centro Quilicura versión 2 - DESISTIDO,IMIV Intermedio,-70.707368,-33.362983,1.22,parcial,parcial,parcial,,
+2024-10-26_EISTU_Ampliacion_Centro_de_Distribucion_ICB,EISTU Ampliación Centro de Distribución ICB,EISTU,-70.70984,-33.360642999999996,1.53,sin_datos,sin_datos,parcial,modelo_texto,ficha
+2025-02-10_IMIV_Mayor_Centro_de_Distribucion_Lo_Echevers,IMIV Mayor Centro de Distribución Lo Echevers,IMIV Mayor,-70.705952,-33.358807,1.35,sin_datos,sin_datos,parcial,modelo_texto,"ficha,inducido"
+2025-04-08_IMIV_Intermedio_Condominio_Las_Pioneras_de_Rodelillo,IMIV Intermedio Condominio Las Pioneras de Rodelillo,IMIV Intermedio,-70.716116,-33.357991,2.19,sin_datos,parcial,parcial,ocr+modelo,ficha
+2025-04-09_IMIV_Etapa_1b_Loteo_Lo_Cruzat_Actualizado,IMIV Etapa 1b Loteo Lo Cruzat Actualizado,IMIV (s/categoría),-70.707368,-33.359623,1.4,sin_datos,sin_datos,completo,modelo_texto,"ficha,inducido,impacto,geh"
+2025-07-21_IMIV_Jardin_del_Sol_IV,IMIV Jardín del Sol IV,IMIV (s/categoría),-70.721671,-33.357598,2.67,sin_datos,parcial,sin_datos,,

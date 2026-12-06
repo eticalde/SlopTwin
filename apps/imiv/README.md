@@ -21,11 +21,37 @@ Los informes de mitigación y sus resoluciones finales son públicos: el art. 17
 | Índice | `fetch.py --no-download` | Mapa de Consultores ITM | `catalogo.csv`, `archivos_<zona>.csv` | Sí |
 | Descarga | `fetch.py`, `publish_docs.py` | Carpetas de Drive de la Biblioteca Digital | `data/raw/imiv/<zona>/` y su copia liviana `data/imiv/docs/<zona>/` | Solo `docs/` |
 | Conteos | `conteos.py` | Planillas de mediciones de `docs/` | `conteos_<zona>.csv`, `conteos_pendientes.csv` | Sí |
-| Informes | `informes.py` | PDF de `docs/`, `catalogo.csv`, `archivos_<zona>.csv` | `informes_`, `impacto_`, `razones_`, `saturacion_` y `modelo_vs_observado_<zona>.csv` | Sí |
 | Ubicación | `ubicar.py` | `conteos_<zona>.csv`, `catalogo.csv`, calles OSM de `data/raw/<área>/` y `network.json` del área del gemelo que cubre la zona | `cruces_<zona>.csv`, `accesos_<zona>.csv` | Sí |
-| Datos del front | `apps/front/scripts/build_demo_data.py`, `apps/front/scripts/build_imiv.py` | CSV de `data/imiv/` | Tránsito medido en `network.json` y `meta.json` de cada zona; capa de informes en `apps/front/public/data/imiv/` | Sí |
+| Informes | `informes.py` | PDF de `docs/`, `catalogo.csv`, `archivos_<zona>.csv` | `informes_`, `impacto_`, `razones_`, `saturacion_` y `modelo_vs_observado_<zona>.csv` | Sí |
+| OCR | `ocr.py` | PDF escaneados de los informes que `informes.py` dejó en `parcial` o `sin_datos` | PDF con capa de texto en `data/raw/imiv_ocr/`; `asistido/ocr_<tabla>_<zona>.csv` | Solo `asistido/` |
+| Lectura asistida | `informes_asistido.py` | Los mismos informes incompletos, sus PDF y los del paso OCR | `asistido/modelo_<tabla>_<zona>.csv`, `verificacion_<zona>.csv`, `cambios_<zona>.csv`; respuestas del modelo en `data/raw/imiv_llm_cache/` | Solo `asistido/` |
+| Datos del front | `apps/front/scripts/build_demo_data.py`, `apps/front/scripts/build_imiv.py` | CSV de `data/imiv/` y de `data/imiv/asistido/` | Tránsito medido en `network.json` y `meta.json` de cada zona; capa de informes en `apps/front/public/data/imiv/` | Sí |
 
-Todos los lectores son deterministas: con los mismos documentos escriben los mismos CSV. No adivinan valores. Una planilla o un informe que no se puede leer queda marcado (en `conteos_pendientes.csv`, o con `estado` y campos vacíos en `informes_<zona>.csv`) y nunca se estima.
+Los lectores de conteos, informes y ubicación son deterministas: con los mismos documentos escriben los mismos CSV. No adivinan valores. Una planilla o un informe que no se puede leer queda marcado (en `conteos_pendientes.csv`, o con `estado` y campos vacíos en `informes_<zona>.csv`) y nunca se estima. La lectura asistida usa un modelo de lenguaje solo para completar esos vacíos, verifica cada valor contra el texto del informe y guarda cada respuesta del modelo, así que volver a correrla con el mismo caché escribe los mismos CSV (ver «Lectura asistida»).
+
+## Agregar una zona o informes nuevos
+
+Primero se agrega la zona a `ZONES` en `fetch.py`, si no existe. Después:
+
+```bash
+python3 apps/imiv/actualizar.py el-cortijo                 # todos los pasos, de la descarga a los datos del front
+python3 apps/imiv/actualizar.py el-cortijo --sin-descarga  # con los documentos ya en data/imiv/docs/<zona>/
+```
+
+`actualizar.py` corre estos comandos en orden y se detiene en el primero que falla:
+
+```bash
+python3 apps/imiv/fetch.py --zones <zona>
+python3 apps/imiv/publish_docs.py --src data/raw/imiv/<zona> --dst data/imiv/docs/<zona>
+python3 apps/imiv/conteos.py <zona>             # necesita openpyxl y xlrd
+python3 apps/imiv/ubicar.py <zona>
+python3 apps/imiv/informes.py <zona>
+python3 apps/imiv/ocr.py <zona>
+python3 apps/imiv/informes_asistido.py <zona>
+cd apps/front && npm run data:imiv
+```
+
+`conteos.py` lee planillas Excel: corre `actualizar.py` con `uv run --with openpyxl --with xlrd python3`. Los informes nuevos que `informes.py` deja en `parcial` o `sin_datos` pasan solos por el OCR y la lectura asistida; los `completo` no.
 
 ## Qué produce
 
@@ -125,6 +151,30 @@ El script recalcula GEH = √(2(M − C)² / (M + C)) con el flujo modelado M y 
 ### Resolución
 
 El dictamen sale del encabezado, antes de «VISTO»: desistimiento da `desistido`, rechazo da `rechazado` y aprobación da `aprobado`. Si el PDF no tiene texto, se usa el nombre del archivo. Una carpeta con «DESISTIDO» en el nombre queda `desistido`. El número sale de «Resolución Exenta N°» o de «ORD. N°», y la fecha de la línea «Santiago, 11/01/2024». Si la carpeta tiene varias resoluciones, vale la más reciente.
+
+## Lectura asistida
+
+```bash
+python3 apps/imiv/ocr.py                      # todas las zonas con documentos
+python3 apps/imiv/informes_asistido.py conchali
+```
+
+Dos scripts completan los informes que `informes.py` deja en `parcial` o `sin_datos`, sin tocar los CSV de `data/imiv/`:
+
+- `ocr.py` agrega una capa de texto en español a los PDF escaneados de esos informes con `uvx --python 3.12 ocrmypdf` y la guarda en `data/raw/imiv_ocr/`. Si el comando no corre, imprime cómo instalar uv y tesseract.
+- `informes_asistido.py` envía al modelo de lenguaje las páginas candidatas de cada grupo de datos que falta (superficie y usos, flujo inducido, impacto, arcos saturados, calibración y resolución) y verifica cada valor que devuelve: cada número debe estar impreso en la página citada, cada fila de impacto debe cuadrar sus costos con su porcentaje, los usos no pueden superar la superficie total y lo leído en texto de OCR necesita una segunda lectura de la imagen. Lo que no pasa queda en `verificacion_<zona>.csv` con su motivo y no se usa.
+
+La clave del modelo sale de `INKLING_API_KEY` o de la línea `export INKLING_API_KEY=...` en `~/.config/inkling/env`; `INKLING_MODEL` e `INKLING_BASE_URL` cambian el modelo y la dirección. Cada respuesta queda en `data/raw/imiv_llm_cache/`, con una llave que incluye la versión del prompt: cambiar el prompt o el modelo obliga a pedirlas de nuevo. Sin clave, el script usa solo el caché; si a un informe le falta una respuesta, lo nombra y no reescribe los CSV de esa zona. Las dos etapas omiten, como `informes.py`, la zona sin documentos en `data/imiv/docs/<zona>/`.
+
+`build_imiv.py` usa la lectura asistida con estas reglas:
+
+- Solo llena campos y tablas que la lectura determinista dejó vacíos; nunca reemplaza un valor determinista.
+- Usa los valores verificados de `modelo_texto` (el modelo sobre la capa de texto del PDF) y de `ocr+modelo` (el modelo sobre el texto de OCR, confirmado por la imagen). `modelo_imagen` no entra.
+- Usa superficie, usos, flujo inducido por período, filas de impacto, arcos saturados, dictamen, número y fecha de la resolución, y razones de rechazo.
+- Deja fuera la calibración (`modelo_modelo_vs_observado_<zona>.csv`): la mayoría de sus filas no pasa la comparación del GEH.
+- Registra en `origen` lo que viene de la lectura asistida (ver `apps/front/README.md`), y la interfaz lo marca como «Lectura asistida».
+
+El detalle de cada CSV, las reglas de verificación y la columna `metodo` están en [ASISTIDO.md](ASISTIDO.md).
 
 ## Ubicación de los cruces
 
