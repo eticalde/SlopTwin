@@ -91,12 +91,13 @@ Criterios:
 - `veh` suma los vehículos motorizados y deja fuera las bicicletas. Las columnas de clase se leen de izquierda a derecha y terminan en el primer total (`VEQ`, `TOTAL`, `T. VEH`, `LIV + CAM`): lo que viene después no se suma. Cuentan como autos los livianos con cualquier nombre (`AUTOS`, `LIVIANOS`, `VL`, `VEHICULO`); `VEH` solo, al abrir las clases, son los autos, y después de otras clases es su total. Los códigos cortos de las planillas SECTRA también cuentan: `BU`, `BUAR`, `BIU`, `OB`, `C2E`, `C+2E`, `F_ESC`. Una columna `OTROS` no se suma.
 - `veh_eq` sale solo de la planilla. Si no lo trae, queda vacío.
 - `acceso` es el origen del `SENTIDO`. Si no hay sentido, es el primer dígito de un movimiento de dos dígitos (la convención de los IMIV: 20, 21 y 22 salen del acceso 2).
+- Se ignoran las hojas de flujos proyectados, que llevan en el nombre un código de situación base o con proyecto (`_SB`, `_SP`, `_SC`, `_SCP`, `_SCPM`) o lo dicen en palabras («situación base», «con proyecto», «proyectada», «futura»). `SA`, la situación actual, es la medición. Un cruce que solo aparece en una hoja proyectada va a `conteos_pendientes.csv`.
 - Cuando la misma medición aparece en varias hojas o discos, se deja una sola vez. Se ignoran las hojas marcadas como obsoletas.
 - `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
 - Una columna `Cuarto` con códigos como 7.1 a 7.4 (hora y número de cuarto) da el inicio de cada cuarto de hora, con `minutos` 15. Manda sobre la columna `Hora`, que en esas planillas repite la hora entera en los cuatro cuartos.
 - Algunas planillas anotan el cuarto de hora como minuto: 07:01, 07:02, 07:03 y 07:04 son el primer al cuarto cuarto de las 07h. Si todas las horas sin duración de una hoja y fecha caen en los minutos 01 a 04 y usan más de un código, se leen como 07:00, 07:15, 07:30 y 07:45, con `minutos` 15.
 
-Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
+`data/imiv/conteos_pendientes.csv` lista con su motivo lo que no se pudo usar: las planillas que no calzan con ninguno de los dos formatos (tablas de colas dq y d2, bases de la UOCT y planillas resumidas por período) y los cruces que solo traen flujos proyectados.
 
 ## Informes
 

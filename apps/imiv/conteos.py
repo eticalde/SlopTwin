@@ -43,6 +43,12 @@ MONTHS = {
     "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
 }
 
+# Hojas de flujos proyectados, no medidos. Los códigos de situación van como palabra aparte del
+# nombre de la hoja («BBDD_VEH_SB»): SB es la situación base y SP, SC, SCP y SCPM la situación con
+# proyecto, sin y con mitigación. SA, la situación actual, es la medición y se lee.
+CODIGOS_SITUACION_PROYECTADA = {"sb", "sp", "sc", "scp", "scpm"}
+PALABRAS_SITUACION_PROYECTADA = ("situacion base", "con proyecto", "proyectad", "futur")
+
 MINUTOS_CUARTO = 15
 CODIGOS_CUARTO = range(1, 5)
 
@@ -458,6 +464,47 @@ def fill_lengths(records):
             rec["minutos"] = step if step in (5, 10, 15, 30, 60) else 15
 
 
+def es_hoja_proyectada(sheet: str) -> bool:
+    """Indica si una hoja trae flujos proyectados a otra situación en vez de conteos medidos.
+
+    Args:
+        sheet: nombre de la hoja, tal como viene en la planilla.
+
+    Returns:
+        True si el nombre lleva un código de situación base o con proyecto, o lo dice en palabras.
+    """
+    nombre = norm(sheet)
+    palabras = set(re.split(r"[^a-z0-9]+", nombre))
+    return bool(palabras & CODIGOS_SITUACION_PROYECTADA) or any(p in nombre for p in PALABRAS_SITUACION_PROYECTADA)
+
+
+def cruces_solo_proyectados(zona, medidos, proyectados):
+    """Pendientes por los cruces que solo aparecen en hojas de flujos proyectados.
+
+    Args:
+        zona: zona de los registros.
+        medidos: registros leídos de hojas medidas, con `informe` y `cruce`.
+        proyectados: registros de hojas proyectadas, con `informe`, `archivo`, `hoja` y `cruce`.
+
+    Returns:
+        Una fila de `conteos_pendientes.csv` por cruce, archivo y hoja proyectada sin medición del cruce
+        en el mismo informe.
+    """
+    cruces_medidos = {(rec["informe"], norm(rec["cruce"])) for rec in medidos}
+    pendientes = {}
+    for rec in proyectados:
+        if (rec["informe"], norm(rec["cruce"])) in cruces_medidos:
+            continue
+        clave = (rec["informe"], rec["archivo"], rec["hoja"], norm(rec["cruce"]))
+        pendientes.setdefault(clave, {
+            "zona": zona,
+            "informe": rec["informe"],
+            "archivo": rec["archivo"],
+            "motivo": f"cruce «{rec['cruce']}» solo con flujos proyectados (hoja {rec['hoja']})",
+        })
+    return list(pendientes.values())
+
+
 def wanted(path: Path) -> bool:
     rel = norm(str(path.relative_to(DOCS))).replace(" ", "_")
     if path.suffix.lower() not in (".xls", ".xlsx", ".xlsm"):
@@ -481,26 +528,31 @@ def main(zonas):
             continue
         procesadas.add(zona)
         files = sorted(p for p in (DOCS / zona).rglob("*") if p.is_file() and wanted(p))
+        proyectados = []
         for path in files:
             rel = path.relative_to(DOCS / zona)
             informe = rel.parts[0]
             archivo = str(rel.relative_to(informe))
             try:
-                found = []
+                found, found_proyectados = [], []
                 for sheet, rows in read_sheets(path):
                     if "obsolet" in norm(sheet):
                         continue
-                    found += read_long(rows, sheet) or read_blocks(rows, sheet)
+                    registros = read_long(rows, sheet) or read_blocks(rows, sheet)
+                    (found_proyectados if es_hoja_proyectada(sheet) else found).extend(registros)
             except Exception as exc:
                 pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": f"no se pudo abrir: {exc}"})
                 continue
-            if not found:
-                pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": "formato no reconocido"})
-                continue
-            for rec in found:
+            for rec in found + found_proyectados:
                 rec.update(zona=zona, informe=informe, archivo=archivo)
+            proyectados += found_proyectados
+            if not found:
+                if not found_proyectados:
+                    pending.append({"zona": zona, "informe": informe, "archivo": archivo, "motivo": "formato no reconocido"})
+                continue
             by_zone[zona] += found
             read_ok[zona] += 1
+        pending += cruces_solo_proyectados(zona, by_zone.get(zona, []), proyectados)
 
     for zona, records in by_zone.items():
         corregir_cuartos(records)
@@ -550,7 +602,7 @@ def main(zonas):
         writer = csv.DictWriter(fh, fieldnames=["zona", "informe", "archivo", "motivo"])
         writer.writeheader()
         writer.writerows(pending)
-    print(f"pendientes: {len(pending)} archivos (data/imiv/conteos_pendientes.csv)")
+    print(f"pendientes: {len(pending)} filas (data/imiv/conteos_pendientes.csv)")
 
 
 if __name__ == "__main__":
