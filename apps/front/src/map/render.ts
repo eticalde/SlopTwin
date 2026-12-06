@@ -613,6 +613,10 @@ function visitVehicle(i: number) {
 
 // Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
 const MODEL_SPILL_HOPS = 3;
+// Cuánto antes de la línea de detención queda el centro del primer auto: medio puesto de cola, para que no entre al cruce.
+const STOP_LINE_SETBACK_M = QUEUE_SPACING_M / 2;
+// En tramos cortos el retroceso no pasa de esta parte del largo, para que los autos en cola no se monten.
+const MAX_SETBACK_SHARE = 0.25;
 // Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
 const SEGMENT_MARGIN_PX = 40;
 let vData: TwinData;
@@ -668,7 +672,9 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
     x += spillShiftM[hop];
   }
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
-  pointAt(lane, Math.min(x, lane.length), scratch);
+  const setback = Math.min(STOP_LINE_SETBACK_M, lane.length * MAX_SETBACK_SHARE);
+  const scale = lane.length > 0 ? 1 - setback / lane.length : 1;
+  pointAt(lane, Math.min(x, lane.length) * scale, scratch);
   // Los autos fuera de la pantalla no se dibujan, pero la visita sigue porque los que siguen pueden estar en pantalla.
   const sx = vTx + vK * scratch.u;
   const sy = vTy + vK * scratch.v;
