@@ -32,6 +32,9 @@ MIN_MEASURED_SEGMENTS = 3
 # en todas las zonas medidas, así que un factor sobre 1 sale de pocos tramos atípicos y no se extiende a la clase.
 FACTOR_CLASE_MIN = 0.3
 FACTOR_CLASE_MAX = 1.0
+# Minutos contados que necesita una hora de reloj para entrar, escalados a 60. Un conteo de 07:30 a 08:30 deja
+# media hora en las 7 y media en las 8; con este mínimo ambas medias horas entran en vez de perderse.
+MIN_MINUTOS_HORA = 30
 
 
 def road_class(highway):
@@ -197,7 +200,7 @@ def hourly_counts(imiv, area_id):
     per_day = defaultdict(lambda: defaultdict(list))
     for (key, fecha, hour), total in sums.items():
         minutes = len(covered[(key, fecha, hour)])
-        if minutes >= 45:
+        if minutes >= MIN_MINUTOS_HORA:
             per_day[key][hour].append(total * 60 / minutes)
 
     by_segment = {}
