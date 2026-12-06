@@ -411,7 +411,6 @@ export function App() {
           error={simError}
           escenario={escenario}
           onEscenario={setEscenario}
-          capa={capa}
           onCapa={chooseCapa}
           fields={
             <ProjectFields

@@ -183,7 +183,6 @@ interface Props {
   error: string | null;
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
-  capa: CapaMovilidad | null;
   onCapa: (capa: CapaMovilidad | null) => void;
   fields: ReactNode;
   sweep: Sweep | null;
@@ -272,7 +271,7 @@ export function EvaluationPane(props: Props) {
             </p>
           )}
 
-          <MovilidadSection result={result} capa={props.capa} onCapa={props.onCapa} />
+          <MovilidadSection result={result} onCapa={props.onCapa} />
 
           <ImivChecklist result={result} />
 

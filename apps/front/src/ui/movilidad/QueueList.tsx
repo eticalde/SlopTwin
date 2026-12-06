@@ -15,11 +15,10 @@ interface Props {
   colas: Cola[];
   metrosPorAuto: number;
   binS: number;
-  onShow: () => void;
 }
 
 /** Colas más largas: largo contra la cuadra, su curva en el día y un botón que lleva el reloj al peor momento. */
-export function QueueList({ colas, metrosPorAuto, binS, onShow }: Props) {
+export function QueueList({ colas, metrosPorAuto, binS }: Props) {
   if (!colas.length) return null;
   const rows = colas.slice(0, MAX_ROWS);
   const scale = Math.max(...rows.map((c) => Math.max(c.cola_max_m, c.cuadra_m)));
@@ -35,10 +34,7 @@ export function QueueList({ colas, metrosPorAuto, binS, onShow }: Props) {
               <button
                 type="button"
                 className="link mono"
-                onClick={() => {
-                  goToBin(c.bin_max, binS);
-                  onShow();
-                }}
+                onClick={() => goToBin(c.bin_max, binS)}
               >
                 Ir a {binClock(c.bin_max, binS)}
               </button>
