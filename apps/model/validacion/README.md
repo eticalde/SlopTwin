@@ -1,12 +1,13 @@
 # Validación del modelo
 
-Scripts que miden las métricas de [docs/VALIDACION_MODELO.md](../../../docs/VALIDACION_MODELO.md) con los datos del repositorio. Cada uno escribe un JSON y muestra un resumen. Usan solo la biblioteca estándar de Python, igual que el modelo.
+Scripts que miden las métricas de [docs/VALIDACION_MODELO.md](../../../docs/VALIDACION_MODELO.md) con los datos del repositorio. Cada uno escribe un JSON o un CSV y muestra un resumen. Usan solo la biblioteca estándar de Python, igual que el modelo, salvo `celdas.py`, que necesita DuckDB, polars y pyproj (`requirements-validacion.txt`).
 
 | Script | Métricas | Entradas | Salida |
 |---|---|---|---|
 | `reservas.py` | M6 (P2, P3 y P4), S1 y S2 | `data/imiv/informes_<zona>.csv`, `impacto_<zona>.csv` y, con `--asistido`, la lectura asistida de `data/imiv/asistido/`; la red de cada zona | `reservas.json`: lo declarado y lo simulado por informe, y el resumen |
 | `conteos.py` | M2 y M3 | `data/imiv/conteos_`, `accesos_` y `cruces_<zona>.csv`; `network.json` de cada zona; `apps/front/scripts/build_demo_data.py` | `conteos.json`: razón modelo/conteo por estudio, M2 y M3 |
 | `buses.py` | M4 y su techo | `celdas_<corte>.csv` de las etapas bip! (ver abajo); la red de cada zona | `buses.json`: factor por zona y período, y la parte de rutas dentro de tolerancia por corte |
+| `celdas.py` | Entrada de M4 | Tabla de etapas de ADATRAP de un corte; GTFS de DTPM; `stops.json`, `buses.json` y `network.json` de cada zona | `celdas_<corte>.csv`: tiempo de bus por par de paraderos y período |
 
 ## Correr
 
@@ -14,10 +15,12 @@ Scripts que miden las métricas de [docs/VALIDACION_MODELO.md](../../../docs/VAL
 python3 apps/model/validacion/reservas.py --asistido data/imiv/asistido            # punto que imprime el informe
 python3 apps/model/validacion/reservas.py --asistido data/imiv/asistido --punto catalogo
 python3 apps/model/validacion/conteos.py
+pip install -r apps/model/validacion/requirements-validacion.txt
+python3 apps/model/validacion/celdas.py --etapas data/raw/adatrap/Etapas_Nov_2025.zip --corte 2025-11 --gtfs data/raw/GTFS_20261114_v2.zip
 python3 apps/model/validacion/buses.py --celdas data/raw/adatrap/celdas
 ```
 
-`--salida` cambia el archivo de salida; por defecto se escribe en la carpeta desde donde se corre.
+`--salida` cambia el archivo de salida; por defecto se escribe en la carpeta desde donde se corre. En `celdas.py`, `--salida` es la carpeta de las celdas, `data/raw/adatrap/celdas` por defecto; se corre una vez por corte.
 
 ## Qué hace cada uno
 
@@ -29,7 +32,7 @@ python3 apps/model/validacion/buses.py --celdas data/raw/adatrap/celdas
 
 ## Datos bip!
 
-Las etapas de bus vienen de las tablas de etapas de ADATRAP que publica DTPM en https://www.dtpm.cl/descargas/modelos_y_matrices/ (por ejemplo, `Etapas-2026-04.zip`). Pesan unos 2 GB por corte; se guardan en `data/raw/adatrap/`, que no se versiona. Ni las etapas ni las celdas se suben al repositorio.
+Las etapas de bus vienen de las tablas de etapas de ADATRAP que publica DTPM en https://www.dtpm.cl/descargas/modelos_y_matrices/ (por ejemplo, `Etapas-2026-04.zip`). Pesan unos 2 GB por corte; se guardan en `data/raw/adatrap/`, que no se versiona. El GTFS lo baja `apps/front/scripts/fetch_raw.sh` a `data/raw/`. Ni las etapas ni las celdas se suben al repositorio.
 
 `buses.py` lee una carpeta con un `celdas_<corte>.csv` por corte, una fila por par de paraderos y período:
 
@@ -44,11 +47,11 @@ Las etapas de bus vienen de las tablas de etapas de ADATRAP que publica DTPM en 
 | `dist_m` | Largo del trazado entre los paraderos |
 | `tramos` | Tramos de `network.json` bajo el par, como `id:metros;id:metros` |
 
-Para armarlas, por cada corte:
+`celdas.py` las arma por corte en cuatro pasos:
 
-1. Filtra las etapas de bus en día laboral con bajada inferida y subida o bajada dentro de las zonas. No guardes el identificador de tarjeta ni filas por tarjeta.
+1. Filtra las etapas de bus en día laboral con bajada inferida y subida o bajada cerca de los paraderos de las zonas. No lee el identificador de tarjeta, y las etapas filtradas solo pasan por una carpeta temporal que se borra al terminar.
 2. Empareja cada servicio con un trazado GTFS por la geometría de sus paraderos y ubica la subida y la bajada en el trazado.
 3. Calza cada par de paraderos consecutivos sobre los tramos de `network.json`: puntos cada 10 m del trazado, al tramo más cercano a 15 m o menos y en el mismo sentido. Un par entra si sus tramos cubren el 90 % de su largo.
 4. Agrupa las etapas por trazado, par y período, y escribe las columnas de arriba.
 
-Ese procesamiento usa DuckDB, polars y pyproj y todavía no está en el repositorio.
+Una etapa es de una zona si su trazado está en el `buses.json` de la zona y sube o baja en uno de sus paraderos de `stops.json`. Si cambia la red de una zona, hay que volver a armar las celdas: `buses.py` no cuenta los tramos que la red ya no trae.

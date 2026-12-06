@@ -13,7 +13,7 @@ Con qué métricas se juzga el modelo, de dónde salen sus metas, con qué datos
 | Dato | Volumen al 6-12-2026 | Uso |
 |---|---|---|
 | Conteos de IMIV aprobados (`data/imiv/conteos_<zona>.csv`) | 144 tramos medidos en Conchalí, Santa Lucía y El Cortijo, de 2012 a 2025; 6 estudios con 5 o más tramos | M1 dentro de muestra; M2 y M3 dejando un estudio fuera |
-| Etapas bip! de DTPM (ADATRAP) | Nueve cortes de día laboral, de agosto 2022 a abril 2026; M4 usa agosto 2022, abril 2024, noviembre 2025 y abril 2026, con 0,7 a 1,1 millones de etapas de bus por corte en las tres zonas | M4 (noviembre 2025 ajusta, los otros prueban); M5 |
+| Etapas bip! de DTPM (ADATRAP) | Nueve cortes de día laboral, de agosto 2022 a abril 2026; M4 usa agosto 2022, abril 2024, noviembre 2025 y abril 2026, con 0,9 a 1,4 millones de etapas de bus por corte ubicadas en los trazados de las tres zonas | M4 (noviembre 2025 ajusta, los otros prueban); M5 |
 | Informes IMIV (`data/imiv/informes_<zona>.csv`, `impacto_<zona>.csv`) | 48 informes no rechazados en las tres zonas (42 con el punto que imprime el informe, porque algunos de esos puntos quedan fuera de la red), 19 con impacto en el costo social (IMP) declarado, 3 con IMP sobre 5 %, y el par Plaza Premium V2 (rechazado) y V3 (aprobado) | M6 |
 | Conteos repetidos del mismo cruce | 36 horas-acceso en Santa Lucía contadas con 1 a 6 meses de diferencia; 5 cruces de Conchalí contados en 2016 y 2024 | Ruido de los conteos y crecimiento real |
 | Banco de proyectos | 17 proyectos de cuatro tipos en siete sitios de Conchalí | P5 a P7 |
@@ -31,7 +31,7 @@ El trabajo de calibración termina cuando M2, M4, M5 y M6 se cumplen, o cuando d
 | M5 | Cambio antes y después de abrir un proyecto | Diferencia en diferencias del tiempo de bus entre dos cortes, en pares de paraderos cerca del proyecto contra pares de control. Un caso es detectable si el cambio observado supera 2σ del mismo cálculo en puntos al azar | En casos detectables: signo correcto en 2 de 3, magnitud dentro de 2σ o de ±40 % en 2 de 3, y no peor que el IMIV en la mitad. Decide desde 5 casos detectables | NCHRP 934; Flyvbjerg et al. (±40 % es su percentil 75); POPE; FHWA 2019 (banda de 2σ) |
 | M6 | Veredicto contra los IMIV | Los criterios P2, P3 y P4 de la tabla siguiente | Los tres | DS 30: reglas del 5 % de costo social y 85 % de saturación |
 
-**Techo de M4.** El 85 % de TAG no se alcanza ni con datos perfectos: usar los tiempos observados en noviembre 2025 como predicción deja dentro de tolerancia al 66 % de las rutas de abril 2024 y al 80 % de las de abril 2026, porque los tiempos de bus cambian por obras y cambios de recorrido. La meta es llegar al 90 % de ese techo.
+**Techo de M4.** El 85 % de TAG no se alcanza ni con datos perfectos: usar los tiempos observados en noviembre 2025 como predicción deja dentro de tolerancia al 80 % de las rutas de abril 2024 y al 92 % de las de abril 2026, porque los tiempos de bus cambian por obras y cambios de recorrido. La meta es llegar al 90 % de ese techo.
 
 **Por qué M1 y M3 no deciden.** Dos conteos del mismo acceso con meses de diferencia difieren 28 % en promedio. Contra un solo conteo, un modelo perfecto llegaría a GEH < 5 en 53–58 % de las horas-acceso, bajo el 85 % de TAG y MESPIVU. Además, dos calles de la misma clase y zona difieren en un factor de 2,4 a una desviación estándar: sin una matriz origen-destino real, ningún predictor por clase de calle cierra esa brecha. A nivel de estudio el ruido baja a 5–15 %, y por eso M2 usa ±15 %.
 
@@ -68,7 +68,7 @@ Salvo que se indique otra cosa, los informes se simulan en el punto que imprime 
 | M2, por estudio | ≥ 2/3 dentro de ±15 % | 2/4 | 3/6 | **4/6** |
 | M2, en conjunto | ≤ 16 % y \|sesgo\| ≤ 5 % | 25,8 %, +25,8 % | 21,9 %, +14,5 % | 18,4 %, −1,0 % |
 | M3 | 85 % (se informa) | 17 % | 16 % | 23 % |
-| M4, abril 2024 / abril 2026 | ≥ 59,4 % / ≥ 72,0 % (90 % del techo) | Sin factor de bus: el bus observado tarda 2,6–3,8 veces el auto del modelo | **67,0 % / 73,7 %** | **69,9 % / 75,4 %** |
+| M4, abril 2024 / abril 2026 | ≥ 71,7 % / ≥ 82,8 % (90 % del techo)² | Sin factor de bus: el bus observado tarda 2,6–3,8 veces el auto del modelo | 67,0 % / 73,7 %² | 65,0 % / 76,3 %² |
 | Perfil punta/mediodía de Conchalí en la tarde, dentro de ±10 % de bip! (se informa) | — | — | Sí (1,16 contra 1,19) | No (1,06) |
 | M5 | 2 de 3 casos detectables | No decidible | No decidible | No decidible |
 | P2 | ≥ 85 % | 43/48 (90 %) | 35/42 (83 %) | **42/47 (89 %)** |
@@ -88,14 +88,17 @@ La columna «Con #47» sale de los scripts de `apps/model/validacion/`. Plaza Pr
 
 ¹ Medido con los datos anteriores a c84e251 y los informes en el punto del catálogo; con #47 no se volvió a medir.
 
+² Con #47, medido con las celdas de `celdas.py` sobre la red ampliada de Santa Lucía, que pasa de unas 45 a unas 220 rutas por corte. Con las celdas anteriores, calzadas sobre la red original de Santa Lucía, la meta era 59,4 % / 72,0 %, y M4 daba 67,0 % / 73,7 % antes de #47 y 69,9 % / 75,4 % con #47.
+
 El modelo BPR cumplía P2 y P5 porque casi no respondía al proyecto: su costo era alrededor de 3 % del IMP de los informes. El banco de #44 en adelante usa las tasas del DS 30, que suben los viajes de sus proyectos, así que P5 y P6 no se comparan con los del modelo BPR.
 
 ## Qué se cumple y qué no
 
 | Estado | Métricas | Por qué |
 |---|---|---|
-| Se cumple | M2 (por estudio), M4, P2, P4 en el punto del informe | El factor de bus por zona y período, ajustado en un corte de bip!, reproduce los otros cortes casi tan bien como los propios datos. La calibración híbrida baja el tránsito de las calles sin conteo de Conchalí y Santa Lucía al nivel que piden los conteos, y eso saca de la falla a El Olivo, a Monjitas 690 y al V3 de Plaza Premium |
+| Se cumple | M2 (por estudio), P2, P4 en el punto del informe | La calibración híbrida baja el tránsito de las calles sin conteo de Conchalí y Santa Lucía al nivel que piden los conteos, y eso saca de la falla a El Olivo, a Monjitas 690 y al V3 de Plaza Premium |
 | Cerca | M2 en conjunto | 18,4 % contra una meta de 16 %. Miraflores (1,32 veces lo contado) y Quilicura (0,69) quedan fuera de ±15 % |
+| No se cumple | M4 | 65,0 % y 76,3 % contra metas de 71,7 % y 82,8 %: 82 % y 83 % del techo, contra 90 %. Con la red ampliada, Santa Lucía da cuatro de cada cinco rutas, y sus tiempos de bus cambian poco entre cortes: su techo es 82 % en abril 2024 y 94 % en abril 2026, y el modelo llega a 66 % y 76 %. En Conchalí y El Cortijo las celdas nuevas cambian poco el resultado: 58 % y 67 % en abril 2024, 73 % y 81 % en abril 2026 |
 | No se cumple | P3 | Los cuatro informes con IMP sobre 5 % están en Santa Lucía. El modelo detecta Campus Urbano (13,7 % contra 7,75 % del informe) y no los otros tres. Bajar el tránsito sin conteo, que pide M2, lleva San Francisco de 8,7 % a 2,1 % y Prat II de 4,4 % a 2,1 %, y ningún cambio probado sube Brasil-Rosas sobre 5 %. Ampliar la red de Santa Lucía para cubrir los puntos de esos informes tampoco los sube: el modelo responde poco a proyectos residenciales chicos. La saturación base del modelo en los cruces de los IMIV de Santa Lucía y Conchalí es 0,86 veces la de los informes en semáforos (capacidad 1,00 veces), sin un sesgo común que explique P3; en San Francisco ningún cruce está cerca de la capacidad en ninguno de los dos modelos. A Prat II le faltan 12 de sus 14 cruces en la red. Ajustar Santa Lucía a esos informes sería calibrar con los datos que juzgan |
 | No se cumple | P4 en el punto del catálogo | Con menos tránsito sin conteo, V2 baja a 3,7 % en el punto del catálogo, a 470 m del punto del informe |
 | No se cumple | P5, P6 | El área de influencia sale de un umbral de autos del proyecto: una red más cargada suma tramos al área y diluye el porcentaje. El área fija lo resolvía y rompía P4 ([decisión 7](DECISIONES_MODELO.md#7-área-de-influencia-fija-no-adoptada)). La calibración híbrida suma un cambio de veredicto y tres violaciones |
@@ -104,7 +107,7 @@ El modelo BPR cumplía P2 y P5 porque casi no respondía al proyecto: su costo e
 
 ## Término de la calibración
 
-La calibración terminó el 6-12-2026 por la regla de dos rondas sin mejora: más cortes de bip!, la red ampliada de Santa Lucía y la comparación de la saturación base con la de los IMIV no cambiaron el estado de ninguna métrica. Se cumplen M2 (por estudio), M4, P2 y P4 en el punto del informe; P3 no se cumple y M5 no se puede decidir con los datos de hoy.
+La calibración terminó el 6-12-2026 por la regla de dos rondas sin mejora: más cortes de bip!, la red ampliada de Santa Lucía y la comparación de la saturación base con la de los IMIV no cambiaron el estado de ninguna métrica. Se cumplen M2 (por estudio), P2 y P4 en el punto del informe; P3 no se cumple y M5 no se puede decidir con los datos de hoy. M4 se cumplía con las celdas calzadas sobre la red original de Santa Lucía y deja de cumplirse al volver a calzarlas sobre la red ampliada.
 
 Para retomar: cortes de bip! posteriores a abril 2026 con proyectos grandes abiertos (M5); los cruces de Prat II y los viajes que declara cada IMIV (P3).
 
@@ -122,7 +125,7 @@ Con #47 empeoran P3, P4 en el punto del catálogo, P5, P6 y el perfil de congest
 
 ## Cómo repetir la validación
 
-Los scripts que produjeron los resultados de arriba no están en el repositorio: suman más de mil líneas, dependen de DuckDB, polars y pyproj (el modelo usa solo la biblioteca estándar) y varios leen el modelo por dentro. Llevarlos a `apps/model/validacion/` queda pendiente. Mientras, los pasos son estos.
+Los scripts de `apps/model/validacion/` miden estas métricas con los datos del repositorio; su [README](../apps/model/validacion/README.md) dice qué mide cada uno y cómo correrlo. Los pasos son estos.
 
 **M2 y M3, conteos dejando un estudio fuera.**
 
@@ -134,9 +137,9 @@ Los scripts que produjeron los resultados de arriba no están en el repositorio:
 **M4, tiempo de bus contra bip!.**
 
 1. Baja las tablas de etapas de los cortes desde https://www.dtpm.cl/descargas/modelos_y_matrices/ (por ejemplo, `Etapas-2026-04.zip`) a `data/raw/adatrap/`. Pesan unos 2 GB por corte y no se versionan.
-2. Filtra etapas de bus en día laboral con bajada inferida y subida o bajada dentro de las zonas. No guardes el identificador de tarjeta ni filas por tarjeta.
-3. Empareja cada código de servicio con un trazado GTFS por la geometría de sus paraderos y calcula el tiempo de cada par de paraderos por período. Deja las celdas con 10 etapas o más.
-4. Calza cada par sobre los tramos de `network.json` (cada 10 m, a 15 m o menos y en el mismo sentido) y únelos en rutas de 3 a 15 km.
+2. Corre `celdas.py` por corte: filtra etapas de bus en día laboral con bajada inferida y subida o bajada en los paraderos de las zonas, sin leer el identificador de tarjeta.
+3. El script empareja cada servicio con un trazado GTFS por la geometría de sus paraderos y calcula la mediana del tiempo de cada par de paraderos por período. Deja las celdas con 10 etapas o más.
+4. También calza cada par sobre los tramos de `network.json` (cada 10 m, a 15 m o menos y en el mismo sentido). `buses.py` une los pares en rutas de 3 a 15 km.
 5. Tiempo de auto del modelo: la serie de velocidad de la situación sin proyecto de `apps/model/red.py`, promediada en los intervalos de cada período. Ajusta el factor por zona y período en noviembre 2025 (mediana de observado sobre modelo) y cuenta las rutas dentro de 15 % o 1 minuto en los otros cortes.
 6. Techo: el mismo conteo usando los tiempos observados de noviembre 2025 como predicción. `factor_bus.json` sale del paso 5, con el corte más reciente.
 
