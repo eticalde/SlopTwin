@@ -11,7 +11,7 @@ from pathlib import Path
 
 from bienestar import Bienestar
 from entradas import cargar_entradas, resumen as resumen_entradas, tasa_crecimiento
-from indicadores import Contexto, calcular_movilidad, emparejar_recorridos
+from indicadores import Contexto, calcular_movilidad, cargar_factor_bus, emparejar_recorridos
 from indicadores.desvio_local import reparto_por_clase
 from metricas import (
     BANDA_LIMITE,
@@ -289,6 +289,7 @@ class Modelo:
                 zona.mapa_base, zona.limite, zona.paraderos, zona.poblacion, zona.fuente_poblacion, self.perfil.valor_tiempo
             )
         self.recorridos = emparejar_recorridos(self.red, zona.buses)
+        self.factor_bus = cargar_factor_bus(zona.factor_bus)
         self.sin_grilla = zona.faltan(GRILLA)
         self.celdas, self.dlon, self.dlat = ([], None, None) if self.sin_grilla else grilla_comuna(zona.limite, CELDA_M)
         self.cabe = {}
@@ -591,6 +592,7 @@ class Modelo:
             criterios=spec["criterios"],
             recorridos=self.recorridos,
             valor_tiempo=self.perfil.valor_tiempo,
+            factor_bus=self.factor_bus,
         )
         movilidad = calcular_movilidad(contexto)
         if datos["obras"]:

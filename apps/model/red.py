@@ -315,6 +315,8 @@ class Tramo:
         self.caja = (min(lons), min(lats), max(lons), max(lats))
         self.nueva = raw.get("nueva", False)
         self.plan = plan or {"ctrl": "free"}
+        # Velocidad de `network.json`: el factor de bus se midió sobre ella.
+        self.vel_red = raw["speed"]
         self.demanda_base = [float(f) * factor_demanda for f in raw["flow"]]
         # Las entradas opcionales (paradas de bus) pueden bajar la capacidad del tramo.
         self.factor_capacidad = 1.0
