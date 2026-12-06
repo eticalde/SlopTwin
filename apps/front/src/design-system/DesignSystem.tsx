@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StatusTag } from "../ui/status";
 
 /** Reads the computed value of a CSS custom property, so the page can never drift from tokens.css. */
 function useToken(name: string) {
@@ -68,6 +69,17 @@ const TYPE = [
   ["--t-lg", "Títulos de panel y de sección"],
   ["--t-xl", "Título de la evaluación"],
 ];
+const TYPE_ROLES = [
+  ["--type-title", "Título del panel o de la página", "Tránsito"],
+  ["--type-subhead", "Título de una sección", "Proyectos parecidos"],
+  ["--type-lead", "La frase que responde", "Cumple los dos criterios del DS 30"],
+  ["--type-row", "Nombre de una fila o de un indicador", "Demora total en la zona"],
+  ["--type-text", "Explicaciones y ayudas", "Cada cambio vuelve a simular."],
+  ["--type-note", "Notas, rótulos de cifras, fuentes", "Fuente: DS 30/2017 MTT, art. 3.6.11"],
+  ["--type-label", "Rótulos de campos, pestañas y grupos", "Veredicto por categoría"],
+  ["--type-figure", "Cifra en una fila de cifras", "40.633"],
+  ["--type-figure-big", "Cifra de un indicador", "+0,8"],
+];
 const SPACE = ["--s-1", "--s-2", "--s-3", "--s-4", "--s-5", "--s-6", "--s-7", "--s-8"];
 const SECTIONS = [
   ["marca", "Marca"],
@@ -75,6 +87,7 @@ const SECTIONS = [
   ["tipografia", "Tipografía"],
   ["espaciado", "Espaciado y forma"],
   ["componentes", "Componentes"],
+  ["paneles", "Paneles"],
   ["reglas", "Reglas"],
 ];
 
@@ -85,6 +98,16 @@ function TypeRow({ token, use }: { token: string; use: string }) {
       <span ref={ref} style={{ fontSize: `var(${token})` }}>Cuánto taco genera tu proyecto</span>
       <code>{token}</code>
       <span className="ds-value">{value}</span>
+      <span className="ds-use">{use}</span>
+    </li>
+  );
+}
+
+function RoleRow({ token, use, sample }: { token: string; use: string; sample: string }) {
+  return (
+    <li>
+      <span style={{ font: `var(${token})` }}>{sample}</span>
+      <code>{token}</code>
       <span className="ds-use">{use}</span>
     </li>
   );
@@ -103,6 +126,7 @@ function SpaceRow({ token }: { token: string }) {
 
 export function DesignSystem() {
   const [promotor, setPromotor] = useState("privado");
+  const [tab, setTab] = useState("pronostico");
   return (
     <div className="ds-page">
       <nav className="ds-nav" aria-label="Secciones">
@@ -225,11 +249,12 @@ export function DesignSystem() {
             <article>
               <h3>Veredictos</h3>
               <div className="ds-demo">
-                <span className="verdict ok">Cumple</span>
-                <span className="verdict fail">No cumple</span>
-                <span className="verdict pending">Por verificar</span>
+                <StatusTag verdict="cumple" />
+                <StatusTag verdict="revisar" />
+                <StatusTag verdict="falla" />
+                <StatusTag verdict="sin_evaluar" />
               </div>
-              <p className="ds-note">El color nunca va solo: siempre con la palabra.</p>
+              <p className="ds-note">Un sello con la palabra; el color nunca va solo. Es la única forma de decir un estado.</p>
             </article>
             <article>
               <h3>Panel</h3>
@@ -240,6 +265,72 @@ export function DesignSystem() {
           </div>
         </section>
 
+        <section id="paneles">
+          <h2>Paneles</h2>
+          <p>
+            La hoja, sus páginas y la ficha de lo elegido en el mapa hablan el mismo lenguaje: cada texto toma un papel y cada panel se arma
+            con las mismas piezas. Adentro del panel la estructura va con líneas finas, sin tarjetas ni sombras.
+          </p>
+          <h3>Papeles de texto</h3>
+          <ul className="ds-type ds-roles">{TYPE_ROLES.map(([t, u, sample]) => <RoleRow key={t} token={t} use={u} sample={sample} />)}</ul>
+          <h3>Piezas</h3>
+          <div className="ds-demo">
+            <div className="panel inspector ds-panel-language">
+              <header>
+                <h2>IMIV Plaza Premium</h2>
+              </header>
+              <p className="panel-meta inspector-sub">IMIV · 2025 · a 510 m de tu terreno</p>
+              <dl className="figures">
+                <div className="figure">
+                  <dt>Superficie</dt>
+                  <dd>
+                    40.633 <small>m²</small>
+                  </dd>
+                  <dd className="figure-caption">2023: 49.692 m²</dd>
+                </div>
+                <div className="figure">
+                  <dt>Autos en punta</dt>
+                  <dd>
+                    963 <small>veh/h</small>
+                  </dd>
+                  <dd className="figure-caption">Punta tarde</dd>
+                </div>
+              </dl>
+              <div className="tabs" role="tablist" aria-label="Secciones de ejemplo">
+                {[
+                  ["pronostico", "Pronóstico"],
+                  ["modelo", "Modelo"],
+                ].map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <section className="panel-section">
+                <h3 className="panel-subhead">Proyectos parecidos</h3>
+                <p className="scenario-hint">Similares en base a sus características.</p>
+                <ul className="panel-list">
+                  <li>IMIV Campus Urbano Santa Lucía</li>
+                  <li>IMIV Centro Comercial Outlet Meiggs</li>
+                </ul>
+              </section>
+              <section className="panel-section">
+                <details className="disclosure">
+                  <summary>Archivos fuente (3)</summary>
+                  <p className="scenario-hint">Lo que se abre en su lugar lleva la flecha a la derecha.</p>
+                </details>
+                <button type="button" className="link">
+                  Ver el trámite ›
+                </button>
+              </section>
+            </div>
+          </div>
+          <p className="ds-note">
+            Clases: <code>panel-meta</code>, <code>figures</code>, <code>tabs</code>, <code>panel-section</code>, <code>panel-subhead</code>,{" "}
+            <code>panel-list</code>, <code>disclosure</code> y <code>link</code>. Un panel nuevo las usa antes de escribir las suyas.
+          </p>
+        </section>
+
         <section id="reglas">
           <h2>Reglas</h2>
           <ol className="ds-rules">
@@ -248,6 +339,7 @@ export function DesignSystem() {
             <li><b>El semáforo es de estado.</b> Verde, ámbar y rojo no decoran ni identifican la marca.</li>
             <li><b>Controles de 36 px</b> de alto como mínimo; 40 px sobre el mapa.</li>
             <li><b>Un panel, un tema.</b> Widgets separados, sin desplazamiento interno.</li>
+            <li><b>Un solo lenguaje en los paneles.</b> Papeles de texto y piezas comunes; líneas finas en vez de tarjetas.</li>
             <li><b>Texto en castellano neutro</b>, frases cortas, la acción en el botón.</li>
           </ol>
         </section>
