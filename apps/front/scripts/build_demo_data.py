@@ -28,6 +28,10 @@ CLASSES = {
 ARTERIALS = {"motorway", "trunk", "primary", "secondary"}
 # Tramos medidos que necesita un tipo de calle para usar su propio factor: con menos, uno o dos conteos fijarían el de todo el tipo.
 MIN_MEASURED_SEGMENTS = 3
+# Límites del factor que lleva la demanda sintética de una clase a los conteos. El tránsito sintético sobrestima
+# en todas las zonas medidas, así que un factor sobre 1 sale de pocos tramos atípicos y no se extiende a la clase.
+FACTOR_CLASE_MIN = 0.3
+FACTOR_CLASE_MAX = 1.0
 
 
 def road_class(highway):
@@ -257,7 +261,7 @@ def calibrate(segments, measured):
 
     medians = {cls: sorted(v)[len(v) // 2] for cls, v in factors.items() if len(v) >= MIN_MEASURED_SEGMENTS}
     overall = measured_volume / estimated_volume if estimated_volume else 1.0
-    class_to_factor = {cls: min(max(medians.get(cls, overall), 0.3), 3.0) for cls in {s["cls"] for s in segments}}
+    class_to_factor = {cls: min(max(medians.get(cls, overall), FACTOR_CLASE_MIN), FACTOR_CLASE_MAX) for cls in {s["cls"] for s in segments}}
     for seg in segments:
         if seg.get("measured"):
             continue
