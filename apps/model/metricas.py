@@ -85,6 +85,9 @@ def area_influencia(red, spec, escenarios):
         for i, agregado in enumerate(esc.agregado):
             if max(agregado[b] for b in bins) >= umbral:
                 area.add(i)
+        # Los tramos que cierran las obras y los de sus desvíos también son parte del impacto del proyecto.
+        area.update(esc.cerrados)
+        area.update(i for caminos in esc.desvio_de.values() for camino in caminos for i in camino)
     dentro = sorted(i for i in area if distancia_m(red.tramos[i].medio, sitio) <= spec["area_influencia_m"])
     return dentro
 
