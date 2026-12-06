@@ -30,8 +30,13 @@ EXCLUDE = [
     "tasas", "pv2", "medicionesx",
 ]
 
-MOTOR = ["auto", "liv", "taxi", "tx", "bus", "cam", "moto", "furg", "escolar", "colec"]
-SKIP_CLASS = ["bici", "suma", "total", "veq", "liv+cam", "tte", "period", "%"]
+# Cabeceras de clase, comparadas en minúsculas y sin espacios ni puntuación (ver `compactar`).
+MOTOR_SUBCADENAS = ("auto", "liv", "tax", "tx", "bus", "cam", "moto", "furg", "escolar", "troncal", "minib")
+MOTOR_PREFIJOS = ("col", "art", "c2e", "c+2e")
+MOTOR_CODIGOS = ("vl", "bu", "buar", "bart", "biu", "ob", "fesc")
+VEHICULOS_SIN_CLASE = ("veh", "vehiculo")
+BICICLETA_PREFIJO = "bic"
+TOTAL_SUBCADENAS = ("veq", "total", "suma", "tveh", "+cam", "%")
 
 MONTHS = {
     "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7,
@@ -51,13 +56,69 @@ def norm(value) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def is_motor(header: str) -> bool:
-    header = header.replace(" ", "")
-    if not header or any(s in header for s in SKIP_CLASS):
+def compactar(header: str) -> str:
+    """Quita espacios, puntos, guiones, guiones bajos y comas de una cabecera normalizada.
+
+    Args:
+        header: cabecera normalizada con `norm`.
+
+    Returns:
+        La cabecera compactada, como «c+2e» para «cam + 2 e».
+    """
+    return re.sub(r"[\s.\-_,]", "", header)
+
+
+def es_total(header: str) -> bool:
+    """Indica si una cabecera es un total o un equivalente de otras columnas.
+
+    Args:
+        header: cabecera compactada con `compactar`.
+
+    Returns:
+        True si la cabecera nombra un total.
+    """
+    return any(s in header for s in TOTAL_SUBCADENAS)
+
+
+def es_motor(header: str) -> bool:
+    """Indica si una cabecera nombra una clase de vehículo motorizado.
+
+    Args:
+        header: cabecera compactada con `compactar`.
+
+    Returns:
+        True para autos, taxis, buses, camiones, motos y transporte escolar; False para bicicletas y totales.
+    """
+    if not header or header.startswith(BICICLETA_PREFIJO) or es_total(header):
         return False
-    if header in ("veh", "veh/hr", "per", "pc", "mov", "hora", "min"):
-        return False
-    return any(m in header for m in MOTOR)
+    return (
+        header in MOTOR_CODIGOS
+        or header.startswith(MOTOR_PREFIJOS)
+        or any(s in header for s in MOTOR_SUBCADENAS)
+    )
+
+
+def columnas_motor(heads):
+    """Columnas de vehículos motorizados de una fila de cabecera.
+
+    Las clases van de izquierda a derecha y terminan en el primer total: lo que viene después
+    (equivalentes, subtotales, una segunda tabla) no se suma. «VEH» o «VEHICULO» sin otra
+    palabra son los autos cuando abren las clases; después de otras clases son su total.
+
+    Args:
+        heads: cabeceras normalizadas con `norm`, en el orden de la planilla.
+
+    Returns:
+        Índices de las columnas que suman `veh`.
+    """
+    columnas = []
+    for j, head in enumerate(heads):
+        header = compactar(head)
+        if columnas and (es_total(header) or header in VEHICULOS_SIN_CLASE):
+            break
+        if (not columnas and header in VEHICULOS_SIN_CLASE) or es_motor(header):
+            columnas.append(j)
+    return columnas
 
 
 def number(value):
@@ -219,7 +280,7 @@ def find_header(rows):
                 cols.setdefault("dia", j)
             elif h in ("veq", "total_veq"):
                 cols.setdefault("veq", j)
-        classes = [j for j, h in enumerate(heads) if is_motor(h)]
+        classes = columnas_motor(heads)
         has_time = any(k in cols for k in ("hora", "cuarto", "intervalo"))
         if "mov" in cols and has_time and len(classes) >= 2:
             cols["clases"] = classes
@@ -317,12 +378,8 @@ def read_blocks(rows, sheet):
         if not hora_cols:
             continue
         hc = hora_cols[-1] if hora_cols[-1] <= c else hora_cols[0]
-        classes = []
-        for j in range(hc + 1, len(header)):
-            if not header[j] or header[j] == "hora":
-                break
-            if is_motor(header[j]):
-                classes.append(j)
+        fin = next((j for j in range(hc + 1, len(header)) if not header[j] or header[j] == "hora"), len(header))
+        classes = [hc + 1 + j for j in columnas_motor(header[hc + 1:fin])]
         if not classes:
             continue
         sentido = ""
