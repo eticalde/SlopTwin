@@ -693,13 +693,20 @@ export function queueDrawnOn(segmentId: string): { cars: number; t: number } | n
   return stream ? { cars: queuedCars(stream, modelCarFrame.t), t: modelCarFrame.t } : null;
 }
 
-/** Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. */
-function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number) {
-  vData = data;
-  vStreams = streams;
-  vT = t;
-  vW = view.w;
-  vH = view.h;
+// Tramos visibles con sus curvas, del último cuadro; se rearman solo si cambian la vista o las curvas.
+const visibleSegments: Segment[] = [];
+const visibleStreams: ModelStream[] = [];
+let visibleFor: Map<string, ModelStream> | null = null;
+let visibleTx = NaN;
+let visibleTy = NaN;
+let visibleK = NaN;
+let visibleW = NaN;
+let visibleH = NaN;
+
+/** Arma la lista de tramos visibles con curvas del modelo para la vista. */
+function collectVisibleSegments(view: View, data: TwinData, streams: Map<string, ModelStream>) {
+  visibleSegments.length = 0;
+  visibleStreams.length = 0;
   const m = SEGMENT_MARGIN_PX / view.k;
   const u0 = -view.tx / view.k - m;
   const v0 = -view.ty / view.k - m;
@@ -709,9 +716,29 @@ function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelSt
     const stream = streams.get(seg.id);
     const bbox = seg.center.bbox;
     if (!stream || bbox[2] < u0 || bbox[0] > u1 || bbox[3] < v0 || bbox[1] > v1) continue;
-    vSeg = seg;
+    visibleSegments.push(seg);
+    visibleStreams.push(stream);
+  }
+  visibleFor = streams;
+  visibleTx = view.tx;
+  visibleTy = view.ty;
+  visibleK = view.k;
+  visibleW = view.w;
+  visibleH = view.h;
+}
+
+/** Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. */
+function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number) {
+  vData = data;
+  vStreams = streams;
+  vT = t;
+  vW = view.w;
+  vH = view.h;
+  if (streams !== visibleFor || view.tx !== visibleTx || view.ty !== visibleTy || view.k !== visibleK || view.w !== visibleW || view.h !== visibleH) collectVisibleSegments(view, data, streams);
+  for (let i = 0; i < visibleSegments.length; i++) {
+    vSeg = visibleSegments[i];
     spillReady = false;
-    forEachModelCar(stream, t, visitModelCar);
+    forEachModelCar(visibleStreams[i], t, visitModelCar);
   }
 }
 
