@@ -68,4 +68,17 @@ Lo que no tiene medida posible queda anotado para justificarlo con medidas de ge
 
 - **El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde:** cerca de 6 de cada 10 tramos del área pasan la capacidad. Por eso casi cualquier proyecto empeora tramos que ya están saturados, y la mitigación automática no alcanza a cumplir. Hay que calibrar la demanda base con la velocidad real de los buses (Croma y etapas bip!).
 - Solo hay perfil de día laboral; los períodos de fin de semana quedan pendientes.
+
+### Cómo calibrar la base (revisión de métodos, 5-12-2026)
+
+Revisamos la literatura y las herramientas para el punto 1 del plan. Lo que cambia:
+
+- **No calibrar el volumen de autos con la velocidad de los buses invirtiendo la BPR.** Con tránsito liviano la curva es plana: a media capacidad el tiempo de viaje sube menos de 1 %, menos que el ruido de las lecturas de buses. Y en arterias con semáforos la demora está en los cruces, no en el tramo. La velocidad no identifica el volumen fuera de la punta.
+- **Calibrar el volumen con los conteos de `data/imiv/conteos_conchali.csv`.** Son volúmenes reales por movimiento cada 15 minutos. Los más cercanos a El Cortijo: Independencia / Vespucio / Gral. San Martín y caleteras de Ruta 5 (2012), y Av. Pdte. Eduardo Frei (abril y mayo de 2024). Ajustar un factor de demanda por zona hasta reproducirlos en esos cruces.
+- **Calibrar la velocidad de punta con un proveedor de mapas**, pidiendo un martes a jueves futuro en hora punta (ver [FUENTES.md](../../docs/FUENTES.md#43-velocidad-de-autos-en-vivo)).
+- **Dejar los buses de Croma como validación en vivo, no como línea base.** Indicador: error porcentual medio entre el tiempo de bus que predice el modelo entre dos paraderos y el observado. El estadístico GEH no aplica, porque pide volúmenes por hora.
+- **Ajuste en vivo:** un solo factor de demanda, suavizado en cada lectura. No recalibrar la matriz completa: los métodos que lo hacen (SPSA y similares) necesitan conteos de autos en línea.
+- **Relación bus-auto:** no hay un coeficiente transferible. El estudio clásico (Bertini y Tantiyanugulchai, 2004, TRR 1870) midió una sola avenida de Portland. Si se usa, hay que ajustarlo aquí contra el proveedor de mapas. Cortés et al. (2011) mide velocidad comercial de buses de Transantiago, no su relación con los autos.
+- **Demora en cruces:** Webster (1958) sirve hasta cerca de 90 % de saturación; sobre eso diverge y hay que usar el término dependiente del tiempo (HCM o Akçelik).
+- **Si se reemplaza el modelo por UXsim** (1.15.1, `pip install uxsim`): su importador de OpenStreetMap está marcado como experimental y no trae semáforos. Conviene armar la red con el `network.json` propio. SUMO 1.29 es el respaldo más reconocido, pero cada corrida toma minutos.
 - No hay intersecciones ni semáforos reales: un semáforo se representa con la capacidad de los tramos que llegan a él.

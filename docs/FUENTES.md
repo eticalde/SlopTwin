@@ -206,6 +206,9 @@ Datos crudos en [`data/croma/`](../data/croma/):
 - Una consulta a un dataset cuesta 1 crédito; una consulta en vivo, 10. Las respuestas en caché o fallidas no cuestan.
 - El saldo viene en la cabecera `X-RateLimit-Remaining`, que **no se ve por MCP**. Para controlarlo hay que hacer una consulta por HTTP directo.
 - Ejemplo: 10 paraderos cada 2 minutos durante una hora son 300 consultas en vivo, es decir, **3.000 créditos por hora**. Hay que elegir pocos paraderos estratégicos o muestrear solo durante la demo.
+- **Tramo frente a El Cortijo (desde el 5-12-2026, 22:02):** cuatro paraderos seguidos de la caletera de Vespucio hacia el poniente, en el orden del recorrido 425: PB185 (Pasarela Albany) → PB1894 (Los Libertadores) → PB519 (Barrio Industrial El Cortijo) → PB448 (Ferrocarril). Los comparten el 425, el 428 y el 429, así que la misma patente se sigue de paradero en paradero. Tiempos programados entre ellos: 78, 88 y 179 segundos. Un registrador aparte los lee cada 3 minutos, con tope de 750 consultas.
+- **Observación sobre el cupo:** entre las 19:14 y las 22:30 del 5-12 ese registrador hizo unas 300 consultas a `stop-arrivals` con una misma key y todas respondieron 200. El límite de 100 consultas cada 24 horas no se activó en esa key; falta confirmar si es la misma organización.
+- **Croma no guarda historia de buses:** solo existe lo que se graba. La historia de velocidad de buses sale de las etapas bip! (sección 1.3).
 
 ### 2.5 Otras fuentes de Croma para Chile
 
@@ -302,6 +305,12 @@ En el pitch hay que decirlo con honestidad: la demanda en auto es estimada y cal
 |---|---|---|---|
 | **TomTom Traffic Flow** | Unas 2.500 consultas diarias (sin contar teselas) y 50.000 teselas. Las fuentes no coinciden del todo | Velocidad actual y de flujo libre por segmento | Por verificar; pide cuenta de desarrollador |
 | **HERE Traffic** | Cerca de 1.000 consultas diarias | Similar | Por verificar |
+| **Google Routes API** | 5.000 consultas gratis al mes en el nivel Pro; después US$ 10 por cada 1.000 | Tiempo de viaje con tránsito típico para una **hora de salida futura** (`departure_time`), con modelos optimista, pesimista y mejor estimación | Verificado en la documentación el 5-12-2026; pide cuenta con facturación |
+
+Dos precisiones del 5-12-2026:
+
+- La página de precios de TomTom indica 20.000 consultas gratis al mes de Routing y 20.000 de Traffic Flow, sin tarjeta. No confirmamos que el nivel gratuito acepte una hora de salida futura.
+- La hora futura es lo que importa: permite pedir un martes a jueves de temporada normal en hora punta, que es el período que exige el IMIV, aunque hoy sea sábado de diciembre.
 
 Un muestreo cada 15 minutos sobre unos 20 segmentos clave cabe holgado en la cuota de TomTom.
 

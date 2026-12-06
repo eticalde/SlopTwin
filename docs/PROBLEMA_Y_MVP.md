@@ -41,6 +41,7 @@ Referencia: DKo Home, Av. Américo Vespucio 2288, Conchalí (el terreno exacto d
 | Av. Independencia | 530 m | Corredor de buses; medimos su velocidad con Croma |
 | Bodegas del parque industrial (Walmart, BBosch, Unilever, Ward Van Lines) | 300 a 700 m | Camiones compartiendo las mismas calles que los clientes |
 | Mall Plaza Norte | 1,5 km | La competencia, y un polo de taco que ya existe |
+| Plaza Premium Panamericana (Fashion's Park), US$ 40 MM y 58.356 m², con permiso desde septiembre de 2025 | Mismo nudo | Otro mall que carga el mismo cruce: la situación base del IMIV debería incluirlo (por confirmar ubicación exacta) |
 
 ## 2. La solución
 
@@ -171,6 +172,7 @@ El detalle de los campos está en [IMIV.md](IMIV.md#cómo-se-conecta-con-el-rest
 |---|---|
 | No sabemos el tamaño exacto del mall ni sus accesos | Lo dejamos como parámetro y se lo preguntamos a los mentores de Patagónica |
 | La demanda de autos es sintética y sale tan saturada que ningún escenario cumple | La calibramos con la velocidad de los buses y con los conteos de los IMIV aprobados de la zona, y lo decimos en el pitch |
+| Calibrar el volumen de autos con la velocidad de los buses no funciona con tránsito liviano | Volumen con los conteos de los IMIV aprobados; velocidad de punta con un proveedor de mapas a hora futura; buses solo para validar en vivo. Detalle en [apps/model/README.md](../apps/model/README.md#cómo-calibrar-la-base-revisión-de-métodos-5-12-2026) |
 | Una exigencia del catálogo está mal citada | Queda «por verificar» hasta que el agente la confirme en el texto de `data/normativa/` |
 | Las tasas de viajes son inciertas | Las contrastamos con las tablas del reglamento y con los IMIV aprobados, y mostramos los supuestos al lado de los resultados |
 | Un agente escribe una cifra que no salió del gemelo | Las cifras se insertan desde `imiv.json` y el revisor rechaza cualquier número sin fuente |
