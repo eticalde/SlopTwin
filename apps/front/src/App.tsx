@@ -22,6 +22,7 @@ import { LayersPanel } from "./ui/LayersPanel";
 import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
 import { SweepChart } from "./ui/SweepChart";
+import { TitleBlock } from "./ui/TitleBlock";
 import { Legend } from "./ui/Legend";
 import { Timeline } from "./ui/Timeline";
 
@@ -239,7 +240,8 @@ export function App() {
       />
       <div className="overlay overlay-left">
         <header className="brand panel">
-          <h1>Gemelo digital del tránsito</h1>
+          <h1 className="logo">INERCIA</h1>
+          <p>Gemelo digital del tránsito para evaluar un proyecto antes de ingresar su IMIV.</p>
           {areas.length > 1 ? (
             <AreaPicker areas={areas} selected={areaId} onSelect={switchArea} />
           ) : (
@@ -310,6 +312,11 @@ export function App() {
       <div className="overlay overlay-bottom">
         <Legend diff={diff} diffLabel="el proyecto" />
         <Timeline profile={data.meta.profile.ratio} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
+        <TitleBlock
+          area={data.meta.area}
+          project={result ? `${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²` : null}
+          synthetic={data.meta.synthetic_traffic}
+        />
       </div>
     </main>
   );

@@ -1,19 +1,23 @@
 import { interpolateLab, scaleLinear } from "d3";
 
 export const COLORS = {
-  plano: "#EEF1F4",
-  planoOut: "#E3E7EC",
-  papel: "#F7F8FA",
-  tinta: "#1C2430",
-  grafito: "#5B6675",
-  linea: "#CBD2DA",
-  lento: "#B3261E",
-  medio: "#E09A2C",
-  fluido: "#2F6DA3",
-  verde: "#DCE7D8",
-  agua: "#CADDEC",
-  edificio: "#DEE3E9",
-  edificioBorde: "#CDD4DC",
+  plano: "#F4F1EA",
+  planoOut: "#E9E4D8",
+  papel: "#FBFAF6",
+  tinta: "#111B2B",
+  grafito: "#4A5568",
+  linea: "#DDD7CA",
+  azul: "#2449C9",
+  azulProfundo: "#1D3BA6",
+  naranja: "#B9450E",
+  lento: "#A8380C",
+  medio: "#F08A3C",
+  fluido: "#7C92DA",
+  agua: "#D3DCF5",
+  bordeCalle: "#C2CBEA",
+  edificioBorde: "#A9B6E6",
+  verdeBici: "#3F8F66",
+  grilla: "rgba(36, 73, 201, 0.16)",
 };
 
 export const ratioColor = scaleLinear<string>()
@@ -26,7 +30,7 @@ export const DIFF_KMH = 8;
 
 export const diffColor = scaleLinear<string>()
   .domain([-DIFF_KMH, 0, DIFF_KMH])
-  .range([COLORS.lento, "#C3CAD3", COLORS.fluido])
+  .range([COLORS.lento, "#CFC8B8", COLORS.fluido])
   .interpolate(interpolateLab)
   .clamp(true);
 

@@ -1,5 +1,5 @@
 import { interpolateLab, scaleLinear } from "d3";
-import { type Line, latToV, lonToU, pointAt, type PointOnLine } from "../geo";
+import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } from "../geo";
 import type { Segment, TwinData } from "../data";
 import { forEachVehicle } from "../sim/stream";
 import type { MapMarks } from "../scenarios";
@@ -22,7 +22,9 @@ export interface LayerVisibility {
   buildings: boolean;
 }
 
-export const FONT = '"Overpass Variable", "Overpass", system-ui, sans-serif';
+export const FONT = '"Inter", system-ui, sans-serif';
+const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
+const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
 
@@ -52,9 +54,99 @@ function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close 
 
 const buildingShade = scaleLinear<string>()
   .domain([0, 4, 16])
-  .range(["#E2E6EB", "#D9DEE5", "#C5CCD6"])
+  .range(["#E7EAF3", "#DCE2F3", "#C8D1EF"])
   .interpolate(interpolateLab)
   .clamp(true);
+
+const patterns = new Map<string, CanvasPattern | null>();
+
+function pattern(ctx: CanvasRenderingContext2D, key: "parque" | "trama"): CanvasPattern | null {
+  if (patterns.has(key)) return patterns.get(key)!;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = key === "parque" ? 7 : 8;
+  const t = tile.getContext("2d")!;
+  if (key === "parque") {
+    t.fillStyle = "#E6EBDF";
+    t.fillRect(0, 0, 7, 7);
+    t.fillStyle = "rgba(30, 122, 78, 0.55)";
+    t.beginPath();
+    t.arc(2, 2, 0.9, 0, Math.PI * 2);
+    t.arc(5.5, 5.5, 0.9, 0, Math.PI * 2);
+    t.fill();
+  } else {
+    t.strokeStyle = "rgba(185, 69, 14, 0.5)";
+    t.lineWidth = 1.2;
+    t.beginPath();
+    t.moveTo(-1, 9);
+    t.lineTo(9, -1);
+    t.moveTo(-1, 1);
+    t.lineTo(1, -1);
+    t.moveTo(7, 9);
+    t.lineTo(9, 7);
+    t.stroke();
+  }
+  const made = ctx.createPattern(tile, "repeat");
+  patterns.set(key, made);
+  return made;
+}
+
+const GRID_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1];
+
+function gridStep(view: View): number {
+  const pxPerDeg = view.k / 360;
+  return GRID_STEPS.find((s) => s * pxPerDeg >= 140) ?? 0.1;
+}
+
+function formatDeg(value: number, step: number, pos: string, neg: string): string {
+  const digits = step < 0.01 ? 3 : 2;
+  return `${Math.abs(value).toFixed(digits).replace(".", ",")}° ${value < 0 ? neg : pos}`;
+}
+
+function drawGrid(ctx: CanvasRenderingContext2D, view: View) {
+  const step = gridStep(view);
+  const lon0 = uToLon(-view.tx / view.k);
+  const lon1 = uToLon((view.w - view.tx) / view.k);
+  const lat0 = vToLat((view.h - view.ty) / view.k);
+  const lat1 = vToLat(-view.ty / view.k);
+  ctx.strokeStyle = COLORS.grilla;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
+    const x = Math.round(view.tx + view.k * lonToU(lon)) + 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, view.h);
+  }
+  for (let lat = Math.ceil(lat0 / step) * step; lat <= lat1; lat += step) {
+    const y = Math.round(view.ty + view.k * latToV(lat)) + 0.5;
+    ctx.moveTo(0, y);
+    ctx.lineTo(view.w, y);
+  }
+  ctx.stroke();
+}
+
+function drawGridLabels(ctx: CanvasRenderingContext2D, view: View) {
+  const step = gridStep(view);
+  const lon0 = uToLon(-view.tx / view.k);
+  const lon1 = uToLon((view.w - view.tx) / view.k);
+  const lat0 = vToLat((view.h - view.ty) / view.k);
+  const lat1 = vToLat(-view.ty / view.k);
+  const insetX = view.w > 900 ? 330 : 8;
+  ctx.font = `400 10px ${FONT_MONO}`;
+  ctx.fillStyle = COLORS.azul;
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  for (let lon = Math.ceil(lon0 / step) * step; lon <= lon1; lon += step) {
+    const x = Math.round(view.tx + view.k * lonToU(lon));
+    if (x < insetX) continue;
+    ctx.fillText(formatDeg(lon, step, "E", "O"), x + 4, 4);
+  }
+  ctx.textBaseline = "bottom";
+  for (let lat = Math.ceil(lat0 / step) * step; lat <= lat1; lat += step) {
+    const y = Math.round(view.ty + view.k * latToV(lat));
+    if (y < 24) continue;
+    ctx.fillText(formatDeg(lat, step, "N", "S"), insetX, y - 3);
+  }
+}
 
 const ROAD_MIN_PX: Record<number, number> = { 6: 6, 5: 5, 4: 4, 3: 3.2, 2: 2.4, 1: 1.4 };
 
@@ -78,7 +170,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   ctx.fillStyle = COLORS.plano;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
-  ctx.fillStyle = COLORS.verde;
+  ctx.fillStyle = pattern(ctx, "parque") ?? "#E6EBDF";
   ctx.beginPath();
   for (const g of data.base.green) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
@@ -95,13 +187,15 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   for (const g of data.base.waterways) if (visible(view, g.bbox)) tracePath(ctx, view, g);
   ctx.stroke();
 
+  drawGrid(ctx, view);
+
   if (z >= 15) {
     const minor: Record<string, { color: string; meters: number; minPx: number; dash?: number[] }> = {
-      service: { color: "#FFFFFF", meters: 4, minPx: 1 },
-      living_street: { color: "#FFFFFF", meters: 5, minPx: 1.2 },
-      pedestrian: { color: "#F4F6F8", meters: 6, minPx: 1.2 },
-      footway: { color: "#B9C2CC", meters: 0, minPx: 1, dash: [2, 3] },
-      cycleway: { color: "#7FA3C4", meters: 0, minPx: 1.4, dash: [5, 3] },
+      service: { color: COLORS.papel, meters: 4, minPx: 1 },
+      living_street: { color: COLORS.papel, meters: 5, minPx: 1.2 },
+      pedestrian: { color: "#EFEBE1", meters: 6, minPx: 1.2 },
+      footway: { color: "#9AA9DE", meters: 0, minPx: 1, dash: [2, 3] },
+      cycleway: { color: COLORS.verdeBici, meters: 0, minPx: 1.4, dash: [5, 3] },
     };
     for (const [kind, style] of Object.entries(minor)) {
       if (style.dash && z < 16) continue;
@@ -120,7 +214,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   const roads = data.segments.filter((seg) => (seg.oneway || seg.dir === "fwd") && visible(view, seg.center.bbox));
   roads.sort((a, b) => (CLASS_RANK[a.cls] ?? 1) - (CLASS_RANK[b.cls] ?? 1));
   for (const pass of ["casing", "fill"] as const) {
-    ctx.strokeStyle = pass === "casing" ? "#D3D9E0" : "#FFFFFF";
+    ctx.strokeStyle = pass === "casing" ? COLORS.bordeCalle : COLORS.papel;
     for (const seg of roads) {
       ctx.lineWidth = roadWidthPx(seg, view) + (pass === "casing" ? 1.5 : 0);
       ctx.beginPath();
@@ -186,7 +280,7 @@ export function drawStreets(
     const line = high ? seg.band : seg.center;
     const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
     const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-    ctx.globalAlpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.5 : 0.9;
+    ctx.globalAlpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
     ctx.strokeStyle = streetColor(seg, bin, mode);
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -266,7 +360,7 @@ export function drawVehicles(
     }
     for (const pass of ["halo", "body"] as const) {
       for (const [color, pts] of byColor) {
-        ctx.strokeStyle = pass === "halo" ? "#FFFFFF" : color;
+        ctx.strokeStyle = pass === "halo" ? COLORS.papel : color;
         ctx.lineWidth = pass === "halo" ? width + 2.5 : width;
         ctx.beginPath();
         for (let i = 0; i < pts.length; i += 4) {
@@ -293,12 +387,12 @@ function drawBoundary(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   ctx.beginPath();
   for (const line of data.base.boundary) tracePath(ctx, view, line);
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.strokeStyle = "rgba(251, 250, 246, 0.85)";
   ctx.lineWidth = 5;
   ctx.stroke();
   ctx.strokeStyle = COLORS.tinta;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([10, 6]);
+  ctx.lineWidth = 1.75;
+  ctx.setLineDash([12, 4, 2, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
 }
@@ -310,14 +404,16 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   if (!marks.terrenoAbierto) {
     ctx.closePath();
-    ctx.fillStyle = "rgba(28, 36, 48, 0.12)";
+    ctx.fillStyle = "rgba(185, 69, 14, 0.08)";
+    ctx.fill();
+    ctx.fillStyle = pattern(ctx, "trama") ?? "rgba(185, 69, 14, 0.12)";
     ctx.fill();
   }
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#FFFFFF";
+  ctx.strokeStyle = COLORS.papel;
   ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.strokeStyle = COLORS.tinta;
+  ctx.strokeStyle = COLORS.naranja;
   ctx.lineWidth = 2.5;
   if (marks.terrenoAbierto) ctx.setLineDash([6, 4]);
   ctx.stroke();
@@ -326,12 +422,45 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
   pts.forEach(([x, y], i) => {
     ctx.beginPath();
     ctx.arc(x, y, i === 0 ? 6 : 4, 0, Math.PI * 2);
-    ctx.fillStyle = i === 0 ? COLORS.tinta : "#FFFFFF";
+    ctx.fillStyle = i === 0 ? COLORS.naranja : COLORS.papel;
     ctx.fill();
-    ctx.strokeStyle = COLORS.tinta;
+    ctx.strokeStyle = COLORS.naranja;
     ctx.lineWidth = 2;
     ctx.stroke();
   });
+}
+
+function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string) {
+  const text = label.toUpperCase();
+  ctx.save();
+  ctx.translate(x, y - 30);
+  ctx.rotate(-0.07);
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  const spacing = 1.5;
+  const w = ctx.measureText(text).width + spacing * text.length + 20;
+  const h = 26;
+  ctx.fillStyle = "rgba(251, 250, 246, 0.88)";
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = COLORS.naranja;
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7);
+  ctx.fillStyle = COLORS.naranja;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  let cx = -w / 2 + 10;
+  for (const ch of text) {
+    ctx.fillText(ch, cx, 1);
+    cx += ctx.measureText(ch).width + spacing;
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 17);
+  ctx.lineTo(x, y - 4);
+  ctx.strokeStyle = COLORS.naranja;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 }
 
 function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
@@ -339,31 +468,20 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   for (const a of marks.accesos) {
     const x = view.tx + view.k * a.u;
     const y = view.ty + view.k * a.v;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.strokeStyle = COLORS.tinta;
+    ctx.fillStyle = COLORS.papel;
+    ctx.strokeStyle = COLORS.naranja;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = COLORS.naranja;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
   }
   if (!marks.sitio || !marks.etiqueta) return;
-  const x = view.tx + view.k * marks.sitio.u;
-  const y = view.ty + view.k * marks.sitio.v;
-  ctx.font = `800 12px ${FONT}`;
-  const label = marks.etiqueta;
-  const w = ctx.measureText(label).width + 16;
-  ctx.fillStyle = COLORS.tinta;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 34, w, 22, 4);
-  ctx.moveTo(x - 6, y - 12);
-  ctx.lineTo(x, y - 4);
-  ctx.lineTo(x + 6, y - 12);
-  ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(label, x, y - 22);
+  drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta);
 }
 
 export function drawLabels(
@@ -378,6 +496,7 @@ export function drawLabels(
   const z = zoomOf(view);
   const boxes: Box[] = [];
 
+  drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
 
@@ -388,7 +507,7 @@ export function drawLabels(
       if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
       const isSelected = stop.id === selectedStopId;
       if (stop.kind !== "bus") {
-        ctx.fillStyle = "#FFFFFF";
+        ctx.fillStyle = COLORS.papel;
         ctx.strokeStyle = COLORS.tinta;
         ctx.lineWidth = isSelected ? 3 : 2;
         ctx.beginPath();
@@ -396,16 +515,16 @@ export function drawLabels(
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = COLORS.tinta;
-        ctx.font = `800 11px ${FONT}`;
+        ctx.font = `700 11px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(stop.kind === "brt" ? "T" : "M", x, y + 1);
         boxes.push({ x, y, r: 12 });
         if (z >= 15.5) {
-          ctx.font = `700 12px ${FONT}`;
+          ctx.font = `600 12px ${FONT}`;
           ctx.textAlign = "left";
           ctx.lineWidth = 3.5;
-          ctx.strokeStyle = "#FFFFFF";
+          ctx.strokeStyle = COLORS.papel;
           ctx.strokeText(stop.name, x + 14, y + 1);
           ctx.fillText(stop.name, x + 14, y + 1);
           boxes.push({ x: x + 14 + ctx.measureText(stop.name).width / 2, y, r: ctx.measureText(stop.name).width / 2 });
@@ -413,10 +532,10 @@ export function drawLabels(
       } else if (z >= 16) {
         const size = isSelected ? 9 : 6;
         ctx.fillStyle = COLORS.tinta;
-        ctx.strokeStyle = "#FFFFFF";
+        ctx.strokeStyle = COLORS.papel;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(x - size / 2, y - size / 2, size, size, 1.5);
+        ctx.rect(x - size / 2, y - size / 2, size, size);
         ctx.fill();
         ctx.stroke();
         if (isSelected) {
@@ -445,7 +564,7 @@ export function drawLabels(
   ctx.textBaseline = "middle";
   for (const seg of candidates) {
     const rank = CLASS_RANK[seg.cls] ?? 1;
-    ctx.font = `${rank >= 4 ? 700 : 600} ${rank >= 4 ? 12.5 : 11.5}px ${FONT}`;
+    ctx.font = `600 ${rank >= 4 ? 12.5 : 11.5}px ${FONT}`;
     const label = seg.name.replace(/^Avenida /, "Av. ");
     const width = ctx.measureText(label).width;
     const { u, v } = seg.center;
@@ -477,9 +596,9 @@ export function drawLabels(
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+    ctx.strokeStyle = "rgba(251, 250, 246, 0.95)";
     ctx.strokeText(label, 0, 1);
-    ctx.fillStyle = rank >= 4 ? COLORS.tinta : COLORS.grafito;
+    ctx.fillStyle = rank >= 4 ? COLORS.azulProfundo : COLORS.grafito;
     ctx.fillText(label, 0, 1);
     ctx.restore();
     boxes.push(box);
