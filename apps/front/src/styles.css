@@ -5264,6 +5264,10 @@ button {
     display: none;
   }
 
+  .clock-jumps .time-back {
+    order: -1;
+  }
+
   .timeline {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
