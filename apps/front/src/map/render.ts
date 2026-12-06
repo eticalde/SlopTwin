@@ -84,6 +84,23 @@ function visible(view: View, bbox: [number, number, number, number], marginPx = 
   return bbox[2] >= u0 && bbox[0] <= u1 && bbox[3] >= v0 && bbox[1] <= v1;
 }
 
+// Límites de la vista en unidades del mapa, [u0, v0, u1, v1], para probar muchas figuras contra la misma vista.
+const viewBounds = new Float64Array(4);
+
+/** Guarda los límites de la vista con un margen en píxeles, para usarlos con `inViewBounds`. */
+function setViewBounds(view: View, marginPx: number) {
+  const m = marginPx / view.k;
+  viewBounds[0] = -view.tx / view.k - m;
+  viewBounds[1] = -view.ty / view.k - m;
+  viewBounds[2] = (view.w - view.tx) / view.k + m;
+  viewBounds[3] = (view.h - view.ty) / view.k + m;
+}
+
+/** Si una caja toca los últimos límites guardados con `setViewBounds`. */
+function inViewBounds(bbox: Line["bbox"]): boolean {
+  return bbox[2] >= viewBounds[0] && bbox[0] <= viewBounds[2] && bbox[3] >= viewBounds[1] && bbox[1] <= viewBounds[3];
+}
+
 function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close = false) {
   const { u, v } = line;
   const x0 = view.tx + view.k * u[0];
@@ -261,21 +278,22 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   ctx.fillStyle = COLORS.plano;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
+  setViewBounds(view, 40);
   ctx.fillStyle = pattern(ctx, "parque") ?? "#E2EBDF";
   ctx.beginPath();
-  for (const g of data.base.green) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
+  for (const g of data.base.green) if (inViewBounds(g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
 
   ctx.fillStyle = COLORS.agua;
   ctx.beginPath();
-  for (const g of data.base.water) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
+  for (const g of data.base.water) if (inViewBounds(g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
   ctx.strokeStyle = COLORS.agua;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(2, 10 * ppm);
   ctx.beginPath();
-  for (const g of data.base.waterways) if (visible(view, g.bbox)) tracePath(ctx, view, g);
+  for (const g of data.base.waterways) if (inViewBounds(g.bbox)) tracePath(ctx, view, g);
   ctx.stroke();
 
   drawGrid(ctx, view);
@@ -294,7 +312,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
       ctx.lineWidth = Math.max(style.minPx, style.meters * ppm);
       ctx.setLineDash(style.dash ?? []);
       ctx.beginPath();
-      for (const line of pathsOf(data).get(kind) ?? []) if (visible(view, line.bbox)) tracePath(ctx, view, line);
+      for (const line of pathsOf(data).get(kind) ?? []) if (inViewBounds(line.bbox)) tracePath(ctx, view, line);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -324,10 +342,11 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   if (layers.buildings && z >= 14) {
     ctx.lineWidth = 0.75;
     ctx.strokeStyle = COLORS.edificioBorde;
+    setViewBounds(view, 0);
     for (const [shade, list] of groupsOf(data)) {
       ctx.fillStyle = shade;
       ctx.beginPath();
-      for (const b of list) if (visible(view, b.bbox, 0)) tracePath(ctx, view, b, true);
+      for (const b of list) if (inViewBounds(b.bbox)) tracePath(ctx, view, b, true);
       ctx.fill();
       if (z >= 16) ctx.stroke();
     }
