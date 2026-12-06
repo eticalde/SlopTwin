@@ -1,3 +1,4 @@
+import type { MetroLine } from "../data";
 import type { LayerVisibility } from "../map/render";
 import { Icon } from "./icons";
 
@@ -5,6 +6,7 @@ interface Props {
   layers: LayerVisibility;
   onChange: (layers: LayerVisibility) => void;
   hasMeasured?: boolean;
+  metroLines?: MetroLine[];
 }
 
 interface Row {
@@ -13,6 +15,7 @@ interface Row {
   icon: React.ReactNode;
   hint?: string;
   measuredOnly?: boolean;
+  metroOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -41,6 +44,13 @@ const ROWS: Row[] = [
     hint: "Trazado de los recorridos de buses",
   },
   {
+    key: "metro",
+    label: "Metro",
+    icon: <Icon name="metro" />,
+    hint: "Líneas de Metro con su número y color",
+    metroOnly: true,
+  },
+  {
     key: "stops",
     label: "Paraderos",
     icon: <Icon name="stop" />,
@@ -67,8 +77,8 @@ const ROWS: Row[] = [
   },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false }: Props) {
-  const rows = ROWS.filter((row) => hasMeasured || !row.measuredOnly);
+export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [] }: Props) {
+  const rows = ROWS.filter((row) => (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly));
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">
       <ul className="panel">
@@ -87,6 +97,18 @@ export function LayersPanel({ layers, onChange, hasMeasured = false }: Props) {
           </li>
         ))}
       </ul>
+      {layers.metro && metroLines.length > 0 && (
+        <ul className="metro-legend panel" aria-label="Líneas de Metro en el mapa">
+          {metroLines.map((line) => (
+            <li key={line.id} title={line.name}>
+              <span className="metro-badge" style={{ background: line.color, color: line.text }}>
+                {line.number}
+              </span>
+              {line.name}
+            </li>
+          ))}
+        </ul>
+      )}
     </nav>
   );
 }

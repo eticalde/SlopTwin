@@ -33,6 +33,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   vehicles: true,
   buses: true,
   routes: false,
+  metro: false,
   stops: false,
   buildings: true,
   measured: true,
@@ -300,7 +301,7 @@ export function App() {
           />
         )}
       </div>
-      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} />
+      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} />
       <div className="overlay overlay-right">
         {isHome && result && (
           <ResultsPanel

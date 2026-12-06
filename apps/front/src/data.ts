@@ -133,6 +133,33 @@ interface RawContext {
   rail: number[][];
 }
 
+export interface MetroLine {
+  id: string;
+  number: string;
+  name: string;
+  color: string;
+  text: string;
+  parts: Line[];
+}
+
+export interface MetroStation {
+  id: string;
+  name: string;
+  lines: string[];
+  u: number;
+  v: number;
+}
+
+export interface Metro {
+  lines: MetroLine[];
+  stations: MetroStation[];
+}
+
+interface RawMetro {
+  lines: (Omit<MetroLine, "parts"> & { parts: number[][] })[];
+  stations: (Omit<MetroStation, "u" | "v"> & { lon: number; lat: number })[];
+}
+
 export interface TwinData {
   meta: Meta;
   mpu: number;
@@ -142,6 +169,7 @@ export interface TwinData {
   measured: MeasuredPoint[];
   base: Base;
   context: Context | null;
+  metro: Metro | null;
 }
 
 export async function getJson<T>(path: string): Promise<T> {
@@ -188,7 +216,10 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     getJson<{ stops: Omit<Stop, "u" | "v">[] }>(`${dir}stops.json`),
     getJson<RawBase>(`${dir}base.json`),
   ]);
-  const rawContext = await getJson<RawContext>(`${dir}context.json`).catch(() => null);
+  const [rawContext, rawMetro] = await Promise.all([
+    getJson<RawContext>(`${dir}context.json`).catch(() => null),
+    getJson<RawMetro>(`${dir}metro.json`).catch(() => null),
+  ]);
   const mpu = metersPerUnit(meta.center[1]);
 
   const segments: Segment[] = network.segments.map(({ coords, ...raw }) => {
@@ -237,6 +268,10 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     waterways: toLines(rawContext.waterways),
     rail: toLines(rawContext.rail),
   };
+  const metro: Metro | null = rawMetro && {
+    lines: rawMetro.lines.map((l) => ({ ...l, parts: toLines(l.parts) })),
+    stations: rawMetro.stations.map(({ lon, lat, ...s }) => ({ ...s, u: lonToU(lon), v: latToV(lat) })),
+  };
 
   return {
     meta,
@@ -255,5 +290,6 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       paths: base.paths.map((p) => ({ kind: p.kind, line: lineFromLonLat(p.coords, mpu) })),
     },
     context,
+    metro,
   };
 }

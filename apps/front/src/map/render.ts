@@ -4,6 +4,7 @@ import type { Segment, TwinData } from "../data";
 import { forEachVehicle } from "../sim/stream";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
+import { drawMetro } from "./metro";
 import { CLASS_RANK, COLORS, diffColor, ratioColor } from "../scale";
 
 export interface View {
@@ -20,6 +21,7 @@ export interface LayerVisibility {
   vehicles: boolean;
   buses: boolean;
   routes: boolean;
+  metro: boolean;
   stops: boolean;
   buildings: boolean;
   measured: boolean;
@@ -578,6 +580,7 @@ export function drawLabels(
   const boxes: Box[] = [];
 
   if (layers.routes) drawRoutes(ctx, view, data);
+  if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
