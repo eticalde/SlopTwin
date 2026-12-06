@@ -160,7 +160,7 @@ export function imivItems(result: ProjectResult): Item[] {
  *   categoria: categoría del IMIV que entrega el modelo.
  *
  * Returns:
- *   Quién lo elabora, quién lo evalúa y en cuánto tiempo, y dónde se ingresa.
+ *   Quién lo elabora, quién lo evalúa, su plazo en palabras y en días, y dónde se ingresa.
  */
 export function imivFacts(categoria: string) {
   const basic = categoria === "Básico";
@@ -168,6 +168,7 @@ export function imivFacts(categoria: string) {
     elabora: basic ? "El arquitecto del proyecto o un consultor inscrito" : "Un consultor inscrito en la Subsecretaría de Transportes",
     revisa: basic ? "el Director de Tránsito municipal" : "la SEREMI de Transportes",
     plazo: basic ? "45 días" : "60 días corridos",
+    dias: basic ? 45 : 60,
     ingreso: "El sistema de ingreso del IMIV, con los flujos del proyecto",
   };
 }

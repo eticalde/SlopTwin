@@ -225,7 +225,7 @@ function Root({ result, rules, ocupacion, imivParts, onOpen }: RootProps) {
                 </span>{" "}
                 {counts.listo} de {items.length} puntos listos
               </>,
-              `Lo revisa ${facts.revisa} en ${facts.plazo}`,
+              `Lo revisa ${facts.revisa} en ${facts.dias} días`,
             ]}
             onOpen={onOpen}
           />
@@ -416,7 +416,7 @@ export function EvaluationFooter({ result, opcion, onAdjust }: { result: Project
     <div className="evaluation-footer">
       {requiresImiv(result) && <ImivDraft result={result} opcion={opcion} />}
       <button type="button" className="primary" data-opens="ajustar" onClick={onAdjust}>
-        Ajustar proyecto ›
+        Ajustar<span className="footer-long"> proyecto</span> ›
       </button>
     </div>
   );
@@ -615,7 +615,7 @@ export function EvaluationPane(props: Props) {
         </button>
       </div>
       <div className="page-title-row">
-        <h2 id="evaluation-page-title" tabIndex={-1}>
+        <h2 id="evaluation-page-title" tabIndex={-1} className={top === "seleccion" ? "visually-hidden" : undefined}>
           {PAGE_TO_TITLE[top]}
         </h2>
         {top !== "seleccion" && <MapStepButton step={PAGE_TO_MAP_STEP[top]} label={PAGE_TO_TITLE[top]} />}

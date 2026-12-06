@@ -4712,7 +4712,7 @@ button {
   grid-template-columns: minmax(0, 1fr) 14px;
   column-gap: var(--s-2);
   width: 100%;
-  padding: 10px var(--s-3) 10px 14px;
+  padding: var(--s-2) var(--s-3) var(--s-2) 14px;
   border: 0;
   border-top: 1px solid var(--linea);
   background: transparent;
@@ -5351,9 +5351,18 @@ button {
 
 /* Teléfono angosto: una línea por categoría; el dato clave está en su página */
 @media (max-width: 480px) {
+  .evaluation-footer {
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .evaluation-footer > button {
-    padding-inline: var(--s-2);
-    font-size: var(--t-sm);
+    padding-inline: var(--s-3);
+    white-space: nowrap;
+  }
+
+  .footer-long {
+    display: none;
   }
 
   .score-line {
