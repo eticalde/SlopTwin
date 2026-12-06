@@ -62,9 +62,12 @@ function onScreen(view: View, bbox: Line["bbox"]): boolean {
 
 function trace(ctx: CanvasRenderingContext2D, view: View, line: Line, close = false) {
   const { u, v } = line;
-  ctx.moveTo(view.tx + view.k * u[0], view.ty + view.k * v[0]);
+  const x0 = view.tx + view.k * u[0];
+  const y0 = view.ty + view.k * v[0];
+  ctx.moveTo(x0, y0);
   for (let i = 1; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
-  if (close) ctx.closePath();
+  // Se cierra volviendo al primer punto: con muchas figuras en un path, closePath de Chrome tarda en proporción al path entero.
+  if (close) ctx.lineTo(x0, y0);
 }
 
 function simRect(view: View, data: TwinData) {
