@@ -118,6 +118,111 @@ button {
   color: var(--grafito);
 }
 
+/* Inspector detail cards: compact one-line stats */
+.inspector:not(.dossier) .inspector-stats {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0 0 var(--s-3);
+}
+
+.inspector:not(.dossier) .inspector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 40px;
+  border-top: 1px solid var(--linea);
+}
+
+.inspector:not(.dossier) .inspector-row:first-child {
+  border-top: 0;
+}
+
+.inspector:not(.dossier) .inspector-row dt {
+  font-size: 12px;
+  color: var(--grafito);
+  line-height: 1.3;
+}
+
+.inspector:not(.dossier) .inspector-row dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--tinta);
+  line-height: 1.1;
+}
+
+.inspector:not(.dossier) .inspector-unit {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--grafito);
+}
+
+.inspector:not(.dossier) .inspector-row dd small {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--grafito);
+}
+
+.inspector:not(.dossier) .inspector-status {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inspector:not(.dossier) .inspector-compare {
+  margin: 0 0 var(--s-3);
+  font-size: 12px;
+  color: var(--grafito);
+}
+
+.inspector:not(.dossier) .inspector-added {
+  margin: 0 0 var(--s-3);
+  font-size: 12px;
+  color: var(--grafito);
+}
+
+.inspector:not(.dossier) .inspector-note.primary {
+  color: var(--tinta);
+  font-weight: 500;
+  border-top: 1px solid var(--linea);
+  padding-top: var(--s-3);
+}
+
+.inspector:not(.dossier) .close {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.inspector:not(.dossier) .close:hover {
+  background: var(--plano);
+}
+
+.inspector:not(.dossier) .close:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+
+.inspector:not(.dossier) .measured-hours li.now {
+  background: transparent;
+  color: var(--marca);
+  font-weight: 600;
+}
+
+.inspector:not(.dossier) .route-chip {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
 .close {
   flex: none;
   width: 36px;
