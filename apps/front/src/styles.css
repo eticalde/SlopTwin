@@ -5412,3 +5412,173 @@ button {
     align-self: flex-start;
   }
 }
+
+/* Comparación de accesos */
+
+.access-compare-table-wrap {
+  overflow-x: auto;
+}
+
+.access-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.access-compare-table th,
+.access-compare-table td {
+  padding: var(--s-1) 0;
+  border-top: 1px solid var(--linea);
+  text-align: right;
+  vertical-align: top;
+}
+
+.access-compare-table thead th {
+  border-top: 0;
+  font-weight: 600;
+  color: var(--grafito);
+  text-align: right;
+}
+
+.access-compare-table thead th:first-child {
+  text-align: left;
+}
+
+.access-compare-table th:first-child {
+  text-align: left;
+  font-weight: 400;
+  max-width: 160px;
+}
+
+.access-compare-table tbody th:first-child {
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.access-compare-chip {
+  display: inline-block;
+  padding: 2px var(--s-2) 1px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.access-compare-chip.referencia {
+  background: var(--tinta);
+  border-color: var(--tinta);
+  color: var(--papel);
+}
+
+.access-compare-chip.igual {
+  background: transparent;
+  border-color: var(--linea-fuerte);
+  color: var(--grafito);
+}
+
+.access-compare-chip.alivia {
+  background: var(--ok-suave);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.access-compare-chip.traslada {
+  background: var(--marca-suave);
+  border-color: var(--marca);
+  color: var(--marca-profunda);
+}
+
+.access-compare-chip.empeora {
+  background: var(--mal-suave);
+  border-color: var(--mal);
+  color: var(--mal);
+}
+
+.access-compare-texto {
+  display: block;
+  margin-top: 4px;
+  max-width: 220px;
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  color: var(--grafito);
+}
+
+.access-compare-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--grafito);
+}
+
+.access-compare-headline {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--tinta);
+}
+
+.access-compare-concesion {
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-3) var(--s-2);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius);
+  background: var(--papel-fondo);
+}
+
+.access-compare-concesion h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.access-compare-ledger {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+}
+
+.access-compare-ledger div {
+  min-width: 0;
+}
+
+.access-compare-ledger dt {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.access-compare-ledger dd {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.access-compare-lists {
+  margin-top: var(--s-2);
+  font-size: var(--t-xs);
+}
+
+.access-compare-lists summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.access-compare-lists ul {
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-4);
+  color: var(--grafito);
+  line-height: 1.45;
+}
+
+.access-compare-lists li + li {
+  margin-top: 2px;
+}

@@ -231,6 +231,8 @@ interface Props {
   onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;
   imiv?: ReactNode;
+  /** La comparación de accesos, con su tabla y su estimación de peajes. */
+  accesos?: ReactNode;
   /** Normas evaluadas con el resultado. */
   rules: Rule[] | null;
   /** Si la hoja está ancha; el botón «Ampliar» la cambia. */
@@ -412,6 +414,13 @@ export function EvaluationPane(props: Props) {
                   </ul>
                 </details>
               </>
+            )}
+
+            {props.tab === "accesos" && props.accesos && (
+              <section className="evaluation-section first">
+                <h3>Accesos</h3>
+                {props.accesos}
+              </section>
             )}
 
             {props.tab === "movilidad" &&

@@ -48,6 +48,7 @@ import { EvaluationPane, worstCostPeriod } from "./ui/EvaluationPane";
 import { type EvaluationTab, TAB_TO_MAP_STEP } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
+import { AccessCompare } from "./ui/AccessCompare";
 import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
@@ -955,6 +956,14 @@ export function App() {
               setOpcion(c);
               setFeatures((f) => ({ ...f, acceso: c.acceso, estacionamientos: c.estacionamientos, obras: c.obras }));
             }}
+          />
+        }
+        accesos={
+          <AccessCompare
+            key={JSON.stringify([polygon, tipo, promotor, features.superficie_m2])}
+            request={{ tipo, promotor, poligono: polygon, caracteristicas: features }}
+            current={features.acceso}
+            onPick={(acceso) => setFeatures((f) => ({ ...f, acceso, obras: undefined }))}
           />
         }
         opcion={opcion && features.obras === opcion.obras ? opcion : null}
