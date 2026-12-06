@@ -39,6 +39,7 @@ import {
   type Sweep,
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
+import { applyModelOverlay, loadModelBase } from "./sim/modelCars";
 import { applyMobility, type CapaMovilidad, OCUPACION_INICIAL } from "./movilidad";
 import { type MapFocus, MapCanvas, type MapInset, type Selection } from "./map/MapCanvas";
 import type { ImivMarks } from "./map/imiv";
@@ -96,6 +97,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   onlyMeasured: false,
   sensitive: false,
   zones: false,
+  agents: false,
 };
 
 const HOME_AREA = "conchali";
@@ -315,7 +317,7 @@ export function App() {
   const [areas, setAreas] = useState<AreaInfo[]>([]);
   const [areaId, setAreaId] = useState(HOME_AREA);
   const [error, setError] = useState<string | null>(null);
-  const [layers, setLayers] = useState(URL_STATE.layers ?? DEFAULT_LAYERS);
+  const [layers, setLayers] = useState({ ...(URL_STATE.layers ?? DEFAULT_LAYERS), agents: URL_STATE.agentCars });
   const [selection, setSelection] = useState<Selection>(null);
   const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
@@ -462,8 +464,14 @@ export function App() {
   };
 
   useEffect(() => {
+    if (data) loadModelBase(data, areaId)?.then(() => setVersion((v) => v + 1));
+  }, [data, areaId]);
+
+  useEffect(() => {
     if (!data || !isHome) return;
-    applyOverlay(data, escenario === "base" ? null : (result?.overlay ?? null));
+    const overlay = escenario === "base" ? null : (result?.overlay ?? null);
+    applyOverlay(data, overlay);
+    applyModelOverlay(data, overlay);
     applyMobility(data, result?.movilidad ?? null, ocupacion);
     setVersion((v) => v + 1);
   }, [data, isHome, result, escenario, ocupacion]);

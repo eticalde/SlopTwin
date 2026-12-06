@@ -5,6 +5,7 @@ import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, type ProjectWay, simOf } from "../sim/micro";
 import { BAY_HALF_M, BAY_PITCH_M, type Driveway } from "../sim/trips";
+import { forEachModelCar, type ModelStream, modelStatus, modelStreams, QUEUE_SPACING_M, queuedCars, verticalQueue } from "../sim/modelCars";
 import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
@@ -47,13 +48,21 @@ export interface LayerVisibility {
   onlyMeasured: boolean;
   sensitive: boolean;
   zones: boolean;
+  /** Autos del motor de agentes en vez de los que siguen las colas del modelo. */
+  agents: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, plotCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
+export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, plotCars: 0, modelCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
+
+/** Si el último cuadro dibujó autos del modelo, a qué hora del día y cuánto tardó en ubicarlos y pintarlos, en ms. */
+export const modelCarFrame = { on: false, t: 0, ms: 0 };
+
+/** Cuadros con autos del modelo desde la última vez que se pidió reiniciar la cuenta: cuántos, su suma y el más lento, en ms. */
+export const modelCarTotals = { frames: 0, sumMs: 0, maxMs: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -75,11 +84,31 @@ function visible(view: View, bbox: [number, number, number, number], marginPx = 
   return bbox[2] >= u0 && bbox[0] <= u1 && bbox[3] >= v0 && bbox[1] <= v1;
 }
 
+// Límites de la vista en unidades del mapa, [u0, v0, u1, v1], para probar muchas figuras contra la misma vista.
+const viewBounds = new Float64Array(4);
+
+/** Guarda los límites de la vista con un margen en píxeles, para usarlos con `inViewBounds`. */
+function setViewBounds(view: View, marginPx: number) {
+  const m = marginPx / view.k;
+  viewBounds[0] = -view.tx / view.k - m;
+  viewBounds[1] = -view.ty / view.k - m;
+  viewBounds[2] = (view.w - view.tx) / view.k + m;
+  viewBounds[3] = (view.h - view.ty) / view.k + m;
+}
+
+/** Si una caja toca los últimos límites guardados con `setViewBounds`. */
+function inViewBounds(bbox: Line["bbox"]): boolean {
+  return bbox[2] >= viewBounds[0] && bbox[0] <= viewBounds[2] && bbox[3] >= viewBounds[1] && bbox[1] <= viewBounds[3];
+}
+
 function tracePath(ctx: CanvasRenderingContext2D, view: View, line: Line, close = false) {
   const { u, v } = line;
-  ctx.moveTo(view.tx + view.k * u[0], view.ty + view.k * v[0]);
+  const x0 = view.tx + view.k * u[0];
+  const y0 = view.ty + view.k * v[0];
+  ctx.moveTo(x0, y0);
   for (let i = 1; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
-  if (close) ctx.closePath();
+  // Se cierra volviendo al primer punto: con miles de figuras en un path, closePath de Chrome tarda en proporción al path entero.
+  if (close) ctx.lineTo(x0, y0);
 }
 
 const buildingShade = scaleLinear<string>()
@@ -249,21 +278,22 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   ctx.fillStyle = COLORS.plano;
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 
+  setViewBounds(view, 40);
   ctx.fillStyle = pattern(ctx, "parque") ?? "#E2EBDF";
   ctx.beginPath();
-  for (const g of data.base.green) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
+  for (const g of data.base.green) if (inViewBounds(g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
 
   ctx.fillStyle = COLORS.agua;
   ctx.beginPath();
-  for (const g of data.base.water) if (visible(view, g.bbox)) tracePath(ctx, view, g, true);
+  for (const g of data.base.water) if (inViewBounds(g.bbox)) tracePath(ctx, view, g, true);
   ctx.fill();
   ctx.strokeStyle = COLORS.agua;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(2, 10 * ppm);
   ctx.beginPath();
-  for (const g of data.base.waterways) if (visible(view, g.bbox)) tracePath(ctx, view, g);
+  for (const g of data.base.waterways) if (inViewBounds(g.bbox)) tracePath(ctx, view, g);
   ctx.stroke();
 
   drawGrid(ctx, view);
@@ -282,7 +312,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
       ctx.lineWidth = Math.max(style.minPx, style.meters * ppm);
       ctx.setLineDash(style.dash ?? []);
       ctx.beginPath();
-      for (const line of pathsOf(data).get(kind) ?? []) if (visible(view, line.bbox)) tracePath(ctx, view, line);
+      for (const line of pathsOf(data).get(kind) ?? []) if (inViewBounds(line.bbox)) tracePath(ctx, view, line);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -312,10 +342,11 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
   if (layers.buildings && z >= 14) {
     ctx.lineWidth = 0.75;
     ctx.strokeStyle = COLORS.edificioBorde;
+    setViewBounds(view, 0);
     for (const [shade, list] of groupsOf(data)) {
       ctx.fillStyle = shade;
       ctx.beginPath();
-      for (const b of list) if (visible(view, b.bbox, 0)) tracePath(ctx, view, b, true);
+      for (const b of list) if (inViewBounds(b.bbox)) tracePath(ctx, view, b, true);
       ctx.fill();
       if (z >= 16) ctx.stroke();
     }
@@ -387,7 +418,9 @@ function upstreamOf(data: TwinData, seg: Segment): Segment | null {
     for (const s of data.segments) {
       const last = s.center.u.length - 1;
       const key = pointKey(s.center.u[last], s.center.v[last]);
-      index.set(key, [...(index.get(key) ?? []), s]);
+      const ending = index.get(key);
+      if (ending) ending.push(s);
+      else index.set(key, [s]);
     }
     segmentsEndingAt.set(data, index);
   }
@@ -567,11 +600,160 @@ function pushBus(route: number, alpha: number) {
   pts.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
 }
 
+// Con los autos del modelo, el motor de agentes solo aporta los buses.
+let vOnlyBuses = false;
+
 function visitVehicle(i: number) {
-  vSim.pose(i, scratch);
   const bus = vSim.busOf(i);
+  if (bus < 0 && vOnlyBuses) return;
+  vSim.pose(i, scratch);
   if (bus >= 0) pushBus(bus, vSim.fade(i));
   else pushCar(vSim.fade(i), vSim.brake[i], vSim.dest[i] >= 0);
+}
+
+// Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
+const MODEL_SPILL_HOPS = 3;
+// Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
+const SEGMENT_MARGIN_PX = 40;
+let vData: TwinData;
+let vSeg: Segment;
+let vStreams: Map<string, ModelStream>;
+let vT = 0;
+let vW = 0;
+let vH = 0;
+// Cuadras de atrás del tramo que se recorre y cuánto se corre en cada una un auto que no cabe; se arman con el primero.
+const spillChain: Segment[] = [];
+const spillShiftM = new Float64Array(MODEL_SPILL_HOPS);
+let spillReady = false;
+const segmentToUpstream = new WeakMap<Segment, Segment | null>();
+
+function upstreamCached(seg: Segment): Segment | null {
+  let upstream = segmentToUpstream.get(seg);
+  if (upstream === undefined) {
+    upstream = upstreamOf(vData, seg);
+    segmentToUpstream.set(seg, upstream);
+  }
+  return upstream;
+}
+
+/** Cuadras de atrás del tramo, cada una con el largo que le deja libre su propia cola a esta hora. */
+function buildSpillChain() {
+  spillChain.length = 0;
+  let shift = 0;
+  let current: Segment | null = vSeg;
+  for (let hop = 0; hop < MODEL_SPILL_HOPS; hop++) {
+    current = upstreamCached(current);
+    if (!current) break;
+    const upstream = vStreams.get(current.id);
+    const ownQueueM = upstream ? (QUEUE_SPACING_M * Math.ceil(verticalQueue(upstream, vT))) / upstream.lanes : 0;
+    shift += Math.max(0, current.center.length - ownQueueM);
+    spillShiftM[spillChain.length] = shift;
+    spillChain.push(current);
+  }
+  spillReady = true;
+}
+
+/**
+ * Ubica un auto del modelo; si la cola no cabe en su tramo, sigue detrás de la cola propia de la cuadra anterior de la
+ * misma calle. Devuelve false cuando el auto ya queda más atrás de esas cuadras, porque los que siguen quedan aún más atrás.
+ */
+function visitModelCar(k: number, x: number, stopped: boolean, project: boolean): boolean {
+  let current = vSeg;
+  if (x < 0) {
+    if (!spillReady) buildSpillChain();
+    let hop = 0;
+    while (hop < spillChain.length && x + spillShiftM[hop] < 0) hop++;
+    if (hop === spillChain.length) return false;
+    current = spillChain[hop];
+    x += spillShiftM[hop];
+  }
+  const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
+  pointAt(lane, Math.min(x, lane.length), scratch);
+  // Los autos fuera de la pantalla no se dibujan, pero la visita sigue porque los que siguen pueden estar en pantalla.
+  const sx = vTx + vK * scratch.u;
+  const sy = vTy + vK * scratch.v;
+  if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
+  // Los autos del modelo van siempre opacos: su pose va directo a su lista.
+  (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
+  return true;
+}
+
+/**
+ * Cola que el último cuadro dibujó en un tramo con los autos del modelo, para comparar el mapa con las tarjetas.
+ *
+ * Args:
+ *   segmentId: id del tramo.
+ *
+ * Returns:
+ *   Los autos en cola sobre el tramo y la hora del cuadro, en segundos del día; null si el cuadro no dibujó autos del
+ *   modelo o el tramo no tiene series.
+ */
+export function queueDrawnOn(segmentId: string): { cars: number; t: number } | null {
+  const stream = modelCarFrame.on ? vStreams.get(segmentId) : undefined;
+  return stream ? { cars: queuedCars(stream, modelCarFrame.t), t: modelCarFrame.t } : null;
+}
+
+// Tramos visibles con sus curvas, del último cuadro; se rearman solo si cambian la vista o las curvas.
+const visibleSegments: Segment[] = [];
+const visibleStreams: ModelStream[] = [];
+let visibleFor: Map<string, ModelStream> | null = null;
+let visibleTx = NaN;
+let visibleTy = NaN;
+let visibleK = NaN;
+let visibleW = NaN;
+let visibleH = NaN;
+
+/** Arma la lista de tramos visibles con curvas del modelo para la vista. */
+function collectVisibleSegments(view: View, data: TwinData, streams: Map<string, ModelStream>) {
+  visibleSegments.length = 0;
+  visibleStreams.length = 0;
+  const m = SEGMENT_MARGIN_PX / view.k;
+  const u0 = -view.tx / view.k - m;
+  const v0 = -view.ty / view.k - m;
+  const u1 = (view.w - view.tx) / view.k + m;
+  const v1 = (view.h - view.ty) / view.k + m;
+  for (const seg of data.segments) {
+    const stream = streams.get(seg.id);
+    const bbox = seg.center.bbox;
+    if (!stream || bbox[2] < u0 || bbox[0] > u1 || bbox[3] < v0 || bbox[1] > v1) continue;
+    visibleSegments.push(seg);
+    visibleStreams.push(stream);
+  }
+  visibleFor = streams;
+  visibleTx = view.tx;
+  visibleTy = view.ty;
+  visibleK = view.k;
+  visibleW = view.w;
+  visibleH = view.h;
+}
+
+/** Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. */
+function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number) {
+  vData = data;
+  vStreams = streams;
+  vT = t;
+  vW = view.w;
+  vH = view.h;
+  if (streams !== visibleFor || view.tx !== visibleTx || view.ty !== visibleTy || view.k !== visibleK || view.w !== visibleW || view.h !== visibleH) collectVisibleSegments(view, data, streams);
+  for (let i = 0; i < visibleSegments.length; i++) {
+    vSeg = visibleSegments[i];
+    spillReady = false;
+    forEachModelCar(visibleStreams[i], t, visitModelCar);
+  }
+}
+
+/**
+ * Si los autos del mapa salen de las series del modelo: cuando el modelo las entrega y no se pidió el motor de agentes.
+ *
+ * Args:
+ *   data: la red.
+ *   layers: las capas encendidas.
+ *
+ * Returns:
+ *   true si los autos salen del modelo.
+ */
+export function drawsModelCars(data: TwinData, layers: LayerVisibility): boolean {
+  return !layers.agents && modelStatus(data) === "ready";
 }
 
 export function drawVehicles(
@@ -587,6 +769,8 @@ export function drawVehicles(
   drawnCounts.plotCars = 0;
   drawnCounts.buses = 0;
   drawnCounts.lights = 0;
+  drawnCounts.modelCars = 0;
+  modelCarFrame.on = false;
   if (!vehiclesVisible(view)) return;
   const ppm = pxPerMeter(view);
   vTx = view.tx;
@@ -595,9 +779,31 @@ export function drawVehicles(
   const sim = simOf(data);
   const moving = layers.vehicles || layers.buses;
 
-  // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
-  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, moving && sim.ready ? sim.t : t);
-  if (!moving || sim.alpha <= 0) return;
+  const streams = drawsModelCars(data, layers) ? modelStreams(data) : null;
+
+  // Las luces siguen la hora de los autos: la del reloj con los del modelo, la de la simulación con los agentes.
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, streams ? t : moving && sim.ready ? sim.t : t);
+  if (streams && layers.vehicles) {
+    const start = performance.now();
+    carPoses.length = 0;
+    tripPoses.length = 0;
+    placeModelCars(view, data, streams, t);
+    drawCars(ctx, carPoses, ppm, 1);
+    drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
+    drawnCounts.projectCars = tripPoses.length / CAR_POSE_LENGTH;
+    drawnCounts.modelCars = carPoses.length / CAR_POSE_LENGTH + drawnCounts.projectCars;
+    modelCarFrame.on = true;
+    modelCarFrame.t = t;
+    modelCarFrame.ms = performance.now() - start;
+    modelCarTotals.frames += 1;
+    modelCarTotals.sumMs += modelCarFrame.ms;
+    modelCarTotals.maxMs = Math.max(modelCarTotals.maxMs, modelCarFrame.ms);
+  }
+  vOnlyBuses = streams !== null;
+  if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
+    drawnCounts.cars = drawnCounts.modelCars;
+    return;
+  }
 
   carPoses.length = 0;
   tripPoses.length = 0;
@@ -610,6 +816,7 @@ export function drawVehicles(
   const m = 40 / view.k;
   sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitVehicle);
   for (const g of sim.ghosts) {
+    if (g.bus < 0 && vOnlyBuses) continue;
     const alpha = Math.min(sim.ghostPose(g, scratch), 0.99);
     if (g.bus >= 0) pushBus(g.bus, alpha);
     else pushCar(alpha, 0, g.project);
@@ -626,8 +833,13 @@ export function drawVehicles(
   ctx.globalAlpha = sim.alpha * 0.5;
   drawBuses(ctx, busFading, ppm);
   ctx.globalAlpha = 1;
-  drawnCounts.projectCars = tripFading.reduce((n, list) => n + list.length, tripPoses.length) / CAR_POSE_LENGTH;
-  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH + drawnCounts.projectCars;
+  let agentProjectPoseValues = tripPoses.length;
+  for (const list of tripFading) agentProjectPoseValues += list.length;
+  const agentProjectCars = agentProjectPoseValues / CAR_POSE_LENGTH;
+  let agentCarPoseValues = carPoses.length;
+  for (const list of fading) agentCarPoseValues += list.length;
+  drawnCounts.cars = agentCarPoseValues / CAR_POSE_LENGTH + agentProjectCars + drawnCounts.modelCars;
+  drawnCounts.projectCars += agentProjectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
 }

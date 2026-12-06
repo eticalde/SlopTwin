@@ -22,7 +22,7 @@ etapas bip! (DTPM) ───────────  análisis de tiempos de bu
                                     apps/model/tipologias.json ───────┤
                                                                       ▼
                                                         apps/model/servidor.py
-                                                                      │  POST /api/proyecto
+                                                                      │  GET /api/base, POST /api/proyecto
                                                                       ▼
                                           indicadores, veredicto y capa del mapa
                                                                       │
@@ -83,7 +83,7 @@ Los mismos pasos atienden `/api/barrido` (tamaños y accesos) y `/api/optimizar`
 
 ## El mapa
 
-El panel muestra los números de la respuesta del modelo, y la capa del mapa colorea las calles con la velocidad y el flujo que calculó el modelo. Los autos y buses que se mueven salen hoy de una simulación de agentes propia del mapa (`apps/front/src/sim/`): lee la misma red, los mismos semáforos y los viajes del proyecto, pero calcula sus colas por su cuenta. Está en desarrollo un dibujo que toma la demanda, la capacidad y las colas de la respuesta del modelo, para que los autos detenidos del mapa sean los mismos que cuenta el panel.
+El panel muestra los números de la respuesta del modelo, y la capa del mapa colorea las calles con la velocidad y el flujo que calculó el modelo. Los autos que se mueven siguen la demanda, la capacidad y la cola de cada tramo: las de la red sin proyecto, de `GET /api/base`, y las de los tramos que cambia el proyecto, de la capa de `/api/proyecto`. La cola crece en rojo y se descarga en verde con el plan que dibuja la capa de semáforos, así los autos detenidos del mapa son los que cuenta el panel. Los buses, y los autos si el modelo no responde o se elige la capa «Autos como agentes», salen de una simulación de agentes propia del mapa (`apps/front/src/sim/`), que lee la misma red y los mismos semáforos pero calcula sus colas por su cuenta.
 
 ## Agregar una zona o un país
 

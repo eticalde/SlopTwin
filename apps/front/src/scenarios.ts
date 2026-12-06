@@ -38,8 +38,21 @@ export interface Criteria {
 
 export interface Overlay {
   bin_s: number;
-  /** `cap_pct`: cuánto cambia la capacidad del tramo por obras, en porcentaje. */
-  segments: { id: string; lanes: number; cap_pct?: number; speed: number[]; flow: number[]; added: number[] }[];
+  /**
+   * `cap_pct`: cuánto cambia la capacidad del tramo por obras, en porcentaje. `demand`, `capacity` y `queue_veh`: autos por
+   * hora que entran, capacidad y cola a la mitad de cada bin, con que el mapa dibuja los autos; los modelos anteriores no las traen.
+   */
+  segments: {
+    id: string;
+    lanes: number;
+    cap_pct?: number;
+    speed: number[];
+    flow: number[];
+    added: number[];
+    demand?: number[];
+    capacity?: number;
+    queue_veh?: number[];
+  }[];
 }
 
 export interface MapPoint {

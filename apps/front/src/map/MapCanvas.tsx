@@ -24,6 +24,7 @@ import {
   drawnCounts,
   drawStreets,
   drawLostTimeLabels,
+  drawsModelCars,
   drawVehicles,
   type LayerVisibility,
   type StreetMode,
@@ -373,10 +374,12 @@ export function MapCanvas({
         // Con autos en pantalla, los trenes usan la hora de la simulación de autos, que a velocidades
         // altas va atrasada respecto del reloj; así no corren más rápido que los autos.
         let trainT = t;
-        if ((lv.vehicles || lv.buses) && vehiclesVisible(view)) {
+        // Con los autos del modelo y sin buses, el motor de agentes no dibuja nada y no avanza.
+        const engineCars = lv.vehicles && !drawsModelCars(data, lv);
+        if ((engineCars || lv.buses) && vehiclesVisible(view)) {
           const now = clock.get();
           const sim = simOf(data);
-          sim.show(lv.vehicles, lv.buses);
+          sim.show(engineCars, lv.buses);
           simBusy = sim.advance(now.t, now.rate, now.playing);
           if (sim.ready) trainT = sim.t;
         }

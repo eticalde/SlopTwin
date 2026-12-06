@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type CapaMovilidad, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
+import { type CapaMovilidad, colasPorAumento, type DesvioLocal, focosDeDemora, type Movilidad, type Ocupacion } from "../../movilidad";
 import type { ProjectResult } from "../../project";
 import { KpiCard } from "../KpiCard";
 import { PERIOD_LABEL } from "../ResultsPanel";
@@ -54,7 +54,7 @@ function longerPeak(movilidad: Movilidad) {
  *   Cuántos puntos revisar y las frases que los resumen.
  */
 export function readBarrio(movilidad: Movilidad, ocupacion: Ocupacion, binS: number): BarrioReading {
-  const cola = movilidad.colas.tramos[0];
+  const cola = colasPorAumento(movilidad.colas.tramos)[0];
   const blocks = cola?.pasa_al_cruce ? cola : undefined;
   const peak = longerPeak(movilidad);
   const lost = personasHora(movilidad.demora, ocupacion).total;
@@ -164,7 +164,7 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
   const desvio = barrioStreets(result.movilidad.desvio_local, result.caracteristicas.acceso);
   const binS = result.overlay.bin_s;
   const calle = desvio.calles[0];
-  const cola = colas.tramos[0];
+  const cola = colasPorAumento(colas.tramos)[0];
   const congestion = duracion.tramos[0];
   const ph = personasHora(demora, ocupacion);
   const tope = Math.round(duracion.tope * 100);
@@ -215,14 +215,15 @@ export function MovilidadSection({ result, ocupacion, onChangeOcupacion, capa: v
         </MaybeSelectable>
         <MaybeSelectable empty={!cola} label="colas" selected={vista === "colas"} onSelect={() => choose("colas")}>
           <KpiCard
-            title="La cola más larga"
+            title="La cola que más crece"
             status={cola?.pasa_al_cruce ? "review" : "info"}
             value={cola ? integer.format(cola.autos_max) : 0}
             unit="autos esperando"
           >
             {cola ? (
               <>
-                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}: una fila de {integer.format(cola.cola_max_m)} m por pista,{" "}
+                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}
+                {cola.autos_en_tramo !== undefined && `, ${integer.format(cola.autos_en_tramo)} en su cuadra`}: una fila de {integer.format(cola.cola_max_m)} m por pista,{" "}
                 {colaHoy}. {cola.pasa_al_cruce ? "Llega hasta el cruce anterior y lo bloquea." : `Cabe en su cuadra de ${integer.format(cola.cuadra_m)} m.`}
               </>
             ) : (
