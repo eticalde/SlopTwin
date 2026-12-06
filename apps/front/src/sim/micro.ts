@@ -21,6 +21,7 @@ import {
   YELLOW,
   yellowLeft,
 } from "./network";
+import { carriedQueue, type ModelStream, modelStreams, QUEUE_SPACING_M } from "./modelCars";
 import { DAY_S } from "./stream";
 import { type BusRun, matchRoutes, stopsByLink } from "./transit";
 import { type AccessLane, type Driveway, parkedAt, parkingLoad, type ParkingLoad, planTrips, type ProjectTrips, type TripGate, type TripPlan } from "./trips";
@@ -42,6 +43,13 @@ const B_EASY = 3;
 const LOOK_M = 150;
 // Tiempo simulado antes de mostrar los autos, para que se formen las colas en los semáforos.
 const WARM_S = 80;
+// Motivo de espera de un auto que aguarda en la línea a que su cuadra junte la cola del modelo.
+const WHY_QUEUE = 7;
+// Cada cuánto se leen las colas del modelo, y lo más que espera el primero de una cola antes de salir igual.
+const QUEUE_EVERY_S = 30;
+const QUEUE_LEAK_S = 60;
+// Metros que quedan libres detrás de la cola, para que sigan entrando autos a la cuadra.
+const QUEUE_BACK_M = 8;
 const WARM_STEP_S = 0.5;
 // Tras un salto de hora se espera a que el reloj se quede quieto antes de partir de nuevo.
 const SETTLE_MS = 130;
@@ -279,6 +287,12 @@ export class MicroSim {
   private lastReal = 0;
   private aim = 0;
   private seeded = false;
+  /** Cola que el modelo tiene en cada cuadra, y autos que la cuadra junta antes de soltar al primero. */
+  private goal: Float32Array;
+  private holdAt: Float32Array;
+  private goalAt = 0;
+  private goalSrc: Map<string, ModelStream> | null = null;
+  private linksOfSeg: number[][];
   private stale = false;
   private staleAt = 0;
   /** Autos que recorrieron cada arco, tiempo ocupado y metros recorridos: sirven para comparar con los datos. */
@@ -294,6 +308,10 @@ export class MicroSim {
     this.linkV0 = new Float32Array(net.nLinks);
     // Entre cruces se anda a la velocidad libre de la calle: la congestión la arman las colas.
     for (let l = 0; l < net.nLinks; l++) this.linkV0[l] = Math.max(data.segments[net.seg[l]].vf, 6) / 3.6;
+    this.goal = new Float32Array(net.nLinks);
+    this.holdAt = new Float32Array(net.nLinks).fill(-1);
+    this.linksOfSeg = data.segments.map(() => []);
+    for (let l = 0; l < net.nLinks; l++) this.linksOfSeg[net.seg[l]].push(l);
     this.stop = new Uint8Array(net.nLinks);
     this.amber = new Float32Array(net.nLinks);
     this.accept = new Float32Array(net.nLinks);
@@ -569,6 +587,44 @@ export class MicroSim {
     if (!next) return;
     this.dem = next;
     this.demBin = bin;
+  }
+
+  /**
+   * Lee la cola que el modelo tiene en cada tramo y la reparte entre sus cuadras, desde la última hacia atrás. Mientras
+   * una cuadra tenga menos autos que su cola más los que vienen andando, los primeros esperan en la línea de detención.
+   */
+  private useQueues(force = false) {
+    const streams = this.carsOn ? modelStreams(this.net.data) : null;
+    if (!force) {
+      if (streams === this.goalSrc && Math.abs(wrapDay(this.t - this.goalAt)) < QUEUE_EVERY_S) return;
+      // Las series llegaron con los autos ya en la calle: se parte de nuevo, con las colas armadas.
+      if (streams && !this.goalSrc) this.seeded = false;
+    }
+    this.goalSrc = streams;
+    this.goalAt = this.t;
+    this.goal.fill(0);
+    this.holdAt.fill(-1);
+    if (!streams) return;
+    const net = this.net;
+    const segs = net.data.segments;
+    for (let si = 0; si < segs.length; si++) {
+      const stream = streams.get(segs[si].id);
+      if (!stream) continue;
+      let left = carriedQueue(stream, this.t);
+      const links = this.linksOfSeg[si];
+      for (let k = links.length - 1; k >= 0 && left >= 1; k--) {
+        const l = links[k];
+        const lanes = net.lanes[l];
+        const span = net.len[l] - net.a[l] - net.b[l];
+        const fits = lanes * Math.floor((span - QUEUE_BACK_M) / QUEUE_SPACING_M);
+        if (fits < 1) continue;
+        const queue = Math.min(left, fits);
+        left -= queue;
+        const free = Math.max(0, span - (queue / lanes) * (CAR_LEN + S0));
+        this.goal[l] = queue;
+        this.holdAt[l] = queue + (this.dem.flow[l] / 3600) * (free / this.linkV0[l]);
+      }
+    }
   }
 
   private slotOf(l: number, j: number): number {
@@ -1260,19 +1316,31 @@ export class MicroSim {
     this.t = ((t % DAY_S) + DAY_S) % DAY_S;
     this.demBin = -1;
     this.useDemand();
+    this.useQueues(true);
     this.gateDue.fill(0);
     for (let l = 0; l < net.nLinks; l++) {
       this.need[l] = -Math.log(1 - this.rand());
       this.gateNeed[l] = -Math.log(1 - this.rand());
       const span = net.len[l] - net.a[l] - net.b[l];
       if (span < 6 || !this.carsOn) continue;
-      // Los que van pasando más los que esperan en el cruce del final.
+      // La cola del modelo parte armada, desde la línea de detención hacia atrás.
+      const lanes = net.lanes[l];
+      const queue = Math.round(this.goal[l]);
+      const xFirst = net.len[l] - net.b[l] - CAR_LEN / 2 - 0.5;
+      for (let k = 0; k < queue; k++) {
+        const i = this.create(CAR_LEN);
+        this.x[i] = xFirst - Math.floor(k / lanes) * (CAR_LEN + S0);
+        this.v[i] = 0;
+        this.enter(i, l, k % lanes);
+      }
+      // Los que van pasando más los que esperan en el cruce del final; con cola, solo los que vienen andando hacia ella.
       const flow = this.dem.flow[l];
-      const expected = (flow / 3600) * (net.len[l] / this.linkV0[l] + controlDelay(net, l, flow));
+      const open = queue ? Math.max(0, span - Math.ceil(queue / lanes) * (CAR_LEN + S0)) : span;
+      const expected = (flow / 3600) * (queue ? open / this.linkV0[l] : net.len[l] / this.linkV0[l] + controlDelay(net, l, flow));
       const n = Math.floor(expected + this.rand());
       for (let k = 0; k < n; k++) {
-        const lane = Math.floor(this.rand() * net.lanes[l]);
-        const xNew = net.a[l] + this.rand() * span;
+        const lane = Math.floor(this.rand() * lanes);
+        const xNew = net.a[l] + this.rand() * open;
         const arr = this.laneVeh[net.laneBase[l] + lane];
         let free = true;
         for (const j of arr) if (Math.abs(this.x[j] - xNew) < CAR_LEN + 3) free = false;
@@ -1365,7 +1433,7 @@ export class MicroSim {
         const arr = this.laneVeh[net.laneBase[k] + lane];
         if (!arr.length) continue;
         const j = arr[0];
-        const held = this.why[j] === 4 || this.why[j] === 5;
+        const held = this.why[j] === 4 || this.why[j] === 5 || this.why[j] === WHY_QUEUE;
         if (!held && this.v[j] < 0.3 && stopK - this.x[j] - this.len[j] / 2 < 3 && this.wait[j] > w) w = this.wait[j];
       }
     }
@@ -1602,6 +1670,7 @@ export class MicroSim {
     const { x, v, len, xp } = this;
     const stepNo = ++this.stepNo;
     this.useDemand();
+    this.useQueues();
     for (const l of this.signalLinks) {
       const plan = net.signals[net.signal[l]];
       const state = signalState(plan, net.group[l], this.t);
@@ -1714,6 +1783,11 @@ export class MicroSim {
                   why = 5;
                 }
               }
+            }
+            if (wall === Infinity && near && can && this.linkCount[l] <= this.holdAt[l] && this.wait[i] < QUEUE_LEAK_S) {
+              // La cuadra todavía no junta la cola que le da el modelo.
+              wall = xStop;
+              why = WHY_QUEUE;
             }
             if (wall === Infinity && boxed && p === 0 && toStop < 2 + vi) {
               // El que va a entrar avisa, para que no entren dos a la vez.

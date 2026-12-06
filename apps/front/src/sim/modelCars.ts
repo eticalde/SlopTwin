@@ -284,6 +284,23 @@ export function verticalQueue(stream: ModelStream, t: number): number {
   return Math.min(arrivals(stream, t), overflowAt(stream, t) + cycleQueue(stream, t));
 }
 
+/**
+ * Autos que el tramo arrastra en cola a la hora t, hasta donde caben en él. En un tramo con semáforo no cuenta los que
+ * junta cada rojo: esos los arma el propio semáforo.
+ *
+ * Args:
+ *   stream: las curvas del tramo.
+ *   t: segundos del día.
+ *
+ * Returns:
+ *   Los autos en cola.
+ */
+export function carriedQueue(stream: ModelStream, t: number): number {
+  if (!stream.green) return queuedCars(stream, t);
+  const fits = stream.lanes * Math.floor(stream.lengthM / QUEUE_SPACING_M);
+  return Math.min(fits, arrivals(stream, t), overflowAt(stream, t));
+}
+
 function departures(stream: ModelStream, t: number): number {
   return arrivals(stream, t) - verticalQueue(stream, t);
 }
