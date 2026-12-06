@@ -2708,7 +2708,8 @@ button {
   margin-top: 0;
 }
 
-.app button.imiv-sum[aria-pressed="true"] {
+.app button.imiv-sum[aria-pressed="true"],
+.app button.imiv-sum[aria-pressed="true"]:hover:not(:disabled) {
   border-color: var(--tinta);
   background: var(--tinta);
   color: var(--papel);
@@ -5170,16 +5171,6 @@ button {
   margin: var(--s-2) 0;
   font-size: var(--t-sm);
   font-weight: 600;
-}
-
-.imiv-summed-tag {
-  align-self: center;
-  padding: 2px var(--s-2);
-  border-radius: var(--radius-pill);
-  background: var(--ok-suave);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  color: var(--ok);
 }
 
 .delta-list {

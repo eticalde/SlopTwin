@@ -34,14 +34,12 @@ interface Props {
   result: ProjectResult | null;
   loading: boolean;
   error: string | null;
-  /** Antes de simular, una fila plegada con todo; en la evaluación, los informes o lo que se suma a la simulación. */
+  /** Antes de simular, una fila plegada con todo; en la evaluación, la página de los informes. */
   variant: ImivVariant;
-  /** Lleva a donde se suman los proyectos a la simulación. */
-  onChangeSum?: () => void;
 }
 
-/** Qué parte de los informes cercanos se muestra. */
-export type ImivVariant = "pre" | "studies" | "sum";
+/** Dónde se muestran los informes cercanos: en el paso del proyecto o en su página de la evaluación. */
+export type ImivVariant = "pre" | "studies";
 
 const AVAILABILITY_LABEL: Record<keyof ImivAvailability, string> = {
   pronostico: "Pronóstico",
@@ -67,7 +65,7 @@ function GroupRow({
   group: ImivGroup;
   open: boolean;
   summed: boolean;
-  sumState: "si" | "fuera" | "no" | "sumado";
+  sumState: "si" | "fuera" | "no";
   onOpen: (id: string) => void;
   onToggleSum: (id: string) => void;
 }) {
@@ -113,7 +111,6 @@ function GroupRow({
           </ul>
         )}
       </div>
-      {sumState === "sumado" && <span className="imiv-summed-tag">Sumado</span>}
       {(sumState === "si" || sumState === "fuera") && (
         <button
           type="button"
@@ -368,8 +365,8 @@ export function nearbySummary(counts: NearbyCounts, radius: SearchRadius): strin
 }
 
 /**
- * Informes aprobados cerca del terreno: antes de simular, una fila plegada con todo; en la evaluación, la lista con su evidencia
- * o lo que se suma a la simulación.
+ * Informes aprobados cerca del terreno, con «Sumar» en los que se pueden agregar a la situación base: antes de simular, una fila
+ * plegada con todo; en la evaluación, su página.
  *
  * Args:
  *   props: informes cercanos, radio, sumados, resultado y la parte que se muestra.
@@ -378,25 +375,18 @@ export function nearbySummary(counts: NearbyCounts, radius: SearchRadius): strin
  *   La sección.
  */
 export function ImivSection(props: Props) {
-  const { groups, radius, onRadius, summed, onToggleSum, openId, onOpen, bbox, result, loading, error, variant, onChangeSum } = props;
+  const { groups, radius, onRadius, summed, onToggleSum, openId, onOpen, bbox, result, loading, error, variant } = props;
   const rejected = groups.flatMap((g) => g.versions).filter((s) => s.resolucion === "rechazado");
   const base = result?.situacion_base;
   const current = sameProjects(base, summed);
-  const canToggle = variant !== "studies";
-  const shown = variant === "sum" ? groups.filter((g) => canSum(g) || summed.includes(g.latest.id)) : groups;
-  const sumStateOf = (g: ImivGroup) => {
-    if (!canToggle) return summed.includes(g.latest.id) ? "sumado" : "no";
-    return canSum(g) ? (insideBbox(g.latest, bbox) ? "si" : "fuera") : "no";
-  };
+  const sumStateOf = (g: ImivGroup) => (canSum(g) ? (insideBbox(g.latest, bbox) ? "si" : "fuera") : "no");
   const body = (
     <>
       {variant === "pre" && <MapStepButton step="base" label="radio de búsqueda de informes" />}
       <p className="scenario-hint">
-        {variant === "sum"
-          ? "Suma a la simulación los proyectos aprobados cerca, como pide el reglamento del IMIV para la situación base."
-          : "El reglamento del IMIV pide que la situación base incluya los proyectos aprobados cercanos."}
+        El reglamento del IMIV pide que la situación base incluya los proyectos aprobados cercanos. «Sumar» los agrega y vuelve a simular.
       </p>
-      {variant !== "sum" && <p className="imiv-line">{nearbySummary(nearbyCounts(groups, summed, bbox), radius).join(" · ")}</p>}
+      <p className="imiv-line">{nearbySummary(nearbyCounts(groups, summed, bbox), radius).join(" · ")}</p>
       <div className="field">
         <span id={`imiv-radius-label-${variant}`}>Buscar informes</span>
         <Select<SearchRadius>
@@ -406,9 +396,9 @@ export function ImivSection(props: Props) {
           labelledBy={`imiv-radius-label-${variant}`}
         />
       </div>
-      {shown.length ? (
+      {groups.length ? (
         <ul className="imiv-groups">
-          {shown.map((g) => (
+          {groups.map((g) => (
             <GroupRow
               key={g.id}
               group={g}
@@ -421,14 +411,9 @@ export function ImivSection(props: Props) {
           ))}
         </ul>
       ) : (
-        <p className="scenario-hint">{variant === "sum" ? "No hay informes que se puedan sumar en este radio." : "No hay informes en este radio."}</p>
+        <p className="scenario-hint">No hay informes en este radio.</p>
       )}
-      {variant === "studies" && onChangeSum && (
-        <button type="button" className="link" onClick={onChangeSum}>
-          Sumar proyectos a la simulación ›
-        </button>
-      )}
-      {canToggle && summed.length > 0 && (error || (loading && !current) || (result && base)) && (
+      {summed.length > 0 && (error || (loading && !current) || (result && base)) && (
         <div className="panel-section imiv-block" aria-busy={loading}>
           <h3 className="panel-subhead">Con la situación base</h3>
           {error && <p className="scenario-error">{error}</p>}
@@ -436,9 +421,9 @@ export function ImivSection(props: Props) {
           {result && base && <Comparison result={result} base={base} studies={groups.flatMap((g) => g.versions)} />}
         </div>
       )}
-      {variant !== "sum" && <RateBars result={result} groups={groups} />}
-      {variant !== "sum" && result && <ProjectSimilar result={result} onOpen={onOpen} />}
-      {variant !== "sum" && <Observations rejected={rejected} />}
+      <RateBars result={result} groups={groups} />
+      {result && <ProjectSimilar result={result} onOpen={onOpen} />}
+      <Observations rejected={rejected} />
       <p className="rule-source">Fuente: DS 30/2017 MTT, art. 3.4.1</p>
     </>
   );

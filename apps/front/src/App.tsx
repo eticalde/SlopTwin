@@ -1002,7 +1002,6 @@ export function App() {
         loading={loading}
         error={simError}
         variant={variant}
-        onChangeSum={() => pushPage("ajustar")}
       />
     );
 
