@@ -13,10 +13,10 @@ const WEEKDAY_SUFFIX = "-L";
 const NO_PROJECT_LABEL = "Hoy";
 
 const CAPA_TO_LABEL: Record<CapaMovilidad, string> = {
-  desvio: "autos nuevos en calles de barrio",
-  colas: "la cola más larga",
-  demora: "demora de quienes ya circulan",
-  duracion: "duración de la hora punta",
+  desvio: "Autos en calles de barrio",
+  colas: "Cola más larga",
+  demora: "Demora",
+  duracion: "Duración de la punta",
 };
 
 /** Capa que pinta las calles del mapa. */
@@ -38,14 +38,14 @@ interface Props {
 function periodAt(periodos: Record<string, [number, number]>, hour: number) {
   const names = Object.keys(periodos).sort((a, b) => Number(b.endsWith(WEEKDAY_SUFFIX)) - Number(a.endsWith(WEEKDAY_SUFFIX)));
   const name = names.find((n) => hour >= periodos[n][0] && hour < periodos[n][1]);
-  return name ? (PERIOD_LABEL[name] ?? name).toLowerCase() : null;
+  return name ? (PERIOD_LABEL[name] ?? name) : null;
 }
 
 function layerText(layer: MapLayerShown) {
   if (layer.kind === "capa") return CAPA_TO_LABEL[layer.capa];
-  if (layer.kind === "diff") return "cambio de velocidad";
-  if (layer.kind === "fit") return "dónde cabe el proyecto";
-  return "velocidad por calle";
+  if (layer.kind === "diff") return "Cambio de velocidad";
+  if (layer.kind === "fit") return "Dónde cabe";
+  return "Velocidad";
 }
 
 /**
@@ -65,13 +65,14 @@ function layerText(layer: MapLayerShown) {
 export function MapCaption({ escenario, layer, periodos, following, onFollow, overlay = null }: Props) {
   const t = useClockStep(CAPTION_STEP_S);
   const hour = Math.floor(t / SECONDS_PER_HOUR);
-  const period = periodAt(periodos, hour) ?? `${String(hour).padStart(2, "0")}:00 h`;
+  const period = periodAt(periodos, hour) ?? `${String(hour).padStart(2, "0")}:00`;
   const scenario = escenario ? ESCENARIOS.find((e) => e.id === escenario)?.label : NO_PROJECT_LABEL;
+  const text = `${scenario} · ${period} · ${layerText(layer)}${overlay ? ` y ${overlay}` : ""}`;
   return (
     <div className="map-caption">
-      <p className="map-caption-text">
-        <span className="map-caption-kicker">Mostrando</span> {scenario} · {period} · {layerText(layer)}
-        {overlay && ` y ${overlay}`}
+      <p className="map-caption-text" title={text}>
+        <span className="visually-hidden">Mostrando </span>
+        {text}
       </p>
       {following !== null && (
         <button
@@ -82,7 +83,7 @@ export function MapCaption({ escenario, layer, periodos, following, onFollow, ov
           onClick={() => onFollow(!following)}
         >
           <span className="map-follow-dot" aria-hidden="true" />
-          Seguir el panel
+          Seguir<span className="map-follow-more"> el panel</span>
         </button>
       )}
     </div>

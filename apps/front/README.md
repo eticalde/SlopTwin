@@ -23,16 +23,16 @@ INERCIA_MODEL_URL=http://127.0.0.1:8790 npm run dev
 | Moverse y acercar | Arrastrar y rueda del mouse |
 | Reproducir o pausar | Botón o barra espaciadora |
 | Cambiar la hora | Arrastrar la cinta del día, o flechas izquierda y derecha (15 min) |
-| Ir a una hora punta | Mañana, Mediodía y Tarde, sobre la línea de tiempo. Tras cualquier salto del reloj, «Volver a» regresa a la hora anterior |
+| Ir a una hora punta | Mañana, Mediodía y Tarde, en la franja de la hora al pie de la pantalla. Tras cualquier salto del reloj, «Volver a» regresa a la hora anterior |
 | Ver el detalle | Clic en una calle o en un paradero; Escape cierra |
 | Prender o apagar capas | Las fichas de arriba prenden o apagan su grupo; su flecha abre la lista del grupo y «Capas» las muestra todas |
 | Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda (abajo a la izquierda): el mapa lo encuadra entero |
 | Seguir el proyecto | La hoja de la izquierda (abajo en el teléfono) lleva los pasos Terreno, Proyecto, Simular y Evaluar. Su asa cambia la altura con un clic o con las flechas arriba y abajo |
 | Ver una sección en el mapa | Al leer una sección de la hoja, o con un clic en su paso, pestaña o índice, el mapa pasa a su escenario, capa, hora y encuadre. Arrastrar o acercar el mapa lo suelta; «Seguir el panel», un paso o «Ver en el mapa» lo vuelven a unir. Con movimiento reducido solo cambia con clics |
-| Comparar escenarios | Sin proyecto, Con proyecto y Diferencia, sobre la línea de tiempo; el rótulo «Mostrando» arriba del mapa dice escenario, período y capa |
+| Comparar escenarios | Sin proyecto, Con proyecto y Diferencia, junto al reloj en la franja de la hora; el rótulo de la franja (arriba del mapa en el teléfono) dice escenario, período y capa |
 | Centrar el mapa | El botón redondo bajo el zoom, a la derecha: lleva al terreno dibujado o, sin terreno, al centro de la zona |
 | Sumar obras al proyecto | Con el terreno marcado, en el paso «Proyecto» o, ya simulado, en la barra de obras arriba del mapa: «Agregar semáforo» y un clic en un cruce o en una calle; «Agregar calle», un clic donde parte y otro donde termina. Escape cancela |
-| Ver los atajos | El botón «?» de la línea de tiempo |
+| Ver los atajos | El botón «?» de la franja de la hora |
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
 

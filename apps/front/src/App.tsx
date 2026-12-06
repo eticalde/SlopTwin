@@ -155,13 +155,12 @@ function tokenNumber(name: string): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
 }
 
-// En el teléfono, lo que tapan la barra de la zona con el rótulo del mapa y, sobre la hoja, la línea de tiempo.
-const PHONE_TOP_PX = 170;
-const PHONE_DOCK_PX = 120;
+// En el teléfono, lo que tapan arriba la barra de la zona y el rótulo del mapa; abajo, la hoja ya incluye la franja de la hora.
+const PHONE_TOP_PX = 140;
 
 /** Lo que tapa la hoja: una franja a la izquierda en escritorio o abajo en el teléfono, con lo que va sobre ella. */
 function sheetInset(phone: boolean, wide: boolean, detent: Detent): MapInset {
-  if (phone) return { left: 0, top: PHONE_TOP_PX, bottom: (window.innerHeight * tokenNumber(DETENT_TO_TOKEN[detent])) / 100 + PHONE_DOCK_PX };
+  if (phone) return { left: 0, top: PHONE_TOP_PX, bottom: (window.innerHeight * tokenNumber(DETENT_TO_TOKEN[detent])) / 100 };
   return { left: tokenNumber("--gap") + tokenNumber(wide ? "--sheet-w-wide" : "--sheet-w"), bottom: 0 };
 }
 
@@ -1152,6 +1151,7 @@ export function App() {
       rules={closed ? evaluateRegulations(draftProject, polygon, data) : undefined}
       works={worksPanel(true)}
       base={imivSection("pre")}
+      onOpenFields={() => setDetentChoice({ stage, detent: "full" })}
     />
   );
   const sheetFooter =
@@ -1183,6 +1183,17 @@ export function App() {
       />
     ),
   ].filter(Boolean);
+  const mapCaption = (
+    <MapCaption
+      escenario={showScenario ? escenario : null}
+      layer={shownLayer}
+      periodos={showScenario && result ? result.periodos : {}}
+      following={sheetLinked && !reducedMotion ? following : null}
+      onFollow={followSheet}
+      overlay={layerStep && (STEP_TO_LAYERS[layerStep] ?? []).some((k) => layers[k]) ? (STEP_TO_LAYER_LABEL[layerStep] ?? null) : null}
+    />
+  );
+  const scenarioSwitch = showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />;
   const stepTargets = stage && !drawing ? LINKED_STAGES.filter((s) => STAGES.indexOf(s) <= STAGES.indexOf(stage)) : [];
   const appStyle = { "--sheet-now": `${tokenNumber(DETENT_TO_TOKEN[detent])}%` } as React.CSSProperties;
 
@@ -1256,14 +1267,7 @@ export function App() {
         </SheetMapContext.Provider>
       </div>
       <div className="overlay overlay-top" data-covers="top">
-        <MapCaption
-          escenario={showScenario ? escenario : null}
-          layer={shownLayer}
-          periodos={showScenario && result ? result.periodos : {}}
-          following={sheetLinked && !reducedMotion ? following : null}
-          overlay={layerStep && (STEP_TO_LAYERS[layerStep] ?? []).some((k) => layers[k]) ? (STEP_TO_LAYER_LABEL[layerStep] ?? null) : null}
-          onFollow={followSheet}
-        />
+        {phone && mapCaption}
         {split && closed && !drawing && !fitOpen && worksPanel(false)}
       </div>
       <div className="overlay overlay-right">
@@ -1298,13 +1302,20 @@ export function App() {
       />
       <div className="overlay overlay-bottom">
         <LegendStack key={roomy ? "open" : "closed"} legends={legends} defaultOpen={roomy} />
-        <div className="time-dock" data-covers="bottom">
-          <div className="time-dock-row">
-            <ClockJumps />
-            {showScenario && <ScenarioSwitch escenario={escenario} onEscenario={chooseEscenario} />}
-          </div>
-          <Timeline profile={data.meta.profile.ratio} traffic={data.meta.profile.flow} meanSpeed={data.meta.profile.speed} binS={data.meta.bin_s} />
+      </div>
+      <div className="time-dock panel" data-covers="bottom">
+        <div className="time-dock-row">
+          <ClockJumps />
+          {phone && scenarioSwitch}
+          {!phone && mapCaption}
         </div>
+        <Timeline
+          profile={data.meta.profile.ratio}
+          traffic={data.meta.profile.flow}
+          meanSpeed={data.meta.profile.speed}
+          binS={data.meta.bin_s}
+          scenario={!phone && scenarioSwitch}
+        />
       </div>
     </main>
   );

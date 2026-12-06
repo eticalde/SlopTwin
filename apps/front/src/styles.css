@@ -3879,20 +3879,20 @@ button {
   gap: var(--s-2);
   max-width: calc(100% - 3 * var(--gap) - var(--fab));
   min-height: var(--bar-h);
-  padding: 6px var(--s-2) 6px var(--s-4);
-  border-radius: var(--radius-sheet);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-radius: var(--radius-card);
   box-shadow: var(--sombra);
 }
 
 .command-bar .logo {
   flex: none;
   gap: 6px;
-  font-size: 21px;
+  font-size: 18px;
 }
 
 .command-bar .logo svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .command-area {
@@ -3900,7 +3900,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-right: var(--s-2);
+  padding-right: var(--s-1);
   border-right: 1px solid var(--linea);
 }
 
@@ -3910,15 +3910,29 @@ button {
 }
 
 .area-button {
-  min-height: var(--control);
-  padding: 4px var(--s-3);
+  min-height: var(--control-sm);
+  padding: 0 var(--s-2);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
 }
 
 .area-button .area-name {
-  font-size: var(--t-body);
+  font-size: var(--t-sm);
+}
+
+/* En la barra basta el nombre de la zona; la ciudad queda para lectores de pantalla y en la lista. */
+.area-button .area-place {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.area-button .area-chevron {
+  grid-row: 1;
 }
 
 .area-list {
@@ -3964,13 +3978,13 @@ button {
 .layer-chips {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-1);
   min-width: 0;
 }
 
 .layer-chips-scroll {
   display: flex;
-  gap: 6px;
+  gap: var(--s-1);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -3979,7 +3993,7 @@ button {
 .layer-chip {
   flex: none;
   display: flex;
-  height: 40px;
+  height: var(--control-sm);
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
   background: var(--papel);
@@ -3993,13 +4007,13 @@ button {
 .layer-chip-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--s-2) 0 var(--s-3);
+  gap: 5px;
+  padding: 0 6px 0 10px;
   border: 0;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
   background: transparent;
   font: inherit;
-  font-size: var(--t-sm);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--grafito);
@@ -4013,7 +4027,7 @@ button {
 .layer-chip-caret {
   display: grid;
   place-items: center;
-  width: 32px;
+  width: 24px;
   border: 0;
   border-left: 1px solid var(--linea);
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
@@ -4046,7 +4060,10 @@ button {
 
 .layers-open {
   flex: none;
-  height: 40px;
+  gap: 6px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  font-size: 13px;
   border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
   background: var(--papel);
@@ -4127,15 +4144,21 @@ button {
   white-space: nowrap;
 }
 
+.draw-bar {
+  padding-left: var(--s-2);
+}
+
+.draw-bar button,
 .draw-bar button.primary {
-  min-height: 40px;
+  min-height: var(--control-sm);
+  padding: 0 var(--s-3);
 }
 
 /* La hoja */
 .overlay-left {
   top: calc(2 * var(--gap) + var(--bar-h));
   left: var(--gap);
-  bottom: var(--gap);
+  bottom: calc(2 * var(--gap) + var(--dock-h));
   width: var(--sheet-w);
   transition: width var(--dur-pane) var(--ease-pane);
 }
@@ -4168,11 +4191,16 @@ button {
   max-height: 64%;
 }
 
+/* Asomada, la hoja mide lo que su contenido hasta un tope; el fundido cae sobre el margen inferior y solo tapa texto si hay más abajo. */
 .sheet[data-detent="peek"] .sheet-body {
   flex: none;
-  max-height: 232px;
-  overflow: hidden;
-  mask-image: linear-gradient(#000 70%, transparent);
+  max-height: 440px;
+  mask-image: linear-gradient(#000 calc(100% - var(--s-5)), transparent);
+}
+
+/* La evaluación asomada muestra solo su resumen: el proyecto, la respuesta y las categorías */
+.sheet[data-detent="peek"] .evaluation-root .summary-rows {
+  display: none;
 }
 
 .sheet[data-detent="peek"] .sheet-footer {
@@ -4402,6 +4430,48 @@ button {
   margin-top: var(--s-3);
 }
 
+/* Paso que espera al terreno: una sola fila con su número, su título y cómo abrirlo */
+.step-later {
+  padding: var(--s-3) 0;
+}
+
+.step-later .step-head {
+  margin-bottom: 2px;
+}
+
+.step-later h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-md);
+  color: var(--grafito);
+}
+
+.step-later-hint {
+  margin: 0 0 0 32px;
+  font-size: var(--t-sm);
+  color: var(--grafito);
+}
+
+.step-toggle {
+  flex: none;
+  min-height: var(--control-sm);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius-pill);
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.step-toggle:hover {
+  background: var(--plano);
+}
+
 .terrain-alt {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -4477,10 +4547,6 @@ button {
 }
 
 /* Evaluación dentro de la hoja */
-.evaluation-summary {
-  padding-top: var(--s-4);
-}
-
 .evaluation-head {
   display: flex;
   align-items: flex-start;
@@ -5313,58 +5379,45 @@ button {
 }
 
 .map-caption {
+  flex: 0 1 auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-1) var(--s-3);
-  max-width: 100%;
-  padding: 6px 6px 6px var(--s-4);
-  border-radius: 22px;
-  background: var(--tinta);
-  box-shadow: var(--sombra-baja);
-  color: var(--papel);
+  gap: var(--s-2);
+  min-width: 0;
+  margin-left: auto;
 }
 
 .map-caption-text {
+  min-width: 0;
   margin: 0;
-  padding: 3px 0;
-  font-size: var(--t-sm);
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.map-caption-kicker {
-  margin-right: 2px;
+  overflow: hidden;
   font-size: var(--t-xs);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #c9cbe0;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--grafito);
 }
 
 .map-follow {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 28px;
-  padding: 0 var(--s-3);
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 0 10px;
+  border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
-  background: transparent;
+  background: var(--papel);
   font: inherit;
   font-size: var(--t-xs);
   font-weight: 600;
   white-space: nowrap;
-  color: var(--papel);
+  color: var(--tinta);
   cursor: pointer;
 }
 
 .map-follow:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.map-follow:focus-visible {
-  outline-color: var(--papel);
+  background: var(--plano);
 }
 
 .map-follow-dot {
@@ -5375,9 +5428,9 @@ button {
 }
 
 .map-follow[aria-pressed="true"] {
-  border-color: var(--papel);
-  background: var(--papel);
-  color: var(--tinta);
+  border-color: var(--marca-suave);
+  background: var(--marca-suave);
+  color: var(--marca-profunda);
 }
 
 .map-follow[aria-pressed="true"] .map-follow-dot {
@@ -5401,7 +5454,7 @@ button {
   top: calc(2 * var(--gap) + var(--bar-h));
   right: calc(2 * var(--gap) + var(--fab));
   width: 340px;
-  max-height: calc(100% - var(--bar-h) - 3 * var(--gap) - 96px);
+  max-height: calc(100% - var(--bar-h) - var(--dock-h) - 4 * var(--gap));
 }
 
 .overlay-right > .inspector {
@@ -5419,7 +5472,7 @@ button {
 .map-controls {
   position: absolute;
   z-index: 2;
-  top: 50%;
+  top: calc(50% - var(--dock-h) / 2);
   right: var(--gap);
   display: flex;
   flex-direction: column;
@@ -5471,7 +5524,7 @@ button {
   position: absolute;
   z-index: 2;
   right: calc(var(--gap) + 24px);
-  bottom: calc(var(--gap) + 180px);
+  bottom: calc(2 * var(--gap) + var(--dock-h) + var(--s-2));
   height: 22px;
   font-family: var(--font-mono);
   font-size: var(--t-xs);
@@ -5483,11 +5536,11 @@ button {
   white-space: nowrap;
 }
 
-/* Abajo: leyendas, escenario y línea de tiempo */
+/* Abajo: leyendas sobre la franja de la hora */
 .overlay-bottom {
   left: calc(2 * var(--gap) + var(--sheet-w));
   right: calc(2 * var(--gap) + var(--fab));
-  bottom: var(--gap);
+  bottom: calc(2 * var(--gap) + var(--dock-h));
   flex-direction: row;
   align-items: flex-end;
 }
@@ -5543,41 +5596,43 @@ button {
   box-shadow: var(--sombra-baja);
 }
 
+/* Franja de la hora: horas punta y lo que muestra el mapa arriba; reloj, escenario y día abajo */
 .time-dock {
-  flex: 1 1 auto;
+  position: absolute;
+  z-index: 4;
+  left: var(--gap);
+  right: var(--gap);
+  bottom: var(--gap);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.time-dock .timeline {
-  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  height: var(--dock-h);
+  padding: var(--s-2) var(--s-3);
+  box-sizing: border-box;
 }
 
 .scenario-switch {
+  flex: none;
   margin: 0;
   background: var(--papel);
-  box-shadow: var(--sombra-baja);
 }
 
-/* Saltos del reloj: horas punta y «Volver a», sobre la línea de tiempo */
+.scenario-switch button {
+  min-height: var(--control-sm);
+  padding: 0 var(--s-3);
+}
+
 .time-dock-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--s-2);
-  max-width: 100%;
+  min-width: 0;
 }
 
 .clock-jumps {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -5589,14 +5644,13 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--linea);
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--linea-fuerte);
   border-radius: var(--radius-pill);
   background: var(--papel);
-  box-shadow: var(--sombra-baja);
   font: inherit;
-  font-size: var(--t-sm);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--tinta);
@@ -5646,10 +5700,12 @@ button {
 }
 
 .timeline {
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  padding: 6px var(--s-2) 6px 6px;
-  border-radius: var(--radius-pill);
-  box-shadow: var(--sombra);
+  display: flex;
+  padding: 0;
+}
+
+.timeline-ribbon {
+  flex: 1 1 auto;
 }
 
 .play {
@@ -5724,19 +5780,12 @@ button {
   padding: var(--s-3) var(--s-4);
 }
 
-/* Pantallas medianas: la hoja deja menos mapa, así que la barra de tiempo se simplifica */
+/* Pantallas medianas: la barra de arriba deja solo el símbolo y los nombres de los grupos */
 @media (min-width: 901px) and (max-width: 1279px) {
-  .peak-time,
-  .rates,
   .command-bar .logo-word,
   .layer-chip-toggle .layer-icon {
     display: none;
   }
-}
-
-.app.wide .peak-time,
-.app.wide .rates {
-  display: none;
 }
 
 /* Teléfono: la hoja va abajo y el detalle la reemplaza con «Volver» */
@@ -5745,8 +5794,17 @@ button {
     right: var(--gap);
     flex-wrap: wrap;
     max-width: none;
-    padding: 6px;
-    row-gap: 6px;
+    padding: var(--s-1);
+    row-gap: var(--s-1);
+  }
+
+  .layer-chip-toggle .layer-icon {
+    display: none;
+  }
+
+  .layer-chip-toggle {
+    padding: 0 var(--s-1) 0 var(--s-2);
+    font-size: var(--t-xs);
   }
 
   .command-bar .logo {
@@ -5786,9 +5844,9 @@ button {
     top: auto;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--dock-h);
     width: auto;
-    height: var(--sheet-now);
+    height: calc(var(--sheet-now) - var(--dock-h));
   }
 
   .sheet,
@@ -5804,6 +5862,10 @@ button {
     max-height: none;
   }
 
+  .sheet[data-detent="peek"] .evaluation-sub {
+    display: none;
+  }
+
   .sheet-body {
     padding: 0 var(--s-4) var(--s-4);
   }
@@ -5817,17 +5879,15 @@ button {
   }
 
   .overlay-top {
-    top: calc(var(--gap) + 112px);
+    top: calc(2 * var(--gap) + var(--bar-h-phone));
     left: var(--gap);
-    width: calc(100% - 3 * var(--gap) - var(--fab));
+    width: calc(100% - 2 * var(--gap));
   }
 
   .overlay-bottom {
     left: var(--gap);
     right: var(--gap);
     bottom: calc(var(--sheet-now) + var(--gap));
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .legend-stack {
@@ -5854,11 +5914,27 @@ button {
   }
 
   .map-caption {
-    padding-left: var(--s-3);
+    align-self: flex-start;
+    max-width: 100%;
+    margin-left: 0;
+    padding: 2px 2px 2px var(--s-3);
+    border: 1px solid var(--linea);
+    border-radius: var(--radius-pill);
+    background: var(--papel);
+    box-shadow: var(--sombra-baja);
   }
 
-  .map-caption-text {
-    font-size: var(--t-xs);
+  .map-follow-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .map-caption:not(:has(.map-follow)) {
+    padding: 6px var(--s-3);
   }
 
   .overlay-top .works h2 {
@@ -5882,19 +5958,25 @@ button {
   }
 
   .time-dock {
-    width: 100%;
-    max-width: none;
-  }
-
-  .time-dock-row {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    width: 100%;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--s-2) var(--s-3);
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .time-dock-row .scenario-switch {
-    flex: none;
     order: -1;
+  }
+
+  .time-dock-row .scenario-switch button {
+    min-height: 28px;
+  }
+
+  .clock-time {
+    font-size: var(--t-md);
   }
 
   .scenario-long {
@@ -5907,7 +5989,6 @@ button {
 
   .clock-jumps {
     flex: 1 1 auto;
-    flex-wrap: nowrap;
     mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
     justify-content: flex-start;
     overflow-x: auto;
@@ -5924,17 +6005,13 @@ button {
     order: -1;
   }
 
-  .timeline {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-  }
-
   .rates {
     display: none;
   }
 
   .map-controls {
     top: auto;
-    bottom: calc(var(--sheet-now) + 128px);
+    bottom: calc(var(--sheet-now) + var(--gap));
     transform: none;
   }
 

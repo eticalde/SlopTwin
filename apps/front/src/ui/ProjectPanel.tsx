@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Catalog, Features, ProjectResult, Promotor } from "../project";
 import type { Rule } from "../regulations";
 import { integer } from "./ResultsPanel";
@@ -33,6 +33,8 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   works?: ReactNode;
   /** Situación base del IMIV: una fila más del proyecto, una vez marcado el terreno. */
   base?: ReactNode;
+  /** Se llama al abrir los datos del proyecto antes de tener terreno, para que la hoja se abra entera. */
+  onOpenFields?: () => void;
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -242,6 +244,9 @@ function RulesPreview({ rules }: { rules: Rule[] }) {
 export function ProjectPanel(props: Props) {
   const { catalog, closed } = props;
   const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
+  // Sin terreno, el paso del proyecto queda en una fila; quien quiera puede elegirlo antes.
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const showFields = closed || fieldsOpen;
   if (!catalog) {
     return (
       <section className="step" aria-labelledby="project-title">
@@ -268,14 +273,47 @@ export function ProjectPanel(props: Props) {
           onFit={byArea ? props.onFit : undefined}
         />
       </section>
-      <section className={closed ? "step current" : "step"} aria-labelledby="step-project" {...mapStep("proyecto")}>
+      <section
+        id="step-project-section"
+        className={closed ? "step current" : showFields ? "step" : "step step-later"}
+        aria-labelledby="step-project"
+        {...mapStep("proyecto")}
+      >
         <div className="step-head">
-          <h2 id="step-project">Proyecto</h2>
-          {closed && <MapStepButton step="proyecto" label="Proyecto" />}
+          <h2 id="step-project">
+            {!showFields && (
+              <span className="step-n" aria-hidden="true">
+                2
+              </span>
+            )}
+            Proyecto
+          </h2>
+          {closed ? (
+            <MapStepButton step="proyecto" label="Proyecto" />
+          ) : (
+            <button
+              type="button"
+              className="step-toggle"
+              aria-expanded={fieldsOpen}
+              aria-controls="step-project-section"
+              onClick={() => {
+                if (!fieldsOpen) props.onOpenFields?.();
+                setFieldsOpen(!fieldsOpen);
+              }}
+            >
+              {fieldsOpen ? "Ocultar" : "Elegir ahora"}
+            </button>
+          )}
         </div>
-        <ProjectFields {...props} catalog={catalog} />
-        {closed && props.works}
-        {props.rules && <RulesPreview rules={props.rules} />}
+        {showFields ? (
+          <>
+            <ProjectFields {...props} catalog={catalog} />
+            {closed && props.works}
+            {props.rules && <RulesPreview rules={props.rules} />}
+          </>
+        ) : (
+          <p className="step-later-hint">Se completa después de dibujar el terreno.</p>
+        )}
       </section>
       {closed && props.base}
     </>
