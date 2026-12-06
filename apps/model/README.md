@@ -4,6 +4,8 @@ Simula una especificación de problema (ver [docs/GENERALIZACION.md](../../docs/
 
 Solo usa la biblioteca estándar de Python. En Conchalí, el servidor también lee `data/raw/conchali/osm_base.json`, que no se versiona.
 
+Cómo encaja con los datos y el mapa está en [docs/MODELO.md](../../docs/MODELO.md); por qué el modelo es así, en [docs/DECISIONES_MODELO.md](../../docs/DECISIONES_MODELO.md); y cuánto se acerca a lo observado, en [docs/VALIDACION_MODELO.md](../../docs/VALIDACION_MODELO.md).
+
 ## Correr
 
 ```bash
@@ -201,7 +203,7 @@ Copia `data/normativa/cl.json` a `data/normativa/<pais>.json` y llena cada campo
 
 ## Límites conocidos
 
-- **El tránsito de hoy sale de conteos de IMIV aprobados de Conchalí** en los tramos medidos; el resto se escala por tipo de calle con esos conteos (`apps/front/scripts/build_demo_data.py`). En `data/imiv/modelo_vs_observado_conchali.csv`, el 82 % de los 1.787 movimientos queda con GEH < 5 (la meta habitual es 85 %). Falta contrastarlo con la velocidad real de los buses (Croma y etapas bip!).
+- **El tránsito de hoy sale de conteos de IMIV aprobados de Conchalí** en los tramos medidos; el resto se escala por tipo de calle con esos conteos (`apps/front/scripts/build_demo_data.py`). En `data/imiv/modelo_vs_observado_conchali.csv`, el 82 % de los 1.787 movimientos queda con GEH < 5 (la meta habitual es 85 %). La validación fuera de muestra, con conteos dejados fuera, tiempos de bus de bip! y veredictos de IMIV, está en [docs/VALIDACION_MODELO.md](../../docs/VALIDACION_MODELO.md).
 - Solo hay perfil de día laboral; el fin de semana está postergado (ver `docs/IMIV.md`, pendientes).
 
 ### Cómo calibrar la base (revisión de métodos, 5-12-2026)
