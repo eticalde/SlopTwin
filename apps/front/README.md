@@ -67,6 +67,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 - `state().cars`: si el último cuadro dibujó los autos del modelo (`model`) o los del motor de agentes (`engine`); `state().modelCarsMs`, cuánto tardó en ubicar y pintar los del modelo.
 - `queueOn(tramo)`: la cola que el último cuadro dibujó sobre un tramo con los autos del modelo, en autos, y la hora del cuadro, para compararla con la tarjeta de colas.
 - `modelCarStats(reset)`: cuántos cuadros dibujaron autos del modelo, cuánto tardaron en promedio y el más lento, en ms; con `reset` en `true` devuelve la cuenta y la reinicia.
+- `overlaps()`: cuántas parejas de vehículos se superponen en el próximo cuadro que dibuja los vehículos; -1 si no se dibuja ninguno en 2 s (por ejemplo, con el reloj en pausa).
 
 **Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público, el barrido del mall, sin importar el terreno dibujado, y las series sin proyecto de Conchalí.
 
@@ -108,15 +109,17 @@ Al simular un proyecto, sus viajes en auto también son agentes. El modelo entre
 
 Al llegar, los autos dejan la calle por un paso pavimentado, entran al terreno y se estacionan en un patio. Los que salen parten de un estacionamiento del patio, hacen fila en el paso y se suman a la calle cuando hay espacio. El patio es una franja de hasta 32 m desde el borde del terreno hacia su centro, con estacionamientos a los dos lados de un pasillo. Un auto que llega queda estacionado hasta que otro ocupa su lugar. Con un solo acceso, cada sentido va por su derecha. De lejos, donde el patio no se distingue, el acceso lleva una marca en la vereda. `state().drawn.plotCars` dice cuántos autos están dentro del terreno o en su paso.
 
+Los autos que entran por la orilla tardan varios minutos en llegar y se atrasan en las colas. Para que al acceso llegue el ritmo de la hora desde el primer momento, cada vez que entran menos autos de los que corresponden parte uno desde la vereda, al comienzo de la cuadra del acceso. Los que vienen por el sentido contrario viran a la izquierda frente al acceso, después de esperar un hueco en el tránsito de frente; mientras uno espera, no parten más autos de cerca.
+
 El patio muestra por dónde entran y salen los autos. No es el estacionamiento real del proyecto ni entra en el cálculo.
 
 ### Entrada y salida del proyecto
 
 Sin marcar nada, el modelo elige el acceso: la calle con nombre más cercana al terreno, por sus dos sentidos. Con «Marcar entrada» y «Marcar salida» se dice por dónde pasan los autos: un clic dentro del terreno o a 40 m o menos de su borde, con una calle a 80 m o menos. Con un solo lado marcado, los autos entran y salen por ahí.
 
-Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj y su propio paso y patio: los autos del proyecto entran por uno y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
+Los puntos van al modelo en `accesos_marcados`. El modelo toma la calle frente a cada uno, por el sentido que deja el terreno a la derecha, y manda las llegadas por la calle de la entrada y las salidas por la de la salida. La lista del panel dice por qué calle pasa cada una, cuántos autos del proyecto lleva en su hora más cargada y cuánto sube su saturación; el encabezado de la evaluación nombra las dos calles. En el mapa, cada acceso lleva una ficha con los autos por hora de la hora del reloj (solo el nombre, si con la cifra taparía un patio) y su propio paso y patio: los autos del proyecto entran por uno y salen por el otro. Marcar un acceso vuelve a pedir el cálculo.
 
-El ejemplo de «Ver un ejemplo» viene con las dos marcadas: un mall que entra por Avenida La Palmilla y sale por Cencerro, una calle chica que se satura.
+El ejemplo de «Ver un ejemplo» viene con las dos marcadas: un mall que entra por Avenida La Palmilla y sale por Cencerro, una calle chica que se satura. Abre más cerca que un terreno cualquiera (zoom 17,4), para que se vean los autos entrando y saliendo.
 
 Límites:
 

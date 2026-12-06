@@ -104,6 +104,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
 const HOME_AREA = "conchali";
 // Zoom con el que se abre un terreno, el mismo de la evaluación.
 const PLOT_ZOOM = 16.4;
+// El ejemplo abre más cerca, para que se vean los autos entrando y saliendo del terreno.
+const EXAMPLE_ZOOM = 17.4;
 // Zoom al que una tarjeta de movilidad lleva el mapa hasta la calle que nombra.
 const STREET_ZOOM = 16;
 // Zoom más lejano y más cercano al encuadrar un recorrido de buses.
@@ -606,7 +608,7 @@ export function App() {
     setSimError(null);
     setRequested(true);
     setEscenario("diferencia");
-    setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
+    setFocus({ ...centroid(EXAMPLE.poligono), zoom: EXAMPLE_ZOOM, key: `example:${Date.now()}` });
   };
   /** Enciende las capas que pide un estado del mapa y apaga las que había encendido el anterior. */
   const applyStepLayers = (step: MapStep) => {

@@ -14,7 +14,8 @@ import { routeIndex } from "../routes";
 import { drawLights } from "./lights";
 import { drawImiv, type ImivMarks } from "./imiv";
 import { drawMetro } from "./metro";
-import { drawBuses, drawCars } from "./vehicles";
+import { countOverlaps } from "./overlaps";
+import { CAR_L, drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
 import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad, NEUTRO } from "../movilidad";
 
@@ -63,6 +64,9 @@ export const modelCarFrame = { on: false, t: 0, ms: 0 };
 
 /** Cuadros con autos del modelo desde la última vez que se pidió reiniciar la cuenta: cuántos, su suma y el más lento, en ms. */
 export const modelCarTotals = { frames: 0, sumMs: 0, maxMs: 0 };
+/** Sondeo de medición solo para desarrollo: cuántas parejas de vehículos se superponen en el próximo cuadro que dibuja los vehículos. */
+export const overlapProbe = { requested: false, count: -1 };
+let modelSnapshot: number[][] = [];
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
 
 export function pxPerMeter(view: View): number {
@@ -590,8 +594,72 @@ function visitVehicle(i: number) {
 
 // Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
 const MODEL_SPILL_HOPS = 3;
+// Metros al inicio y al final de su tramo en que un auto en movimiento aparece y se desvanece.
+const MODEL_FADE_M = 8;
 // Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
 const SEGMENT_MARGIN_PX = 40;
+// Espacio entre un bus y un auto del modelo que ocupan la misma pista del mismo tramo.
+const BUS_CLEARANCE_M = 1;
+// Buses en pantalla agrupados por tramo; se reconstruyen cada cuadro.
+let busHead = new Int32Array(0);
+let busNext = new Int32Array(0);
+let busAlong = new Float64Array(0);
+let busLaneOf = new Int32Array(0);
+let busHalf = new Float64Array(0);
+let busCount = 0;
+// Índice de cada tramo en data.segments, armado una vez por red.
+const segmentToIndex = new WeakMap<TwinData, Map<Segment, number>>();
+
+/** Índice de un tramo en data.segments; arma el mapa completo la primera vez. */
+function indexOfSegment(data: TwinData, seg: Segment): number {
+  let index = segmentToIndex.get(data);
+  if (!index) {
+    index = new Map();
+    for (let i = 0; i < data.segments.length; i++) index.set(data.segments[i], i);
+    segmentToIndex.set(data, index);
+  }
+  return index.get(seg) ?? -1;
+}
+
+/** Visita de un bus del cuadro: lo agrega al grupo de su tramo. */
+function visitBusForCollision(i: number) {
+  if (vSim.busOf(i) < 0) return;
+  if (busCount >= busAlong.length) {
+    const cap = Math.max(8, busAlong.length * 2);
+    const along = new Float64Array(cap);
+    along.set(busAlong.subarray(0, busCount));
+    busAlong = along;
+    const next = new Int32Array(cap);
+    next.set(busNext.subarray(0, busCount));
+    busNext = next;
+    const laneOf = new Int32Array(cap);
+    laneOf.set(busLaneOf.subarray(0, busCount));
+    busLaneOf = laneOf;
+    const half = new Float64Array(cap);
+    half.set(busHalf.subarray(0, busCount));
+    busHalf = half;
+  }
+  const net = vSim.net;
+  const l = vSim.link[i];
+  const b = busCount++;
+  busAlong[b] = net.s0[l] + vSim.x[i];
+  busLaneOf[b] = vSim.lane[i];
+  busHalf[b] = vSim.len[i] / 2;
+  const s = net.seg[l];
+  busNext[b] = busHead[s];
+  busHead[s] = b;
+}
+
+/** Recorre los buses en pantalla y los agrupa por tramo. */
+function collectBuses(sim: MicroSim, data: TwinData, view: View) {
+  const segCount = data.segments.length;
+  if (busHead.length < segCount) busHead = new Int32Array(segCount);
+  busHead.fill(-1, 0, segCount);
+  busCount = 0;
+  vSim = sim;
+  const m = 40 / view.k;
+  sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitBusForCollision);
+}
 let vData: TwinData;
 let vSeg: Segment;
 let vStreams: Map<string, ModelStream>;
@@ -645,13 +713,30 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
     x += spillShiftM[hop];
   }
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
-  pointAt(lane, Math.min(x, lane.length), scratch);
+  const along = Math.min(x, lane.length);
+  // Los buses son agentes que no ven a los autos del modelo; donde hay un bus, el auto del modelo no se dibuja.
+  if (busCount > 0) {
+    const s = indexOfSegment(vData, current);
+    for (let b = busHead[s]; b >= 0; b = busNext[b]) {
+      if (busLaneOf[b] === k % current.laneLines.length && Math.abs(along - busAlong[b]) < busHalf[b] + CAR_L / 2 + BUS_CLEARANCE_M) return true;
+    }
+  }
+  pointAt(lane, along, scratch);
   // Los autos fuera de la pantalla no se dibujan, pero la visita sigue porque los que siguen pueden estar en pantalla.
   const sx = vTx + vK * scratch.u;
   const sy = vTy + vK * scratch.v;
   if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
-  // Los autos del modelo van siempre opacos: su pose va directo a su lista.
-  (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
+  let alpha = 1;
+  if (!stopped && current === vSeg) {
+    alpha = Math.min(1, along / MODEL_FADE_M, (lane.length - along) / MODEL_FADE_M);
+  }
+  if (alpha <= 0) return true;
+  if (alpha >= 1) {
+    // Los autos sin desvanecimiento van directo a su lista.
+    (project ? tripPoses : carPoses).push(sx, sy, scratch.du, scratch.dv, stopped ? 1 : 0);
+    return true;
+  }
+  pushCar(alpha, stopped ? 1 : 0, project);
   return true;
 }
 
@@ -733,6 +818,23 @@ export function drawsModelCars(data: TwinData, layers: LayerVisibility): boolean
   return !layers.agents && modelStatus(data) === "ready";
 }
 
+/**
+ * Cierra el sondeo de superposiciones del cuadro: cuenta las parejas de vehículos que se dibujan y libera la captura.
+ *
+ * Args:
+ *   ppm: píxeles por metro del cuadro.
+ *   modelCars: si los autos salieron del modelo, en cuyo caso las listas del motor no traen autos.
+ *   enginePart: si este cuadro llegó a la parte del motor de agentes; los buses solo se cargan ahí.
+ */
+function finishOverlapProbe(ppm: number, modelCars: boolean, enginePart: boolean) {
+  if (!overlapProbe.requested) return;
+  const carLists = modelCars ? modelSnapshot : [carPoses, tripPoses, ...fading, ...tripFading];
+  const busLists = enginePart ? [...busPts.values(), ...busFading.values()] : [];
+  overlapProbe.count = countOverlaps(carLists, CAR_POSE_LENGTH, busLists, BUS_POSE_LENGTH, ppm);
+  overlapProbe.requested = false;
+  modelSnapshot = [];
+}
+
 export function drawVehicles(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -748,7 +850,13 @@ export function drawVehicles(
   drawnCounts.lights = 0;
   drawnCounts.modelCars = 0;
   modelCarFrame.on = false;
-  if (!vehiclesVisible(view)) return;
+  if (!vehiclesVisible(view)) {
+    if (overlapProbe.requested) {
+      overlapProbe.count = 0;
+      overlapProbe.requested = false;
+    }
+    return;
+  }
   const ppm = pxPerMeter(view);
   vTx = view.tx;
   vTy = view.ty;
@@ -764,20 +872,32 @@ export function drawVehicles(
     const start = performance.now();
     carPoses.length = 0;
     tripPoses.length = 0;
+    for (const list of fading) list.length = 0;
+    for (const list of tripFading) list.length = 0;
+    if (layers.buses && sim.alpha > 0) collectBuses(sim, data, view);
+    else busCount = 0;
     placeModelCars(view, data, streams, t);
     drawCars(ctx, carPoses, ppm, 1);
     drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
-    drawnCounts.projectCars = tripPoses.length / CAR_POSE_LENGTH;
-    drawnCounts.modelCars = carPoses.length / CAR_POSE_LENGTH + drawnCounts.projectCars;
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, fading[k], ppm, (k + 0.5) / FADE_STEPS);
+    for (let k = 0; k < FADE_STEPS; k++) drawCars(ctx, tripFading[k], ppm, (k + 0.5) / FADE_STEPS, COLORS.proyecto);
+    let projectCarPoseValues = tripPoses.length;
+    for (const list of tripFading) projectCarPoseValues += list.length;
+    drawnCounts.projectCars = projectCarPoseValues / CAR_POSE_LENGTH;
+    let modelCarPoseValues = carPoses.length;
+    for (const list of fading) modelCarPoseValues += list.length;
+    drawnCounts.modelCars = modelCarPoseValues / CAR_POSE_LENGTH + drawnCounts.projectCars;
     modelCarFrame.on = true;
     modelCarFrame.t = t;
     modelCarFrame.ms = performance.now() - start;
     modelCarTotals.frames += 1;
     modelCarTotals.sumMs += modelCarFrame.ms;
     modelCarTotals.maxMs = Math.max(modelCarTotals.maxMs, modelCarFrame.ms);
+    if (overlapProbe.requested) modelSnapshot = [carPoses, tripPoses, ...fading, ...tripFading].map((list) => list.slice());
   }
   vOnlyBuses = streams !== null;
   if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
+    finishOverlapProbe(ppm, streams !== null && layers.vehicles, false);
     drawnCounts.cars = drawnCounts.modelCars;
     return;
   }
@@ -819,6 +939,7 @@ export function drawVehicles(
   drawnCounts.projectCars += agentProjectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
+  finishOverlapProbe(ppm, streams !== null && layers.vehicles, true);
 }
 
 interface Box {
@@ -1567,10 +1688,9 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
     if (!near) continue;
     const name = GATE_LABEL[gate.lado];
     const cars = gate.lado === "entrada" ? arriving : gate.lado === "salida" ? leaving : arriving + leaving;
-    const rate = cars >= 1 ? `${Math.round(cars)} autos/h` : "";
+    let rate = cars >= 1 ? `${Math.round(cars)} autos/h` : "";
     const nameW = ctx.measureText(name).width + 14;
-    const rateW = rate ? ctx.measureText(rate).width + 14 : 0;
-    const w = nameW + rateW;
+    let w = nameW + (rate ? ctx.measureText(rate).width + 14 : 0);
     // La ficha queda del lado del terreno, para no tapar la calle ni los autos que entran.
     const away = Math.hypot(cx - sx, cy - sy) || 1;
     let ax = (cx - sx) / away;
@@ -1586,20 +1706,54 @@ function drawGates(ctx: CanvasRenderingContext2D, view: View, data: TwinData, ma
         ax = (px - qx) / deep;
         ay = (py - qy) / deep;
       }
-      const side = patioHalf + 7 + (Math.abs(ay) * w) / 2 + (Math.abs(ax) * GATE_PILL_H) / 2;
-      const inward = 3 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
-      const options = [1, -1].map((sign) => ({ x: qx - sign * ay * side + ax * inward, y: qy + sign * ax * side + ay * inward, w }));
-      const cost = (q: { x: number; y: number }) =>
-        (inPlot(q.x, q.y) ? 0 : 2) + (pills.some((o) => Math.abs(o.x - q.x) < (o.w + w) / 2 + 4 && Math.abs(o.y - q.y) < GATE_PILL_H + 3) ? 1 : 0);
-      pill = cost(options[0]) <= cost(options[1]) ? options[0] : options[1];
+      // El mejor lugar para una ficha de ancho `wide`: sin tapar ningún patio, dentro del terreno y sin otra ficha encima.
+      const beside = (wide: number) => {
+        const side = patioHalf + 7 + (Math.abs(ay) * wide) / 2 + (Math.abs(ax) * GATE_PILL_H) / 2;
+        const inward = 3 + (Math.abs(ax) * wide) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
+        const onPatio = (q: { x: number; y: number }) =>
+          ways.some((o) => {
+            const [dx, dy] = at(o.drive.door);
+            const [ex, ey] = at(o.drive.park);
+            for (let t = 0; t <= 1; t += 0.25) {
+              if (Math.abs(dx + (ex - dx) * t - q.x) < wide / 2 + patioHalf + 3 && Math.abs(dy + (ey - dy) * t - q.y) < GATE_PILL_H / 2 + patioHalf + 3) return true;
+            }
+            return false;
+          });
+        let found = { x: 0, y: 0, w: wide };
+        let cost = Infinity;
+        for (const sign of [1, -1]) {
+          const q = { x: qx - sign * ay * side + ax * inward, y: qy + sign * ax * side + ay * inward, w: wide };
+          const c =
+            (onPatio(q) ? 4 : 0) +
+            (inPlot(q.x, q.y) ? 0 : 2) +
+            (pills.some((o) => Math.abs(o.x - q.x) < (o.w + wide) / 2 + 4 && Math.abs(o.y - q.y) < GATE_PILL_H + 3) ? 1 : 0);
+          if (c < cost) {
+            cost = c;
+            found = q;
+          }
+        }
+        return { pill: found, cost };
+      };
+      let spot = beside(w);
+      if (spot.cost > 0 && rate) {
+        // Si con el flujo no cabe al lado de su patio, la ficha queda solo con el nombre.
+        const short = beside(nameW);
+        if (short.cost < spot.cost) {
+          spot = short;
+          rate = "";
+          w = nameW;
+        }
+      }
+      pill = spot.pill;
       if (patioHalf * 2 < PATIO_LABEL_PX) {
         // De lejos el patio es más chico que su ficha: va por fuera, hacia la calle, y no lo tapa.
         const out = 10 + (Math.abs(ax) * w) / 2 + (Math.abs(ay) * GATE_PILL_H) / 2;
         pill = { x: qx - ax * out, y: qy - ay * out, w };
       }
     }
-    // Dos fichas marcadas muy cerca se apilan en vez de taparse.
-    while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += GATE_PILL_H + 4;
+    // Dos fichas marcadas muy cerca se apilan en vez de taparse, alejándose de su patio.
+    const stack = paved && pill.y < at(paved.drive.door)[1] ? -(GATE_PILL_H + 4) : GATE_PILL_H + 4;
+    while (pills.some((q) => Math.abs(q.x - pill.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - pill.y) < GATE_PILL_H + 3)) pill.y += stack;
     pills.push(pill);
     const left = Math.round(pill.x - w / 2);
     const top = Math.round(pill.y - GATE_PILL_H / 2);

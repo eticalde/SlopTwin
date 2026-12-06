@@ -5,8 +5,8 @@ import { COLORS } from "../scale";
 // Vertices como pares x, y consecutivos en metros.
 type Shape = readonly number[];
 
-const CAR_L = 4.4;
-const CAR_W = 1.8;
+export const CAR_L = 4.4;
+export const CAR_W = 1.8;
 const CAR_BODY: Shape = [
   CAR_L / 2 - 0.55, CAR_W / 2,
   CAR_L / 2, CAR_W / 2 - 0.45,
@@ -63,8 +63,8 @@ const CAR_BRAKE_STRIP: Shape[] = [
 export const CAR_STRIDE = 5;
 const BRAKE = COLORS.lento;
 
-const BUS_L = 12;
-const BUS_W = 2.55;
+export const BUS_L = 12;
+export const BUS_W = 2.55;
 const BUS_BODY: Shape = [
   BUS_L / 2 - 0.5, BUS_W / 2,
   BUS_L / 2, BUS_W / 2 - 0.35,
