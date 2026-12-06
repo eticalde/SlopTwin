@@ -66,6 +66,19 @@ Si el escenario trae `"mitigar": true`, `mitigar.py` agrega rondas de medidas so
 
 Lo que no tiene medida posible queda anotado para justificarlo con medidas de gestión (art. 3.6.11). Esta rutina es la base del agente de mitigación.
 
+## Optimizador (`POST /api/optimizar`)
+
+Recibe el mismo pedido que `/api/proyecto`. Variables:
+
+- **Calle de acceso:** las calles cercanas al terreno.
+- **Estacionamientos:** cuatro niveles entre los pedidos y el mínimo legal (PRMS art. 7.1.2.9, zona D: 1 cada 75 m² útiles; útil = 80 % de lo construido, supuesto). Menos estacionamientos bajan los viajes en auto con elasticidad 0,2 (literatura: 0,1 a 0,3).
+- **Semáforo nuevo en el acceso:** con o sin.
+- **Obras:** a lo que no cumple, `mitigar.py` le suma reprogramación de semáforos donde las calles que cruzan tienen holgura, una pista en los enlaces y ensanche en las demás calles salvo autopistas y calles locales.
+
+Cada obra tiene su costo en UF (`COSTO_UF` en `servidor.py`, punto medio de los rangos de [NORMATIVA_ESTACIONAMIENTOS.md](../../docs/NORMATIVA_ESTACIONAMIENTOS.md)). No hay un peso que convierta estacionamientos en UF: la respuesta trae la **frontera**, la opción más barata de cada nivel de estacionamientos, y el desarrollador elige. Tarda de 5 a 10 s con el pool.
+
+`POST /api/explicar` le pasa el resultado al agente de `apps/agent/mitigacion.py`, que lo explica con citas de la normativa.
+
 ## Límites conocidos
 
 - **El tránsito de hoy es sintético y sale muy saturado en la punta de la tarde:** cerca de 6 de cada 10 tramos del área pasan la capacidad. Por eso casi cualquier proyecto empeora tramos que ya están saturados, y la mitigación automática no alcanza a cumplir. Hay que calibrar la demanda base con la velocidad real de los buses (Croma y etapas bip!).
