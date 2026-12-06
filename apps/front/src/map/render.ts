@@ -4,6 +4,7 @@ import type { Segment, SourceKind, TwinData } from "../data";
 import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
 import { type MicroSim, simOf } from "../sim/micro";
+import { forEachModelCar, type ModelStream, modelStatus, modelStreams, QUEUE_SPACING_M, queuedCars, verticalQueue } from "../sim/modelCars";
 import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
@@ -47,13 +48,18 @@ export interface LayerVisibility {
   onlyMeasured: boolean;
   sensitive: boolean;
   zones: boolean;
+  /** Autos del motor de agentes en vez de los que siguen las colas del modelo. */
+  agents: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
 const FONT_DISPLAY = '"Space Grotesk", "Inter", system-ui, sans-serif';
 
 /** Marcas que dibujó el último cuadro de cada capa, para leer el mapa sin mirar píxeles. */
-export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
+export const drawnCounts = { streets: 0, cars: 0, projectCars: 0, modelCars: 0, buses: 0, lights: 0, signals: 0, stops: 0, sources: 0, measured: 0, trains: 0 };
+
+/** Si el último cuadro dibujó autos del modelo, a qué hora del día y cuánto tardó en ubicarlos y pintarlos, en ms. */
+export const modelCarFrame = { on: false, t: 0, ms: 0 };
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -567,11 +573,80 @@ function pushBus(route: number, alpha: number) {
   pts.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
 }
 
+// Con los autos del modelo, el motor de agentes solo aporta los buses.
+let vOnlyBuses = false;
+
 function visitVehicle(i: number) {
-  vSim.pose(i, scratch);
   const bus = vSim.busOf(i);
+  if (bus < 0 && vOnlyBuses) return;
+  vSim.pose(i, scratch);
   if (bus >= 0) pushBus(bus, vSim.fade(i));
   else pushCar(vSim.fade(i), vSim.brake[i], vSim.dest[i] >= 0);
+}
+
+// Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
+const MODEL_SPILL_HOPS = 3;
+let vData: TwinData;
+let vSeg: Segment;
+let vStreams: Map<string, ModelStream>;
+let vT = 0;
+
+/** Ubica un auto del modelo; si la cola no cabe en su tramo, sigue detrás de la cola propia de la cuadra anterior de la misma calle. */
+function visitModelCar(k: number, x: number, stopped: boolean, project: boolean) {
+  let current: Segment | null = vSeg;
+  for (let hop = 0; x < 0 && hop < MODEL_SPILL_HOPS; hop++) {
+    current = upstreamOf(vData, current);
+    if (!current) return;
+    const upstream = vStreams.get(current.id);
+    const upstreamQueueM = upstream ? (QUEUE_SPACING_M * Math.ceil(verticalQueue(upstream, vT))) / upstream.lanes : 0;
+    x += current.center.length - upstreamQueueM;
+  }
+  if (x < 0) return;
+  const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
+  pointAt(lane, Math.min(x, lane.length), scratch);
+  pushCar(1, stopped ? 1 : 0, project);
+}
+
+/**
+ * Cola que el último cuadro dibujó en un tramo con los autos del modelo, para comparar el mapa con las tarjetas.
+ *
+ * Args:
+ *   segmentId: id del tramo.
+ *
+ * Returns:
+ *   Los autos en cola sobre el tramo y la hora del cuadro, en segundos del día; null si el cuadro no dibujó autos del
+ *   modelo o el tramo no tiene series.
+ */
+export function queueDrawnOn(segmentId: string): { cars: number; t: number } | null {
+  const stream = modelCarFrame.on ? vStreams.get(segmentId) : undefined;
+  return stream ? { cars: queuedCars(stream, modelCarFrame.t), t: modelCarFrame.t } : null;
+}
+
+/** Autos de cada tramo visible desde las series del modelo, con su cola en la línea de detención. */
+function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelStream>, t: number) {
+  vData = data;
+  vStreams = streams;
+  vT = t;
+  for (const seg of data.segments) {
+    const stream = streams.get(seg.id);
+    if (!stream || !visible(view, seg.center.bbox)) continue;
+    vSeg = seg;
+    forEachModelCar(stream, t, visitModelCar);
+  }
+}
+
+/**
+ * Si los autos del mapa salen de las series del modelo: cuando el modelo las entrega y no se pidió el motor de agentes.
+ *
+ * Args:
+ *   data: la red.
+ *   layers: las capas encendidas.
+ *
+ * Returns:
+ *   true si los autos salen del modelo.
+ */
+export function drawsModelCars(data: TwinData, layers: LayerVisibility): boolean {
+  return !layers.agents && modelStatus(data) === "ready";
 }
 
 export function drawVehicles(
@@ -586,6 +661,8 @@ export function drawVehicles(
   drawnCounts.projectCars = 0;
   drawnCounts.buses = 0;
   drawnCounts.lights = 0;
+  drawnCounts.modelCars = 0;
+  modelCarFrame.on = false;
   if (!vehiclesVisible(view)) return;
   const ppm = pxPerMeter(view);
   vTx = view.tx;
@@ -594,9 +671,28 @@ export function drawVehicles(
   const sim = simOf(data);
   const moving = layers.vehicles || layers.buses;
 
-  // Las luces siguen la hora de la simulación, para que calcen con lo que hacen los autos.
-  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, moving && sim.ready ? sim.t : t);
-  if (!moving || sim.alpha <= 0) return;
+  const streams = drawsModelCars(data, layers) ? modelStreams(data) : null;
+
+  // Las luces siguen la hora de los autos: la del reloj con los del modelo, la de la simulación con los agentes.
+  if (layers.signals) drawnCounts.lights = drawLights(ctx, view, sim.net, streams ? t : moving && sim.ready ? sim.t : t);
+  if (streams && layers.vehicles) {
+    const start = performance.now();
+    carPoses.length = 0;
+    tripPoses.length = 0;
+    placeModelCars(view, data, streams, t);
+    drawCars(ctx, carPoses, ppm, 1);
+    drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
+    drawnCounts.projectCars = tripPoses.length / CAR_POSE_LENGTH;
+    drawnCounts.modelCars = carPoses.length / CAR_POSE_LENGTH + drawnCounts.projectCars;
+    modelCarFrame.on = true;
+    modelCarFrame.t = t;
+    modelCarFrame.ms = performance.now() - start;
+  }
+  vOnlyBuses = streams !== null;
+  if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
+    drawnCounts.cars = drawnCounts.modelCars;
+    return;
+  }
 
   carPoses.length = 0;
   tripPoses.length = 0;
@@ -609,6 +705,7 @@ export function drawVehicles(
   const m = 40 / view.k;
   sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitVehicle);
   for (const g of sim.ghosts) {
+    if (g.bus < 0 && vOnlyBuses) continue;
     const alpha = Math.min(sim.ghostPose(g, scratch), 0.99);
     if (g.bus >= 0) pushBus(g.bus, alpha);
     else pushCar(alpha, 0, g.project);
@@ -622,8 +719,9 @@ export function drawVehicles(
   ctx.globalAlpha = sim.alpha * 0.5;
   drawBuses(ctx, busFading, ppm);
   ctx.globalAlpha = 1;
-  drawnCounts.projectCars = tripFading.reduce((n, list) => n + list.length, tripPoses.length) / CAR_POSE_LENGTH;
-  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH + drawnCounts.projectCars;
+  const agentProjectCars = tripFading.reduce((n, list) => n + list.length, tripPoses.length) / CAR_POSE_LENGTH;
+  drawnCounts.cars = fading.reduce((n, list) => n + list.length, carPoses.length) / CAR_POSE_LENGTH + agentProjectCars + drawnCounts.modelCars;
+  drawnCounts.projectCars += agentProjectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
 }

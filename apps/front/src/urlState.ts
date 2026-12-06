@@ -21,6 +21,8 @@ export interface UrlState {
   simulate: boolean;
   /** Páginas de la evaluación abiertas sobre el resumen, por `page` o por la `tab` de antes. */
   pages: PageId[];
+  /** `render=engine`: los autos del motor de agentes en vez de los del modelo. */
+  agentCars: boolean;
 }
 
 const LAYER_KEYS: (keyof LayerVisibility)[] = [
@@ -37,6 +39,7 @@ const LAYER_KEYS: (keyof LayerVisibility)[] = [
   "onlyMeasured",
 ];
 const PROMOTORES: Promotor[] = ["privado", "publico"];
+const ENGINE_RENDER = "engine";
 const MIN_PLOT_CORNERS = 3;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
@@ -110,5 +113,6 @@ export function readUrlState(search: string = window.location.search): UrlState 
     promotor: promotor && PROMOTORES.includes(promotor) ? promotor : null,
     simulate: params.has("simulate"),
     pages: stackFromUrl(params.get("page"), params.get("tab")),
+    agentCars: params.get("render") === ENGINE_RENDER,
   };
 }

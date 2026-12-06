@@ -23,6 +23,7 @@ import {
   drawnCounts,
   drawStreets,
   drawLostTimeLabels,
+  drawsModelCars,
   drawVehicles,
   type LayerVisibility,
   type StreetMode,
@@ -374,7 +375,7 @@ export function MapCanvas({
         if ((lv.vehicles || lv.buses) && vehiclesVisible(view)) {
           const now = clock.get();
           const sim = simOf(data);
-          sim.show(lv.vehicles, lv.buses);
+          sim.show(lv.vehicles && !drawsModelCars(data, lv), lv.buses);
           simBusy = sim.advance(now.t, now.rate, now.playing);
           if (sim.ready) trainT = sim.t;
         }
