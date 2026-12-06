@@ -420,10 +420,8 @@ export function App() {
     () => (terrainReady ? nearbyGroups(studies, polygon, imivRadius) : []),
     [terrainReady, studies, polygon, imivRadius],
   );
-  const situacionBase = useMemo(
-    () => nearby.filter((g) => summed.includes(g.latest.id)).map((g) => toAprobado(g.latest)),
-    [nearby, summed],
-  );
+  // Un informe sumado sigue en la simulación aunque el radio de búsqueda lo deje fuera de la lista.
+  const situacionBase = useMemo(() => studies.filter((s) => summed.includes(s.id)).map(toAprobado), [studies, summed]);
   const situacionBaseKey = situacionBase.map((a) => a.id).join("|");
   const openStudy = selection?.kind === "imiv" ? studies.find((s) => s.id === selection.id) : undefined;
   const dossier = useImivDetails(openStudy ? [openStudy] : []);
