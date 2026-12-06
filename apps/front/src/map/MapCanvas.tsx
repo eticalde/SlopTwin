@@ -31,12 +31,14 @@ import {
   zoomOf,
 } from "./render";
 import { clipToSim, drawContext, drawContextLabels } from "./context";
+import { type ImivMarks, pickImiv } from "./imiv";
 
 export type Selection =
   | { kind: "segment"; id: string }
   | { kind: "stop"; id: string }
   | { kind: "measured"; id: string }
   | { kind: "route"; id: string }
+  | { kind: "imiv"; id: string }
   | null;
 
 interface Props {
@@ -46,6 +48,7 @@ interface Props {
   onSelect: (selection: Selection) => void;
   mode?: StreetMode;
   marks?: MapMarks;
+  imiv?: ImivMarks | null;
   version?: number;
   focus?: { lon: number; lat: number; zoom: number; key: string } | null;
   drawing?: boolean;
@@ -95,8 +98,12 @@ const LIVE_REDRAW_MS = 12;
 const OVERSCAN = 256;
 const dprOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
-function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility): Selection {
+function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility, imiv: ImivMarks | null): Selection {
   const z = zoomOf(view);
+  if (layers.imiv && imiv) {
+    const id = pickImiv(imiv, view, x, y);
+    if (id) return { kind: "imiv", id };
+  }
   if (layers.measured) {
     let bestPoint: string | null = null;
     let bestD = 10;
@@ -156,6 +163,7 @@ export function MapCanvas({
   onSelect,
   mode = "speed",
   marks,
+  imiv = null,
   version = 0,
   focus = null,
   drawing = false,
@@ -178,8 +186,8 @@ export function MapCanvas({
   const frame = useRef(0);
   const binRef = useRef(-1);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
-  const propsRef = useRef({ layers, selection, mode, marks, drawing });
-  propsRef.current = { layers, selection, mode, marks, drawing };
+  const propsRef = useRef({ layers, selection, mode, marks, imiv, drawing });
+  propsRef.current = { layers, selection, mode, marks, imiv, drawing };
   const hoverRef = useRef<readonly [number, number] | null>(null);
   const [zoomLevel, setZoomLevel] = useState(INITIAL_ZOOM);
 
@@ -253,7 +261,7 @@ export function MapCanvas({
       const ctx = contexts();
       // Al desmontar, React suelta los canvas antes de limpiar el efecto y el reloj aún puede pedir un cuadro.
       if (CANVASES.some((name) => !ctx[name])) return;
-      const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks, drawing: isDrawing } = propsRef.current;
+      const { layers: lv, selection: sel, mode: streetMode, marks: mapMarks, imiv: imivMarks, drawing: isDrawing } = propsRef.current;
       // Si redibujar es barato, se hace en cada cuadro y nunca asoman bordes vacíos; si no, el
       // bitmap se mueve con CSS hasta que queda muy escalado o desplazado.
       const live = staticCost < LIVE_REDRAW_MS;
@@ -298,7 +306,18 @@ export function MapCanvas({
         drawVehicles(ctx.vehicles, view, data, t, lv);
       }
       if (dirty.current.has("labels")) {
-        drawLabels(ctx.labels, sv, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null, sel?.kind === "route" ? sel.id : null);
+        drawLabels(
+          ctx.labels,
+          sv,
+          data,
+          lv,
+          sel?.kind === "stop" ? sel.id : null,
+          mapMarks,
+          sel?.kind === "measured" ? sel.id : null,
+          sel?.kind === "route" ? sel.id : null,
+          imivMarks,
+          sel?.kind === "imiv" ? sel.id : null,
+        );
         drawContextLabels(ctx.labels, sv, data);
         if (streetMode === "demora") drawLostTimeLabels(ctx.labels, sv, data);
         const last = mapMarks?.terreno.at(-1);
@@ -584,7 +603,7 @@ export function MapCanvas({
   // La base solo depende de la vista, los datos y las capas.
   useEffect(() => {
     scheduleRef.current(["streets", "vehicles", "labels"]);
-  }, [selection, mode, marks, version, drawing]);
+  }, [selection, mode, marks, imiv, version, drawing]);
 
   // Un proyecto cambia flujos y velocidades: la simulación vuelve a leer su demanda.
   useEffect(() => {
@@ -688,7 +707,7 @@ export function MapCanvas({
             onPickPoint(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
             return;
           }
-          onSelect(pick(data, view, x, y, layers));
+          onSelect(pick(data, view, x, y, layers, imiv));
         }}
         onMouseMove={(event) => {
           const [x, y] = pointer(event);
@@ -718,7 +737,7 @@ export function MapCanvas({
           pickFrame.current = requestAnimationFrame(() => {
             pickFrame.current = 0;
             const [px, py] = lastPtr.current;
-            el.style.cursor = pick(data, viewRef.current, px, py, propsRef.current.layers) ? "pointer" : "";
+            el.style.cursor = pick(data, viewRef.current, px, py, propsRef.current.layers, propsRef.current.imiv) ? "pointer" : "";
           });
         }}
       >

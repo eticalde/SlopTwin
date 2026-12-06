@@ -8,6 +8,7 @@ interface Props {
   hasMeasured?: boolean;
   metroLines?: MetroLine[];
   hasSignals?: boolean;
+  hasImiv?: boolean;
 }
 
 interface Row {
@@ -18,6 +19,7 @@ interface Row {
   measuredOnly?: boolean;
   metroOnly?: boolean;
   signalsOnly?: boolean;
+  imivOnly?: boolean;
 }
 
 const ROWS: Row[] = [
@@ -83,12 +85,22 @@ const ROWS: Row[] = [
     hint: "Cruces con conteo de un estudio de impacto vial aprobado",
     measuredOnly: true,
   },
+  {
+    key: "imiv",
+    label: "IMIV",
+    icon: <Icon name="imiv" />,
+    hint: "Informes de mitigación del MTT: índigo aprobado, rojo rechazado, gris desistido y blanco sin resolución leída",
+    imivOnly: true,
+  },
 ];
 
-export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false }: Props) {
+export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines = [], hasSignals = false, hasImiv = false }: Props) {
   const rows = ROWS.filter(
     (row) =>
-      (hasMeasured || !row.measuredOnly) && (metroLines.length > 0 || !row.metroOnly) && (hasSignals || !row.signalsOnly),
+      (hasMeasured || !row.measuredOnly) &&
+      (metroLines.length > 0 || !row.metroOnly) &&
+      (hasSignals || !row.signalsOnly) &&
+      (hasImiv || !row.imivOnly),
   );
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">

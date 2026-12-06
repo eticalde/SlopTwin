@@ -8,6 +8,7 @@ import { drawIcon, type IconName } from "../iconShapes";
 import { routeIndex } from "../routes";
 import { drawFit } from "./fit";
 import { drawLights } from "./lights";
+import { drawImiv, type ImivMarks } from "./imiv";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
@@ -39,6 +40,7 @@ export interface LayerVisibility {
   sources: boolean;
   buildings: boolean;
   measured: boolean;
+  imiv: boolean;
   onlyMeasured: boolean;
 }
 
@@ -929,6 +931,8 @@ export function drawLabels(
   marks?: MapMarks,
   selectedMeasuredId: string | null = null,
   selectedRoute: string | null = null,
+  imiv: ImivMarks | null = null,
+  selectedImivId: string | null = null,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
@@ -947,6 +951,7 @@ export function drawLabels(
   if (layers.signals && !vehiclesVisible(view)) drawSignals(ctx, view, data, boxes);
   if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
   if (layers.sources) drawSources(ctx, view, data, boxes);
+  if (layers.imiv && imiv) drawImiv(ctx, view, imiv, selectedImivId);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

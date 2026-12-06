@@ -3,6 +3,18 @@ import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU, uToLon, vToLat } from "./geo";
 import {
+  DEFAULT_SEARCH_RADIUS,
+  distanceM,
+  loadImivIndex,
+  nearbyGroups,
+  polygonCentroid,
+  SEARCH_RADII,
+  toAprobado,
+  useImivDetails,
+  type ImivStudy,
+  type SearchRadius,
+} from "./imiv";
+import {
   fitMap,
   type FitCell,
   type FitMap,
@@ -20,6 +32,7 @@ import {
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
 import { applyMobility, type CapaMovilidad, OCUPACION_INICIAL } from "./movilidad";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
+import type { ImivMarks } from "./map/imiv";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
 import { AreaPicker } from "./ui/AreaPicker";
@@ -30,6 +43,8 @@ import { EvaluationPane } from "./ui/EvaluationPane";
 import type { EvaluationTab } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
+import { ImivDossier } from "./ui/ImivDossier";
+import { ImivSection } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
@@ -49,6 +64,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   sources: true,
   buildings: true,
   measured: true,
+  imiv: true,
   onlyMeasured: false,
 };
 
@@ -157,6 +173,9 @@ export function App() {
   const [paneW, setPaneW] = useState(paneWidth);
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
   const [startView, setStartView] = useState(urlStartView);
+  const [studies, setStudies] = useState<ImivStudy[]>([]);
+  const [imivRadius, setImivRadius] = useState<SearchRadius>(DEFAULT_SEARCH_RADIUS);
+  const [summed, setSummed] = useState<string[]>([]);
   const areaReq = useRef(0);
   const [fitOpen, setFitOpen] = useState(false);
   const [fit, setFit] = useState<FitMap | null>(null);
@@ -192,6 +211,31 @@ export function App() {
   }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const split = isHome && requested && closed;
+  const terrainReady = isHome && closed && !drawing;
+  const nearby = useMemo(
+    () => (terrainReady ? nearbyGroups(studies, polygon, imivRadius) : []),
+    [terrainReady, studies, polygon, imivRadius],
+  );
+  const situacionBase = useMemo(
+    () => nearby.filter((g) => summed.includes(g.latest.id)).map((g) => toAprobado(g.latest)),
+    [nearby, summed],
+  );
+  const situacionBaseKey = situacionBase.map((a) => a.id).join("|");
+  const openStudy = selection?.kind === "imiv" ? studies.find((s) => s.id === selection.id) : undefined;
+  const dossier = useImivDetails(openStudy ? [openStudy] : []);
+  const openDetail = openStudy ? (dossier.idToDetail.get(openStudy.id) ?? null) : null;
+  const plotCentroid = useMemo(() => (terrainReady ? polygonCentroid(polygon) : null), [terrainReady, polygon]);
+  const imivMarks = useMemo<ImivMarks>(() => {
+    const meters = SEARCH_RADII.find((r) => r.id === imivRadius)?.meters ?? 0;
+    const junctions = (openDetail?.cruces ?? []).flatMap((c) =>
+      c.lon === null || c.lat === null ? [] : [{ u: lonToU(c.lon), v: latToV(c.lat) }],
+    );
+    return {
+      pins: studies,
+      search: plotCentroid && meters && data ? { center: { u: lonToU(plotCentroid[0]), v: latToV(plotCentroid[1]) }, radius: meters / data.mpu } : null,
+      junctions,
+    };
+  }, [studies, plotCentroid, imivRadius, openDetail, data]);
   const diff = escenario === "diferencia" && Boolean(result);
 
   useEffect(() => {
@@ -208,7 +252,16 @@ export function App() {
       () => {
         setLoading(true);
         setSimError(null);
-        simulateProject({ tipo, promotor, poligono: polygon, caracteristicas: features }, controller.signal)
+        simulateProject(
+          {
+            tipo,
+            promotor,
+            poligono: polygon,
+            caracteristicas: features,
+            situacion_base: situacionBase.length ? situacionBase : undefined,
+          },
+          controller.signal,
+        )
           .then((r) => {
             setResult(r);
             setLoading(false);
@@ -226,7 +279,7 @@ export function App() {
       controller.abort();
     };
     // Vuelve a simular cuando cambia el proyecto, no cuando llega el resultado.
-  }, [requested, closed, polygon, tipo, promotor, features]);
+  }, [requested, closed, polygon, tipo, promotor, features, situacionBaseKey]);
 
   useEffect(() => {
     setSweep(null);
@@ -249,6 +302,7 @@ export function App() {
     setSelection(null);
     setPolygon([]);
     setFeatures({});
+    setSummed([]);
     setResult(null);
     setRequested(false);
     setSimError(null);
@@ -382,6 +436,15 @@ export function App() {
     closeEvaluation();
     startDraw();
   };
+  const toggleSum = (id: string) => {
+    setSummed((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    if (!requested) simulate();
+  };
+  const openImiv = (id: string) => {
+    setSelection({ kind: "imiv", id });
+    const study = studies.find((s) => s.id === id);
+    if (study) setFocus({ lon: study.lon, lat: study.lat, zoom: PLOT_ZOOM, key: `imiv:${id}:${Date.now()}` });
+  };
   const switchArea = (id: string) => {
     const area = areas.find((a) => a.id === id);
     if (!area) return;
@@ -423,6 +486,7 @@ export function App() {
       setCatalog(loaded);
       setCatalogLoaded(true);
     });
+    loadImivIndex().then(setStudies);
     const areasLoaded = loadAreas();
     areasLoaded.then(setAreas);
     const urlArea = URL_STATE.area
@@ -508,6 +572,22 @@ export function App() {
     );
   }
 
+  const imivSection = terrainReady && (
+    <ImivSection
+      groups={nearby}
+      radius={imivRadius}
+      onRadius={setImivRadius}
+      summed={summed}
+      onToggleSum={toggleSum}
+      openId={openStudy?.id ?? null}
+      onOpen={openImiv}
+      bbox={data.meta.bbox}
+      result={result}
+      loading={loading}
+      error={simError}
+    />
+  );
+
   return (
     <main className={split ? "app split" : "app"}>
       <MapCanvas
@@ -518,6 +598,7 @@ export function App() {
         onSelect={setSelection}
         mode={split && capa ? capa : diff ? "diff" : "speed"}
         marks={marks}
+        imiv={imivMarks}
         version={version}
         drawing={drawing}
         onDrawPoint={addPoint}
@@ -581,8 +662,13 @@ export function App() {
         )}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
-      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} />
+      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} />
       <div className="overlay overlay-right">
+        {!split && imivSection && (
+          <section className="results panel" aria-label="Situación base de tu IMIV">
+            {imivSection}
+          </section>
+        )}
         <Inspector
           key={selection ? `${selection.kind}:${selection.id}` : "none"}
           data={data}
@@ -594,6 +680,19 @@ export function App() {
           }}
           compareLabel="Sin proyecto"
         />
+        {openStudy && (
+          <ImivDossier
+            key={openStudy.id}
+            study={openStudy}
+            versions={studies.filter((s) => s.grupo === openStudy.grupo)}
+            detail={openDetail}
+            loading={dossier.loading}
+            failed={dossier.failed}
+            distanceM={plotCentroid ? distanceM(plotCentroid[0], plotCentroid[1], openStudy.lon, openStudy.lat) : null}
+            onOpenVersion={openImiv}
+            onClose={() => setSelection(null)}
+          />
+        )}
       </div>
       {split && catalog && (
         <EvaluationPane
@@ -639,6 +738,7 @@ export function App() {
           }
           onRedraw={redraw}
           onClose={closeEvaluation}
+          imiv={imivSection || null}
         />
       )}
       <div className="overlay overlay-bottom">

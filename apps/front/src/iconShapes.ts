@@ -14,6 +14,7 @@ export type IconName =
   | "stop"
   | "building"
   | "count"
+  | "imiv"
   | "filter"
   | "parking"
   | "shop"
@@ -82,6 +83,11 @@ export const ICON_SHAPES: Record<IconName, IconStroke[]> = {
     { d: rect(3.5, 3, 11, 13, 1), fill: "paper" },
     { d: "M7 3V2h4v1" },
     { d: "M6.2 7.5v5M8.2 7.5v5M10.2 7.5v5M5.4 11.6l6-3.2" },
+  ],
+  imiv: [
+    { d: "M4 2.5h6.5l3.5 3.5v9.5H4z", fill: "paper" },
+    { d: "M10.5 2.5V6H14" },
+    { d: "M6.5 9h5M6.5 11.5h5M6.5 14h2.5" },
   ],
   filter: [{ d: "M2.5 3.5h13l-5 6v5l-3 1.5v-6.5z" }],
   parking: [{ d: rect(2.5, 2.5, 13, 13, 2.5) }, { d: "M7 13.2V5.4h2.6a2.4 2.4 0 0 1 0 4.8H7" }],

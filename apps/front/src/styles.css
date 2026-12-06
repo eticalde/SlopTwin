@@ -82,6 +82,7 @@ button {
   top: var(--gap);
   right: calc(var(--pane) + var(--gap));
   width: 344px;
+  max-height: calc(100% - 140px);
 }
 
 .overlay-bottom {
@@ -821,6 +822,7 @@ button {
 @media (min-width: 901px) {
   .overlay-right {
     top: calc(2 * var(--gap) + 38px);
+    max-height: calc(100% - 140px - var(--gap) - 38px);
   }
 }
 
@@ -1422,6 +1424,16 @@ button {
   color: var(--papel);
 }
 
+/* El contenedor recorta lo que sobresale, así que el foco se dibuja dentro del botón */
+.segmented button:focus-visible {
+  outline-offset: -4px;
+}
+
+.segmented button[aria-checked="true"]:focus-visible,
+.segmented button[aria-selected="true"]:focus-visible {
+  outline-color: var(--papel);
+}
+
 .summary-list {
   margin: 0;
   font-size: var(--t-xs);
@@ -1675,7 +1687,7 @@ button {
 }
 
 .rates button:not(.active):hover,
-.segmented button:not([aria-checked="true"]):hover {
+.segmented button:not([aria-checked="true"]):not([aria-selected="true"]):hover {
   background: var(--plano);
 }
 
@@ -2945,4 +2957,339 @@ button {
 
 .routes .route-chip {
   font-size: var(--t-sm);
+}
+
+.results > .results-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.imiv-section .field {
+  margin-top: var(--s-2);
+}
+
+.imiv-groups {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imiv-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: start;
+  padding: 7px var(--s-1);
+  border-top: 1px solid var(--linea);
+}
+
+.imiv-row.open {
+  background: var(--marca-suave);
+}
+
+.imiv-pin {
+  width: 9px;
+  height: 9px;
+  margin-top: var(--s-1);
+  border: 1.25px solid var(--tinta);
+  background: var(--papel);
+}
+
+.imiv-pin.aprobado {
+  border-color: var(--marca);
+  background: var(--marca);
+}
+
+.imiv-pin.rechazado {
+  border-color: var(--mal);
+  background: var(--mal);
+}
+
+.imiv-pin.desistido {
+  border-color: var(--gris);
+  background: var(--gris);
+}
+
+.imiv-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imiv-name:hover {
+  color: var(--marca);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.imiv-meta {
+  margin: 2px 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  color: var(--grafito);
+}
+
+.imiv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imiv-tags li {
+  padding: 1px var(--s-1) 0;
+  border: 1px solid var(--linea-fuerte);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+}
+
+.imiv-sum {
+  padding: var(--s-1) var(--s-2) 3px;
+  border: 1.5px solid var(--tinta);
+  border-radius: var(--radius);
+  background: var(--papel);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.imiv-sum[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.imiv-sum:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.imiv-block {
+  margin-top: var(--s-3);
+}
+
+.imiv-block[aria-busy="true"] .imiv-comparison {
+  opacity: 0.5;
+}
+
+.imiv-subhead {
+  margin: 10px 0 var(--s-1);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.imiv-block > .imiv-subhead:first-child {
+  margin-top: 0;
+}
+
+.imiv-comparison tbody th {
+  font-size: var(--t-xs);
+}
+
+.imiv-rates {
+  display: grid;
+  gap: var(--s-1);
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-xs);
+}
+
+.imiv-rates li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 34px;
+  gap: 6px;
+  align-items: center;
+}
+
+.imiv-rate-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.imiv-rate-bar {
+  height: 8px;
+  background: var(--gris);
+}
+
+.imiv-rates li.own {
+  font-weight: 600;
+}
+
+.imiv-rates li.own .imiv-rate-bar {
+  background: var(--marca);
+}
+
+.imiv-rate-value {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.imiv-checklist {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.imiv-checklist legend {
+  padding: 0;
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.imiv-checklist legend small {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--grafito);
+}
+
+.imiv-checklist label {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.imiv-checklist input {
+  margin: 2px 0 0;
+  accent-color: var(--marca);
+}
+
+.imiv-checklist input:checked + span {
+  color: var(--grafito);
+  text-decoration: line-through;
+}
+
+.overlay-right > .inspector.dossier {
+  flex: 0 1 auto;
+  min-height: min(420px, 50vh);
+  overflow-y: auto;
+}
+
+.dossier-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.verdict.big.imiv-aprobado {
+  color: var(--marca);
+}
+
+.verdict.big.imiv-rechazado {
+  color: var(--mal);
+}
+
+.dossier-tabs {
+  margin: 0 0 var(--s-2);
+}
+
+.segmented button[aria-selected="true"] {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.imiv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.imiv-table th,
+.imiv-table td {
+  padding: 3px 0 3px 6px;
+  border-top: 1px solid var(--linea);
+  text-align: right;
+}
+
+.imiv-table th:first-child,
+.imiv-table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.imiv-table thead th {
+  border-top: 0;
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.imiv-table td {
+  font-family: var(--font-mono);
+}
+
+.imiv-table td.bad {
+  background: var(--mal-suave);
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.imiv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+}
+
+.imiv-list li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.imiv-count {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.imiv-count small {
+  display: block;
+  color: var(--grafito);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.imiv-scatter {
+  margin-top: 10px;
+}
+
+.imiv-reasons {
+  margin: var(--s-2) 0 0;
+  padding-left: 18px;
+  font-size: var(--t-xs);
+  line-height: 1.45;
+}
+
+.imiv-reasons li + li {
+  margin-top: 5px;
+}
+
+.dossier-source {
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: var(--grafito);
+  overflow-wrap: anywhere;
+}
+
+.dossier-versions {
+  margin: -6px 0 var(--s-3);
 }
