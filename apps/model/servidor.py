@@ -3,6 +3,7 @@ import functools
 import json
 import math
 import multiprocessing
+import os
 import threading
 import sys
 import time
@@ -716,7 +717,7 @@ class Modelo:
         niveles = sorted({round(deseado - (deseado - piso) * k / (NIVELES_ESTAC - 1)) for k in range(NIVELES_ESTAC)}, reverse=True)
         accesos = [datos["acceso"]] + [c for c in datos["calles"] if c != datos["acceso"]]
         tareas = [(tipo["id"], datos["sitio"], datos["superficie"], e, ref, a, s) for e in niveles for a in accesos for s in (False, True)]
-        candidatos = pool.map(_candidato, tareas) if pool else [self.candidato(*t) for t in tareas]
+        candidatos = pool.map(_candidato, tareas, chunksize=1) if pool else [self.candidato(*t) for t in tareas]
         # Primero las que cumplen; si no, las que dejan menos tramos sobre el tope. Luego la más barata.
         orden = lambda c: (not c["cumple"], 0 if c["cumple"] else c["tramos_sobre_tope"], c["costo_uf"], c["costo_social_max"])
         candidatos.sort(key=orden)
@@ -997,6 +998,10 @@ def _candidato(tarea):
     return MODELO.candidato(*tarea)
 
 
+def _calentamiento(_):
+    return None
+
+
 def servir(modelo, puerto, pool):
     class Manejador(BaseHTTPRequestHandler):
         def _responder(self, estado, cuerpo):
@@ -1061,7 +1066,8 @@ def main():
     except ValueError as error:
         sys.exit(f"No se puede simular la zona «{args.area}»: {error}")
     # Los procesos se crean después de cargar la red, así la heredan sin volver a leerla.
-    pool = multiprocessing.get_context("fork").Pool()
+    pool = multiprocessing.get_context("fork").Pool(processes=os.cpu_count())
+    pool.map(_calentamiento, [None])
     servir(MODELO, args.puerto, pool)
 
 
