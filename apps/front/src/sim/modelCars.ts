@@ -257,8 +257,11 @@ function departures(stream: ModelStream, t: number): number {
   return arrivals(stream, t) - verticalQueue(stream, t);
 }
 
-/** Recibe cada auto de un tramo: su número, metros desde el inicio del tramo (negativo si la cola sigue en la cuadra anterior), si está detenido y si es del proyecto. */
-export type CarVisitor = (k: number, x: number, stopped: boolean, project: boolean) => void;
+/**
+ * Recibe cada auto de un tramo: su número, metros desde el inicio del tramo (negativo si la cola sigue en la cuadra
+ * anterior), si está detenido y si es del proyecto. Devolver false corta el recorrido: los autos que siguen van más atrás.
+ */
+export type CarVisitor = (k: number, x: number, stopped: boolean, project: boolean) => boolean | void;
 
 /**
  * Recorre los autos de un tramo a la hora t. Cada uno va a velocidad libre hasta su puesto en la cola; con el verde, la
@@ -310,8 +313,8 @@ export function forEachModelCar(stream: ModelStream, t: number, visit: CarVisito
       held = L - QUEUE_SPACING_M * Math.floor((k - departed) / lanes);
     }
     const project = projectShare !== null && (k * GOLDEN_RATIO_FRACTION) % 1 < projectShare[b];
-    if (free <= held) visit(k, free, false, project);
-    else visit(k, held, !moving, project);
+    const keepGoing = free <= held ? visit(k, free, false, project) : visit(k, held, !moving, project);
+    if (keepGoing === false) return;
   }
 }
 

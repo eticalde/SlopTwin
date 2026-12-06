@@ -590,21 +590,56 @@ let vData: TwinData;
 let vSeg: Segment;
 let vStreams: Map<string, ModelStream>;
 let vT = 0;
+// Cuadras de atrás del tramo que se recorre y cuánto se corre en cada una un auto que no cabe; se arman con el primero.
+const spillChain: Segment[] = [];
+const spillShiftM = new Float64Array(MODEL_SPILL_HOPS);
+let spillReady = false;
+const segmentToUpstream = new WeakMap<Segment, Segment | null>();
 
-/** Ubica un auto del modelo; si la cola no cabe en su tramo, sigue detrás de la cola propia de la cuadra anterior de la misma calle. */
-function visitModelCar(k: number, x: number, stopped: boolean, project: boolean) {
-  let current: Segment | null = vSeg;
-  for (let hop = 0; x < 0 && hop < MODEL_SPILL_HOPS; hop++) {
-    current = upstreamOf(vData, current);
-    if (!current) return;
-    const upstream = vStreams.get(current.id);
-    const upstreamQueueM = upstream ? (QUEUE_SPACING_M * Math.ceil(verticalQueue(upstream, vT))) / upstream.lanes : 0;
-    x += current.center.length - upstreamQueueM;
+function upstreamCached(seg: Segment): Segment | null {
+  let upstream = segmentToUpstream.get(seg);
+  if (upstream === undefined) {
+    upstream = upstreamOf(vData, seg);
+    segmentToUpstream.set(seg, upstream);
   }
-  if (x < 0) return;
+  return upstream;
+}
+
+/** Cuadras de atrás del tramo, cada una con el largo que le deja libre su propia cola a esta hora. */
+function buildSpillChain() {
+  spillChain.length = 0;
+  let shift = 0;
+  let current: Segment | null = vSeg;
+  for (let hop = 0; hop < MODEL_SPILL_HOPS; hop++) {
+    current = upstreamCached(current);
+    if (!current) break;
+    const upstream = vStreams.get(current.id);
+    const ownQueueM = upstream ? (QUEUE_SPACING_M * Math.ceil(verticalQueue(upstream, vT))) / upstream.lanes : 0;
+    shift += Math.max(0, current.center.length - ownQueueM);
+    spillShiftM[spillChain.length] = shift;
+    spillChain.push(current);
+  }
+  spillReady = true;
+}
+
+/**
+ * Ubica un auto del modelo; si la cola no cabe en su tramo, sigue detrás de la cola propia de la cuadra anterior de la
+ * misma calle. Devuelve false cuando el auto ya queda más atrás de esas cuadras, porque los que siguen quedan aún más atrás.
+ */
+function visitModelCar(k: number, x: number, stopped: boolean, project: boolean): boolean {
+  let current = vSeg;
+  if (x < 0) {
+    if (!spillReady) buildSpillChain();
+    let hop = 0;
+    while (hop < spillChain.length && x + spillShiftM[hop] < 0) hop++;
+    if (hop === spillChain.length) return false;
+    current = spillChain[hop];
+    x += spillShiftM[hop];
+  }
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
   pointAt(lane, Math.min(x, lane.length), scratch);
   pushCar(1, stopped ? 1 : 0, project);
+  return true;
 }
 
 /**
@@ -631,6 +666,7 @@ function placeModelCars(view: View, data: TwinData, streams: Map<string, ModelSt
     const stream = streams.get(seg.id);
     if (!stream || !visible(view, seg.center.bbox)) continue;
     vSeg = seg;
+    spillReady = false;
     forEachModelCar(stream, t, visitModelCar);
   }
 }
