@@ -3151,14 +3151,6 @@ button {
   overflow-y: auto;
 }
 
-.verdict.big.imiv-aprobado {
-  color: var(--marca);
-}
-
-.verdict.big.imiv-rechazado {
-  color: var(--mal);
-}
-
 .segmented button[aria-selected="true"] {
   background: var(--tinta);
   color: var(--papel);
@@ -3278,38 +3270,25 @@ button {
   margin: var(--s-2) 0 var(--s-3);
 }
 
-.dossier-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 9px;
-  border: 1.5px solid currentColor;
-  border-radius: var(--radius-pill);
-  font-size: var(--t-xs);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.status-tag.dossier-badge {
+  font-size: var(--t-sm);
 }
 
-.dossier-badge.aprobado {
+.status-tag.dossier-badge-aprobado {
   color: var(--marca);
-  background: var(--marca-suave);
 }
 
-.dossier-badge.rechazado {
+.status-tag.dossier-badge-rechazado {
   color: var(--mal);
-  background: var(--mal-suave);
 }
 
-.dossier-badge.desistido {
+.status-tag.dossier-badge-desistido {
   color: var(--grafito);
-  border-color: var(--gris);
-  background: var(--plano);
 }
 
-.dossier-badge.desconocido {
-  color: var(--tinta);
+.status-tag.dossier-badge-desconocido {
+  color: var(--grafito);
   border-color: var(--linea-fuerte);
-  background: var(--papel);
 }
 
 .dossier-meta {
@@ -3344,13 +3323,25 @@ button {
 }
 
 .dossier-figure dt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
   font-size: var(--t-xs);
   color: var(--grafito);
   line-height: 1.3;
-  min-height: 1.3em;
-  white-space: nowrap;
+  min-height: 2.6em;
+}
+
+.dossier-figure-label {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dossier-figure .assisted-mark {
+  min-height: 20px;
+  padding: 0 var(--s-1);
 }
 
 .dossier-figure dd {
@@ -3383,7 +3374,7 @@ button {
 
 .dossier-tabs {
   display: flex;
-  gap: var(--s-1);
+  gap: 2px;
   margin: 0 0 var(--s-2);
   border-bottom: 1px solid var(--linea);
   overflow-x: auto;
@@ -3392,11 +3383,11 @@ button {
 .dossier-tabs button {
   flex: none;
   margin-bottom: -1px;
-  padding: var(--s-2) var(--s-2);
+  padding: var(--s-1) var(--s-2);
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  font-size: var(--t-sm);
+  font-size: var(--t-xs);
   font-weight: 600;
   color: var(--grafito);
   white-space: nowrap;
@@ -3418,6 +3409,23 @@ button {
 .dossier-tabs button:focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: -2px;
+}
+
+.dossier-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.dossier-table th,
+.dossier-table td {
+  padding: 3px 2px 3px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dossier-table th:first-child,
+.dossier-table td:first-child {
+  padding-left: 0;
 }
 
 .dossier-ok {

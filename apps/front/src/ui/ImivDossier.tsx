@@ -37,10 +37,10 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "medidas", label: "Medidas" },
 ];
 
-const RESOLUCION_BADGE: Record<string, { glyph: string; label: string }> = {
-  aprobado: { glyph: "✓", label: "Aprobado" },
-  rechazado: { glyph: "✕", label: "Rechazado" },
-  desistido: { glyph: "–", label: "Desistido" },
+const RESOLUCION_BADGE: Record<string, string> = {
+  aprobado: "Aprobado",
+  rechazado: "Rechazado",
+  desistido: "Desistido",
 };
 
 const STATUS_SUFFIX = /[-–—]\s*(aprobado|rechazado|desistido)\s*$/i;
@@ -94,15 +94,15 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
     <dl className="dossier-figures">
       {superficie !== null && (
         <div className="dossier-figure">
-          <dt>Superficie</dt>
+          <dt>
+            <span className="dossier-figure-label">Superficie</span> {mark("superficie_m2")}
+          </dt>
           <dd>
             {integer.format(superficie)} <small>m²</small>
           </dd>
           <p className="dossier-figure-caption">
-            {mark("superficie_m2")}
             {others.length > 0 && (
               <>
-                {" · "}
                 {others.map((v, i) => (
                   <span key={v.id}>
                     {i > 0 && " · "}
@@ -117,12 +117,13 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
       )}
       {detail?.impacto_max_pct != null && (
         <div className="dossier-figure">
-          <dt>Peor impacto</dt>
+          <dt>
+            <span className="dossier-figure-label">Peor impacto</span> {mark("impacto_max_pct")}
+          </dt>
           <dd>
             {signed.format(detail.impacto_max_pct)} <small>%</small>
           </dd>
           <p className="dossier-figure-caption">
-            {mark("impacto_max_pct")}
             {detail.impacto_max_periodo && `${impactPeriodLabel(detail.impacto_max_periodo)}`}
             {detail.impacto_max_corte && `, corte ${detail.impacto_max_corte}`}
           </p>
@@ -130,24 +131,22 @@ function KeyFigures({ study, versions, detail }: { study: ImivStudy; versions: I
       )}
       {pt !== null ? (
         <div className="dossier-figure">
-          <dt>Autos en punta</dt>
+          <dt>
+            <span className="dossier-figure-label">Autos en punta</span> {mark("veh_h_pt", "veh_h_pm")}
+          </dt>
           <dd>
             {integer.format(pt)} <small>veh/h</small>
           </dd>
-          <p className="dossier-figure-caption">
-            {mark("veh_h_pt", "veh_h_pm")}
-            {`Punta tarde`}
-            {detail?.veh_h_pm != null && ` · mañana ${integer.format(detail.veh_h_pm)}`}
-          </p>
+          <p className="dossier-figure-caption">Punta tarde</p>
         </div>
       ) : (
         arcos !== null && (
           <div className="dossier-figure">
-            <dt>Arcos 85 %</dt>
+            <dt>
+              <span className="dossier-figure-label">Arcos 85 %</span> {mark("arcos_no_cumplen", "saturacion")}
+            </dt>
             <dd>{integer.format(arcos)}</dd>
-            <p className="dossier-figure-caption">
-              {mark("arcos_no_cumplen", "saturacion")} Sobre el 85 %
-            </p>
+            <p className="dossier-figure-caption">Sobre el 85 %</p>
           </div>
         )
       )}
@@ -159,12 +158,18 @@ function Forecast({ detail }: { detail: ImivDetail }) {
   return (
     <>
       {detail.impacto.length > 0 && (
-        <table className="imiv-table">
+        <table className="imiv-table dossier-table">
           {isAssisted(detail.origen, "impacto") && (
             <caption className="assisted-caption">
               Tabla de impacto <AssistedMark />
             </caption>
           )}
+          <colgroup>
+            <col style={{ width: "15%" }} />
+            <col style={{ width: "37%" }} />
+            <col style={{ width: "24%" }} />
+            <col style={{ width: "24%" }} />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">Corte</th>
@@ -277,7 +282,14 @@ function Model({ detail }: { detail: ImivDetail }) {
   const periods = Object.entries(detail.modelo);
   return (
     <>
-      <table className="imiv-table">
+      <table className="imiv-table dossier-table">
+        <colgroup>
+          <col style={{ width: "31%" }} />
+          <col style={{ width: "18%" }} />
+          <col style={{ width: "18%" }} />
+          <col style={{ width: "16%" }} />
+          <col style={{ width: "17%" }} />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Período</th>
@@ -382,7 +394,7 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
   const folder = safeFolderUrl(study.carpeta);
   const place = detail?.direccion ? `${detail.direccion}, ${study.comuna ?? ""}`.replace(/, $/, "") : study.comuna;
-  const badge = study.resolucion ? RESOLUCION_BADGE[study.resolucion] : null;
+  const badgeLabel = study.resolucion ? RESOLUCION_BADGE[study.resolucion] : null;
   const TabView = tab ? TAB_TO_VIEW[tab] : null;
   const similarItems = detail?.similares ?? [];
   const similarVisible = showAllSimilar ? similarItems : similarItems.slice(0, SIMILARES_VISIBLE);
@@ -399,9 +411,8 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
         </button>
       </header>
       <div className="dossier-badge-row">
-        <span className={`dossier-badge ${study.resolucion ?? "desconocido"}`}>
-          <span aria-hidden="true">{badge?.glyph ?? "○"}</span>
-          {badge?.label ?? "Sin resolución leída"}
+        <span className={`status-tag dossier-badge dossier-badge-${study.resolucion ?? "desconocido"}`}>
+          {badgeLabel ?? "Sin resolución leída"}
         </span>
         {isAssisted(study.origen, "resolucion") && <AssistedMark />}
       </div>
