@@ -1,0 +1,229 @@
+import csv
+import json
+import math
+import re
+import sys
+import unicodedata
+from collections import defaultdict
+from difflib import SequenceMatcher
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+IMIV = ROOT / "data" / "imiv"
+NETWORKS = {
+    "conchali": ROOT / "apps/front/public/data/network.json",
+    "santa-lucia": ROOT / "apps/front/public/data/areas/santa-lucia/network.json",
+}
+
+# Abreviaturas que usan las consultoras, a la forma de OSM.
+EXPAND = {
+    "av": "avenida", "avda": "avenida", "avd": "avenida", "pdte": "presidente", "pte": "presidente",
+    "gral": "general", "gnral": "general", "sta": "santa", "sto": "santo", "stgo": "santiago",
+    "pje": "pasaje", "psje": "pasaje", "cnel": "coronel", "cap": "capitan", "dr": "doctor",
+    "mons": "monsenor", "fco": "francisco", "jose": "jose", "ma": "maria", "vicuna": "vicuna",
+}
+DROP = {"avenida", "calle", "pasaje", "de", "del", "la", "las", "los", "el", "y", "caletera", "lateral"}
+ALIAS = {"alameda": "libertador bernardo o higgins"}
+
+# Acceso numérico de los IMIV: 1 norte, 2 sur, 3 poniente, 4 oriente.
+CARDINAL = {"1": "N", "2": "S", "3": "P", "4": "O"}
+# Hacia dónde queda el acceso visto desde el cruce, en (este, norte).
+SIDE = {"N": (0, 1), "S": (0, -1), "P": (-1, 0), "O": (1, 0)}
+
+M_LAT = 111_320.0
+
+
+def tokens(name: str) -> list[str]:
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"[^a-z0-9 ]", " ", text.replace(".", ". "))
+    words = [EXPAND.get(w, w) for w in text.split()]
+    joined = " ".join(words)
+    for short, full in ALIAS.items():
+        joined = re.sub(rf"\b{short}\b", full, joined)
+    kept = [w for w in joined.split() if w not in DROP]
+    return kept
+
+
+def same_street(count_name: str, osm_name: str) -> float:
+    a, b = tokens(count_name), tokens(osm_name)
+    if not a or not b:
+        return 0.0
+    # Iniciales como «A. Vespucio» calzan con cualquier palabra que empiece igual.
+    full = [w for w in a if len(w) > 1]
+    initials = [w for w in a if len(w) == 1]
+    if full and all(w in b for w in full) and all(any(x.startswith(i) for x in b) for i in initials):
+        return 1.0
+    if all(w in a for w in b if len(w) > 1):
+        return 0.95
+    return SequenceMatcher(None, " ".join(a), " ".join(b)).ratio()
+
+
+def meters(a, b, lat0):
+    dx = (a[0] - b[0]) * M_LAT * math.cos(math.radians(lat0))
+    dy = (a[1] - b[1]) * M_LAT
+    return math.hypot(dx, dy)
+
+
+def load_ways(zona):
+    data = json.load(open(ROOT / "data" / "raw" / zona / "osm_roads.json"))
+    ways = []
+    for el in data["elements"]:
+        name = el.get("tags", {}).get("name")
+        if el.get("type") == "way" and name and el.get("geometry"):
+            pts = [(p["lon"], p["lat"]) for p in el["geometry"]]
+            ways.append({"name": name, "pts": pts})
+    return ways
+
+
+def report_points(zona):
+    """Coordenadas del proyecto de cada informe, según el catálogo."""
+    catalog = {}
+    for row in csv.DictReader(open(IMIV / "catalogo.csv", encoding="utf-8")):
+        if row["lat"] and row["lon"]:
+            catalog[(row["nombre"], row["fecha"])] = (float(row["lon"]), float(row["lat"]))
+    points = {}
+    for row in csv.DictReader(open(IMIV / f"archivos_{zona}.csv", encoding="utf-8")):
+        folder = row["archivo"].split("/")[1]
+        if folder not in points and (row["informe"], row["fecha"]) in catalog:
+            points[folder] = catalog[(row["informe"], row["fecha"])]
+    return points
+
+
+def street_parts(cruce: str) -> list[str]:
+    parts = re.split(r"\s*/\s*|\s+con\s+|\s*-\s*|\s+y\s+", cruce, flags=re.I)
+    kept = [p.strip() for p in parts if len(p.strip()) > 2]
+    return kept
+
+
+def candidates(ways, name):
+    scored = [(same_street(name, w["name"]), w) for w in ways]
+    best = max((s for s, _ in scored), default=0)
+    if best < 0.85:
+        return []
+    chosen = [w for s, w in scored if s >= best - 0.02]
+    return chosen
+
+
+def junctions(ways_a, ways_b, lat0):
+    """Puntos donde se tocan dos calles: nodo compartido, o el par de vértices más cercano."""
+    shared = []
+    nodes_b = {(round(x, 6), round(y, 6)) for w in ways_b for x, y in w["pts"]}
+    for w in ways_a:
+        for x, y in w["pts"]:
+            if (round(x, 6), round(y, 6)) in nodes_b:
+                shared.append((x, y))
+    if shared:
+        return shared, "nodo_osm", "alta"
+    best, pair = 1e9, None
+    for wa in ways_a:
+        for pa in wa["pts"]:
+            for wb in ways_b:
+                for pb in wb["pts"]:
+                    d = meters(pa, pb, lat0)
+                    if d < best:
+                        best, pair = d, (pa, pb)
+    if pair and best <= 40:
+        mid = ((pair[0][0] + pair[1][0]) / 2, (pair[0][1] + pair[1][1]) / 2)
+        return [mid], "vertice_cercano", "media"
+    return [], "", ""
+
+
+def locate(cruce, ways, anchor, lat0):
+    parts = street_parts(cruce)
+    found = [(p, candidates(ways, p)) for p in parts]
+    found = [(p, c) for p, c in found if c]
+    for i in range(len(found)):
+        for j in range(i + 1, len(found)):
+            points, metodo, confianza = junctions(found[i][1], found[j][1], lat0)
+            if not points:
+                continue
+            if anchor:
+                points.sort(key=lambda p: meters(p, anchor, lat0))
+                # Lejos del proyecto lo más probable es un homónimo.
+                if meters(points[0], anchor, lat0) > 2500:
+                    continue
+            return points[0], metodo, confianza, [found[i][0], found[j][0]]
+    return None, "sin_ubicar", "", [p for p, _ in found]
+
+
+def approach_segment(point, side, streets, segments, lat0):
+    """Tramo de la red que entra al cruce desde ese lado."""
+    sx, sy = SIDE[side]
+    best, best_id = 0.0, None
+    for seg in segments:
+        c = seg["coords"]
+        pts = list(zip(c[0::2], c[1::2]))
+        dists = [meters(p, point, lat0) for p in pts]
+        i = min(range(len(pts)), key=dists.__getitem__)
+        if dists[i] > 35:
+            continue
+        # Vértice anterior al cruce en el sentido de circulación del tramo.
+        if i == 0:
+            continue
+        prev = pts[max(0, i - 2)] if dists[i] < 5 and i >= 2 else pts[i - 1]
+        vx = (prev[0] - point[0]) * math.cos(math.radians(lat0))
+        vy = prev[1] - point[1]
+        norm = math.hypot(vx, vy)
+        if norm == 0:
+            continue
+        align = (vx * sx + vy * sy) / norm
+        if align < 0.6:
+            continue
+        name_bonus = 0.3 if any(same_street(s, seg.get("name") or "") >= 0.85 for s in streets) else 0
+        score = align + name_bonus - dists[i] / 200
+        if score > best:
+            best, best_id = score, seg["id"]
+    return best_id
+
+
+def main(zonas):
+    for zona in zonas:
+        rows = list(csv.DictReader(open(IMIV / f"conteos_{zona}.csv", encoding="utf-8")))
+        ways = load_ways(zona)
+        anchors = report_points(zona)
+        segments = json.load(open(NETWORKS[zona]))["segments"]
+        lat0 = sum(p[1] for w in ways for p in w["pts"][:1]) / max(1, len(ways))
+
+        pairs = sorted({(r["informe"], r["cruce"]) for r in rows})
+        accesos = defaultdict(set)
+        for r in rows:
+            if r["acceso"]:
+                accesos[(r["informe"], r["cruce"])].add(CARDINAL.get(r["acceso"], r["acceso"]))
+
+        cruces_out, accesos_out = [], []
+        for informe, cruce in pairs:
+            point, metodo, confianza, streets = locate(cruce, ways, anchors.get(informe), lat0)
+            cruces_out.append({
+                "informe": informe,
+                "cruce": cruce,
+                "lon": f"{point[0]:.6f}" if point else "",
+                "lat": f"{point[1]:.6f}" if point else "",
+                "metodo": metodo,
+                "confianza": confianza,
+            })
+            if not point:
+                continue
+            for side in sorted(accesos[(informe, cruce)]):
+                if side not in SIDE:
+                    continue
+                seg = approach_segment(point, side, streets, segments, lat0)
+                accesos_out.append({
+                    "informe": informe, "cruce": cruce, "acceso": side, "segmento": seg or "",
+                })
+
+        with open(IMIV / f"cruces_{zona}.csv", "w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=["informe", "cruce", "lon", "lat", "metodo", "confianza"])
+            writer.writeheader()
+            writer.writerows(cruces_out)
+        with open(IMIV / f"accesos_{zona}.csv", "w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=["informe", "cruce", "acceso", "segmento"])
+            writer.writeheader()
+            writer.writerows(accesos_out)
+
+        located = sum(1 for c in cruces_out if c["lon"])
+        assigned = sum(1 for a in accesos_out if a["segmento"])
+        print(f"{zona}: {located} de {len(cruces_out)} cruces ubicados, {assigned} de {len(accesos_out)} accesos con tramo")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:] or ["conchali", "santa-lucia"])

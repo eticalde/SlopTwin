@@ -44,3 +44,12 @@ Criterios:
 - `minutos` es el largo del intervalo. Si la planilla no lo dice, es el paso entre conteos seguidos.
 
 Lo que no calza con ninguno de los dos formatos va a `data/imiv/conteos_pendientes.csv` con el motivo: tablas de colas (dq y d2), bases de la UOCT y planillas resumidas por período.
+
+## Ubicación de los cruces
+
+```bash
+python3 apps/imiv/ubicar.py   # después de conteos.py
+```
+
+- `data/imiv/cruces_<zona>.csv`: cada cruce con `lon` y `lat`, `metodo` y `confianza`. Normaliza los nombres de calle («Avda.», «Pdte.», iniciales como «A. Vespucio») y busca el nodo de OSM que comparten las dos calles. Si no comparten nodo, usa el par de vértices más cercano a menos de 40 m. Cuando hay varios candidatos, elige el más cercano al proyecto del catálogo y descarta los que están a más de 2,5 km. Los que no aparecen quedan con `metodo=sin_ubicar`, y casi todos están fuera del recuadro de la zona.
+- `data/imiv/accesos_<zona>.csv`: el tramo de `network.json` por el que entra cada acceso. El acceso numérico sigue la convención de los IMIV (1 norte, 2 sur, 3 poniente, 4 oriente), confirmada contra las láminas que traen `SENTIDO`. El tramo elegido llega al cruce desde ese lado y, si puede, lleva el nombre de una de las calles del cruce.
