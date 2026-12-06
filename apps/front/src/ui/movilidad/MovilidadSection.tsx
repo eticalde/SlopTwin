@@ -35,7 +35,8 @@ interface Props {
   /** Capa del mapa elegida; su tarjeta queda marcada y su detalle se ve debajo. */
   capa: CapaMovilidad | null;
   /** Cambia la capa del mapa; con `tramo`, también centra el mapa en esa calle. */
-  onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
+  /** `clockMovedTo` es la hora a la que la tarjeta llevó el reloj, para avisarlo. */
+  onCapa: (capa: CapaMovilidad | null, tramo?: string, clockMovedTo?: string) => void;
 }
 
 /** Indicadores de movilidad del proyecto: tarjetas de resumen, capa del mapa y el detalle de cada uno. */
@@ -62,7 +63,11 @@ export function MovilidadSection({ result, ocupacion, onOcupacion, capa: vista, 
       onCapa(null);
       return;
     }
-    if (next === "colas" && cola) goToBin(cola.bin_max, binS);
+    if (next === "colas" && cola) {
+      goToBin(cola.bin_max, binS);
+      onCapa(next, vistaATramo[next], binClock(cola.bin_max, binS));
+      return;
+    }
     onCapa(next, vistaATramo[next]);
   };
   const colaHoy = cola && cola.cola_max_base_m >= colas.metros_por_auto ? `hoy ${integer.format(cola.cola_max_base_m)} m` : "hoy no hay cola";

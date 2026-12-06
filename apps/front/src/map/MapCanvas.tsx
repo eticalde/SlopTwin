@@ -58,32 +58,43 @@ export interface MapFocus {
 const FIT_GAP_PX = 32;
 const FIT_LABEL_PX = 40;
 
-/** Parte del mapa que no tapan los paneles, la barra de capas, la línea de tiempo ni los controles. */
-function freeRect(container: HTMLElement, insetRight: number) {
+/** Franja del mapa tapada por la hoja: a la izquierda en escritorio, abajo en el teléfono. */
+export interface MapInset {
+  left: number;
+  bottom: number;
+}
+
+const NO_INSET: MapInset = { left: 0, bottom: 0 };
+
+/** Cámara que deja un punto al centro de la parte del mapa que no tapa la hoja. */
+function centeredOn(view: { w: number; h: number }, inset: MapInset, k: number, lon: number, lat: number) {
+  const cx = inset.left + (view.w - inset.left) / 2;
+  const cy = (view.h - inset.bottom) / 2;
+  return zoomIdentity.translate(cx - k * lonToU(lon), cy - k * latToV(lat)).scale(k);
+}
+
+/** Parte del mapa que no tapan los paneles: cada uno declara con `data-covers` el borde que ocupa. */
+function freeRect(container: HTMLElement) {
   const box = container.getBoundingClientRect();
-  const rectOf = (selector: string) => {
-    const rects = Array.from(document.querySelectorAll(selector), (el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
-    return rects;
-  };
-  const left = Math.max(0, ...rectOf(".overlay-left > *").map((r) => r.right - box.left));
-  const top = Math.max(0, ...rectOf(".layer-bar").map((r) => r.bottom - box.top));
-  const bottom = Math.min(box.height, ...rectOf(".overlay-bottom > *").map((r) => r.top - box.top));
-  const right = Math.min(box.width - insetRight, ...rectOf(".map-controls").map((r) => r.left - box.left));
-  const free = { x0: left + FIT_GAP_PX, y0: top + FIT_LABEL_PX, x1: right - FIT_GAP_PX, y1: bottom - FIT_GAP_PX };
-  return free;
+  const rectsOf = (edge: string) =>
+    Array.from(document.querySelectorAll(`[data-covers="${edge}"]`), (el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+  const left = Math.max(0, ...rectsOf("left").map((r) => r.right - box.left));
+  const top = Math.max(0, ...rectsOf("top").map((r) => r.bottom - box.top));
+  const bottom = Math.min(box.height, ...rectsOf("bottom").map((r) => r.top - box.top));
+  const right = Math.min(box.width, ...rectsOf("right").map((r) => r.left - box.left));
+  return { x0: left + FIT_GAP_PX, y0: top + FIT_LABEL_PX, x1: right - FIT_GAP_PX, y1: bottom - FIT_GAP_PX };
 }
 
 /** Cámara que encuadra `box` en la parte libre del mapa; null si no queda espacio. */
-function fitBox(container: HTMLElement, insetRight: number, [w, s, e, n]: [number, number, number, number]) {
-  const free = freeRect(container, insetRight);
+function fitBox(container: HTMLElement, [w, s, e, n]: [number, number, number, number]) {
+  const free = freeRect(container);
   const fw = free.x1 - free.x0;
   const fh = free.y1 - free.y0;
   if (fw < 80 || fh < 80) return null;
   const k = Math.min(fw / (lonToU(e) - lonToU(w)), fh / (latToV(s) - latToV(n)));
   const cu = (lonToU(w) + lonToU(e)) / 2;
   const cv = (latToV(s) + latToV(n)) / 2;
-  const transform = zoomIdentity.translate((free.x0 + free.x1) / 2 - k * cu, (free.y0 + free.y1) / 2 - k * cv).scale(k);
-  return transform;
+  return zoomIdentity.translate((free.x0 + free.x1) / 2 - k * cu, (free.y0 + free.y1) / 2 - k * cv).scale(k);
 }
 
 interface Props {
@@ -106,8 +117,8 @@ interface Props {
   /** Si está, un clic en el mapa entrega el punto en vez de seleccionar calles o paraderos. */
   onPickPoint?: (lon: number, lat: number) => void;
   onHoverPoint?: (lon: number, lat: number) => void;
-  /** Ancho tapado por un panel a la derecha; el centrado usa solo la parte visible. */
-  insetRight?: number;
+  /** Lo que tapa la hoja; el centrado usa solo la parte visible. */
+  inset?: MapInset;
   /** Called when the set of bus routes crossing the visible map changes. */
   onRoutesInView?: (routes: string[]) => void;
   /** Vista con la que abre el mapa; lo que falte sale del centro de la zona y del zoom inicial. */
@@ -226,7 +237,7 @@ export function MapCanvas({
   onDrawClose,
   onPickPoint,
   onHoverPoint,
-  insetRight = 0,
+  inset = NO_INSET,
   initialView = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -629,7 +640,7 @@ export function MapCanvas({
     const lat = initialView?.lat ?? centerLat;
     selection.call(
       behavior.transform,
-      zoomIdentity.translate((viewRef.current.w - insetRight) / 2 - k * lonToU(lon), viewRef.current.h / 2 - k * latToV(lat)).scale(k),
+      centeredOn(viewRef.current, inset, k, lon, lat),
     );
 
     const observer = new ResizeObserver(resize);
@@ -699,8 +710,8 @@ export function MapCanvas({
     if (!container || !zoomRef.current || !focus) return;
     const view = viewRef.current;
     const k = scaleFromZoom(focus.zoom);
-    const centered = zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k);
-    const target = (focus.box && fitBox(container, insetRight, focus.box)) || centered;
+    const centered = centeredOn(view, inset, k, focus.lon, focus.lat);
+    const target = (focus.box && fitBox(container, focus.box)) || centered;
     stopMotionRef.current();
     zoomUntil.current = 0;
     select(container).transition().duration(dur(700)).ease(easeCubicInOut).call(zoomRef.current.transform, target);
@@ -732,8 +743,8 @@ export function MapCanvas({
     const { lon, lat, zoom } = home ?? { lon: centerLon, lat: centerLat, zoom: INITIAL_ZOOM };
     const k = scaleFromZoom(zoom);
     const view = viewRef.current;
-    const centered = zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(lon), view.h / 2 - k * latToV(lat)).scale(k);
-    const target = (fitHome && !home && fitBox(container, insetRight, data.meta.bbox)) || centered;
+    const centered = centeredOn(view, inset, k, lon, lat);
+    const target = (fitHome && !home && fitBox(container, data.meta.bbox)) || centered;
     stopMotionRef.current();
     zoomUntil.current = 0;
     select(container).transition().duration(dur(600)).ease(easeCubicInOut).call(zoomRef.current.transform, target);
@@ -814,18 +825,21 @@ export function MapCanvas({
         ))}
       </div>
       <ScaleBar metersPerPx={data.mpu / scaleFromZoom(zoomLevel)} />
-      <div className="map-controls">
-        <button type="button" onClick={() => zoomBy(1)} aria-label="Acercar">
+      <div className="map-controls" data-covers="right">
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Acercar" title="Acercar">
           +
         </button>
-        <span className="zoom-readout">
+        <span className="zoom-readout" aria-label={`Zoom ${zoomLevel.toFixed(1)}`}>
           z{zoomLevel.toFixed(1)}
         </span>
-        <button type="button" onClick={() => zoomBy(-1)} aria-label="Alejar">
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Alejar" title="Alejar">
           −
         </button>
-        <button type="button" className="reset" onClick={resetView}>
-          Centrar el mapa
+        <button type="button" className="reset" onClick={resetView} aria-label="Centrar el mapa" title="Centrar el mapa">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+          </svg>
         </button>
       </div>
     </div>

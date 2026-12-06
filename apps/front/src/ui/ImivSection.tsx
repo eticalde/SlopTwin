@@ -30,6 +30,8 @@ interface Props {
   result: ProjectResult | null;
   loading: boolean;
   error: string | null;
+  /** Abierta al montarse; cerrada queda como una fila con cuántos informes se sumaron. */
+  defaultOpen?: boolean;
 }
 
 const AVAILABILITY_LABEL: Record<keyof ImivAvailability, string> = {
@@ -251,13 +253,16 @@ function sameProjects(base: SituacionBase | undefined, summed: string[]) {
   return ids.length === summed.length && summed.every((id) => ids.includes(id));
 }
 
-export function ImivSection({ groups, radius, onRadius, summed, onToggleSum, openId, onOpen, bbox, result, loading, error }: Props) {
+export function ImivSection({ groups, radius, onRadius, summed, onToggleSum, openId, onOpen, bbox, result, loading, error, defaultOpen = true }: Props) {
   const rejected = groups.flatMap((g) => g.versions).filter((s) => s.resolucion === "rechazado");
   const base = result?.situacion_base;
   const current = sameProjects(base, summed);
   return (
-    <details className="results-section imiv-section" open>
-      <summary>Situación base de tu IMIV</summary>
+    <details className="results-section imiv-section" open={defaultOpen}>
+      <summary>
+        Situación base de tu IMIV
+        <span className="summary-count">{summed.length === 1 ? "1 sumado" : `${summed.length} sumados`}</span>
+      </summary>
       <p className="scenario-hint">
         El DS 30, art. 3.4.1, pide que la situación base del IMIV incluya los proyectos aprobados cercanos.
       </p>

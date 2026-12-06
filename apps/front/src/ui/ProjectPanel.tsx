@@ -19,15 +19,16 @@ interface FieldsProps {
 interface Props extends Omit<FieldsProps, "catalog"> {
   catalog: Catalog | null;
   closed: boolean;
+  /** Si se están marcando las esquinas del terreno en el mapa. */
+  drawing: boolean;
   onStartDraw: () => void;
   onExample: () => void;
   onFit: () => void;
-  onSimulate: () => void;
-  loading: boolean;
-  error: string | null;
   applicable?: Applicable[];
   /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
   works?: ReactNode;
+  /** Situación base del IMIV: una fila más del proyecto, una vez marcado el terreno. */
+  base?: ReactNode;
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -69,32 +70,40 @@ export function NumberField({
 
 function Terrain({
   closed,
+  drawing,
   areaM2,
   onStartDraw,
   onExample,
   onFit,
-}: Pick<Props, "closed" | "areaM2" | "onStartDraw" | "onExample"> & { onFit?: () => void }) {
+}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { onFit?: () => void }) {
+  if (closed) {
+    return (
+      <div className="terrain-actions">
+        <span>Terreno de {integer.format(areaM2)} m²</span>
+        <button type="button" className="secondary" onClick={onStartDraw}>
+          Otro terreno
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="terrain">
-      {closed ? (
-        <div className="terrain-actions">
-          <span>Terreno de {integer.format(areaM2)} m²</span>
-          <button type="button" onClick={onStartDraw}>
-            Dibujarlo de nuevo
-          </button>
-        </div>
+      {drawing ? (
+        <p className="scenario-hint" role="status">
+          Marca cada esquina en el mapa. La barra de arriba cierra o cancela el terreno.
+        </p>
       ) : (
         <button type="button" className="primary wide" onClick={onStartDraw}>
           Dibujar el terreno
         </button>
       )}
       <div className="terrain-alt">
-        <button type="button" className="example-link" onClick={onExample}>
+        <button type="button" className="secondary" onClick={onExample}>
           Ver un ejemplo
         </button>
         {onFit && (
-          <button type="button" className="example-link" onClick={onFit}>
-            Buscar dónde cabe
+          <button type="button" className="secondary" onClick={onFit}>
+            ¿Dónde cabe?
           </button>
         )}
       </div>
@@ -257,8 +266,8 @@ function ApplicableList({ rules }: { rules: Applicable[] }) {
   return (
     <details className="applicable">
       <summary>
-        Normas que deberá cumplir <b>{rules.filter((r) => r.aplica === "si").length}</b>
-        <span> + {rules.filter((r) => r.aplica === "depende").length} según el caso</span>
+        Normas <b>{rules.filter((r) => r.aplica === "si").length} aplican</b>
+        <span>, {rules.filter((r) => r.aplica === "depende").length} según el caso</span>
       </summary>
       <ul>
         {rules.map((r) => (
@@ -275,12 +284,21 @@ function ApplicableList({ rules }: { rules: Applicable[] }) {
   );
 }
 
+/**
+ * Pasos 1 y 2 del proyecto dentro de la hoja: el terreno y qué se construye en él.
+ *
+ * Args:
+ *   props: datos del proyecto, el terreno y las acciones de cada paso.
+ *
+ * Returns:
+ *   Las secciones de los pasos, o un aviso si el modelo no está corriendo.
+ */
 export function ProjectPanel(props: Props) {
-  const { catalog, closed, onSimulate, loading, error } = props;
+  const { catalog, closed } = props;
   const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
   if (!catalog) {
     return (
-      <section className="scenarios panel" aria-labelledby="project-title">
+      <section className="step" aria-labelledby="project-title">
         <h2 id="project-title">Proyecto nuevo</h2>
         <p className="scenario-hint">
           El modelo no está corriendo. Levántalo con <code>python3 apps/model/servidor.py</code> y recarga la página.
@@ -289,43 +307,98 @@ export function ProjectPanel(props: Props) {
     );
   }
   return (
-    <ol className="steps scenarios" aria-label="Proyecto nuevo">
-      <li className={closed ? "step panel done" : "step panel current"}>
-        <h2>
-          <span className="step-n" aria-hidden="true">{closed ? "✓" : "1"}</span>
-          Terreno
-        </h2>
+    <>
+      <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain">
+        <h2 id="step-terrain">Terreno</h2>
         <Terrain
           closed={closed}
+          drawing={props.drawing}
           areaM2={props.areaM2}
           onStartDraw={props.onStartDraw}
           onExample={props.onExample}
           onFit={byArea ? props.onFit : undefined}
         />
-      </li>
-      <li className="step panel">
-        <h2>
-          <span className="step-n" aria-hidden="true">2</span>
-          Proyecto
-        </h2>
+      </section>
+      <section className={closed ? "step current" : "step"} aria-labelledby="step-project">
+        <h2 id="step-project">Proyecto</h2>
         <ProjectFields {...props} catalog={catalog} />
         {closed && props.works}
         {props.applicable && <ApplicableList rules={props.applicable} />}
-      </li>
-      <li className={closed ? "step panel current" : "step panel"}>
-        <h2>
-          <span className="step-n" aria-hidden="true">3</span>
-          Resultado
-        </h2>
-        <button type="button" className="primary wide" disabled={!closed || loading} onClick={onSimulate}>
-          {loading ? "Simulando…" : closed ? "Simular" : "Simular (falta el terreno)"}
-        </button>
-        {error && (
-          <p className="scenario-error" role="alert">
-            {error}
-          </p>
-        )}
-      </li>
-    </ol>
+      </section>
+      {closed && props.base}
+    </>
+  );
+}
+
+interface SimulateProps {
+  closed: boolean;
+  drawing: boolean;
+  loading: boolean;
+  error: string | null;
+  onSimulate: () => void;
+}
+
+/**
+ * Pie fijo de la hoja con «Simular» y, si no se puede, el porqué.
+ *
+ * Args:
+ *   closed: si el terreno ya está cerrado.
+ *   drawing: si se están marcando sus esquinas.
+ *   loading: si la simulación está en curso.
+ *   error: el error de la última simulación.
+ *   onSimulate: lanza la simulación.
+ *
+ * Returns:
+ *   El botón y su motivo.
+ */
+export function SimulateBar({ closed, drawing, loading, error, onSimulate }: SimulateProps) {
+  const reason = loading
+    ? "Simulando el tránsito con el proyecto…"
+    : drawing
+      ? "Cierra el terreno para poder simular."
+      : closed
+        ? "Simula el tránsito de un día con el proyecto."
+        : "Falta el terreno: dibújalo o mira un ejemplo.";
+  return (
+    <div className="simulate-bar">
+      <button type="button" className="primary" disabled={!closed || loading} aria-describedby="simulate-reason" onClick={onSimulate}>
+        {loading ? "Simulando…" : "Simular"}
+      </button>
+      <p id="simulate-reason" className="simulate-reason">
+        {reason}
+      </p>
+      {error && (
+        <p className="scenario-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Paso del terreno fuera de la zona con modelo: queda a la vista, deshabilitado y con su motivo.
+ *
+ * Args:
+ *   homeName: nombre de la zona donde sí se simulan proyectos.
+ *   onGoHome: lleva el mapa a esa zona.
+ *
+ * Returns:
+ *   El paso deshabilitado con su motivo y el botón para cambiar de zona.
+ */
+export function ProjectsUnavailable({ homeName, onGoHome }: { homeName: string; onGoHome: () => void }) {
+  return (
+    <section className="step" aria-labelledby="step-terrain">
+      <h2 id="step-terrain">Terreno</h2>
+      <button type="button" className="primary wide" disabled aria-describedby="projects-reason">
+        Dibujar el terreno
+      </button>
+      <p id="projects-reason" className="simulate-reason">
+        Los proyectos se simulan solo en {homeName}, porque el modelo usa esa red. Aquí puedes explorar el tránsito.
+      </p>
+      <button type="button" className="secondary" onClick={onGoHome}>
+        Ir a {homeName}
+      </button>
+    </section>
   );
 }
