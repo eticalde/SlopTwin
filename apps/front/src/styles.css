@@ -3732,6 +3732,10 @@ button {
   margin-top: 10px;
 }
 
+.imiv-similar {
+  text-align: left;
+}
+
 .imiv-reasons {
   margin: var(--s-2) 0 0;
   padding-left: 18px;

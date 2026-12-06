@@ -404,19 +404,18 @@ export function ImivDossier({ study, versions, detail, loading, failed, distance
           <h3 className="imiv-subhead">Proyectos parecidos</h3>
           <p className="scenario-hint">
             {detail.similares.length
-              ? "Por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están."
+              ? "Los más parecidos por mezcla de usos, superficie y autos en punta tarde, sin importar dónde están."
               : "Ni la ficha ni el nombre del informe dicen sus usos, así que no se puede comparar."}
           </p>
-          <ol className="imiv-reasons">
+          <ul className="imiv-list">
             {detail.similares.map((s) => (
               <li key={s.id}>
-                <button type="button" className="link" onClick={() => onOpenVersion(s.id)}>
+                <button type="button" className="link imiv-similar" onClick={() => onOpenVersion(s.id)}>
                   {s.nombre ?? s.id}
-                </button>{" "}
-                <span className="imiv-meta">{decimal.format(s.score * 100)} % de similitud</span>
+                </button>
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
       )}
       {folder && (
