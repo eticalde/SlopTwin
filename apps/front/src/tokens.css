@@ -102,9 +102,11 @@
   --bar-h: 42px;
   /* En el teléfono la barra tiene dos filas: zona y capas, y las fichas de grupos */
   --bar-h-phone: 78px;
-  /* Alto de la hoja inferior del teléfono en cada altura, en porcentaje de la pantalla */
-  --sheet-peek: 30%;
-  --sheet-half: 55%;
+  /* Franja de la hora al pie de la pantalla, de borde a borde */
+  --dock-h: 92px;
+  /* Alto de la hoja inferior del teléfono en cada altura, con la franja de la hora, en porcentaje de la pantalla */
+  --sheet-peek: 50%;
+  --sheet-half: 62%;
   --sheet-full: 84%;
   --fab: 44px;
   --radius: 10px;
