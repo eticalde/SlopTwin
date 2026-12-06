@@ -33,6 +33,20 @@ Levanta `http://127.0.0.1:8765`; el front lo usa a través del proxy `/api` de V
 
 Lo que falta en `caracteristicas` sale del terreno: superficie construida = terreno × constructibilidad del tipo, y estacionamientos según la superficie. Si hay menos estacionamientos que esa referencia, los viajes en auto bajan con elasticidad 0,5 (supuesto).
 
+### Situación base
+
+El DS 30, art. 3.4.1, pide que la situación base del IMIV incluya los proyectos cercanos ya aprobados. `POST /api/proyecto` acepta `situacion_base`, una lista de proyectos aprobados con `{id, nombre, lon, lat, veh_h_punta, tipo}`. Cada uno entra como un generador en su propio sitio, con acceso por la calle con nombre más cercana que no sea autopista y el perfil horario de su `tipo` (el del mall si el tipo no existe).
+
+La respuesta agrega `situacion_base` con los proyectos y su acceso, y por cada período del proyecto dibujado el costo social y los tramos que no cumplen el criterio del 85 % en tres comparaciones:
+
+| Comparación | Escenario | Contra |
+|---|---|---|
+| `solo_proyecto` | Proyecto dibujado | Red de hoy |
+| `sobre_base` | Aprobados y proyecto dibujado | Aprobados (la comparación del DS 30) |
+| `acumulado` | Aprobados y proyecto dibujado | Red de hoy |
+
+Las tres se miden en el área de influencia del proyecto dibujado. Agrega dos simulaciones: la de los aprobados y la del proyecto dibujado sobre ella. Sin `situacion_base`, la respuesta no cambia.
+
 ## Cómo simula
 
 1. **Red:** arma un grafo dirigido con los tramos de `network.json`, cortándolos donde se cruzan.
@@ -53,10 +67,10 @@ Lo que falta en `caracteristicas` sale del terreno: superficie construida = terr
 
 | `tipo` | Qué hace en el modelo |
 |---|---|
-| `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`) |
+| `generador` | Agrega los viajes de un proyecto con sus accesos (`calle`, `excluir_cls`). Con `sitio` (`{lon, lat}`), busca los accesos y reparte los viajes desde ese punto en vez del sitio del escenario. Con `veh_h_punta`, toma esos autos en la hora punta en vez de superficie × tasa, y `reparto_modal` no los cambia |
 | `editar_tramo` | Suma pistas o capacidad a tramos por `calle` y `radio_m`, o por lista de `tramos` |
 | `editar_semaforo` | `en: accesos` pone un semáforo nuevo en el acceso. Con `tramos`, les da más verde y las calles que cruzan pierden la mitad de esa capacidad |
-| `reparto_modal` | Multiplica los viajes en auto del proyecto por `factor_auto` |
+| `reparto_modal` | Multiplica los viajes en auto de los generadores con superficie y tasa por `factor_auto` |
 | `restringir_paso` | Los autos del proyecto evitan las calles locales salvo cerca del acceso |
 
 Si el escenario trae `"mitigar": true`, `mitigar.py` agrega rondas de medidas sobre los tramos que no cumplen:
