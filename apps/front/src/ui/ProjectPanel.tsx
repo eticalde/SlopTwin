@@ -29,7 +29,11 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   /** Esquinas ya marcadas, para la línea de dibujo. */
   points?: number;
   onStartDraw: () => void;
-  onExample: () => void;
+  /** Ejemplos listos para simular, a la vista en el inicio. */
+  examples: ExampleOption[];
+  onExample: (id: string) => void;
+  /** Vuelve al inicio: borra el terreno y lo que se había elegido. */
+  onHome: () => void;
   /** Normas del proyecto, con la misma lista que la evaluación. */
   rules?: Rule[];
   /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
@@ -38,6 +42,13 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   base?: ReactNode;
   /** Se llama al abrir los datos del proyecto antes de tener terreno, para que la hoja se abra entera. */
   onOpenFields?: () => void;
+}
+
+/** Ejemplo que se ofrece en el inicio. */
+export interface ExampleOption {
+  id: string;
+  nombre: string;
+  detalle: string;
 }
 
 export type Escenario = "base" | "proyecto" | "diferencia";
@@ -83,8 +94,7 @@ function Terrain({
   points,
   areaM2,
   onStartDraw,
-  onExample,
-}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { points?: number }) {
+}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw"> & { points?: number }) {
   if (closed) {
     return (
       <div className="terrain-actions">
@@ -107,11 +117,6 @@ function Terrain({
       <button type="button" className="primary wide" onClick={onStartDraw}>
         Dibujar el terreno
       </button>
-      <div className="terrain-alt">
-        <button type="button" className="secondary" onClick={onExample}>
-          Ver un ejemplo
-        </button>
-      </div>
     </div>
   );
 }
@@ -284,9 +289,8 @@ function RulesPreview({ rules }: { rules: Rule[] }) {
  */
 export function ProjectPanel(props: Props) {
   const { catalog, closed } = props;
-  // Sin terreno, el paso del proyecto queda en una fila; quien quiera puede elegirlo antes.
-  const [fieldsOpen, setFieldsOpen] = useState(false);
-  const showFields = closed || fieldsOpen;
+  // El inicio ofrece crear un proyecto o abrir un ejemplo; al crear se ven los datos y el terreno.
+  const [creating, setCreating] = useState(false);
   if (!catalog) {
     return (
       <section className="step" aria-labelledby="project-title">
@@ -297,8 +301,49 @@ export function ProjectPanel(props: Props) {
       </section>
     );
   }
+  if (!closed && !props.drawing && !creating) {
+    return (
+      <section className="step start" aria-labelledby="start-title">
+        <h2 id="start-title">Evalúa un proyecto</h2>
+        <p className="start-lead">Elige qué se construye y dónde. Inercia simula el tránsito y revisa las normas.</p>
+        <button
+          type="button"
+          className="primary wide"
+          onClick={() => {
+            props.onOpenFields?.();
+            setCreating(true);
+          }}
+        >
+          Crear proyecto nuevo
+        </button>
+        <h3 className="start-examples-title">O parte de un ejemplo</h3>
+        <ul className="start-examples">
+          {props.examples.map((e) => (
+            <li key={e.id}>
+              <button type="button" className="start-example" onClick={() => props.onExample(e.id)}>
+                <span className="start-example-main">
+                  <span className="start-example-name">{e.nombre}</span>
+                  <span className="start-example-detail">{e.detalle}</span>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const goHome = () => {
+    setCreating(false);
+    props.onHome();
+  };
   return (
     <>
+      <div className="flow-nav">
+        <button type="button" className="page-back" onClick={goHome}>
+          <span aria-hidden="true">‹</span> Inicio
+        </button>
+      </div>
       <section className={closed ? "step done" : "step current"} aria-labelledby="step-terrain" {...mapStep("terreno")}>
         <div className="step-head">
           <h2 id="step-terrain">Terreno</h2>
@@ -310,45 +355,21 @@ export function ProjectPanel(props: Props) {
           points={props.points}
           areaM2={props.areaM2}
           onStartDraw={props.onStartDraw}
-          onExample={props.onExample}
         />
       </section>
       <section
         id="step-project-section"
-        className={closed ? "step current" : showFields ? "step" : "step step-later"}
+        className={closed ? "step current" : "step"}
         aria-labelledby="step-project"
         {...mapStep("proyecto")}
       >
         <div className="step-head">
-          <h2 id="step-project">
-            {closed ? (
-              "Proyecto"
-            ) : (
-              <button
-                type="button"
-                className="step-head-toggle"
-                aria-expanded={fieldsOpen}
-                aria-controls="step-project-section"
-                onClick={() => {
-                  if (!fieldsOpen) props.onOpenFields?.();
-                  setFieldsOpen(!fieldsOpen);
-                }}
-              >
-                Proyecto
-              </button>
-            )}
-          </h2>
+          <h2 id="step-project">Proyecto</h2>
           {closed && <MapStepButton step="proyecto" label="Proyecto" />}
         </div>
-        {showFields ? (
-          <>
-            <ProjectFields {...props} catalog={catalog} compact={true} />
-            {closed && props.works}
-            {props.rules && <RulesPreview rules={props.rules} />}
-          </>
-        ) : (
-          <p className="step-later-hint">Se completa después de dibujar el terreno.</p>
-        )}
+        <ProjectFields {...props} catalog={catalog} compact={true} />
+        {closed && props.works}
+        {props.rules && <RulesPreview rules={props.rules} />}
       </section>
       {closed && props.base}
     </>

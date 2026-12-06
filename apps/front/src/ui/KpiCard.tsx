@@ -6,13 +6,14 @@ export type Status = "ok" | "fail" | "review" | "info";
 
 const STATUS_TO_VERDICT: Record<Exclude<Status, "info">, Verdict> = { ok: "cumple", fail: "falla", review: "revisar" };
 
-/** Barra del valor contra su límite; el límite queda marcado con una raya. */
-export function Gauge({ value, max, limit }: { value: number; max: number; limit?: number }) {
+/** Barra del valor contra su límite; el límite queda marcado con una raya y el color sigue el estado del criterio. */
+export function Gauge({ value, max, limit, fails }: { value: number; max: number; limit?: number; fails?: boolean }) {
   const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-  const over = limit !== undefined && value > limit;
+  // The criterion's own verdict wins over the raw comparison: a block already over the limit without the project does not fail it.
+  const over = fails ?? (limit !== undefined && value > limit);
   return (
     <div className="gauge" aria-hidden="true">
-      <span className={over ? "gauge-fill over" : "gauge-fill"} style={{ width: pct(value) }} />
+      <span className={over ? "gauge-fill over" : "gauge-fill ok"} style={{ width: pct(value) }} />
       {limit !== undefined && <span className="gauge-limit" style={{ left: pct(limit) }} />}
     </div>
   );

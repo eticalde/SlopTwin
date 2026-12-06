@@ -55,6 +55,8 @@ function BienestarCards({ bienestar, ocupacion }: { bienestar: Bienestar; ocupac
   );
 }
 
+const CATEGORY_PAGES: PageId[] = ["transito", "barrio", "normas", "tramite"];
+
 interface CategoryRowsProps {
   result: ProjectResult;
   rules: Rule[];
@@ -79,7 +81,7 @@ function CategoryRows({ result, rules, ocupacion, points, imivParts, onOpen }: C
   const toReview = verdicts.filter((v) => v === "revisar").length;
   const unevaluated = verdicts.filter((v) => v === "sin_evaluar").length + looseGaps(rules, result.kpis.filter((k) => !k.simulable)).length;
   const rulesData =
-    [failingRules.join(", "), toReview > 0 && `${toReview} a revisar`, unevaluated > 0 && `${unevaluated} sin evaluar`].filter(Boolean).join(" · ") ||
+    [failingRules.join(", "), toReview > 0 && `${toReview} a revisar`, unevaluated > 0 && `${unevaluated} próximamente`].filter(Boolean).join(" · ") ||
     "Todas cumplen";
   const requires = requiresImiv(result);
   const goals = result.bienestar?.kpis.slice(0, 2) ?? [];
@@ -591,6 +593,11 @@ export function EvaluationPane(props: Props) {
     points: readinessPoints(result, props.rules ?? [], props.nearby, props.worksCount, props.ocupacion),
     blockers: readinessBlockers(result, props.rules ?? []),
   };
+  // Categorías en el orden del resumen, para pasar de una a la siguiente sin volver a él.
+  const categories = CATEGORY_PAGES.filter((p) => p !== "barrio" || Boolean(result?.movilidad));
+  const at = top ? categories.indexOf(top) : -1;
+  const before = at > 0 ? categories[at - 1] : undefined;
+  const after = at >= 0 ? categories[at + 1] : undefined;
   const parentTitle = stack.length > 1 ? PAGE_TO_TITLE[stack[stack.length - 2]] : ROOT_TITLE;
   const page = result && readiness && top && (
     <div key={top} className="sheet-page" {...mapStep(PAGE_TO_MAP_STEP[top])}>
@@ -610,6 +617,22 @@ export function EvaluationPane(props: Props) {
         </h2>
       </div>
       <PageBody page={top} props={props} result={result} readiness={readiness} />
+      {stack.length === 1 && at >= 0 && (
+        <nav className="page-steps" aria-label="Otras categorías">
+          {before ? (
+            <button type="button" className="page-back" onClick={() => props.onRail(before)}>
+              <span aria-hidden="true">‹</span> {PAGE_TO_TITLE[before]}
+            </button>
+          ) : (
+            <span />
+          )}
+          {after && (
+            <button type="button" className="page-back page-next" onClick={() => props.onRail(after)}>
+              {PAGE_TO_TITLE[after]} <span aria-hidden="true">›</span>
+            </button>
+          )}
+        </nav>
+      )}
     </div>
   );
 
@@ -617,6 +640,9 @@ export function EvaluationPane(props: Props) {
     <article ref={ref} className="evaluation" aria-labelledby={page ? "evaluation-page-title" : "evaluation-title"} aria-busy={loading}>
       {!page && (
         <header className="evaluation-head">
+          <button type="button" className="page-back evaluation-back" onClick={props.onClose}>
+            <span aria-hidden="true">‹</span> Editar proyecto
+          </button>
           <div className="evaluation-head-text">
             <h2 id="evaluation-title" tabIndex={-1}>
               {props.title}

@@ -83,7 +83,7 @@ const NOT_APPLICABLE = "No aplica";
 const VERDICT_TO_RULE_WORDS: Record<Verdict, [one: string, many: string]> = {
   falla: ["no cumple", "no cumplen"],
   revisar: ["a revisar", "a revisar"],
-  sin_evaluar: ["sin evaluar", "sin evaluar"],
+  sin_evaluar: ["próximamente", "próximamente"],
   cumple: ["cumple", "cumplen"],
 };
 
