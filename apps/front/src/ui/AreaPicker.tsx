@@ -4,10 +4,11 @@ import type { AreaInfo } from "../data";
 interface Props {
   areas: AreaInfo[];
   selected: string;
+  pending: string | null;
   onSelect: (id: string) => void;
 }
 
-export function AreaPicker({ areas, selected, onSelect }: Props) {
+export function AreaPicker({ areas, selected, pending, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -15,6 +16,7 @@ export function AreaPicker({ areas, selected, onSelect }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
   const current = areas.find((a) => a.id === selected);
+  const loading = pending === null ? undefined : areas.find((a) => a.id === pending);
 
   useEffect(() => {
     if (!open) return;
@@ -35,7 +37,7 @@ export function AreaPicker({ areas, selected, onSelect }: Props) {
   const choose = (index: number) => {
     setOpen(false);
     button.current?.focus();
-    if (areas[index].id !== selected) onSelect(areas[index].id);
+    if (areas[index].id !== (pending ?? selected)) onSelect(areas[index].id);
   };
   const onKey = (event: React.KeyboardEvent) => {
     const keys: Record<string, () => void> = {
@@ -66,6 +68,7 @@ export function AreaPicker({ areas, selected, onSelect }: Props) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
+        aria-busy={pending !== null}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -75,8 +78,8 @@ export function AreaPicker({ areas, selected, onSelect }: Props) {
         }}
       >
         <span className="visually-hidden">Zona: </span>
-        <span className="area-name">{current?.name}</span>
-        <span className="area-place">{current?.place}</span>
+        <span className="area-name">{loading?.name ?? current?.name}</span>
+        <span className="area-place">{pending === null ? current?.place : "Cargando…"}</span>
         <span className="area-chevron" aria-hidden="true" />
       </button>
       {open && (

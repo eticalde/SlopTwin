@@ -35,6 +35,21 @@ export const diffColor = scaleLinear<string>()
   .interpolate(interpolateLab)
   .clamp(true);
 
+// Paletas precalculadas en 64 tonos: evitan interpolar color por calle en cada redibujo.
+const STEPS = 64;
+
+function quantize(scale: (x: number) => string, lo: number, hi: number) {
+  const table = Array.from({ length: STEPS }, (_, i) => scale(lo + ((hi - lo) * i) / (STEPS - 1)));
+  return (x: number) => {
+    const i = Math.round(((x - lo) / (hi - lo)) * (STEPS - 1));
+    return table[i < 0 ? 0 : i >= STEPS ? STEPS - 1 : i];
+  };
+}
+
+export const ratioColorQ = quantize(ratioColor, 0.25, 0.85);
+
+export const diffColorQ = quantize(diffColor, -DIFF_KMH, DIFF_KMH);
+
 export const CLASS_LABEL: Record<string, string> = {
   motorway: "Autopista",
   trunk: "Vía expresa",

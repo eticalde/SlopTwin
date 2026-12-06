@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { scaleLinear } from "d3";
 import { formatClock } from "../sim/clock";
 import { DAY_S } from "../sim/stream";
@@ -29,9 +29,28 @@ const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
 export function DayRibbon({ values, t, height, axis = false, onScrub, label }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const x = scaleLinear().domain([0, DAY_S]).range([0, width]);
+  const x = useMemo(() => scaleLinear().domain([0, DAY_S]).range([0, width]), [width]);
   const binW = width / values.length;
   const axisH = axis ? 16 : 0;
+
+  // Barras y eje solo cambian con el tamaño o los datos; la hora mueve solo el cabezal
+  const bars = useMemo(
+    () => values.map((v, i) => <rect key={i} x={i * binW} y={0} width={binW + 0.5} height={height} fill={ratioColor(v)} />),
+    [values, binW, height],
+  );
+  const ticks = useMemo(
+    () =>
+      axis &&
+      HOURS.map((h) => (
+        <g key={h} transform={`translate(${Math.min(Math.max(x(h * 3600), 0.5), width - 0.5)},0)`}>
+          <line y1={height} y2={height + 4} className="ribbon-tick" />
+          <text y={height + 14} textAnchor={h === 0 ? "start" : h === 24 ? "end" : "middle"} className="ribbon-hour">
+            {h === 24 ? "24 h" : `${h}`}
+          </text>
+        </g>
+      )),
+    [axis, x, width, height],
+  );
 
   const scrubAt = (clientX: number, target: Element) => {
     if (!onScrub) return;
@@ -70,22 +89,8 @@ export function DayRibbon({ values, t, height, axis = false, onScrub, label }: P
           }}
           style={{ cursor: onScrub ? "ew-resize" : undefined, touchAction: "none" }}
         >
-          {values.map((v, i) => (
-            <rect key={i} x={i * binW} y={0} width={binW + 0.5} height={height} fill={ratioColor(v)} />
-          ))}
-          {axis &&
-            HOURS.map((h) => (
-              <g key={h} transform={`translate(${Math.min(Math.max(x(h * 3600), 0.5), width - 0.5)},0)`}>
-                <line y1={height} y2={height + 4} className="ribbon-tick" />
-                <text
-                  y={height + 14}
-                  textAnchor={h === 0 ? "start" : h === 24 ? "end" : "middle"}
-                  className="ribbon-hour"
-                >
-                  {h === 24 ? "24 h" : `${h}`}
-                </text>
-              </g>
-            ))}
+          {bars}
+          {ticks}
           <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
             <line y1={-2} y2={height + 2} />
             {onScrub && <rect x={-5} y={height / 2 - 7} width={10} height={14} rx={3} />}

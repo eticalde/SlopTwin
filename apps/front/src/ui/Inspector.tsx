@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { TwinData } from "../data";
 import { bearingLabel } from "../geo";
 import type { Selection } from "../map/MapCanvas";
-import { formatClock, useClock } from "../sim/clock";
+import { formatClock, useClockStep } from "../sim/clock";
 import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
 import { Icon } from "./icons";
@@ -18,7 +18,7 @@ interface Props {
 const NEAR_STOP_M = 25;
 
 export function Inspector({ data, selection, onClose, compact = false, compareLabel = "Sin proyecto" }: Props) {
-  const { t } = useClock();
+  const t = useClockStep(60);
   const binS = data.meta.bin_s;
   const bin = Math.floor(t / binS);
 
@@ -50,7 +50,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
     const hours = point.flow.flatMap((f, h) => (f === null ? [] : [h]));
     const [y, m, d] = point.fecha.split("-");
     return (
-      <aside className="inspector panel" aria-live="polite">
+      <aside className="inspector panel">
         <header>
           <h2 className="with-icon">
             <Icon name="count" className="inspector-icon" />
@@ -91,7 +91,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
   if (!segment && !stop) {
     if (compact) return null;
     return (
-      <aside className="inspector panel inspector-empty" aria-live="polite">
+      <aside className="inspector panel inspector-empty">
         <p>Haz clic en una calle para ver cómo cambia su velocidad durante el día, o en un paradero para ver qué buses pasan.</p>
       </aside>
     );
@@ -105,7 +105,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
     const baseNow = segment.baseSpeed[bin];
     const added = segment.added?.[bin] ?? 0;
     return (
-      <aside className="inspector panel" aria-live="polite">
+      <aside className="inspector panel">
         <header>
           <h2>{segment.name || "Calle sin nombre"}</h2>
           <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
@@ -165,7 +165,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
   );
 
   return (
-    <aside className="inspector panel" aria-live="polite">
+    <aside className="inspector panel">
       <header>
         <h2 className="with-icon">
           {stop!.kind === "bus" && <Icon name="stop" className="inspector-icon" />}

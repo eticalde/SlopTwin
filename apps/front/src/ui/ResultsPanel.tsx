@@ -180,11 +180,13 @@ export function ResultsPanel({
           <h2 id="results-title">{heading}</h2>
           <p>
             <strong>{integer.format(metricas.viajes_auto_punta)} autos/h</strong> en su hora punta: {imiv}
-            {loading && <span className="updating"> (actualizando…)</span>}
+            {loading && <span className="visually-hidden"> Actualizando</span>}
           </p>
           {basis && <p className="basis">{basis}</p>}
         </div>
-        <span className={metricas.cumple ? "verdict big ok" : "verdict big fail"}>{verdict}</span>
+        <span key={verdict} className={metricas.cumple ? "verdict big ok" : "verdict big fail"}>
+          {verdict}
+        </span>
       </header>
       {lead}
       <Criteria periodos={periodos} criterios={criterios} metricas={metricas} />

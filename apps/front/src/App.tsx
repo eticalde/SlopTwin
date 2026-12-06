@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
 import {
@@ -75,6 +75,8 @@ export function App() {
   const [simError, setSimError] = useState<string | null>(null);
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
+  const [pendingArea, setPendingArea] = useState<string | null>(null);
+  const areaReq = useRef(0);
 
   const isHome = areaId === HOME_AREA;
   const marks = useMemo<MapMarks>(() => {
@@ -187,13 +189,30 @@ export function App() {
   const switchArea = (id: string) => {
     const area = areas.find((a) => a.id === id);
     if (!area) return;
-    setSelection(null);
-    setDrawing(false);
-    setEscenario("proyecto");
-    setAreaId(id);
+    if (id === areaId) {
+      // Volver a la zona actual cancela la carga pendiente
+      areaReq.current++;
+      setPendingArea(null);
+      return;
+    }
+    // El mapa anterior queda atenuado hasta que llega la zona nueva; solo cuenta la última pedida
+    const req = ++areaReq.current;
+    setPendingArea(id);
     loadTwin(area.path)
-      .then(setData)
-      .catch((err: Error) => setError(err.message));
+      .then((twin) => {
+        if (req !== areaReq.current) return;
+        setSelection(null);
+        setDrawing(false);
+        setEscenario("proyecto");
+        setAreaId(id);
+        setData(twin);
+        setPendingArea(null);
+      })
+      .catch((err: Error) => {
+        if (req !== areaReq.current) return;
+        setPendingArea(null);
+        setError(err.message);
+      });
   };
 
   useEffect(() => {
@@ -270,7 +289,7 @@ export function App() {
           <h1 className="logo">INERCIA</h1>
           <p>Gemelo digital del tránsito para evaluar un proyecto antes de ingresar su IMIV.</p>
           {areas.length > 1 ? (
-            <AreaPicker areas={areas} selected={areaId} onSelect={switchArea} />
+            <AreaPicker areas={areas} selected={areaId} pending={pendingArea} onSelect={switchArea} />
           ) : (
             <p>{data.meta.area}</p>
           )}
@@ -345,6 +364,7 @@ export function App() {
           </ResultsPanel>
         )}
         <Inspector
+          key={selection ? `${selection.kind}:${selection.id}` : "none"}
           data={data}
           selection={selection}
           onClose={() => setSelection(null)}

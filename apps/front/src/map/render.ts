@@ -5,7 +5,8 @@ import { forEachVehicle } from "../sim/stream";
 import type { MapMarks } from "../scenarios";
 import { drawIcon, type IconName } from "../iconShapes";
 import { drawMetro } from "./metro";
-import { CLASS_RANK, COLORS, diffColor, ratioColor } from "../scale";
+import { drawBuses, drawCars } from "./vehicles";
+import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
 
 export interface View {
   tx: number;
@@ -162,6 +163,48 @@ function roadWidthPx(seg: Segment, view: View): number {
   return Math.max(ROAD_MIN_PX[rank], roadMeters * pxPerMeter(view));
 }
 
+// Agrupaciones que solo dependen de la geometría; se calculan una vez por área.
+const shadeGroups = new WeakMap<TwinData, [string, Line[]][]>();
+const baseRoads = new WeakMap<TwinData, Segment[]>();
+const pathsByKind = new WeakMap<TwinData, Map<string, Line[]>>();
+
+function groupsOf(data: TwinData): [string, Line[]][] {
+  let groups = shadeGroups.get(data);
+  if (groups) return groups;
+  const byShade = new Map<string, Line[]>();
+  data.base.buildings.forEach((b, i) => {
+    const shade = buildingShade(data.base.levels[i]);
+    const list = byShade.get(shade);
+    if (list) list.push(b);
+    else byShade.set(shade, [b]);
+  });
+  groups = [...byShade];
+  shadeGroups.set(data, groups);
+  return groups;
+}
+
+function roadsOf(data: TwinData): Segment[] {
+  let roads = baseRoads.get(data);
+  if (roads) return roads;
+  roads = data.segments.filter((seg) => seg.oneway || seg.dir === "fwd");
+  roads.sort((a, b) => (CLASS_RANK[a.cls] ?? 1) - (CLASS_RANK[b.cls] ?? 1));
+  baseRoads.set(data, roads);
+  return roads;
+}
+
+function pathsOf(data: TwinData): Map<string, Line[]> {
+  let byKind = pathsByKind.get(data);
+  if (byKind) return byKind;
+  byKind = new Map();
+  for (const p of data.base.paths) {
+    const list = byKind.get(p.kind);
+    if (list) list.push(p.line);
+    else byKind.set(p.kind, [p.line]);
+  }
+  pathsByKind.set(data, byKind);
+  return byKind;
+}
+
 export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinData, layers: LayerVisibility) {
   const z = zoomOf(view);
   const ppm = pxPerMeter(view);
@@ -209,41 +252,40 @@ export function drawBase(ctx: CanvasRenderingContext2D, view: View, data: TwinDa
       ctx.lineWidth = Math.max(style.minPx, style.meters * ppm);
       ctx.setLineDash(style.dash ?? []);
       ctx.beginPath();
-      for (const p of data.base.paths) {
-        if (p.kind === kind && visible(view, p.line.bbox)) tracePath(ctx, view, p.line);
-      }
+      for (const line of pathsOf(data).get(kind) ?? []) if (visible(view, line.bbox)) tracePath(ctx, view, line);
       ctx.stroke();
     }
     ctx.setLineDash([]);
   }
 
-  const roads = data.segments.filter((seg) => (seg.oneway || seg.dir === "fwd") && visible(view, seg.center.bbox));
-  roads.sort((a, b) => (CLASS_RANK[a.cls] ?? 1) - (CLASS_RANK[b.cls] ?? 1));
+  // Calles visibles en orden de jerarquía; las consecutivas de igual ancho van en un solo trazo.
+  const roads: Segment[] = [];
+  const widths: number[] = [];
+  for (const seg of roadsOf(data)) {
+    if (!visible(view, seg.center.bbox)) continue;
+    roads.push(seg);
+    widths.push(Math.round(roadWidthPx(seg, view) * 2) / 2);
+  }
   for (const pass of ["casing", "fill"] as const) {
     ctx.strokeStyle = pass === "casing" ? COLORS.bordeCalle : COLORS.papel;
-    for (const seg of roads) {
-      ctx.lineWidth = roadWidthPx(seg, view) + (pass === "casing" ? 1.5 : 0);
+    const extra = pass === "casing" ? 1.5 : 0;
+    let i = 0;
+    while (i < roads.length) {
+      const width = widths[i];
+      ctx.lineWidth = width + extra;
       ctx.beginPath();
-      tracePath(ctx, view, seg.center);
+      for (; i < roads.length && widths[i] === width; i++) tracePath(ctx, view, roads[i].center);
       ctx.stroke();
     }
   }
 
   if (layers.buildings && z >= 14) {
-    const byShade = new Map<string, Line[]>();
-    data.base.buildings.forEach((b, i) => {
-      if (!visible(view, b.bbox, 0)) return;
-      const shade = buildingShade(data.base.levels[i]);
-      const list = byShade.get(shade);
-      if (list) list.push(b);
-      else byShade.set(shade, [b]);
-    });
     ctx.lineWidth = 0.75;
     ctx.strokeStyle = COLORS.edificioBorde;
-    for (const [shade, list] of byShade) {
+    for (const [shade, list] of groupsOf(data)) {
       ctx.fillStyle = shade;
       ctx.beginPath();
-      for (const b of list) tracePath(ctx, view, b, true);
+      for (const b of list) if (visible(view, b.bbox, 0)) tracePath(ctx, view, b, true);
       ctx.fill();
       if (z >= 16) ctx.stroke();
     }
@@ -254,21 +296,33 @@ const SPEED_LOW_ZOOM_PX: Record<number, number> = { 6: 5, 5: 4.5, 4: 4, 3: 3.2, 
 
 export type StreetMode = "speed" | "diff";
 
-function streetColor(seg: TwinData["segments"][number], bin: number, mode: StreetMode): string {
-  if (mode === "diff") return diffColor(seg.speed[bin] - seg.baseSpeed[bin]);
-  return ratioColor(seg.speed[bin] / seg.vf);
+/** Valor interpolado entre los centros de dos bins vecinos; `tb` es el bin fraccional. */
+export function lerpBins(a: ArrayLike<number>, tb: number): number {
+  const n = a.length;
+  const x = tb - 0.5;
+  const i = Math.floor(x);
+  const f = x - i;
+  const i0 = ((i % n) + n) % n;
+  const i1 = (i0 + 1) % n;
+  return a[i0] + (a[i1] - a[i0]) * f;
+}
+
+function streetColor(seg: Segment, tb: number, mode: StreetMode): string {
+  if (mode === "diff") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
+  return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
 export function drawStreets(
   ctx: CanvasRenderingContext2D,
   view: View,
   data: TwinData,
-  bin: number,
+  tb: number,
   selectedId: string | null,
   mode: StreetMode = "speed",
   onlyMeasured = false,
 ) {
-  ctx.clearRect(0, 0, view.w, view.h);
+  // El llamador limpia el canvas antes de recortar al área simulada.
+  const bin = Math.floor(tb);
   const z = zoomOf(view);
   const ppm = pxPerMeter(view);
   const high = z >= 15;
@@ -285,17 +339,27 @@ export function drawStreets(
   ctx.lineJoin = "round";
 
   const selected = list.find((seg) => seg.id === selectedId);
+  // Agrupa por jerarquía, color, opacidad y ancho: un trazo por grupo, sin romper el orden por jerarquía.
+  const groups = new Map<string, { color: string; alpha: number; width: number; lines: Line[] }>();
   for (const seg of list) {
     const rank = CLASS_RANK[seg.cls] ?? 1;
     const line = high ? seg.band : seg.center;
-    const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
+    const width = Math.round((high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank]) * 2) / 2;
     const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-    const alpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
-    ctx.globalAlpha = hasMeasured && !seg.measured && mode === "speed" ? alpha * 0.5 : alpha;
-    ctx.strokeStyle = streetColor(seg, bin, mode);
+    const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+    const alpha = hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
+    const color = streetColor(seg, tb, mode);
+    const key = `${rank}|${color}|${alpha}|${width}`;
+    const group = groups.get(key);
+    if (group) group.lines.push(line);
+    else groups.set(key, { color, alpha, width, lines: [line] });
+  }
+  for (const { color, alpha, width, lines } of groups.values()) {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
-    tracePath(ctx, view, line);
+    for (const line of lines) tracePath(ctx, view, line);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -308,7 +372,7 @@ export function drawStreets(
     ctx.beginPath();
     tracePath(ctx, view, line);
     ctx.stroke();
-    ctx.strokeStyle = streetColor(selected, bin, mode);
+    ctx.strokeStyle = streetColor(selected, tb, mode);
     ctx.lineWidth = width + 1;
     ctx.beginPath();
     tracePath(ctx, view, line);
@@ -322,6 +386,28 @@ export function vehiclesVisible(view: View): boolean {
   return pxPerMeter(view) >= VEHICLE_MIN_ZOOM_PX_PER_M;
 }
 
+// Estado compartido de visitCar y visitBus, fijado antes de cada forEachVehicle para no crear un cierre por calle.
+let vLines: Line[];
+let vTx = 0;
+let vTy = 0;
+let vK = 0;
+let vSlow = 0;
+const carPoses: number[] = [];
+
+function visitCar(lane: number, along: number) {
+  pointAt(vLines[lane], along, scratch);
+  carPoses.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv, vSlow);
+}
+
+const busPts = new Map<string, number[]>();
+let busRoute: TwinData["buses"][number];
+let busPtsCur: number[];
+
+function visitBus(_lane: number, along: number) {
+  pointAt(busRoute.line, along, scratch);
+  busPtsCur.push(vTx + vK * scratch.u, vTy + vK * scratch.v, scratch.du, scratch.dv);
+}
+
 export function drawVehicles(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -332,55 +418,33 @@ export function drawVehicles(
   ctx.clearRect(0, 0, view.w, view.h);
   if (!vehiclesVisible(view)) return;
   const ppm = pxPerMeter(view);
-  ctx.lineCap = "round";
+  vTx = view.tx;
+  vTy = view.ty;
+  vK = view.k;
 
   if (layers.vehicles) {
-    const half = 1.4 * ppm;
-    ctx.strokeStyle = COLORS.tinta;
-    ctx.globalAlpha = 0.88;
-    ctx.lineWidth = Math.max(1.6, 1.8 * ppm);
-    ctx.beginPath();
+    carPoses.length = 0;
     for (const seg of data.segments) {
       if (!visible(view, seg.center.bbox)) continue;
-      forEachVehicle(seg.stream, seg.center.length, seg.lanes, seg.phase, t, (lane, along) => {
-        pointAt(seg.laneLines[lane], along, scratch);
-        const x = view.tx + view.k * scratch.u;
-        const y = view.ty + view.k * scratch.v;
-        ctx.moveTo(x - scratch.du * half, y - scratch.dv * half);
-        ctx.lineTo(x + scratch.du * half, y + scratch.dv * half);
-      });
+      const bin = Math.floor(t / data.meta.bin_s) % seg.speed.length;
+      vSlow = seg.speed[bin] / seg.vf < 0.45 ? 1 : 0;
+      vLines = seg.laneLines;
+      forEachVehicle(seg.stream, seg.center.length, seg.lanes, seg.phase, t, visitCar);
     }
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    drawCars(ctx, carPoses, ppm);
   }
 
   if (layers.buses) {
-    const half = 4.8 * ppm;
-    const width = Math.max(2.4, 2.5 * ppm);
-    const byColor = new Map<string, number[]>();
+    for (const pts of busPts.values()) pts.length = 0;
     for (const route of data.buses) {
       if (!visible(view, route.line.bbox)) continue;
-      const pts = byColor.get(route.color) ?? [];
-      forEachVehicle(route.stream, route.line.length, 1, route.phase, t, (_lane, along) => {
-        pointAt(route.line, along, scratch);
-        const x = view.tx + view.k * scratch.u;
-        const y = view.ty + view.k * scratch.v;
-        pts.push(x - scratch.du * half, y - scratch.dv * half, x + scratch.du * half, y + scratch.dv * half);
-      });
-      byColor.set(route.color, pts);
+      let pts = busPts.get(route.color);
+      if (!pts) busPts.set(route.color, (pts = []));
+      busRoute = route;
+      busPtsCur = pts;
+      forEachVehicle(route.stream, route.line.length, 1, route.phase, t, visitBus);
     }
-    for (const pass of ["halo", "body"] as const) {
-      for (const [color, pts] of byColor) {
-        ctx.strokeStyle = pass === "halo" ? COLORS.papel : color;
-        ctx.lineWidth = pass === "halo" ? width + 2.5 : width;
-        ctx.beginPath();
-        for (let i = 0; i < pts.length; i += 4) {
-          ctx.moveTo(pts[i], pts[i + 1]);
-          ctx.lineTo(pts[i + 2], pts[i + 3]);
-        }
-        ctx.stroke();
-      }
-    }
+    drawBuses(ctx, busPts, ppm);
   }
 }
 

@@ -1,4 +1,4 @@
-import { clock, formatClock, useClock } from "../sim/clock";
+import { clock, formatClock, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
 
 const RATES = [
@@ -15,7 +15,10 @@ interface Props {
 }
 
 export function Timeline({ profile, meanSpeed, binS }: Props) {
-  const { t, playing, rate } = useClock();
+  const playing = useClockPlaying();
+  const rate = useClockRate();
+  // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
+  const t = useClockStep(rate === 1 ? 1 : 60);
   const bin = Math.floor(t / binS);
 
   return (

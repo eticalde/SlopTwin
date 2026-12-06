@@ -73,6 +73,10 @@
 
   --gap: 12px;
   --radius: 3px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: light;
   font-family: var(--font);
@@ -117,6 +121,7 @@ button {
 
 .map-surface {
   cursor: grab;
+  background: #E9E4D8;
 }
 
 .map-surface:active {
@@ -127,6 +132,8 @@ button {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .overlay {
@@ -1019,7 +1026,7 @@ button {
 
 @media (min-width: 901px) {
   .has-results .map-controls {
-    right: calc(340px + 2 * var(--gap));
+    transform: translateX(calc(-340px - var(--gap)));
   }
 }
 
@@ -1244,13 +1251,12 @@ button {
   margin-top: -4px;
   border-right: 2px solid var(--azul);
   border-bottom: 2px solid var(--azul);
-  transform: rotate(45deg);
-  transition: transform 0.12s ease;
+  transform: translateY(0) rotate(45deg);
+  transition: transform var(--dur-fast) var(--ease);
 }
 
 .area-button[aria-expanded="true"] .area-chevron {
-  margin-top: 4px;
-  transform: rotate(-135deg);
+  transform: translateY(4px) rotate(-135deg);
 }
 
 .area-list {
@@ -1678,4 +1684,113 @@ button {
   font-family: var(--font-display);
   font-size: 10.5px;
   font-weight: 700;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.18);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-4deg) scale(1);
+  }
+}
+
+/* La ciudad nueva aparece con un fundido al cambiar de zona */
+.map {
+  animation: fade-in var(--dur-slow) var(--ease) backwards;
+}
+
+.app:has(.area-button[aria-busy="true"]) .map {
+  opacity: 0.55;
+  transition: opacity var(--dur-base) var(--ease);
+}
+
+.area-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.area-list {
+  animation: enter var(--dur-fast) var(--ease) backwards;
+}
+
+.results,
+.inspector {
+  animation: enter var(--dur-base) var(--ease) backwards;
+}
+
+.map-controls {
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.close,
+.play,
+.map-controls button,
+.layer-toggle,
+.area-button,
+.area-list li,
+.segmented button,
+.rates button,
+.scenarios button,
+.results button.secondary {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.play:active,
+.scenarios button.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--azul-profundo);
+}
+
+.map-controls button:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.rates button:not(.active):hover,
+.segmented button:not([aria-checked="true"]):hover {
+  background: var(--plano);
+}
+
+/* El contenido se atenúa solo si la simulación tarda */
+.results > :not(.results-head) {
+  transition: opacity var(--dur-base) var(--ease);
+}
+
+.results[aria-busy="true"] > :not(.results-head) {
+  opacity: 0.5;
+  transition-delay: 150ms;
+}
+
+.verdict.big {
+  animation: stamp var(--dur-base) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
 }

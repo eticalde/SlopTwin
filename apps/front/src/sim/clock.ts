@@ -19,12 +19,19 @@ function emit() {
 }
 
 function tick(now: number) {
-  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.5) : 0;
+  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
   lastFrame = now;
   state = { ...state, t: (state.t + dt * state.rate) % DAY_S };
   emit();
   frame = requestAnimationFrame(tick);
 }
+
+// Al volver de otra pestaña no se recupera el tiempo perdido
+document.addEventListener("visibilitychange", () => {
+  lastFrame = 0;
+});
+
+if (import.meta.hot) import.meta.hot.dispose(() => cancelAnimationFrame(frame));
 
 export const clock = {
   get: () => state,
@@ -65,6 +72,14 @@ export function useClock(): ClockState {
 
 export function useClockBin(binS: number): number {
   return useSyncExternalStore(clock.subscribe, () => Math.floor(clock.get().t / binS));
+}
+
+export function useClockStep(stepS: number): number {
+  return useSyncExternalStore(clock.subscribe, () => Math.floor(clock.get().t / stepS) * stepS);
+}
+
+export function useClockRate(): number {
+  return useSyncExternalStore(clock.subscribe, () => clock.get().rate);
 }
 
 export function useClockPlaying(): boolean {

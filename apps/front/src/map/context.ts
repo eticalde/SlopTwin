@@ -1,6 +1,6 @@
 import type { Line } from "../geo";
 import { latToV, lonToU } from "../geo";
-import type { TwinData } from "../data";
+import type { Context, TwinData } from "../data";
 import { COLORS } from "../scale";
 import { FONT, pxPerMeter, type View, zoomOf } from "./render";
 
@@ -38,6 +38,18 @@ function hatchPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   t.lineTo(15, 5);
   t.stroke();
   return (hatch = ctx.createPattern(tile, "repeat"));
+}
+
+// Vías de contexto agrupadas por jerarquía, una vez por área.
+const roadsByRank = new WeakMap<Context, Line[][]>();
+
+function bucketsOf(context: Context): Line[][] {
+  let buckets = roadsByRank.get(context);
+  if (buckets) return buckets;
+  buckets = [];
+  for (const road of context.roads) (buckets[road.rank] ??= []).push(road.line);
+  roadsByRank.set(context, buckets);
+  return buckets;
 }
 
 function onScreen(view: View, bbox: Line["bbox"]): boolean {
@@ -85,6 +97,7 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
   ctx.rect(0, 0, view.w, view.h);
   ctx.rect(x0, y0, x1 - x0, y1 - y0);
   ctx.clip("evenodd");
+  // Tapa la grilla y la geometría base que asoman fuera del marco.
   ctx.fillStyle = COLORS.planoOut;
   ctx.fillRect(0, 0, view.w, view.h);
 
@@ -107,6 +120,7 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
     ctx.stroke();
 
     const maxRank = z >= 14.5 ? 4 : z >= 13.5 ? 3 : 2;
+    const buckets = bucketsOf(context);
     for (const pass of ["casing", "fill"] as const) {
       for (let rank = maxRank; rank >= 0; rank--) {
         const style = ROAD[rank];
@@ -114,9 +128,7 @@ export function drawContext(ctx: CanvasRenderingContext2D, view: View, data: Twi
         ctx.strokeStyle = pass === "casing" ? CASING : FILL;
         ctx.lineWidth = pass === "casing" ? width + 1.5 : width;
         ctx.beginPath();
-        for (const road of context.roads) {
-          if (road.rank === rank && onScreen(view, road.line.bbox)) trace(ctx, view, road.line);
-        }
+        for (const line of buckets[rank] ?? []) if (onScreen(view, line.bbox)) trace(ctx, view, line);
         ctx.stroke();
       }
     }
