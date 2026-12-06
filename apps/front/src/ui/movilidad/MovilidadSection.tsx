@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { type CapaMovilidad, focosDeDemora, type Ocupacion } from "../../movilidad";
 import type { ProjectResult } from "../../project";
 import { KpiCard } from "../KpiCard";
@@ -7,15 +7,6 @@ import { DelayBreakdown, personasHora } from "./DelayBreakdown";
 import { binClock, decimal, formatClp, goToBin, integer, short } from "./format";
 import { LocalStreets } from "./LocalStreets";
 import { QueueList } from "./QueueList";
-
-type Vista = "desvio" | "colas" | "demora" | "duracion";
-
-const VISTA_A_CAPA: Record<Vista, CapaMovilidad> = {
-  desvio: "desvio",
-  colas: "colas",
-  demora: "demora",
-  duracion: "duracion",
-};
 
 interface SelectableProps {
   label: string;
@@ -41,13 +32,14 @@ interface Props {
   result: ProjectResult;
   ocupacion: Ocupacion;
   onOcupacion: (ocupacion: Ocupacion) => void;
+  /** Capa del mapa elegida; su tarjeta queda marcada y su detalle se ve debajo. */
+  capa: CapaMovilidad | null;
   /** Cambia la capa del mapa; con `tramo`, también centra el mapa en esa calle. */
   onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
 }
 
 /** Indicadores de movilidad del proyecto: tarjetas de resumen, capa del mapa y el detalle de cada uno. */
-export function MovilidadSection({ result, ocupacion, onOcupacion, onCapa }: Props) {
-  const [vista, setVista] = useState<Vista | null>(null);
+export function MovilidadSection({ result, ocupacion, onOcupacion, capa: vista, onCapa }: Props) {
   const { desvio_local: desvio, colas, demora, duracion } = result.movilidad;
   const binS = result.overlay.bin_s;
   const calle = desvio.calles[0];
@@ -58,22 +50,20 @@ export function MovilidadSection({ result, ocupacion, onOcupacion, onCapa }: Pro
   const tope = Math.round(duracion.tope * 100);
   const subePct = calle && calle.autos_dia_hoy > 0 ? (100 * calle.autos_dia_agregados) / calle.autos_dia_hoy : null;
   const otrasCalles = desvio.calles_total - 1;
-  const vistaATramo: Record<Vista, string | undefined> = {
+  const vistaATramo: Record<CapaMovilidad, string | undefined> = {
     desvio: calle?.tramo,
     colas: cola?.id,
     demora: focosDeDemora(demora, ocupacion)[0]?.id,
     duracion: congestion?.id,
   };
   // Cada tarjeta cambia el mapa: su capa, la calle que nombra y, si su capa cambia con la hora, su peor momento.
-  const choose = (next: Vista) => {
-    const nextVista = vista === next ? null : next;
-    setVista(nextVista);
-    if (!nextVista) {
+  const choose = (next: CapaMovilidad) => {
+    if (vista === next) {
       onCapa(null);
       return;
     }
-    if (nextVista === "colas" && cola) goToBin(cola.bin_max, binS);
-    onCapa(VISTA_A_CAPA[nextVista], vistaATramo[nextVista]);
+    if (next === "colas" && cola) goToBin(cola.bin_max, binS);
+    onCapa(next, vistaATramo[next]);
   };
   const colaHoy = cola && cola.cola_max_base_m >= colas.metros_por_auto ? `hoy ${integer.format(cola.cola_max_base_m)} m` : "hoy no hay cola";
 

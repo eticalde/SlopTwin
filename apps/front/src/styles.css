@@ -825,8 +825,8 @@ button {
 
 @media (min-width: 901px) {
   .overlay-right {
-    top: calc(2 * var(--gap) + 38px);
-    max-height: calc(100% - 140px - var(--gap) - 38px);
+    top: calc(2 * var(--gap) + var(--layer-bar-h, 46px));
+    max-height: calc(100% - 140px - var(--gap) - var(--layer-bar-h, 46px));
   }
 }
 
@@ -1033,6 +1033,8 @@ button {
 
 .sweep-plot {
   position: relative;
+  /* El gráfico escala con su ancho: más ancho agrandaría el texto de los ejes. */
+  max-width: 480px;
 }
 
 .sweep svg {
@@ -1047,8 +1049,9 @@ button {
 
 .sweep .tick,
 .sweep .limit-label {
-  font-weight: 700;
-  fill: var(--mal);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--grafito);
 }
 
 .sweep .limit {
@@ -1059,6 +1062,7 @@ button {
 
 .sweep .limit-label {
   font-weight: 700;
+  fill: var(--mal);
 }
 
 .sweep .current {
@@ -1747,6 +1751,11 @@ button {
 
   .split .overlay-bottom {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  /* La cinta del día llega hasta el borde del mapa: los controles quedan encima de ella. */
+  .split .map-controls {
+    bottom: calc(2 * var(--gap) + 46px);
   }
 }
 
@@ -2934,7 +2943,7 @@ button {
     color var(--dur-fast) var(--ease);
 }
 
-.route-chip:hover:not(:disabled) {
+.route-chip:hover:not(:disabled):not([aria-pressed="true"]) {
   background: var(--plano);
 }
 

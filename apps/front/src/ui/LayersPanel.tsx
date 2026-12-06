@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import type { MetroLine } from "../data";
 import type { LayerVisibility } from "../map/render";
 import { Icon } from "./icons";
@@ -102,9 +103,19 @@ export function LayersPanel({ layers, onChange, hasMeasured = false, metroLines 
       (hasSignals || !row.signalsOnly) &&
       (hasImiv || !row.imivOnly),
   );
+  const barRef = useRef<HTMLUListElement>(null);
+  // La barra pasa a dos filas cuando el mapa se angosta; el detalle de la derecha se ubica bajo ella.
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const app = bar?.closest<HTMLElement>(".app");
+    if (!bar || !app) return;
+    const observer = new ResizeObserver(() => app.style.setProperty("--layer-bar-h", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   return (
     <nav className="layer-bar" aria-label="Capas del mapa">
-      <ul className="panel">
+      <ul className="panel" ref={barRef}>
         {rows.map((row) => (
           <li key={row.key}>
             <button

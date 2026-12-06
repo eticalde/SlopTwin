@@ -80,7 +80,13 @@ export function SweepChart({ sweep, current, onPick }: Props) {
             Máximo {max} %
           </text>
           <line className="current" x1={x(current)} x2={x(current)} y1={M.top} y2={H - M.bottom} />
-          <text className="tick" x={x(current) + 4} y={H - M.bottom - 5}>
+          {/* Arriba, donde no pasan las curvas; hacia el lado con más espacio. */}
+          <text
+            className="tick"
+            x={x(current) > W / 2 ? x(current) - 4 : x(current) + 4}
+            y={M.top + 8}
+            textAnchor={x(current) > W / 2 ? "end" : "start"}
+          >
             Tu proyecto
           </text>
           {byAccess.map((pts, k) => (

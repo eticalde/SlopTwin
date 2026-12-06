@@ -18,6 +18,8 @@ Abre http://localhost:5173.
 | Reproducir o pausar | Botón o barra espaciadora |
 | Cambiar la hora | Arrastrar la cinta del día, o flechas izquierda y derecha (15 min) |
 | Ver el detalle | Clic en una calle o en un paradero; Escape cierra |
+| Destacar un recorrido | Con la capa Recorridos, clic en su número en la leyenda: el mapa lo encuadra entero |
+| Volver al inicio | Lleva al terreno dibujado o, sin terreno, al centro de la zona |
 
 Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo la velocidad por calle.
 

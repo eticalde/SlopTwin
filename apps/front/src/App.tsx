@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
-import { latToV, lonToU, uToLon, vToLat } from "./geo";
+import { latToV, lonToU, uToLon, vToLat, zoomFromScale } from "./geo";
 import {
   DEFAULT_SEARCH_RADIUS,
   distanceM,
@@ -31,7 +31,7 @@ import {
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
 import { applyMobility, type CapaMovilidad, OCUPACION_INICIAL } from "./movilidad";
-import { MapCanvas, type Selection } from "./map/MapCanvas";
+import { type MapFocus, MapCanvas, type Selection } from "./map/MapCanvas";
 import type { ImivMarks } from "./map/imiv";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
@@ -52,6 +52,7 @@ import { MetroLegend } from "./ui/MetroLegend";
 import { RoutesLegend } from "./ui/RoutesLegend";
 import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
+import { routeIndex } from "./routes";
 
 const DEFAULT_LAYERS: LayerVisibility = {
   speed: true,
@@ -73,6 +74,18 @@ const HOME_AREA = "conchali";
 const PLOT_ZOOM = 16.4;
 // Zoom al que una tarjeta de movilidad lleva el mapa hasta la calle que nombra.
 const STREET_ZOOM = 16;
+// Zoom más lejano y más cercano al encuadrar un recorrido de buses.
+const ROUTE_MIN_ZOOM = 13;
+const ROUTE_MAX_ZOOM = PLOT_ZOOM;
+// Fracción del mapa visible que ocupa un recorrido encuadrado.
+const ROUTE_FILL = 0.8;
+// Capa que tiene que estar encendida para que se vea cada tipo de selección.
+const SELECTION_TO_LAYER: Partial<Record<NonNullable<Selection>["kind"], keyof LayerVisibility>> = {
+  route: "routes",
+  stop: "stops",
+  measured: "measured",
+  imiv: "imiv",
+};
 const URL_STATE = readUrlState();
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
@@ -133,6 +146,18 @@ function urlStartView() {
   };
 }
 
+/** Encuadre que muestra entero un recorrido en la parte visible del mapa. */
+function routeFocus(data: TwinData, route: string, visibleW: number): MapFocus | null {
+  const variants = routeIndex(data.buses).byRoute.get(route)?.variants;
+  if (!variants?.length) return null;
+  const [u0, v0, u1, v1] = variants
+    .map((variant) => variant.line.bbox)
+    .reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+  const k = Math.min((visibleW * ROUTE_FILL) / (u1 - u0 || 1e-9), (window.innerHeight * ROUTE_FILL) / (v1 - v0 || 1e-9));
+  const zoom = Math.min(ROUTE_MAX_ZOOM, Math.max(ROUTE_MIN_ZOOM, zoomFromScale(k)));
+  return { lon: uToLon((u0 + u1) / 2), lat: vToLat((v0 + v1) / 2), zoom, key: `route:${route}:${Date.now()}` };
+}
+
 function projectLabel(result: ProjectResult) {
   const owner = result.promotor === "publico" ? " (público)" : "";
   if (result.tipo === "parque") {
@@ -171,7 +196,7 @@ export function App() {
   const [sweeping, setSweeping] = useState(false);
   const [pendingArea, setPendingArea] = useState<string | null>(null);
   const [paneW, setPaneW] = useState(paneWidth);
-  const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: string } | null>(null);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
   const [startView, setStartView] = useState(urlStartView);
   const [studies, setStudies] = useState<ImivStudy[]>([]);
   const [imivRadius, setImivRadius] = useState<SearchRadius>(DEFAULT_SEARCH_RADIUS);
@@ -237,6 +262,13 @@ export function App() {
     };
   }, [studies, plotCentroid, imivRadius, openDetail, data]);
   const diff = escenario === "diferencia" && Boolean(result);
+  const plotView = useMemo(() => (closed && polygon.length >= 3 ? { ...centroid(polygon), zoom: PLOT_ZOOM } : null), [closed, polygon]);
+  // Vista a la que vuelve el mapa: el terreno dibujado o, sin terreno, el centro de la zona.
+  const home = isHome ? plotView : null;
+  const goHome = () => {
+    if (home) setFocus({ ...home, key: `home:${Date.now()}` });
+    else if (data) setFocus({ lon: data.meta.center[0], lat: data.meta.center[1], zoom: PLOT_ZOOM, key: `home:${Date.now()}` });
+  };
 
   useEffect(() => {
     if (!data || !isHome) return;
@@ -359,12 +391,24 @@ export function App() {
   const chooseTab = (next: EvaluationTab) => {
     setTab(next);
     // Las capas de movilidad solo se ven con su pestaña abierta.
-    if (next !== "movilidad") setCapa(null);
+    if (next !== "movilidad" && capa) {
+      setCapa(null);
+      goHome();
+    }
+  };
+  const chooseEscenario = (next: Escenario) => {
+    setEscenario(next);
+    // Las capas de movilidad muestran el resultado con proyecto; sin proyecto no tienen qué mostrar.
+    if (next === "base") setCapa(null);
   };
   const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
     setCapa(next);
+    if (!next) {
+      goHome();
+      return;
+    }
     // Las capas de movilidad muestran el resultado con proyecto.
-    if (next && escenario === "base") setEscenario("proyecto");
+    if (escenario === "base") setEscenario("proyecto");
     const seg = tramo ? data?.segments.find((s) => s.id === tramo) : undefined;
     if (seg) {
       const mid = Math.floor(seg.center.u.length / 2);
@@ -417,6 +461,11 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ lon: cell.lon, lat: cell.lat, zoom: 16.4, key: `fitcell:${Date.now()}` });
   };
+  const closeFit = () => {
+    setFitOpen(false);
+    setFitHover(null);
+    goHome();
+  };
   const hoverFitCell = (lon: number, lat: number) => {
     const cell = fit ? cellAt(fit, lon, lat) : null;
     setFitHover((prev) => (prev === cell ? prev : cell));
@@ -430,7 +479,7 @@ export function App() {
     setSimError(null);
     setLoading(false);
     setEscenario("proyecto");
-    setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `close:${Date.now()}` });
+    goHome();
   };
   const redraw = () => {
     closeEvaluation();
@@ -461,9 +510,14 @@ export function App() {
       .then((twin) => {
         if (req !== areaReq.current) return;
         setSelection(null);
-        setDrawing(false);
+        if (drawing) cancelDraw();
+        setFitOpen(false);
+        setFitHover(null);
+        setCapa(null);
         setEscenario("proyecto");
-        setStartView(null);
+        // El mapa nuevo no repite el último movimiento de la zona anterior; al volver a Conchalí abre en el terreno.
+        setFocus(null);
+        setStartView(id === HOME_AREA ? plotView : null);
         setAreaId(id);
         setData(twin);
         setPendingArea(null);
@@ -473,6 +527,20 @@ export function App() {
         setPendingArea(null);
         setError(err.message);
       });
+  };
+
+  const selectRoute = (id: string | null) => {
+    setSelection(id ? { kind: "route", id } : null);
+    if (!id || !data) return;
+    setLayers((l) => ({ ...l, routes: true }));
+    const target = routeFocus(data, id, window.innerWidth - (split ? paneW : 0));
+    if (target) setFocus(target);
+  };
+  const changeLayers = (next: LayerVisibility) => {
+    setLayers(next);
+    // Lo seleccionado se deja de ver al apagar su capa, así que su detalle también se cierra.
+    const layer = selection && SELECTION_TO_LAYER[selection.kind];
+    if (layer && !next[layer]) setSelection(null);
   };
 
   useEffect(() => {
@@ -529,28 +597,34 @@ export function App() {
     });
   });
 
+  const onKeyRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  onKeyRef.current = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+    // Escape cierra lo abierto sobre el mapa aunque el foco esté en un botón.
+    if (event.key === "Escape") {
+      if (drawing) cancelDraw();
+      if (fitOpen) closeFit();
+      setSelection(null);
+      return;
+    }
+    // Estos controles usan las flechas y el espacio para sí mismos.
+    if (target.closest("input, select, textarea, [role=slider], [role=radio], [role=tab], [role=listbox], [role=option]")) return;
+    if (event.code === "Space") {
+      // Un botón con foco se activa con el espacio.
+      if (target.closest("button")) return;
+      event.preventDefault();
+      clock.toggle();
+    } else if (event.key === "ArrowRight") {
+      clock.setTime(clock.get().t + 900);
+    } else if (event.key === "ArrowLeft") {
+      clock.setTime(clock.get().t - 900);
+    }
+  };
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("input, button, select, textarea, [role=slider]")) return;
-      if (event.code === "Space") {
-        event.preventDefault();
-        clock.toggle();
-      } else if (event.key === "ArrowRight") {
-        clock.setTime(clock.get().t + 900);
-      } else if (event.key === "ArrowLeft") {
-        clock.setTime(clock.get().t - 900);
-      } else if (event.key === "Escape") {
-        if (drawing) {
-          setDrawing(false);
-          setPolygon([]);
-        }
-        setSelection(null);
-      }
-    };
+    const onKey = (event: KeyboardEvent) => onKeyRef.current(event);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawing]);
+  }, []);
 
   if (error) {
     return (
@@ -606,6 +680,7 @@ export function App() {
         onPickPoint={fitOpen && fit ? pickFitCell : undefined}
         onHoverPoint={fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
+        home={home}
         insetRight={split ? paneW : 0}
         initialView={startView}
       />
@@ -634,10 +709,7 @@ export function App() {
             size={fitSize}
             onSize={setFitSize}
             hover={fitHover}
-            onClose={() => {
-              setFitOpen(false);
-              setFitHover(null);
-            }}
+            onClose={closeFit}
           />
         )}
         {isHome && !fitOpen && !drawing && !split && (
@@ -662,7 +734,7 @@ export function App() {
         )}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
-      <LayersPanel layers={layers} onChange={setLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} />
+      <LayersPanel layers={layers} onChange={changeLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} />
       <div className="overlay overlay-right">
         {!split && imivSection && (
           <section className="results panel" aria-label="Situación base de tu IMIV">
@@ -674,10 +746,7 @@ export function App() {
           data={data}
           selection={selection}
           onClose={() => setSelection(null)}
-          onSelectRoute={(id) => {
-            setLayers((l) => ({ ...l, routes: true }));
-            setSelection({ kind: "route", id });
-          }}
+          onSelectRoute={selectRoute}
           compareLabel="Sin proyecto"
         />
         {openStudy && (
@@ -706,7 +775,8 @@ export function App() {
           loading={loading}
           error={simError}
           escenario={escenario}
-          onEscenario={setEscenario}
+          onEscenario={chooseEscenario}
+          capa={capa}
           onCapa={chooseCapa}
           ocupacion={ocupacion}
           onOcupacion={setOcupacion}
@@ -749,7 +819,7 @@ export function App() {
             <RoutesLegend
               buses={data.buses}
               selected={selection?.kind === "route" ? selection.id : null}
-              onSelect={(id) => setSelection(id ? { kind: "route", id } : null)}
+              onSelect={selectRoute}
             />
           )}
         </div>

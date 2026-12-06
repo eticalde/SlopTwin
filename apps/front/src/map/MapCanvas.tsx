@@ -41,6 +41,14 @@ export type Selection =
   | { kind: "imiv"; id: string }
   | null;
 
+/** Destino al que se mueve el mapa; cada `key` nueva dispara el movimiento. */
+export interface MapFocus {
+  lon: number;
+  lat: number;
+  zoom: number;
+  key: string;
+}
+
 interface Props {
   data: TwinData;
   layers: LayerVisibility;
@@ -50,7 +58,9 @@ interface Props {
   marks?: MapMarks;
   imiv?: ImivMarks | null;
   version?: number;
-  focus?: { lon: number; lat: number; zoom: number; key: string } | null;
+  focus?: MapFocus | null;
+  /** Vista a la que lleva «Volver al inicio»; sin ella, el centro de la zona. */
+  home?: { lon: number; lat: number; zoom: number } | null;
   drawing?: boolean;
   onDrawPoint?: (lon: number, lat: number) => void;
   onDrawClose?: () => void;
@@ -166,6 +176,7 @@ export function MapCanvas({
   imiv = null,
   version = 0,
   focus = null,
+  home = null,
   drawing = false,
   onDrawPoint,
   onDrawClose,
@@ -665,8 +676,9 @@ export function MapCanvas({
   const resetView = () => {
     const container = containerRef.current;
     if (!container || !zoomRef.current) return;
-    const k = scaleFromZoom(INITIAL_ZOOM);
-    const [lon, lat] = data.meta.center;
+    const [centerLon, centerLat] = data.meta.center;
+    const { lon, lat, zoom } = home ?? { lon: centerLon, lat: centerLat, zoom: INITIAL_ZOOM };
+    const k = scaleFromZoom(zoom);
     const view = viewRef.current;
     stopMotionRef.current();
     zoomUntil.current = 0;

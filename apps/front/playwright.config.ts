@@ -17,7 +17,7 @@ export default defineConfig({
   },
   // Las respuestas grabadas del modelo: las pruebas no necesitan Python.
   webServer: {
-    command: `npm run dev:recorded -- --port ${PORT} --strictPort`,
+    command: `npm run dev:recorded -- --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
   },
