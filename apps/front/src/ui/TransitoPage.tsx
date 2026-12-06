@@ -90,7 +90,7 @@ export function TransitoPage({ result, onTramite }: Props) {
           <p className="crit-value">
             {signed.format(p.costo_social_delta_pct)} <small>%</small>
           </p>
-          <Gauge value={p.costo_social_delta_pct} max={costMax * COST_SCALE_OVER_LIMIT} limit={costMax} />
+          <Gauge value={p.costo_social_delta_pct} max={costMax * COST_SCALE_OVER_LIMIT} limit={costMax} fails={p.costo_social_delta_pct > costMax} />
           <p className="crit-gauge-cap">Límite: {costMax} %</p>
           <p className="crit-note">
             El tiempo extra que suman todos los viajes de la zona con el proyecto, en la {periodLabel(shown)}. El máximo es{" "}
@@ -106,7 +106,7 @@ export function TransitoPage({ result, onTramite }: Props) {
           <p className="crit-value">
             {p.arcos_sobre_85.length} <small>{p.arcos_sobre_85.length === 1 ? "cuadra" : "cuadras"}</small>
           </p>
-          <Gauge value={p.saturacion_max * PERCENT} max={PERCENT} limit={tope} />
+          <Gauge value={p.saturacion_max * PERCENT} max={PERCENT} limit={tope} fails={p.arcos_sobre_85.length > 0} />
           <p className="crit-gauge-cap">Límite: {tope} % de capacidad</p>
           <p className="crit-note">
             Sobre el {tope} % de su capacidad.{" "}

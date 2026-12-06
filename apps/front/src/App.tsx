@@ -55,7 +55,7 @@ import { drawnWorks, workEffects, type WorkTool } from "./works";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
-import { DrawBar, type Escenario, ProjectFields, ProjectPanel, ProjectsUnavailable, SimulateBar } from "./ui/ProjectPanel";
+import { DrawBar, type Escenario, type ExampleOption, ProjectFields, ProjectPanel, ProjectsUnavailable, SimulateBar } from "./ui/ProjectPanel";
 import { EvaluationFooter, EvaluationPane } from "./ui/EvaluationPane";
 import { type PageId, stackMapStep } from "./ui/pages";
 import { projectPeakPeriod, withBaseSituationVerdict, worstCostPeriod } from "./ui/verdict";
@@ -195,20 +195,59 @@ function sheetInset(phone: boolean, wide: boolean, detent: Detent): MapInset {
 // Con una herramienta de obras activa el mapa solo necesita saber que el clic es suyo.
 const NO_HOVER = () => {};
 
-// Mall que no cumple: sus autos entran por Av. La Palmilla y salen por Cencerro, una calle chica que se satura.
-const EXAMPLE = {
-  poligono: [
-    [-70.667447, -33.395063],
-    [-70.665544, -33.395063],
-    [-70.665544, -33.396285],
-    [-70.667447, -33.396285],
-  ] as [number, number][],
-  tipo: "mall",
-  promotor: "privado" as Promotor,
-  caracteristicas: { superficie_m2: 60_000 },
-  entrada: { lon: -70.66725, lat: -33.3956 },
-  salida: { lon: -70.6656, lat: -33.3958 },
-};
+const PALMILLA_PLOT: [number, number][] = [
+  [-70.667447, -33.395063],
+  [-70.665544, -33.395063],
+  [-70.665544, -33.396285],
+  [-70.667447, -33.396285],
+];
+
+interface Example extends ExampleOption {
+  poligono: [number, number][];
+  tipo: string;
+  promotor: Promotor;
+  caracteristicas: Features;
+  /** Accesos marcados; sin ellos el modelo elige la calle de acceso. */
+  accesos?: { entrada: { lon: number; lat: number }; salida: { lon: number; lat: number } };
+}
+
+const EXAMPLES: Example[] = [
+  {
+    // Mall que no cumple: sus autos entran por Av. La Palmilla y salen por Cencerro, una calle chica que se satura.
+    id: "mall-palmilla",
+    nombre: "Mall en Av. La Palmilla",
+    detalle: "Privado · 60.000 m² construidos",
+    poligono: PALMILLA_PLOT,
+    tipo: "mall",
+    promotor: "privado",
+    caracteristicas: { superficie_m2: 60_000 },
+    accesos: { entrada: { lon: -70.66725, lat: -33.3956 }, salida: { lon: -70.6656, lat: -33.3958 } },
+  },
+  {
+    // Real case: plot at the point printed in its approved IMIV report.
+    id: "plaza-premium",
+    nombre: "Mall Plaza Premium",
+    detalle: "Caso real con IMIV · 40.633 m² construidos",
+    poligono: [
+      [-70.696193, -33.372590],
+      [-70.693833, -33.372590],
+      [-70.693833, -33.370614],
+      [-70.696193, -33.370614],
+    ],
+    tipo: "mall",
+    promotor: "privado",
+    caracteristicas: { superficie_m2: 40_633 },
+  },
+  {
+    id: "parque-palmilla",
+    nombre: "Parque en Av. La Palmilla",
+    detalle: "Público · área verde en el mismo terreno",
+    poligono: PALMILLA_PLOT,
+    tipo: "parque",
+    promotor: "publico",
+    caracteristicas: {},
+  },
+];
 
 /** Rectángulo [oeste, sur, este, norte] que contiene un círculo de `meters` alrededor de un punto. */
 function boxAround(lon: number, lat: number, meters: number): [number, number, number, number] {
@@ -605,22 +644,27 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(polygon), zoom: PLOT_ZOOM, key: `open:${Date.now()}` });
   };
-  const loadExample = () => {
+  const loadExample = (id: string) => {
+    const example = EXAMPLES.find((e) => e.id === id);
+    if (!example) return;
     obras.reset();
-    acceso.place({ entrada: toMap(EXAMPLE.entrada), salida: toMap(EXAMPLE.salida) });
+    if (example.accesos) acceso.place({ entrada: toMap(example.accesos.entrada), salida: toMap(example.accesos.salida) });
+    else acceso.reset();
     setSelection(null);
     setDrawing(false);
-    setPolygon(EXAMPLE.poligono);
+    setPolygon(example.poligono);
     setClosed(true);
-    setPromotor(EXAMPLE.promotor);
-    setTipo(EXAMPLE.tipo);
-    setFeatures(EXAMPLE.caracteristicas);
+    setPromotor(example.promotor);
+    setTipo(example.tipo);
+    setFeatures(example.caracteristicas);
+    setSummed([]);
+    setPrevious(null);
     setResult(null);
     setSweep(null);
     setSimError(null);
     setRequested(true);
     setEscenario("diferencia");
-    setFocus({ ...centroid(EXAMPLE.poligono), zoom: EXAMPLE_ZOOM, key: `example:${Date.now()}` });
+    setFocus({ ...centroid(example.poligono), zoom: EXAMPLE_ZOOM, key: `example:${Date.now()}` });
   };
   /** Enciende las capas que pide un estado del mapa y apaga las que había encendido el anterior. */
   const applyStepLayers = (step: MapStep) => {
@@ -750,6 +794,17 @@ export function App() {
   const redraw = () => {
     closeEvaluation();
     startDraw();
+  };
+  /** Vuelve al inicio: sin terreno ni proyecto, con «Crear proyecto nuevo» y los ejemplos a la vista. */
+  const startOver = () => {
+    closeEvaluation();
+    obras.reset();
+    acceso.reset();
+    setPolygon([]);
+    setClosed(false);
+    setDrawing(false);
+    setFeatures({});
+    setSummed([]);
   };
   const toggleSum = (id: string) => {
     setSummed((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -1113,7 +1168,9 @@ export function App() {
       drawing={drawing}
       points={polygon.length}
       onStartDraw={startDraw}
+      examples={EXAMPLES}
       onExample={loadExample}
+      onHome={startOver}
       promotor={promotor}
       onPromotor={choosePromotor}
       tipo={tipo}
@@ -1165,6 +1222,7 @@ export function App() {
   // Menú «⋯» de la hoja: solo cuando la evaluación está abierta.
   const sheetMenu = split
     ? [
+        { label: "Inicio y ejemplos", onClick: startOver },
         { label: "Otro terreno", onClick: redraw },
         { label: sheetWide ? "Reducir la hoja" : "Ampliar la hoja", onClick: () => setWide(!wide), pressed: sheetWide },
         { label: "Cerrar", onClick: closeEvaluation },

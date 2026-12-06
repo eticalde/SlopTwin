@@ -1940,6 +1940,10 @@ button {
   animation: grow 600ms var(--ease) 320ms backwards;
 }
 
+.gauge-fill.ok {
+  background: var(--ok);
+}
+
 .gauge-fill.over {
   background: var(--mal);
 }
@@ -6260,4 +6264,88 @@ button {
     align-items: center;
     align-self: flex-start;
   }
+}
+
+/* Start screen: create a project or open an example. */
+.start-lead {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-sm);
+  color: var(--tinta-suave, inherit);
+}
+
+.start-examples-title {
+  margin: var(--s-4) 0 var(--s-1);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.start-examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s-2) 0;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.start-example:hover {
+  background: var(--papel-fondo);
+}
+
+.start-example-main {
+  display: grid;
+  gap: 2px;
+}
+
+.start-example-name {
+  font-weight: 600;
+}
+
+.start-example-detail {
+  font-size: var(--t-sm);
+  opacity: 0.75;
+}
+
+.flow-nav {
+  margin: 0 0 var(--s-1) calc(-1 * var(--s-2));
+}
+
+.evaluation-back {
+  margin: 0 0 var(--s-1) calc(-1 * var(--s-2));
+}
+
+.evaluation-head:has(.evaluation-back) {
+  flex-wrap: wrap;
+}
+
+.evaluation-head .evaluation-back {
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
+
+.page-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--linea);
+}
+
+.page-next {
+  padding: 0 var(--s-2) 0 var(--s-3);
 }

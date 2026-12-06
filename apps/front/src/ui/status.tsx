@@ -11,7 +11,7 @@ export const VERDICT_TO_MARK: Record<Verdict, string> = { falla: "✕", revisar:
 export const VERDICT_TO_LABEL: Record<Verdict, string> = {
   falla: "No cumple",
   revisar: "Revisar",
-  sin_evaluar: "Sin evaluar",
+  sin_evaluar: "Próximamente",
   cumple: "Cumple",
 };
 

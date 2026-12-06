@@ -143,23 +143,26 @@ function seia(result: RuleProject): Rule {
   return { id: "seia", nombre, norma, estado: "sin_dato", detalle, falta: `Falta la cantidad de personas que recibe (umbral: ${meters.format(SEIA_PEOPLE)}).${estimate} ${SEIA_SMALL}` };
 }
 
+// Art. 8: the 100 m ban covers only the licences of letters D, E and O (cabarets, bars and pubs, discotheques).
+// Supermarkets, liquor stores and restaurants are not covered, so a nearby school does not block the mall.
 function alcohol(data: TwinData, ring: Point[]): Rule {
   const norma = "Ley 19.925, art. 8";
+  const nombre = "Patentes de alcohol";
   const close = data.sensitive
     .map((p) => ({ p, d: distanceToSite(p, ring, data.mpu) }))
     .filter((x) => x.d <= ALCOHOL_RADIUS_M)
     .sort((a, b) => a.d - b.d);
   if (!close.length) {
-    return { id: "alcoholes", nombre: "Venta de alcohol", norma, estado: "cumple", detalle: `Ningún colegio ni centro de salud a ${ALCOHOL_RADIUS_M} m del terreno.`, falta: "No incluye cárceles, cuarteles ni terminales de buses." };
+    return { id: "alcoholes", nombre, norma, estado: "cumple", detalle: `Ningún colegio ni centro de salud a ${ALCOHOL_RADIUS_M} m del terreno: el mall puede tener bares, pubs y discotecas.`, falta: "No incluye cárceles, cuarteles ni terminales de buses." };
   }
   const first = close[0];
   return {
     id: "alcoholes",
-    nombre: "Venta de alcohol",
+    nombre,
     norma,
-    estado: "falla",
-    detalle: `${close.length} ${close.length === 1 ? "lugar" : "lugares"} a menos de ${ALCOHOL_RADIUS_M} m en línea recta. El más cercano: ${first.p.name || first.p.type}, a ${meters.format(first.d)} m. Los locales a esa distancia no pueden tener patente de alcoholes.`,
-    falta: "La ley mide por el recorrido a pie entre accesos, que puede ser mayor.",
+    estado: "tramite",
+    detalle: `No impide construir el mall. Hay ${close.length} ${close.length === 1 ? "colegio o centro de salud" : "colegios o centros de salud"} a menos de ${ALCOHOL_RADIUS_M} m; el más cercano: ${first.p.name || first.p.type}, a ${meters.format(first.d)} m. A esa distancia no pueden tener patente los bares, pubs, cabarés y discotecas. El supermercado, las botillerías y los restaurantes sí pueden vender alcohol.`,
+    falta: "La distancia va en línea recta desde el terreno; la municipalidad la mide entre accesos al dar cada patente.",
   };
 }
 

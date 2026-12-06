@@ -158,7 +158,7 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCou
       {unknown.length + loose.length > 0 && (
         <details className="disclosure rule-group" open>
           <summary>
-            <StatusTag verdict="sin_evaluar" label={`Sin evaluar (${unknown.length + loose.length})`} />
+            <StatusTag verdict="sin_evaluar" label={`Próximamente (${unknown.length + loose.length})`} />
           </summary>
           <ul className="rule-rows">
             {unknown.map((r) => row(r, false))}
