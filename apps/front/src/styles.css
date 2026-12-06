@@ -3261,8 +3261,15 @@ button {
   margin-top: 10px;
 }
 
-.imiv-similar {
+/* `.link` va dentro de un texto con margen negativo; en la lista ocupa su propia fila. */
+.link.imiv-similar {
+  margin: 0;
+  padding-block: 2px;
   text-align: left;
+}
+
+.imiv-list li:has(.imiv-similar) {
+  padding: 6px 0;
 }
 
 .imiv-similar-reason {
