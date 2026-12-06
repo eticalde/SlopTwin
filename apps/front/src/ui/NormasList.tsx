@@ -111,6 +111,8 @@ interface Props {
   gaps?: Kpi[];
   /** Lleva a los criterios de tránsito desde la norma de impacto vial. */
   onTraffic?: () => void;
+  /** Muestra el conteo de estados arriba; lo omite quien ya lo muestra en su resumen. */
+  showCounts?: boolean;
 }
 
 /**
@@ -121,11 +123,12 @@ interface Props {
  *   permisos: permisos que vienen después del IMIV.
  *   gaps: exigencias que el modelo no simula.
  *   onTraffic: abre los criterios de tránsito.
+ *   showCounts: si muestra el conteo de estados arriba.
  *
  * Returns:
  *   La lista agrupada.
  */
-export function NormasList({ rules, permisos = [], gaps = [], onTraffic }: Props) {
+export function NormasList({ rules, permisos = [], gaps = [], onTraffic, showCounts = true }: Props) {
   const byVerdict = (verdicts: Verdict[]) => rules.filter((r) => verdicts.includes(RULE_TO_VERDICT[r.estado]));
   const attention = byVerdict(["falla", "revisar"]);
   const unknown = byVerdict(["sin_evaluar"]);
@@ -138,10 +141,12 @@ export function NormasList({ rules, permisos = [], gaps = [], onTraffic }: Props
   );
   return (
     <div className="normas">
-      <p className="normas-counts">
-        <VerdictCounts list={ruleVerdicts(rules)} />
-        {permisos.length > 0 && <span> · {permisos.length} permisos después del IMIV</span>}
-      </p>
+      {showCounts && (
+        <p className="normas-counts">
+          <VerdictCounts list={ruleVerdicts(rules)} />
+          {permisos.length > 0 && <span> · {permisos.length} permisos después del IMIV</span>}
+        </p>
+      )}
       {attention.length > 0 && <ul className="rule-rows">{attention.map((r) => row(r, true))}</ul>}
       {unknown.length + loose.length > 0 && (
         <details className="rule-group" open>

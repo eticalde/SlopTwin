@@ -223,11 +223,11 @@ export function ProjectFields(props: FieldsProps) {
 /** Normas del proyecto antes de simular, plegadas en una fila con su conteo. */
 function RulesPreview({ rules }: { rules: Rule[] }) {
   return (
-    <details className="applicable">
+    <details className="rules-preview">
       <summary>
         Normas <VerdictCounts list={ruleVerdicts(rules)} />
       </summary>
-      <NormasList rules={rules} />
+      <NormasList rules={rules} showCounts={false} />
     </details>
   );
 }

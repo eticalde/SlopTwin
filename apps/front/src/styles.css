@@ -3536,49 +3536,26 @@ button {
   color: var(--grafito);
 }
 
-.applicable {
+.rules-preview {
   margin-top: var(--s-3);
   padding-top: var(--s-2);
   border-top: 1px solid var(--linea);
   font-size: var(--t-sm);
 }
 
-.applicable summary {
-  cursor: pointer;
-  color: var(--tinta);
+.rules-preview > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-sm);
   font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
 }
 
-.applicable summary b { color: var(--marca); }
-.applicable summary span { color: var(--grafito); font-weight: 400; }
-
-.applicable ul {
-  list-style: none;
-  margin: var(--s-2) 0 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s-2);
+.rules-preview > .normas {
+  margin-top: var(--s-2);
 }
-
-.applicable li {
-  display: grid;
-  grid-template-columns: 10px 1fr;
-  gap: var(--s-2);
-  align-items: start;
-}
-
-.applicable-dot {
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 50%;
-  border: 1.5px solid var(--marca);
-}
-
-.applicable-si .applicable-dot { background: var(--marca); }
-.applicable-depende .applicable-dot { border-color: var(--grafito); }
-.applicable li b { display: block; font-weight: 600; }
-.applicable li small { display: block; color: var(--grafito); font-size: var(--t-xs); }
 
 /* Borrador del IMIV: un <dialog> sobre el mapa, que es lo único que se imprime. */
 .imiv-draft {
