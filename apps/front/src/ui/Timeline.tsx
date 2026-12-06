@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { clock, formatClock, useClockJump, useClockPlaying, useClockRate, useClockStep } from "../sim/clock";
 import { DayRibbon } from "./DayRibbon";
+import { PERIOD_LABEL } from "./ResultsPanel";
 
 const RATES = [
   { value: 1, label: "×1" },
@@ -11,12 +12,28 @@ const RATES = [
 
 const HOUR_S = 3600;
 
+type Periodos = Record<string, [number, number]>;
+
+const WEEKDAY_SUFFIX = "-L";
+
 // Las horas punta del IMIV: el reloj salta al centro de cada una, como los enlaces de la evaluación.
 const DAY_PEAKS = [
   { label: "Mañana", reason: "punta mañana", t: 7.5 * HOUR_S },
   { label: "Mediodía", reason: "punta mediodía", t: 13.5 * HOUR_S },
   { label: "Tarde", reason: "punta tarde", t: 18.5 * HOUR_S },
 ];
+
+// Nombre corto del período, sin la palabra «Punta»: «mañana» se muestra como «Mañana».
+function shortPeriodLabel(code: string): string {
+  const full = PERIOD_LABEL[code] ?? code;
+  const short = full.replace(/^Punta\s+/i, "");
+  return short.charAt(0).toUpperCase() + short.slice(1);
+}
+
+// Los períodos de días hábiles son los que deciden el veredicto; los de fin de semana se excluyen.
+function weekdayPeriods(periods: Periodos): [string, [number, number]][] {
+  return Object.entries(periods).filter(([code]) => code.endsWith(WEEKDAY_SUFFIX));
+}
 
 const SHORTCUTS = [
   { keys: "Espacio", action: "Reproduce o pausa el día" },
@@ -74,14 +91,24 @@ function ShortcutsHelp() {
 /**
  * Saltos del reloj: las horas punta, «Volver a» la hora de antes del último salto y el aviso de cada salto.
  *
+ * Args:
+ *   periods: períodos del análisis, en horas [inicio, fin); los de días hábiles usan sus puntos medios.
+ *
  * Returns:
  *   Los botones de horas punta, el de volver y una región que anuncia el salto.
  */
-export function ClockJumps() {
+export function ClockJumps({ periods }: { periods?: Periodos }) {
   const jump = useClockJump();
+  const peaks = periods
+    ? weekdayPeriods(periods).map(([code, [h0, h1]]) => ({
+        label: shortPeriodLabel(code),
+        reason: (PERIOD_LABEL[code] ?? code).toLowerCase(),
+        t: ((h0 + h1) / 2) * HOUR_S,
+      }))
+    : DAY_PEAKS;
   return (
     <div className="clock-jumps" role="group" aria-label="Ir a una hora punta">
-      {DAY_PEAKS.map((p) => (
+      {peaks.map((p) => (
         <button
           key={p.label}
           type="button"
@@ -116,6 +143,8 @@ interface Props {
   binS: number;
   /** Selector de escenario, junto al reloj, cuando hay resultado. */
   scenario?: ReactNode;
+  /** Períodos del análisis, en horas [inicio, fin); los de días hábiles se dibujan como bandas. */
+  periods?: Periodos;
 }
 
 /**
@@ -127,16 +156,20 @@ interface Props {
  *   meanSpeed: velocidad media en vías principales por bin.
  *   binS: duración de cada bin en segundos.
  *   scenario: selector de escenario que va tras el reloj; se omite antes de simular.
+ *   periods: períodos del análisis; los de días hábiles se dibujan como bandas en la cinta.
  *
  * Returns:
  *   La barra de tiempo.
  */
-export function Timeline({ profile, traffic, meanSpeed, binS, scenario }: Props) {
+export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
   // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
   const t = useClockStep(rate === 1 ? 1 : 60);
   const bin = Math.floor(t / binS);
+  const bands = periods
+    ? weekdayPeriods(periods).map(([code, [h0, h1]]) => ({ label: shortPeriodLabel(code), h0, h1 }))
+    : undefined;
 
   return (
     <section className="timeline" aria-label="Hora del día">
@@ -171,6 +204,7 @@ export function Timeline({ profile, traffic, meanSpeed, binS, scenario }: Props)
           axis
           onScrub={(value) => clock.setTime(value)}
           label="Autos circulando y velocidad de la red durante el día. Arrastra para cambiar la hora."
+          bands={bands}
         />
       </div>
       <div className="rates" role="radiogroup" aria-label="Velocidad de reproducción">

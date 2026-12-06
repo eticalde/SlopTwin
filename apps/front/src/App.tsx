@@ -62,6 +62,7 @@ import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection, type ImivVariant, nearbyCounts, nearbySummary } from "./ui/ImivSection";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
+import { SpeedLegend } from "./ui/SpeedLegend";
 import { ProjectCarsLegend } from "./ui/ProjectCarsLegend";
 import { WorksPanel } from "./ui/WorksPanel";
 import { MobilityLegend } from "./ui/movilidad/MobilityLegend";
@@ -1139,6 +1140,7 @@ export function App() {
   const shownLayer: MapLayerShown =
     split && capa ? { kind: "capa", capa } : diff ? { kind: "diff" } : { kind: "speed" };
   const legends = [
+    !(split && capa) && !diff && layers.speed ? <SpeedLegend key="speed" /> : null,
     split && capa ? <MobilityLegend key="capa" capa={capa} /> : diff && <Legend key="diff" diffLabel="el proyecto" />,
     split && result && escenario !== "base" && layers.vehicles && <ProjectCarsLegend key="cars" />,
     layers.measured && data.quality && <QualityLegend key="quality" quality={data.quality} />,
@@ -1275,7 +1277,7 @@ export function App() {
       </div>
       <div className="time-dock panel" data-covers="bottom">
         <div className="time-dock-row">
-          <ClockJumps />
+          <ClockJumps periods={result?.periodos} />
           {phone && scenarioSwitch}
           {!phone && mapCaption}
         </div>
@@ -1285,6 +1287,7 @@ export function App() {
           meanSpeed={data.meta.profile.speed}
           binS={data.meta.bin_s}
           scenario={!phone && scenarioSwitch}
+          periods={result?.periodos}
         />
       </div>
     </main>

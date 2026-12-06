@@ -3,7 +3,7 @@ import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } 
 import type { Segment, SourceKind, TwinData } from "../data";
 import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
-import { type MicroSim, type ProjectWay, simOf } from "../sim/micro";
+import { type MicroSim, type ProjectWay, projectRoutesThrough, simOf } from "../sim/micro";
 import { BAY_HALF_M, BAY_PITCH_M, type Driveway } from "../sim/trips";
 import { forEachModelCar, type ModelStream, modelStatus, modelStreams, QUEUE_SPACING_M, queuedCars, verticalQueue } from "../sim/modelCars";
 import type { GateMark } from "../access";
@@ -390,13 +390,12 @@ function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): 
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
-function streetAlpha(seg: Segment, bin: number, mode: StreetMode, high: boolean, rank: number, hasMeasured: boolean, binS: number) {
+function streetAlpha(seg: Segment, bin: number, mode: StreetMode, rank: number, binS: number) {
   if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
   if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
   if (mode === "colas" || mode === "demora") return 0.3;
   const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-  const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
-  return hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
+  return unchanged ? 0.25 : mode === "diff" ? 0.9 : rank === 1 ? 0.75 : 0.85;
 }
 
 /** Traza los últimos `meters` metros de la línea, que es donde se forma la cola antes del cruce. */
@@ -480,6 +479,33 @@ function drawLostTime(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   }
 }
 
+/** Traza de las rutas del proyecto que pasan por la calle elegida, en el color del proyecto. */
+function drawProjectRoutes(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  data: TwinData,
+  selectedId: string,
+  high: boolean,
+  ppm: number,
+) {
+  const routes = projectRoutesThrough(selectedId);
+  if (!routes || routes.segmentIds.length === 0) return;
+  const byId = new Map(data.segments.map((seg) => [seg.id, seg]));
+  ctx.strokeStyle = COLORS.proyecto;
+  ctx.lineCap = "round";
+  for (const id of routes.segmentIds) {
+    const seg = byId.get(id);
+    if (!seg) continue;
+    const rank = CLASS_RANK[seg.cls] ?? 1;
+    const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
+    ctx.lineWidth = Math.max(2, width * 0.45);
+    ctx.beginPath();
+    tracePath(ctx, view, high ? seg.band : seg.center);
+    ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+
 export function drawStreets(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -515,7 +541,7 @@ export function drawStreets(
     const rank = CLASS_RANK[seg.cls] ?? 1;
     const line = high ? seg.band : seg.center;
     const width = Math.round((high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank]) * 2) / 2;
-    const alpha = streetAlpha(seg, bin, mode, high, rank, hasMeasured, binS);
+    const alpha = streetAlpha(seg, bin, mode, rank, binS);
     const color = streetColor(seg, tb, mode, binS);
     const key = `${rank}|${color}|${alpha}|${width}`;
     const group = groups.get(key);
@@ -562,6 +588,7 @@ export function drawStreets(
     tracePath(ctx, view, line);
     ctx.stroke();
   }
+  if (selected) drawProjectRoutes(ctx, view, data, selected.id, high, ppm);
 }
 
 const scratch: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };

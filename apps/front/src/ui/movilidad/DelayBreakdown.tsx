@@ -1,6 +1,8 @@
 import { type Demora, focosDeDemora, type Ocupacion, PARTE_FOCOS } from "../../movilidad";
 import { COLORS } from "../../scale";
-import { decimal, formatPesos, integer } from "./format";
+import { DAY_S } from "../../sim/stream";
+import { binClock, decimal, formatPesos, integer, short } from "./format";
+import { RouteDelayStrip } from "./RouteDelayStrip";
 
 const MAX_ROUTES = 5;
 const MAX_FOCOS = 5;
@@ -85,6 +87,8 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
     .map((r) => ({ ...r, segundos: Math.max(...r.min_por_bus) * SEGUNDOS_POR_MINUTO }))
     .filter((r) => r.segundos >= 1)
     .slice(0, MAX_ROUTES);
+  const binS = routes.length ? DAY_S / routes[0].min_por_bus.length : 0;
+  const sharedMax = routes.length ? Math.max(...routes.flatMap((r) => r.min_por_bus)) : 0;
   const calles = porCalle(focosDeDemora(demora, ocupacion));
   return (
     <div className="movilidad-block">
@@ -144,15 +148,27 @@ export function DelayBreakdown({ demora, ocupacion, onChangeOcupacion }: Props) 
             </tr>
           </thead>
           <tbody>
-            {routes.map((r) => (
-              <tr key={r.id}>
-                <th scope="row">
-                  <span className="mono">{r.ruta}</span> {r.destino}
-                </th>
-                <td className="mono">{integer.format(r.segundos)}</td>
-                <td className="mono">{integer.format(r.bus_h_dia * MINUTOS_POR_HORA)}</td>
-              </tr>
-            ))}
+            {routes.map((r) => {
+              const worstBin = r.min_por_bus.indexOf(Math.max(...r.min_por_bus));
+              const worst = r.min_por_bus[worstBin];
+              return (
+                <tr key={r.id}>
+                  <th scope="row">
+                    <div className="movilidad-route">
+                      <span>
+                        <span className="mono">{r.ruta}</span> {r.destino}
+                      </span>
+                      <RouteDelayStrip minutes={r.min_por_bus} binS={binS} max={sharedMax} reason={`recorrido ${r.ruta}`} />
+                      <span className="mono small">
+                        Hasta {short.format(worst)} min más por viaje a las {binClock(worstBin, binS)}
+                      </span>
+                    </div>
+                  </th>
+                  <td className="mono">{integer.format(r.segundos)}</td>
+                  <td className="mono">{integer.format(r.bus_h_dia * MINUTOS_POR_HORA)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

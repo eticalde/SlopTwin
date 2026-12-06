@@ -15,6 +15,7 @@ export const COLORS = {
   lento: "#C8321F",
   medio: "#E5A50A",
   fluido: "#2F9E64",
+  rapido: "#2C6FB7",
   agua: "#D6DCEC",
   bordeCalle: "#D7D8E4",
   edificioBorde: "#D3D4E0",
@@ -35,15 +36,15 @@ export function alpha(hex: string, a: number) {
 
 export const ratioColor = scaleLinear<string>()
   .domain([0.25, 0.55, 0.85])
-  .range([COLORS.lento, COLORS.medio, COLORS.fluido])
+  .range([COLORS.lento, COLORS.medio, COLORS.rapido])
   .interpolate(interpolateLab)
   .clamp(true);
 
-export const DIFF_KMH = 8;
+export const DIFF_KMH = 5;
 
 export const diffColor = scaleLinear<string>()
   .domain([-DIFF_KMH, 0, DIFF_KMH])
-  .range([COLORS.lento, COLORS.neutro, COLORS.fluido])
+  .range([COLORS.lento, COLORS.neutro, COLORS.rapido])
   .interpolate(interpolateLab)
   .clamp(true);
 

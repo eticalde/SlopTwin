@@ -234,6 +234,14 @@ button {
   font-size: var(--t-xs);
 }
 
+.speed-legend {
+  width: 216px;
+}
+
+.speed-legend figcaption {
+  font-weight: 600;
+}
+
 .timeline {
   display: grid;
   grid-template-columns: auto auto 1fr auto;
@@ -290,6 +298,22 @@ button {
 
 .ribbon-track {
   fill: var(--plano);
+}
+
+.ribbon-band {
+  fill: var(--marca);
+  opacity: 0.16;
+}
+
+.ribbon-band-label {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  fill: var(--marca-profunda);
+  paint-order: stroke;
+  stroke: var(--papel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .ribbon-tick {
@@ -2008,6 +2032,63 @@ button {
   color: var(--tinta);
 }
 
+.before-after {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 2px 0 0;
+}
+
+.before-after-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.before-after-label {
+  width: 96px;
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.before-after-track {
+  flex: 1;
+  height: 10px;
+  background: var(--plano);
+}
+
+.before-after-fill {
+  display: block;
+  height: 100%;
+  animation: grow 600ms var(--ease) 320ms backwards;
+}
+
+.before-after-fill.today {
+  background: var(--gris);
+}
+
+.before-after-fill.with-project {
+  background: var(--marca);
+}
+
+.before-after-value {
+  flex: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.near-limit {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--alerta);
+  font-weight: 600;
+}
+
 .evaluation-loading > p {
   margin: var(--s-6) 0 0;
   font-size: var(--t-md);
@@ -2411,6 +2492,37 @@ button {
 .movilidad-table thead th {
   font-weight: 600;
   color: var(--grafito);
+}
+
+.movilidad-route {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.route-strip {
+  display: block;
+}
+
+.route-strip-bar {
+  cursor: pointer;
+}
+
+.route-strip-bar:hover {
+  opacity: 0.65;
+}
+
+.route-strip-baseline,
+.route-strip-tick {
+  stroke: var(--linea-fuerte);
+  stroke-width: 1;
+}
+
+.route-strip-tick-label {
+  fill: var(--grafito);
+  font-family: var(--font-mono);
+  font-size: 6.5px;
 }
 
 .movilidad-assumptions {
