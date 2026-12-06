@@ -1,7 +1,5 @@
 """Horas que pierden los autos que ya circulan y los buses, por el proyecto."""
 
-from .parametros import FUENTE_VALOR_TIEMPO, VALOR_TIEMPO_CLP_H
-
 CLAVE = "demora"
 MINUTOS_POR_HORA = 60
 # Por debajo de esto (unos 20 segundos al día) un tramo no se lista como lugar donde se pierde tiempo.
@@ -109,7 +107,7 @@ def calcular(contexto):
         "buses_bus_h": {"dia": round(sum(buses_total), 2), "periodos": _por_periodo(buses_total, contexto)},
         "recorridos": recorridos,
         "tramos": tramos,
-        "valor_tiempo_clp_h": VALOR_TIEMPO_CLP_H,
-        "fuente_valor_tiempo": FUENTE_VALOR_TIEMPO,
+        "valor_tiempo_clp_h": contexto.valor_tiempo.valor_h,
+        "fuente_valor_tiempo": contexto.valor_tiempo.fuente,
     }
     return resultado

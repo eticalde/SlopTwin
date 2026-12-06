@@ -1,0 +1,13 @@
+{
+  "pais": "CO",
+  "nombre": "Colombia",
+  "completo": false,
+  "falta": "Faltan la norma que pide el estudio de tránsito, sus criterios de evaluación y períodos, el valor social del tiempo en COP con su fuente, los costos de obras y las tablas de tasas de viajes. No se copian valores de Chile.",
+  "norma": null,
+  "estudio": null,
+  "criterios": null,
+  "periodos": null,
+  "valor_tiempo": null,
+  "costos_obras": null,
+  "tasas_viajes": null
+}

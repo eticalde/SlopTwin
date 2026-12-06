@@ -1,0 +1,36 @@
+{
+  "pais": "CL",
+  "nombre": "Chile",
+  "completo": true,
+  "norma": "DS 30",
+  "estudio": "IMIV",
+  "criterios": {
+    "costo_social_max_pct": 5,
+    "saturacion_max": 0.85,
+    "tolerancia_sobre_tope": 0.01
+  },
+  "periodos": {
+    "PM-L": [7, 9],
+    "PMd-L": [13, 14],
+    "PT-L": [18, 19]
+  },
+  "valor_tiempo": {
+    "valor_h": 3338,
+    "moneda": "CLP",
+    "fuente": "MDSF, precios sociales 2026: valor social del tiempo urbano, por persona y hora en vehículo"
+  },
+  "costos_obras": {
+    "unidad": "UF",
+    "fuente": "Punto medio de los rangos referenciales en UF de docs/NORMATIVA_ESTACIONAMIENTOS.md, con ingeniería, obra y recepción",
+    "obras": {
+      "semaforo_nuevo": 2650,
+      "reprogramacion_tramo": 300,
+      "pista_100m": 2250,
+      "ensanche_100m": 4000
+    }
+  },
+  "tasas_viajes": {
+    "norma": "DS 30 (art. 1.2.3)",
+    "tablas": "data/normativa/ds30_tablas.json"
+  }
+}

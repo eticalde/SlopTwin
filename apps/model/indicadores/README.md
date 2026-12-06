@@ -6,20 +6,20 @@ Calcula, sobre la simulación sin y con proyecto, qué cambia para los que ya ci
 
 ```
 servidor.py simula el proyecto
-  └─ Contexto(red, base, esc, periodos, criterios, recorridos)
+  └─ Contexto(red, base, esc, periodos, criterios, recorridos, valor_tiempo)
        └─ calcular_movilidad(contexto)
             └─ {"desvio_local": …, "colas": …, "demora": …, "duracion": …}
                  └─ "movilidad" en la respuesta de POST /api/proyecto
 ```
 
-`recorridos` sale una vez, al levantar el servidor, de emparejar `apps/front/public/data/buses.json` con la red.
+`recorridos` sale una vez, al levantar el servidor, de emparejar el `buses.json` de la zona con la red. `valor_tiempo` sale del perfil del país, en `data/normativa/<pais>.json`.
 
 ## Módulos
 
 | Módulo | Qué hace |
 |---|---|
 | `contexto.py` | Lo que recibe cada indicador |
-| `parametros.py` | Valores externos al modelo, cada uno con su fuente |
+| `parametros.py` | Valores externos al modelo que no dependen del país, cada uno con su fuente |
 | `recorridos.py` | Empareja los recorridos de bus con los tramos |
 | `desvio_local.py` | Calles locales con autos del proyecto y reparto por tipo de calle |
 | `colas.py` | Colas por sobredemanda |

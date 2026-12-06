@@ -1,0 +1,11 @@
+{
+  "id": "conchali",
+  "nombre": "Conchalí",
+  "pais": "CL",
+  "limite": "data/conchali_limite.geojson",
+  "poblacion": {
+    "habitantes": 121587,
+    "fuente": "Censo 2024 (121.587 personas)"
+  },
+  "mapa_base": "data/raw/conchali/osm_base.json"
+}
