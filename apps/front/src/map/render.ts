@@ -629,7 +629,7 @@ function drawSensitive(ctx: CanvasRenderingContext2D, view: View, data: TwinData
     if (z < 14.5) {
       ctx.beginPath();
       ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.azul;
+      ctx.fillStyle = COLORS.marca;
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = COLORS.papel;

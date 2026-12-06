@@ -1742,11 +1742,11 @@ button {
 
 .rule-source { font-family: var(--font-mono); }
 
-.rule-falla .rule-mark { background: var(--naranja); border-color: var(--naranja); color: var(--papel); }
-.rule-falla .rule-status, span.rule-falla { color: var(--naranja); }
-.rule-falla { background: linear-gradient(90deg, var(--durazno) 0 4px, transparent 4px); padding-left: 10px; }
-.rule-tramite .rule-mark, .rule-tramite .rule-status, span.rule-tramite { color: var(--azul); }
-.rule-cumple .rule-mark, .rule-cumple .rule-status, span.rule-cumple { color: var(--verde); }
+.rule-falla .rule-mark { background: var(--mal); border-color: var(--mal); color: var(--papel); }
+.rule-falla .rule-status, span.rule-falla { color: var(--mal); }
+.rule-falla { background: linear-gradient(90deg, var(--mal-suave) 0 4px, transparent 4px); padding-left: 10px; }
+.rule-tramite .rule-mark, .rule-tramite .rule-status, span.rule-tramite { color: var(--marca); }
+.rule-cumple .rule-mark, .rule-cumple .rule-status, span.rule-cumple { color: var(--ok); }
 .rule-sin-dato .rule-mark, .rule-sin-dato .rule-status, span.rule-sin-dato { color: var(--grafito); }
 .rule-sin-dato .rule-detail { color: var(--grafito); }
 

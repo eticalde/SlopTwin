@@ -165,7 +165,7 @@ function drawAreaOutline(ctx: CanvasRenderingContext2D, x0: number, y0: number, 
 
   const arm = Math.min(CORNER_PX, (x1 - x0) / 4, (y1 - y0) / 4);
   const gap = 5;
-  ctx.strokeStyle = COLORS.azul;
+  ctx.strokeStyle = COLORS.marca;
   ctx.lineWidth = 4;
   ctx.lineCap = "butt";
   ctx.beginPath();
@@ -258,7 +258,7 @@ export function drawContextLabels(ctx: CanvasRenderingContext2D, view: View, dat
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     // Nombre de la zona en una pestaña azul, pegada al rótulo.
-    ctx.fillStyle = COLORS.azul;
+    ctx.fillStyle = COLORS.marca;
     ctx.fillRect(bx, by, nameW, 18);
     ctx.font = `700 11px ${FONT}`;
     ctx.fillStyle = COLORS.papel;
