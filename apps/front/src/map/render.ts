@@ -14,6 +14,7 @@ import { routeIndex } from "../routes";
 import { drawLights } from "./lights";
 import { drawImiv, type ImivMarks } from "./imiv";
 import { drawMetro } from "./metro";
+import { countOverlaps } from "./overlaps";
 import { CAR_L, drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
 import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad, NEUTRO } from "../movilidad";
@@ -63,6 +64,9 @@ export const modelCarFrame = { on: false, t: 0, ms: 0 };
 
 /** Cuadros con autos del modelo desde la última vez que se pidió reiniciar la cuenta: cuántos, su suma y el más lento, en ms. */
 export const modelCarTotals = { frames: 0, sumMs: 0, maxMs: 0 };
+/** Sondeo de medición solo para desarrollo: cuántas parejas de vehículos se superponen en el próximo cuadro que dibuja los vehículos. */
+export const overlapProbe = { requested: false, count: -1 };
+let modelSnapshot: number[][] = [];
 const FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 const VEHICLE_MIN_ZOOM_PX_PER_M = 0.45;
@@ -844,6 +848,23 @@ export function drawsModelCars(data: TwinData, layers: LayerVisibility): boolean
   return !layers.agents && modelStatus(data) === "ready";
 }
 
+/**
+ * Cierra el sondeo de superposiciones del cuadro: cuenta las parejas de vehículos que se dibujan y libera la captura.
+ *
+ * Args:
+ *   ppm: píxeles por metro del cuadro.
+ *   modelCars: si los autos salieron del modelo, en cuyo caso las listas del motor no traen autos.
+ *   enginePart: si este cuadro llegó a la parte del motor de agentes; los buses solo se cargan ahí.
+ */
+function finishOverlapProbe(ppm: number, modelCars: boolean, enginePart: boolean) {
+  if (!overlapProbe.requested) return;
+  const carLists = modelCars ? modelSnapshot : [carPoses, tripPoses, ...fading, ...tripFading];
+  const busLists = enginePart ? [...busPts.values(), ...busFading.values()] : [];
+  overlapProbe.count = countOverlaps(carLists, CAR_POSE_LENGTH, busLists, BUS_POSE_LENGTH, ppm);
+  overlapProbe.requested = false;
+  modelSnapshot = [];
+}
+
 export function drawVehicles(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -859,7 +880,13 @@ export function drawVehicles(
   drawnCounts.lights = 0;
   drawnCounts.modelCars = 0;
   modelCarFrame.on = false;
-  if (!vehiclesVisible(view)) return;
+  if (!vehiclesVisible(view)) {
+    if (overlapProbe.requested) {
+      overlapProbe.count = 0;
+      overlapProbe.requested = false;
+    }
+    return;
+  }
   const ppm = pxPerMeter(view);
   vTx = view.tx;
   vTy = view.ty;
@@ -896,9 +923,11 @@ export function drawVehicles(
     modelCarTotals.frames += 1;
     modelCarTotals.sumMs += modelCarFrame.ms;
     modelCarTotals.maxMs = Math.max(modelCarTotals.maxMs, modelCarFrame.ms);
+    if (overlapProbe.requested) modelSnapshot = [carPoses, tripPoses, ...fading, ...tripFading].map((list) => list.slice());
   }
   vOnlyBuses = streams !== null;
   if (!(layers.buses || (layers.vehicles && !streams)) || sim.alpha <= 0) {
+    finishOverlapProbe(ppm, streams !== null && layers.vehicles, false);
     drawnCounts.cars = drawnCounts.modelCars;
     return;
   }
@@ -940,6 +969,7 @@ export function drawVehicles(
   drawnCounts.projectCars += agentProjectCars;
   for (const pts of busPts.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
   for (const pts of busFading.values()) drawnCounts.buses += pts.length / BUS_POSE_LENGTH;
+  finishOverlapProbe(ppm, streams !== null && layers.vehicles, true);
 }
 
 interface Box {

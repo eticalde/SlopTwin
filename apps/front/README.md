@@ -67,6 +67,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 - `state().cars`: si el último cuadro dibujó los autos del modelo (`model`) o los del motor de agentes (`engine`); `state().modelCarsMs`, cuánto tardó en ubicar y pintar los del modelo.
 - `queueOn(tramo)`: la cola que el último cuadro dibujó sobre un tramo con los autos del modelo, en autos, y la hora del cuadro, para compararla con la tarjeta de colas.
 - `modelCarStats(reset)`: cuántos cuadros dibujaron autos del modelo, cuánto tardaron en promedio y el más lento, en ms; con `reset` en `true` devuelve la cuenta y la reinicia.
+- `overlaps()`: cuántas parejas de vehículos se superponen en el próximo cuadro que dibuja los vehículos; -1 si no se dibuja ninguno en 2 s (por ejemplo, con el reloj en pausa).
 
 **Probar sin el modelo.** `npm run dev:recorded` responde `/api` con respuestas grabadas en `fixtures/model/`: un mall privado, un parque público, el barrido del mall, sin importar el terreno dibujado, y las series sin proyecto de Conchalí.
 
