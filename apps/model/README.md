@@ -173,7 +173,7 @@ Cada obra tiene su costo en UF (`costos_obras` en `data/normativa/cl.json`, punt
 
 3. Corre `npm run data:signals -- <zona>` en `apps/front` para escribir su `signal_plan.json`. Opcional: `factor_bus.json`, el tiempo de bus sobre el tiempo de auto por período (ver [docs/INDICADORES.md](../../docs/INDICADORES.md)); sin él, el modelo usa la mediana de las zonas de Santiago.
 
-Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. Sin `limite`, `/api/donde-cabe` responde 400. El servidor lista al partir lo que queda deshabilitado.
+Sin `limite`, `poblacion` o `mapa_base` (o si el archivo no existe), un proyecto público no trae indicadores de bienestar y `supuestos` dice qué falta. El servidor lista al partir lo que queda deshabilitado.
 
 ### Agregar un país
 

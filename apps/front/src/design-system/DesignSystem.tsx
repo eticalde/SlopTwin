@@ -191,7 +191,6 @@ export function DesignSystem() {
               <div className="scenarios ds-demo">
                 <button type="button" className="primary">Simular</button>
                 <button type="button" className="primary" disabled>Simular</button>
-                <button type="button" className="fit-open">Ver dónde cabe</button>
                 <button type="button" className="example-link">Ver un ejemplo</button>
               </div>
               <p className="ds-note">Un solo botón primario por panel. Si está deshabilitado, el texto dice qué falta.</p>

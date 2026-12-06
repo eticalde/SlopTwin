@@ -9,7 +9,6 @@ import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
 import { drawIcon, type IconName } from "../iconShapes";
 import { routeIndex } from "../routes";
-import { drawFit } from "./fit";
 import { drawLights } from "./lights";
 import { drawImiv, type ImivMarks } from "./imiv";
 import { drawMetro } from "./metro";
@@ -1251,7 +1250,6 @@ export function drawLabels(
   if (layers.zones) drawZones(ctx, view, data, boxes);
   if (layers.metro && data.metro) drawMetro(ctx, view, data.metro);
   drawGridLabels(ctx, view);
-  if (marks?.cabe) drawFit(ctx, view, marks.cabe);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
   if (marks) drawGates(ctx, view, data, marks, boxes);
