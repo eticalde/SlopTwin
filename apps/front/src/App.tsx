@@ -18,7 +18,7 @@ import {
   type Sweep,
 } from "./project";
 import { applyOverlay, NO_MARKS, type MapMarks } from "./scenarios";
-import { applyMobility, type CapaMovilidad } from "./movilidad";
+import { applyMobility, type CapaMovilidad, OCUPACION_INICIAL } from "./movilidad";
 import { MapCanvas, type Selection } from "./map/MapCanvas";
 import type { LayerVisibility } from "./map/render";
 import { clock } from "./sim/clock";
@@ -133,6 +133,7 @@ export function App() {
   const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [capa, setCapa] = useState<CapaMovilidad | null>(null);
+  const [ocupacion, setOcupacion] = useState(OCUPACION_INICIAL);
   const [tab, setTab] = useState<EvaluationTab>(URL_STATE.tab ?? "imiv");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -193,9 +194,9 @@ export function App() {
   useEffect(() => {
     if (!data || !isHome) return;
     applyOverlay(data, escenario === "base" ? null : (result?.overlay ?? null));
-    applyMobility(data, result?.movilidad ?? null);
+    applyMobility(data, result?.movilidad ?? null, ocupacion);
     setVersion((v) => v + 1);
-  }, [data, isHome, result, escenario]);
+  }, [data, isHome, result, escenario, ocupacion]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -593,6 +594,8 @@ export function App() {
           escenario={escenario}
           onEscenario={setEscenario}
           onCapa={chooseCapa}
+          ocupacion={ocupacion}
+          onOcupacion={setOcupacion}
           tab={tab}
           onTab={chooseTab}
           fields={

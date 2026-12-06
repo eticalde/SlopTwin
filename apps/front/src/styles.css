@@ -2956,3 +2956,9 @@ button {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.movilidad-block .movilidad-subhead {
+  margin: 18px 0 4px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}

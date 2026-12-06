@@ -90,6 +90,8 @@ export interface Segment extends Omit<RawSegment, "coords"> {
   queueM: number[] | null;
   /** Horas más al día sobre el tope de saturación con el proyecto; null si no suma horas. */
   extraHours: number | null;
+  /** Si el tramo es un foco de tiempo perdido: horas de personas al día y su lugar entre los focos. */
+  lostTime: { horas: number; rank: number } | null;
   center: Line;
   band: Line;
   bandWidth: number;
@@ -102,8 +104,6 @@ export interface BusRoute extends Omit<RawBusRoute, "coords"> {
   line: Line;
   stream: Stream;
   phase: number;
-  /** Minutos que pierde cada bus por bin con el proyecto; null si no pierde. */
-  delayMin: number[] | null;
 }
 
 export interface Base {
@@ -260,6 +260,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       added: null,
       queueM: null,
       extraHours: null,
+      lostTime: null,
       center,
       band,
       bandWidth,
@@ -277,7 +278,6 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       line,
       stream: makeStream(busSpeeds, raw.bph, buses.bin_s),
       phase: hashPhase(raw.id),
-      delayMin: null,
     };
   });
 

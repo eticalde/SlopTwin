@@ -1,12 +1,17 @@
-import type { Demora } from "../../movilidad";
+import { type Demora, focosDeDemora, type Ocupacion, PARTE_FOCOS } from "../../movilidad";
 import { COLORS } from "../../scale";
 import { decimal, formatClp, integer } from "./format";
 
 const MAX_ROUTES = 5;
+const MAX_FOCOS = 5;
+const SEGUNDOS_POR_MINUTO = 60;
+const MINUTOS_POR_HORA = 60;
 
-export interface Ocupacion {
-  personasPorAuto: number;
-  pasajerosPorBus: number;
+/** Junta los focos de una misma calle, que el mapa dibuja tramo por tramo. */
+function porCalle(focos: { nombre: string; horas: number }[]) {
+  const calleAHoras = new Map<string, number>();
+  for (const f of focos) calleAHoras.set(f.nombre, (calleAHoras.get(f.nombre) ?? 0) + f.horas);
+  return [...calleAHoras].map(([nombre, horas]) => ({ nombre, horas })).sort((a, b) => b.horas - a.horas);
 }
 
 /** Personas·h perdidas por los que ya circulan en auto y en bus, con la ocupación que fija quien mira. */
@@ -48,7 +53,11 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
     const { value, unit } = formatClp(h * demora.valor_tiempo_clp_h);
     return `${value} ${unit}`;
   };
-  const routes = demora.recorridos.slice(0, MAX_ROUTES);
+  const routes = demora.recorridos
+    .map((r) => ({ ...r, segundos: Math.max(...r.min_por_bus) * SEGUNDOS_POR_MINUTO }))
+    .filter((r) => r.segundos >= 1)
+    .slice(0, MAX_ROUTES);
+  const calles = porCalle(focosDeDemora(demora, ocupacion));
   return (
     <div className="movilidad-block">
       <h4>Quién pierde el tiempo</h4>
@@ -74,13 +83,36 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
           </dd>
         </div>
       </dl>
+      {calles.length > 0 && (
+        <>
+          <h4 className="movilidad-subhead">Dónde se pierde el tiempo</h4>
+          <ul className="movilidad-list">
+            {calles.slice(0, MAX_FOCOS).map((f) => (
+              <li key={f.nombre}>
+                <div className="movilidad-row">
+                  <strong>{f.nombre}</strong>
+                  <span className="mono">
+                    {decimal.format(f.horas)} h · {integer.format((100 * f.horas) / ph.total)} %
+                  </span>
+                </div>
+                <div className="bar-track" aria-hidden="true">
+                  <span style={{ width: `${(100 * f.horas) / calles[0].horas}%`, background: COLORS.lento }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="movilidad-foot">
+            {calles.length} calles suman el {Math.round(PARTE_FOCOS * 100)} % del tiempo perdido; son las que marca el mapa.
+          </p>
+        </>
+      )}
       {routes.length > 0 && (
         <table className="movilidad-table">
           <thead>
             <tr>
               <th scope="col">Recorrido</th>
-              <th scope="col">Minutos extra por bus, en el peor momento</th>
-              <th scope="col">Horas de bus al día</th>
+              <th scope="col">Segundos extra por bus, en el peor momento</th>
+              <th scope="col">Minutos de bus al día</th>
             </tr>
           </thead>
           <tbody>
@@ -89,8 +121,8 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
                 <th scope="row">
                   <span className="mono">{r.ruta}</span> {r.destino}
                 </th>
-                <td className="mono">{decimal.format(Math.max(...r.min_por_bus))}</td>
-                <td className="mono">{decimal.format(r.bus_h_dia)}</td>
+                <td className="mono">{integer.format(r.segundos)}</td>
+                <td className="mono">{integer.format(r.bus_h_dia * MINUTOS_POR_HORA)}</td>
               </tr>
             ))}
           </tbody>

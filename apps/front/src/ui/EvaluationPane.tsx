@@ -9,7 +9,7 @@ import { Gauge, KpiCard } from "./KpiCard";
 import { MovilidadSection } from "./movilidad/MovilidadSection";
 import { AccessSplit } from "./movilidad/AccessSplit";
 import { type EvaluationTab, EvaluationTabs, panelId, tabId } from "./EvaluationTabs";
-import type { CapaMovilidad } from "../movilidad";
+import type { CapaMovilidad, Ocupacion } from "../movilidad";
 import { type Escenario, Requirements } from "./ProjectPanel";
 
 type Periodos = Record<string, [number, number]>;
@@ -185,6 +185,8 @@ interface Props {
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
   onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
+  ocupacion: Ocupacion;
+  onOcupacion: (ocupacion: Ocupacion) => void;
   tab: EvaluationTab;
   onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;
@@ -301,7 +303,7 @@ export function EvaluationPane(props: Props) {
               </>
             )}
 
-            {props.tab === "movilidad" && <MovilidadSection result={result} onCapa={props.onCapa} />}
+            {props.tab === "movilidad" && <MovilidadSection result={result} ocupacion={props.ocupacion} onOcupacion={props.onOcupacion} onCapa={props.onCapa} />}
 
             {props.tab === "ajustar" && (
               <>

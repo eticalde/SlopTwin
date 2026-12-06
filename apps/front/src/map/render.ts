@@ -10,7 +10,7 @@ import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
-import { autosDia, CLASES_BUS, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad } from "../movilidad";
+import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad } from "../movilidad";
 
 export interface View {
   tx: number;
@@ -316,7 +316,12 @@ const LOCAL_RANK = 1;
 const QUEUE_MIN_PX = 4;
 // Tramos hacia atrás que se recorren como máximo al dibujar una cola larga.
 const QUEUE_MAX_HOPS = 30;
-const BUS_DELAY_MIN_MIN = 0.01;
+// Ancho de las calles donde se pierde tiempo: de LOST_MIN_PX a LOST_MIN_PX + LOST_EXTRA_PX según sus horas.
+const LOST_MIN_PX = 3;
+const LOST_EXTRA_PX = 9;
+const LOST_LABELS = 3;
+const LOST_LABEL_AT = 0.25;
+const LOST_LABEL_OFFSET_PX = 18;
 
 /** Autos al día que el proyecto suma a una calle local; cero en las demás. */
 function localAddedPerDay(seg: Segment, binS: number): number {
@@ -325,23 +330,22 @@ function localAddedPerDay(seg: Segment, binS: number): number {
 }
 
 function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): string {
-  // Con la capa de buses, las calles muestran cuánto cambia la velocidad: es el tiempo que pierden los autos.
-  if (mode === "diff" || mode === "buses") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
+  if (mode === "diff") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
   if (mode === "duracion") return seg.extraHours ? colorDeClase(CLASES_DURACION, seg.extraHours) : NEUTRAL_STREET;
   if (mode === "desvio") {
     const added = localAddedPerDay(seg, binS);
     return added >= 1 ? colorDeClase(CLASES_DESVIO, added) : NEUTRAL_STREET;
   }
-  if (mode === "colas") return NEUTRAL_STREET;
+  if (mode === "colas" || mode === "demora") return NEUTRAL_STREET;
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
 function streetAlpha(seg: Segment, bin: number, mode: StreetMode, high: boolean, rank: number, hasMeasured: boolean, binS: number) {
   if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
   if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
-  if (mode === "colas") return 0.3;
-  const unchanged = (mode === "diff" || mode === "buses") && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-  const base = unchanged ? 0.25 : mode === "diff" || mode === "buses" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+  if (mode === "colas" || mode === "demora") return 0.3;
+  const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
+  const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
   return hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
 }
 
@@ -404,23 +408,24 @@ function drawQueues(ctx: CanvasRenderingContext2D, view: View, data: TwinData, s
   }
 }
 
-/** Recorridos de bus que pierden tiempo en el día: con color si pierden en este bin, punteados si no. */
-function drawBusDelay(ctx: CanvasRenderingContext2D, view: View, data: TwinData, tb: number) {
+const hoursLabel = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+const labelPose: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
+
+/** Calles donde se concentra el tiempo perdido, más anchas cuantas más horas. */
+function drawLostTime(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const focos = data.segments.filter((s) => s.lostTime);
+  if (!focos.length) return;
+  const max = Math.max(...focos.map((s) => s.lostTime!.horas));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const width = zoomOf(view) >= 16 ? 4 : 3;
-  for (const route of data.buses) {
-    if (!route.delayMin || !visible(view, route.line.bbox)) continue;
-    const minutes = lerpBins(route.delayMin, tb);
-    const now = minutes >= BUS_DELAY_MIN_MIN;
-    ctx.strokeStyle = now ? colorDeClase(CLASES_BUS, minutes) : COLORS.grafito;
-    ctx.lineWidth = now ? width : 1.5;
-    ctx.setLineDash(now ? [] : [4, 4]);
+  ctx.strokeStyle = COLORS.lento;
+  for (const seg of focos) {
+    if (!visible(view, seg.center.bbox)) continue;
+    ctx.lineWidth = LOST_MIN_PX + LOST_EXTRA_PX * Math.sqrt(seg.lostTime!.horas / max);
     ctx.beginPath();
-    tracePath(ctx, view, route.line);
+    tracePath(ctx, view, seg.center);
     ctx.stroke();
   }
-  ctx.setLineDash([]);
 }
 
 export function drawStreets(
@@ -475,7 +480,7 @@ export function drawStreets(
   }
   ctx.globalAlpha = 1;
   if (mode === "colas") drawQueues(ctx, view, data, list, tb, ppm);
-  if (mode === "buses") drawBusDelay(ctx, view, data, tb);
+  if (mode === "demora") drawLostTime(ctx, view, data);
 
   if (selected) {
     const line = high ? selected.band : selected.center;
@@ -784,6 +789,30 @@ function drawMarks(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks) {
   }
   if (!marks.sitio || !marks.etiqueta) return;
   drawStamp(ctx, view.tx + view.k * marks.sitio.u, view.ty + view.k * marks.sitio.v, marks.etiqueta, marks.verde ? COLORS.verde : COLORS.naranja);
+}
+
+/** Horas de las calles donde más tiempo se pierde, sobre las marcas del proyecto para que el acceso no las tape. */
+export function drawLostTimeLabels(ctx: CanvasRenderingContext2D, view: View, data: TwinData) {
+  const focos = data.segments.filter((s) => s.lostTime && s.lostTime.rank < LOST_LABELS);
+  ctx.font = "700 12px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = COLORS.papel;
+  ctx.fillStyle = COLORS.tinta;
+  for (const seg of focos) {
+    if (!visible(view, seg.center.bbox)) continue;
+    // A un cuarto del tramo y a un lado de la línea, lejos del acceso del proyecto, que suele quedar al final.
+    const at = pointAt(seg.center, seg.center.length * LOST_LABEL_AT, labelPose);
+    const px = view.tx + view.k * at.u;
+    const py = view.ty + view.k * at.v;
+    const norm = Math.hypot(at.du, at.dv) || 1;
+    const x = px - (at.dv / norm) * LOST_LABEL_OFFSET_PX;
+    const y = py + (at.du / norm) * LOST_LABEL_OFFSET_PX;
+    const text = `${hoursLabel.format(seg.lostTime!.horas)} h`;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  }
 }
 
 export function drawLabels(

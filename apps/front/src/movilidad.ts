@@ -45,10 +45,20 @@ export interface RecorridoDemora {
   min_por_bus: number[];
 }
 
+export interface TramoDemora {
+  id: string;
+  nombre: string;
+  /** Horas que pierden en el día los autos que ya pasan por el tramo. */
+  veh_h: number;
+  /** Horas que pierden en el día los buses que pasan por el tramo. */
+  bus_h: number;
+}
+
 export interface Demora {
   autos_veh_h: HorasPerdidas;
   buses_bus_h: HorasPerdidas;
   recorridos: RecorridoDemora[];
+  tramos: TramoDemora[];
   valor_tiempo_clp_h: number;
   fuente_valor_tiempo: string;
 }
@@ -77,7 +87,7 @@ export interface Movilidad {
 }
 
 /** Capas del mapa que dibujan un indicador de movilidad en vez de la velocidad. */
-export type CapaMovilidad = "desvio" | "colas" | "buses" | "duracion";
+export type CapaMovilidad = "desvio" | "colas" | "demora" | "duracion";
 
 export interface Clase {
   hasta: number;
@@ -98,12 +108,6 @@ export const CLASES_COLA: Clase[] = [
   { hasta: Infinity, color: COLORS.lento, label: "Pasa al cruce anterior" },
 ];
 
-export const CLASES_BUS: Clase[] = [
-  { hasta: 0.5, color: "#E8B48C", label: "Menos de 0,5" },
-  { hasta: 2, color: COLORS.medio, label: "0,5 a 2" },
-  { hasta: Infinity, color: COLORS.lento, label: "Más de 2" },
-];
-
 export const CLASES_DURACION: Clase[] = [
   { hasta: 1, color: "#E8B48C", label: "Hasta 1 hora más" },
   { hasta: 2, color: COLORS.medio, label: "1 a 2 horas más" },
@@ -120,15 +124,60 @@ export function autosDia(serieVehH: ArrayLike<number>, binS: number): number {
   return (suma * binS) / 3600;
 }
 
-/** Deja en cada tramo su cola por bin y sus horas extra casi lleno, y en cada recorrido su demora por bus, para dibujarlas. */
-export function applyMobility(data: TwinData, movilidad: Movilidad | null): void {
+export interface Ocupacion {
+  personasPorAuto: number;
+  pasajerosPorBus: number;
+}
+
+// Supuestos que quien mira puede cambiar: ninguna fuente oficial da la ocupación urbana.
+export const OCUPACION_INICIAL: Ocupacion = { personasPorAuto: 1, pasajerosPorBus: 40 };
+
+/** Parte del tiempo perdido que cubren las calles que el mapa marca como focos. */
+export const PARTE_FOCOS = 0.8;
+
+export interface Foco {
+  id: string;
+  nombre: string;
+  /** Horas de personas perdidas en el día. */
+  horas: number;
+}
+
+/**
+ * Calles donde se concentra el tiempo perdido: las que más pierden, hasta sumar PARTE_FOCOS del total.
+ *
+ * Args:
+ *   demora: la demora calculada por el modelo, con las horas de autos y buses por tramo.
+ *   ocupacion: personas por auto y pasajeros por bus, para pasar a horas de personas.
+ *
+ * Returns:
+ *   Los focos, del que más horas pierde al que menos.
+ */
+export function focosDeDemora(demora: Demora, ocupacion: Ocupacion): Foco[] {
+  const todos = demora.tramos
+    .map((t) => ({ id: t.id, nombre: t.nombre, horas: t.veh_h * ocupacion.personasPorAuto + t.bus_h * ocupacion.pasajerosPorBus }))
+    .filter((f) => f.horas > 0)
+    .sort((a, b) => b.horas - a.horas);
+  const total = todos.reduce((sum, f) => sum + f.horas, 0);
+  const focos: Foco[] = [];
+  let acumulado = 0;
+  for (const f of todos) {
+    if (acumulado >= PARTE_FOCOS * total) break;
+    focos.push(f);
+    acumulado += f.horas;
+  }
+  return focos;
+}
+
+/** Deja en cada tramo su cola por bin, sus horas extra casi lleno y, si es un foco, el tiempo que se pierde en él, para dibujarlos. */
+export function applyMobility(data: TwinData, movilidad: Movilidad | null, ocupacion: Ocupacion): void {
   const tramoAColas = new Map(movilidad?.colas.tramos.map((t) => [t.id, t.serie_m]));
   const tramoAHoras = movilidad?.duracion.tramo_a_horas ?? {};
-  const recorridoADemora = new Map(movilidad?.demora.recorridos.map((r) => [r.id, r.min_por_bus]));
+  const focos = movilidad ? focosDeDemora(movilidad.demora, ocupacion) : [];
+  const tramoAFoco = new Map(focos.map((f, rank) => [f.id, { horas: f.horas, rank }]));
   for (const seg of data.segments) {
     seg.queueM = tramoAColas.get(seg.id) ?? null;
     const horas = tramoAHoras[seg.id];
     seg.extraHours = horas ? horas[1] - horas[0] : null;
+    seg.lostTime = tramoAFoco.get(seg.id) ?? null;
   }
-  for (const route of data.buses) route.delayMin = recorridoADemora.get(route.id) ?? null;
 }
