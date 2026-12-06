@@ -243,11 +243,8 @@ button {
 }
 
 .timeline {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-1) var(--s-2);
+  display: contents;
+  padding: 0;
   min-width: 0;
 }
 
@@ -337,30 +334,51 @@ button {
   stroke-width: 2;
 }
 
+.ribbon-peak {
+  cursor: pointer;
+  outline: none;
+}
+
+.ribbon-peak-pole {
+  stroke: var(--marca-profunda);
+  stroke-width: 2;
+}
+
+.ribbon-peak-flag {
+  fill: var(--marca);
+}
+
+.ribbon-peak-triangle {
+  display: none;
+  fill: var(--marca);
+}
+
+.ribbon-peak:focus-visible .ribbon-peak-flag,
+.ribbon-peak:focus-visible .ribbon-peak-pole,
+.ribbon-peak:focus-visible .ribbon-peak-triangle {
+  stroke: var(--foco);
+  stroke-width: 1.5;
+}
+
 .rates {
   display: flex;
-  border: 1px solid var(--linea-fuerte);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: var(--s-2);
 }
 
 .rates button {
   border: 0;
   background: transparent;
-  padding: var(--s-1) var(--s-2) var(--s-1);
+  padding: 0;
   font-family: var(--font-mono);
   font-size: var(--t-xs);
   color: var(--grafito);
   cursor: pointer;
 }
 
-.rates button + button {
-  border-left: 1px solid var(--linea-fuerte);
-}
-
 .rates button.active {
-  background: var(--tinta);
-  color: var(--papel);
+  background: transparent;
+  color: var(--marca);
+  font-weight: 700;
 }
 
 .zoom-readout {
@@ -5832,16 +5850,56 @@ button {
 .time-dock {
   position: absolute;
   z-index: 4;
-  left: var(--gap);
-  right: var(--gap);
-  bottom: var(--gap);
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
   height: var(--dock-h);
-  padding: var(--s-2) var(--s-3);
+  padding: 0 var(--s-3);
   box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 0;
+  border-top: 1px solid var(--linea);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* La franja se aplana: los controles de Timeline y del dock row son hijos directos de la franja */
+.time-dock .play {
+  order: 1;
+}
+
+.time-dock .follow-toggle {
+  order: 2;
+}
+
+.time-dock .clock {
+  order: 3;
+}
+
+.time-dock .time-back {
+  order: 4;
+}
+
+.time-dock .scenario-switch {
+  order: 5;
+}
+
+.time-dock .timeline-ribbon {
+  order: 6;
+}
+
+.time-dock .rates {
+  order: 7;
+}
+
+.time-dock .shortcuts {
+  order: 8;
 }
 
 .scenario-switch {
@@ -5856,18 +5914,21 @@ button {
 }
 
 .time-dock-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
+  display: contents;
+}
+
+.time-dock-row .map-caption {
+  display: none;
+}
+
+/* Los chips de horas punta viven en la cinta como banderas; el salto se anuncia por la región viva */
+.clock-jumps .peak-chip,
+.clock-jumps .time-back {
+  display: none;
 }
 
 .clock-jumps {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+  display: contents;
 }
 
 .peak-chip,
@@ -5901,19 +5962,24 @@ button {
   color: var(--grafito);
 }
 
-.scenario-short {
+.scenario-long {
   display: none;
 }
 
+.scenario-short {
+  display: inline;
+}
+
 .time-back {
-  border-color: var(--marca-suave);
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--marca-suave);
   color: var(--marca-profunda);
   animation: fade-in var(--dur-base) var(--ease) both;
 }
 
 .time-back:hover {
-  border-color: var(--marca-clara);
+  background: var(--marca-clara);
 }
 
 .time-back svg {
@@ -5931,13 +5997,50 @@ button {
   font-size: var(--t-xs);
 }
 
-.timeline {
+.clock {
+  flex: none;
   display: flex;
-  padding: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.clock-sub {
+  font-size: var(--t-xs);
+  color: var(--grafito);
+  white-space: nowrap;
 }
 
 .timeline-ribbon {
   flex: 1 1 auto;
+}
+
+.follow-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radius-pill);
+  background: var(--papel);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.follow-toggle:hover {
+  background: var(--plano);
+}
+
+.follow-toggle[aria-pressed="true"] {
+  background: var(--marca-suave);
+  border-color: var(--marca-clara);
+  color: var(--marca-profunda);
 }
 
 .play {
@@ -5947,15 +6050,39 @@ button {
 }
 
 .rates {
-  border-radius: var(--radius-pill);
+  display: flex;
+  gap: var(--s-2);
+  flex: none;
 }
 
 .rates button {
   min-height: 32px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.rates button + button {
+  border-left: 0;
+}
+
+.rates button.active {
+  background: transparent;
+  color: var(--marca);
+  font-weight: 700;
+}
+
+.rates button:not(.active):hover {
+  color: var(--tinta);
 }
 
 .shortcuts {
   position: relative;
+  flex: none;
 }
 
 .shortcuts-open {
@@ -6199,10 +6326,6 @@ button {
     box-shadow: none;
   }
 
-  .time-dock-row .scenario-switch {
-    order: -1;
-  }
-
   .time-dock-row .scenario-switch button {
     min-height: 28px;
   }
@@ -6211,30 +6334,21 @@ button {
     font-size: var(--t-md);
   }
 
-  .scenario-long {
+  .clock-sub {
     display: none;
   }
 
-  .scenario-short {
-    display: inline;
-  }
-
-  .clock-jumps {
-    flex: 1 1 auto;
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin: -4px;
-    padding: 4px;
-  }
-
-  .peak-time {
+  .follow-toggle {
     display: none;
   }
 
-  .clock-jumps .time-back {
-    order: -1;
+  .ribbon-peak-pole,
+  .ribbon-peak-flag {
+    display: none;
+  }
+
+  .ribbon-peak-triangle {
+    display: block;
   }
 
   .rates {

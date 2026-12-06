@@ -13,6 +13,15 @@ interface Band {
   h1: number;
 }
 
+interface Peak {
+  /** Rótulo corto del pico, en palabras. */
+  label: string;
+  /** Por qué saltar al pico, en minúsculas («punta mañana»). */
+  reason: string;
+  /** Hora del pico, en segundos desde la medianoche. */
+  t: number;
+}
+
 interface Props {
   /** Razón entre la velocidad y la libre en cada bin: da el color. */
   values: number[];
@@ -25,6 +34,10 @@ interface Props {
   label: string;
   /** Bandas que se dibujan detrás de las barras, en horas [inicio, fin). */
   bands?: Band[];
+  /** Picos que se marcan con una bandera sobre las barras. */
+  peaks?: Peak[];
+  /** Si se pasa, las banderas llaman con la hora y el motivo del salto. */
+  onPeak?: (t: number, reason: string) => void;
 }
 
 function useWidth<T extends HTMLElement>() {
@@ -60,11 +73,13 @@ const MIN_BAND_LABEL_PX = 28;
  *   onScrub: si se pasa, la cinta es arrastrable y llama con la hora en segundos.
  *   label: rótulo accesible de la cinta.
  *   bands: bandas de período que se dibujan detrás de las barras, en horas [inicio, fin).
+ *   peaks: picos que se marcan con una bandera sobre las barras.
+ *   onPeak: si se pasa, las banderas llaman con la hora y el motivo del salto.
  *
  * Returns:
  *   La cinta del día.
  */
-export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label, bands }: Props) {
+export function DayRibbon({ values, heights, t, height, axis = false, onScrub, label, bands, peaks, onPeak }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const x = useMemo(() => scaleLinear().domain([0, DAY_S]).range([0, width]), [width]);
   const binW = width / values.length;
@@ -92,6 +107,33 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
       )),
     [axis, x, width, height],
   );
+
+  const peakFlags = peaks?.map((p) => (
+    <g
+      key={p.label}
+      className="ribbon-peak"
+      transform={`translate(${x(p.t)},0)`}
+      role="button"
+      tabIndex={0}
+      aria-label={`Ir a la ${p.reason}, ${formatClock(p.t)}`}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPeak?.(p.t, p.reason);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onPeak?.(p.t, p.reason);
+      }}
+    >
+      <line className="ribbon-peak-pole" y1={0} y2={-11} />
+      <path className="ribbon-peak-flag" d="M0 -11 L10 -8 L0 -5 Z" />
+      <path className="ribbon-peak-triangle" d="M-4 0 L4 0 L0 6 Z" />
+      <title>{`Ir a la ${p.reason}, ${formatClock(p.t)}`}</title>
+    </g>
+  ));
 
   const bandRects = bands?.map((b) => {
     const x0 = x(b.h0 * 3600);
@@ -149,6 +191,7 @@ export function DayRibbon({ values, heights, t, height, axis = false, onScrub, l
           {bars}
           {bandLabels}
           {ticks}
+          {peakFlags}
           <g transform={`translate(${x(t)},0)`} className="ribbon-playhead">
             <line y1={-2} y2={height + 2} />
             {onScrub && <rect x={-5} y={height / 2 - 7} width={10} height={14} rx={3} />}

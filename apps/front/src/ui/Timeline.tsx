@@ -14,10 +14,12 @@ const HOUR_S = 3600;
 
 type Periodos = Record<string, [number, number]>;
 
+type Peak = { label: string; reason: string; t: number };
+
 const WEEKDAY_SUFFIX = "-L";
 
 // Las horas punta del IMIV: el reloj salta al centro de cada una, como los enlaces de la evaluación.
-const DAY_PEAKS = [
+const DAY_PEAKS: Peak[] = [
   { label: "Mañana", reason: "punta mañana", t: 7.5 * HOUR_S },
   { label: "Mediodía", reason: "punta mediodía", t: 13.5 * HOUR_S },
   { label: "Tarde", reason: "punta tarde", t: 18.5 * HOUR_S },
@@ -33,6 +35,16 @@ function shortPeriodLabel(code: string): string {
 // Los períodos de días hábiles son los que deciden el veredicto; los de fin de semana se excluyen.
 function weekdayPeriods(periods: Periodos): [string, [number, number]][] {
   return Object.entries(periods).filter(([code]) => code.endsWith(WEEKDAY_SUFFIX));
+}
+
+// Los picos saltables: el centro de cada período de día hábil; sin resultado, los picos fijos.
+function peaksFor(periods?: Periodos): Peak[] {
+  if (!periods) return DAY_PEAKS;
+  return weekdayPeriods(periods).map(([code, [h0, h1]]) => ({
+    label: shortPeriodLabel(code),
+    reason: (PERIOD_LABEL[code] ?? code).toLowerCase(),
+    t: ((h0 + h1) / 2) * HOUR_S,
+  }));
 }
 
 const SHORTCUTS = [
@@ -99,13 +111,7 @@ function ShortcutsHelp() {
  */
 export function ClockJumps({ periods }: { periods?: Periodos }) {
   const jump = useClockJump();
-  const peaks = periods
-    ? weekdayPeriods(periods).map(([code, [h0, h1]]) => ({
-        label: shortPeriodLabel(code),
-        reason: (PERIOD_LABEL[code] ?? code).toLowerCase(),
-        t: ((h0 + h1) / 2) * HOUR_S,
-      }))
-    : DAY_PEAKS;
+  const peaks = peaksFor(periods);
   return (
     <div className="clock-jumps" role="group" aria-label="Ir a una hora punta">
       {peaks.map((p) => (
@@ -145,6 +151,8 @@ interface Props {
   scenario?: ReactNode;
   /** Períodos del análisis, en horas [inicio, fin); los de días hábiles se dibujan como bandas. */
   periods?: Periodos;
+  /** Interruptor para seguir la hoja, junto al botón de reproducir. */
+  followToggle?: ReactNode;
 }
 
 /**
@@ -157,22 +165,25 @@ interface Props {
  *   binS: duración de cada bin en segundos.
  *   scenario: selector de escenario que va tras el reloj; se omite antes de simular.
  *   periods: períodos del análisis; los de días hábiles se dibujan como bandas en la cinta.
+ *   followToggle: interruptor para seguir la hoja; se omite cuando no hay hoja que seguir.
  *
  * Returns:
  *   La barra de tiempo.
  */
-export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods }: Props) {
+export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods, followToggle }: Props) {
   const playing = useClockPlaying();
   const rate = useClockRate();
+  const jump = useClockJump();
   // A ×1 se muestran segundos; a mayor velocidad basta un render por minuto simulado
   const t = useClockStep(rate === 1 ? 1 : 60);
   const bin = Math.floor(t / binS);
   const bands = periods
     ? weekdayPeriods(periods).map(([code, [h0, h1]]) => ({ label: shortPeriodLabel(code), h0, h1 }))
     : undefined;
+  const peaks = peaksFor(periods);
 
   return (
-    <section className="timeline" aria-label="Hora del día">
+    <section className="timeline" role="region" aria-label="Hora del día">
       <button
         type="button"
         className="play"
@@ -191,9 +202,16 @@ export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods 
           </svg>
         )}
       </button>
-      <span className="clock-time" title={`${meanSpeed[bin].toFixed(0)} km/h en vías principales`}>
-        {formatClock(t, rate === 1)}
-      </span>
+      {followToggle}
+      <div className="clock" role="group" aria-label={`Hora actual: ${formatClock(t)}`}>
+        <span className="clock-time">{formatClock(t, rate === 1)}</span>
+        <span className="clock-sub">{`${meanSpeed[bin].toFixed(0)} km/h en vías`}</span>
+      </div>
+      {jump && (
+        <button type="button" className="time-back" onClick={() => clock.undoJump()}>
+          Volver a <span className="mono">{formatClock(jump.from)}</span>
+        </button>
+      )}
       {scenario}
       <div className="timeline-ribbon" title="Alto: autos circulando. Color: velocidad en las vías principales.">
         <DayRibbon
@@ -205,6 +223,8 @@ export function Timeline({ profile, traffic, meanSpeed, binS, scenario, periods 
           onScrub={(value) => clock.setTime(value)}
           label="Autos circulando y velocidad de la red durante el día. Arrastra para cambiar la hora."
           bands={bands}
+          peaks={peaks}
+          onPeak={(time, reason) => clock.jump(time, reason)}
         />
       </div>
       <div className="rates" role="radiogroup" aria-label="Velocidad de reproducción">
