@@ -42,6 +42,9 @@ ACCESOS_BARRIDO = 3
 NIVELES_ESTAC = 4  # niveles entre lo que se quiere construir y el mínimo legal
 UTIL_SOBRE_CONSTRUIDA = 0.8  # supuesto: el mínimo del PRMS se calcula sobre superficie útil
 ELASTICIDAD_ESTAC = 0.2  # viajes en auto frente a cupos; literatura 0,1 a 0,3 (Litman, Shoup)
+# Razón entre estacionamientos y su referencia dentro de la cual cambian los viajes en auto; fuera de ella el factor queda fijo.
+RAZON_ESTAC_MIN = 0.25
+RAZON_ESTAC_MAX = 1.2
 PCT_SEMAFORO_NUEVO = 15
 # Obras marcadas en el mapa que acepta un pedido.
 MAX_SEMAFOROS_DIBUJADOS = 12
@@ -608,7 +611,11 @@ class Modelo:
                 "factor_demanda": round(factor_horizonte(horizonte, self.tasa_crecimiento), 3),
             },
             "metricas": resumen,
-            "base_viajes": {"tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"], "factor_auto": round(datos["factor_auto"], 3)},
+            "base_viajes": {
+                "tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"],
+                "factor_auto": round(datos["factor_auto"], 3),
+                "estacionamientos_rango": rango_estacionamientos(datos["referencia"]),
+            },
             "accesos": puntos_de_acceso(red, esc),
             "area_influencia": [red.tramos[i].id for i in area],
             "permisos": permisos,
@@ -915,7 +922,19 @@ def nota_viajes(tipo, norma_tasas):
 
 def factor_estacionamientos(estacionamientos, referencia):
     # Supuesto: con menos estacionamientos que la referencia, parte de los viajes en auto se pasa a otros modos.
-    return min(max(estacionamientos / referencia, 0.25), 1.2) ** ELASTICIDAD_ESTAC if referencia else 1.0
+    return min(max(estacionamientos / referencia, RAZON_ESTAC_MIN), RAZON_ESTAC_MAX) ** ELASTICIDAD_ESTAC if referencia else 1.0
+
+
+def rango_estacionamientos(referencia):
+    """Estacionamientos entre los que cambian los viajes en auto; con menos o con más, el factor ya no se mueve.
+
+    Args:
+        referencia: estacionamientos de referencia de la tipología para la superficie del proyecto.
+
+    Returns:
+        El mínimo y el máximo, o None si la tipología no tiene referencia.
+    """
+    return [round(referencia * RAZON_ESTAC_MIN), round(referencia * RAZON_ESTAC_MAX)] if referencia else None
 
 
 @functools.cache

@@ -163,7 +163,8 @@ export interface ProjectResult {
   periodos: Record<string, [number, number]>;
   criterios: Criteria;
   metricas: Metrics;
-  base_viajes?: { tasa_veh_h_100m2: number; factor_auto: number };
+  /** `estacionamientos_rango` trae el mínimo y el máximo entre los que los estacionamientos cambian los viajes en auto. */
+  base_viajes?: { tasa_veh_h_100m2: number; factor_auto: number; estacionamientos_rango?: [number, number] | null };
   accesos: { lon: number; lat: number }[];
   /** Tramos de la zona estudiada. */
   area_influencia?: string[];
