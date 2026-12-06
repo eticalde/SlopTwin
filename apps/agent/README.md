@@ -9,7 +9,7 @@ python3 apps/agent/permisos.py           # escribe apps/agent/permisos.json (uno
 python3 apps/agent/permisos.py --prueba  # comprobaciones sin llamar al LLM
 ```
 
-Necesita `pdftotext` y, en `.env` en la raíz del repo (no se versiona):
+Necesita `pdftotext` y las variables de `.env` en la raíz del repo. Para el hackathon `.env` va versionado con la clave personal de Diego (repo privado); después del evento hay que rotarla en Velum y sacar `.env` del repo:
 
 ```
 INKLING_API_KEY=...
