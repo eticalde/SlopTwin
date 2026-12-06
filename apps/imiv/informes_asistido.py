@@ -739,6 +739,11 @@ def _verificacion_medida(medida, texto, siguiente):
     return verificacion, ""
 
 
+def _citar_medida(verificado: Verificado, medida: dict) -> None:
+    """Cita la página de una medida con los números de su código, que la segunda lectura de esa página debe reproducir."""
+    verificado.citar(medida["archivo"], medida["pagina"], *(float(d) for d in re.findall(r"\d+", medida["n"])))
+
+
 def _verificar_medidas(ctx, salida, fuente_de, metodo, fila):
     """Medidas de la resolución aprobatoria cuyo texto, tipo y código de paradero se comprueban en la página citada (o la siguiente)."""
     verificado = Verificado({}, metodo)
@@ -761,7 +766,7 @@ def _verificar_medidas(ctx, salida, fuente_de, metodo, fila):
             "etapa": medida.get("etapa") or "", "plazo": medida.get("plazo") or "", "verificacion": verificacion,
             "archivo": archivo, "pagina": pagina,
         })
-        verificado.citar(archivo, pagina, *(float(d) for d in re.findall(r"\d+", str(medida.get("n") or ""))))
+        _citar_medida(verificado, medidas[-1])
     if medidas:
         verificado.valores["medidas"] = medidas
     return verificado if verificado.valores else None
@@ -890,10 +895,19 @@ def _faltantes(esperados: list, lecturas: set) -> list:
     return [v for v in esperados if not any(abs(v - x) < TOLERANCIA_NUMERO for x in lecturas)]
 
 
+@functools.cache
+def _salida_imagen(grupo: Grupo, pdf: Path, nombre: str, pagina: int):
+    """Lectura del grupo por el modelo sobre la imagen de una página, o None si no se pudo renderizar.
+
+    Se guarda en memoria porque la segunda lectura de medidas pide la misma página una vez por medida.
+    """
+    imagen = ocr.renderizar(pdf, pagina)
+    return _pedido_imagen(grupo, nombre, pagina, imagen) if imagen else None
+
+
 def _motivo_imagen(ctx: Contexto, grupo: Grupo, doc, paginas: set, esperados: list, dictamen) -> str:
     """Motivo por el que el modelo, leyendo la imagen de las páginas, no da los mismos números y dictamen; o vacío."""
-    salidas = [_pedido_imagen(grupo, doc.nombre, p, imagen) for p in sorted(paginas)
-               if (imagen := ocr.renderizar(ctx.carpeta / doc.nombre, p))]
+    salidas = [s for p in sorted(paginas) if (s := _salida_imagen(grupo, ctx.carpeta / doc.nombre, doc.nombre, p)) is not None]
     lecturas = set().union(*(_numeros_salida(s) for s in salidas)) if salidas else set()
     faltan = _faltantes(esperados, lecturas)
     if not salidas:
@@ -931,10 +945,11 @@ def _motivo_texto(ctx: Contexto, doc, paginas: set, esperados: list, dictamen, l
     return ""
 
 
-def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> bool:
+def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado, campo: str = "segunda_lectura") -> bool:
     """Confirma lo leído en texto de OCR con un segundo lector, que debe dar los mismos números y dictamen en cada página citada.
 
     El segundo lector es `SEGUNDO_LECTOR`, salvo en las páginas que ese mismo motor leyó: ahí lee el modelo sobre la imagen.
+    El resultado queda anotado con el campo dado.
     """
     for archivo, paginas in verificado.archivo_to_paginas.items():
         doc = ctx.documento(archivo)
@@ -950,9 +965,39 @@ def _segunda_lectura(ctx: Contexto, grupo: Grupo, verificado: Verificado) -> boo
         )
         paginas_texto = ",".join(str(p) for p in sorted(paginas))
         resumen = {"numeros": esperados, "dictamen": dictamen} if dictamen else {"numeros": esperados}
-        if not ctx.anotar(grupo, "segunda_lectura", json.dumps(resumen), doc.nombre, paginas_texto, verificado.metodo, motivo):
+        if not ctx.anotar(grupo, campo, json.dumps(resumen), doc.nombre, paginas_texto, verificado.metodo, motivo):
             return False
     return True
+
+
+def _metodo_ocr(ctx: Contexto, verificado: Verificado):
+    """Método de los valores citados en páginas de OCR, el primero de `METODOS_OCR_POR_PRIORIDAD`; None si ninguna página citada es de OCR."""
+    metodos = {
+        ctx.metodo_ocr(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
+        if (doc := ctx.documento(archivo)) for p in paginas if ctx.es_ocr(doc.nombre, p)
+    }
+    return min(metodos, key=METODOS_OCR_POR_PRIORIDAD.index) if metodos else None
+
+
+def _segunda_lectura_medidas(ctx: Contexto, verificado: Verificado):
+    """Segunda lectura de cada medida en su propia página: la que el segundo lector no confirma queda fuera y las demás siguen.
+
+    Las medidas no dependen unas de otras, así que un número que el segundo lector no ve no descarta el grupo entero.
+    """
+    confirmado = Verificado({}, Metodo.MODELO_TEXTO)
+    medidas = []
+    for medida in verificado.valores["medidas"]:
+        sola = Verificado({}, Metodo.MODELO_TEXTO)
+        _citar_medida(sola, medida)
+        sola.metodo = _metodo_ocr(ctx, sola) or Metodo.MODELO_TEXTO
+        if _segunda_lectura(ctx, Grupo.MEDIDAS, sola, f"segunda_lectura.medida.{medida['n']}"):
+            medidas.append(medida)
+            _citar_medida(confirmado, medida)
+    if not medidas:
+        return None
+    confirmado.valores["medidas"] = medidas
+    confirmado.metodo = _metodo_ocr(ctx, confirmado) or Metodo.MODELO_TEXTO
+    return confirmado
 
 
 def _texto_pagina(ctx: Contexto, archivo, pagina):
@@ -968,7 +1013,7 @@ def _texto_pagina(ctx: Contexto, archivo, pagina):
 
 
 def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
-    """Pide un grupo al modelo con el texto de las páginas elegidas y verifica la respuesta; lo leído de OCR necesita además la segunda lectura."""
+    """Pide un grupo al modelo con el texto de las páginas elegidas y verifica la respuesta; lo leído de OCR necesita además la segunda lectura, medida por medida en las medidas."""
     paginas = _seleccionar_paginas(ctx, grupo)
     if not paginas:
         return None
@@ -980,14 +1025,13 @@ def _extraer_grupo_texto(ctx: Contexto, grupo: Grupo, fila: dict):
     verificado = _verificar(ctx, grupo, salida, fuente_de, Metodo.MODELO_TEXTO, fila)
     if not verificado:
         return None
-    metodos = {
-        ctx.metodo_ocr(doc.nombre, p) for archivo, paginas in verificado.archivo_to_paginas.items()
-        if (doc := ctx.documento(archivo)) for p in paginas if ctx.es_ocr(doc.nombre, p)
-    }
-    if metodos:
-        verificado.metodo = min(metodos, key=METODOS_OCR_POR_PRIORIDAD.index)
-        return verificado if _segunda_lectura(ctx, grupo, verificado) else None
-    return verificado
+    metodo = _metodo_ocr(ctx, verificado)
+    if not metodo:
+        return verificado
+    if grupo == Grupo.MEDIDAS:
+        return _segunda_lectura_medidas(ctx, verificado)
+    verificado.metodo = metodo
+    return verificado if _segunda_lectura(ctx, grupo, verificado) else None
 
 
 def _extraer_grupo_imagen(ctx: Contexto, grupo: Grupo, fila: dict):
