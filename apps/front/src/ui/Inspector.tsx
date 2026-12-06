@@ -3,6 +3,7 @@ import type { TwinData } from "../data";
 import { bearingLabel } from "../geo";
 import type { Selection } from "../map/MapCanvas";
 import { formatClock, useClockStep } from "../sim/clock";
+import { projectRoutesThrough } from "../sim/micro";
 import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
 import { Icon } from "./icons";
@@ -17,6 +18,11 @@ interface Props {
 }
 
 const NEAR_STOP_M = 25;
+
+/** "Av. X (60 %), Y (25 %)" a partir de la parte de autos de cada calle. */
+function formatShares(list: { street: string; share: number }[]): string {
+  return list.map((r) => `${r.street} (${Math.round(r.share * 100)} %)`).join(", ");
+}
 
 export function Inspector({ data, selection, onClose, onSelectRoute, compareLabel = "Sin proyecto" }: Props) {
   const t = useClockStep(60);
@@ -46,6 +52,12 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
     }
     return [...seen.values()].sort((a, b) => a.route.localeCompare(b.route, "es", { numeric: true }));
   }, [stop, data]);
+
+  const segmentChanged = segment ? segment.speed !== segment.baseSpeed : false;
+  const routes = useMemo(
+    () => (segmentChanged && segment ? projectRoutesThrough(segment.id) : null),
+    [segmentChanged, segment?.id],
+  );
 
   if (route) {
     const directions = new Map<string, number>();
@@ -188,6 +200,22 @@ export function Inspector({ data, selection, onClose, onSelectRoute, compareLabe
           axis
           label={`Autos y velocidad de ${segment.name || "esta calle"} durante el día`}
         />
+        {changed && added > 0 && (
+          <>
+            {routes && routes.arrivals.length + routes.departures.length > 0 ? (
+              <>
+                {routes.arrivals.length > 0 && (
+                  <p className="inspector-note">Llegan desde: {formatShares(routes.arrivals)}</p>
+                )}
+                {routes.departures.length > 0 && (
+                  <p className="inspector-note">Salen hacia: {formatShares(routes.departures)}</p>
+                )}
+              </>
+            ) : (
+              <p className="inspector-note">Ningún auto del proyecto usa esta calle</p>
+            )}
+          </>
+        )}
         <p className="inspector-note">
           Lo más lento es de {formatClock(worst * binS)} a {formatClock((worst + 1) * binS)}, a{" "}
           {segment.speed[worst].toFixed(0)} km/h.

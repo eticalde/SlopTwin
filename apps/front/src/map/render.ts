@@ -3,7 +3,7 @@ import { type Line, latToV, lonToU, pointAt, type PointOnLine, uToLon, vToLat } 
 import type { Segment, SourceKind, TwinData } from "../data";
 import { clock } from "../sim/clock";
 import { lerpBins } from "../sim/stream";
-import { type MicroSim, simOf } from "../sim/micro";
+import { type MicroSim, projectRoutesThrough, simOf } from "../sim/micro";
 import type { GateMark } from "../access";
 import type { MapMarks } from "../scenarios";
 import type { WorkMarks } from "../works";
@@ -442,6 +442,33 @@ function drawLostTime(ctx: CanvasRenderingContext2D, view: View, data: TwinData)
   }
 }
 
+/** Traza de las rutas del proyecto que pasan por la calle elegida, en el color del proyecto. */
+function drawProjectRoutes(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  data: TwinData,
+  selectedId: string,
+  high: boolean,
+  ppm: number,
+) {
+  const routes = projectRoutesThrough(selectedId);
+  if (!routes || routes.segmentIds.length === 0) return;
+  const byId = new Map(data.segments.map((seg) => [seg.id, seg]));
+  ctx.strokeStyle = COLORS.proyecto;
+  ctx.lineCap = "round";
+  for (const id of routes.segmentIds) {
+    const seg = byId.get(id);
+    if (!seg) continue;
+    const rank = CLASS_RANK[seg.cls] ?? 1;
+    const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
+    ctx.lineWidth = Math.max(2, width * 0.45);
+    ctx.beginPath();
+    tracePath(ctx, view, high ? seg.band : seg.center);
+    ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+
 export function drawStreets(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -524,6 +551,7 @@ export function drawStreets(
     tracePath(ctx, view, line);
     ctx.stroke();
   }
+  if (selected) drawProjectRoutes(ctx, view, data, selected.id, high, ppm);
 }
 
 const scratch: PointOnLine = { u: 0, v: 0, du: 0, dv: 0 };
