@@ -177,14 +177,12 @@ export function Sheet({ stage, detent, onDetent, footer, bodyRef, stepTargets = 
           >
             <span aria-hidden="true" />
           </button>
-          <div className="sheet-progress">
-            {stage && (
-              <span className="sheet-progress-line">
-                Paso {STAGES.indexOf(stage) + 1} de {STAGES.length} · {STAGE_TO_LABEL[stage]}
-              </span>
-            )}
-            <Dots stage={stage} targets={stepTargets} onStep={onStep} />
-          </div>
+          {stage && (
+            <span className="sheet-progress-line">
+              Paso {STAGES.indexOf(stage) + 1} de {STAGES.length} · {STAGE_TO_LABEL[stage]}
+            </span>
+          )}
+          <Dots stage={stage} targets={stepTargets} onStep={onStep} />
           {menu && menu.length > 0 && <Menu items={menu} />}
         </div>
         <div ref={bodyRef} className="sheet-body" onFocus={onBodyFocus}>
