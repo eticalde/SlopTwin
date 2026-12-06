@@ -56,18 +56,9 @@ export interface MapMarks {
   verde: boolean;
   ganan: MapPoint[];
   radio: number;
-  cabe: FitMarks | null;
   obras: WorkMarks | null;
   /** Entrada y salida de autos marcadas en el terreno. */
   puertas: GateMark[];
-}
-
-export interface FitMarks {
-  cells: (MapPoint & { fits: boolean })[];
-  /** Medio ancho y medio alto de una celda, en unidades del mapa. */
-  hu: number;
-  hv: number;
-  hover: MapPoint | null;
 }
 
 export const NO_MARKS: MapMarks = {
@@ -79,7 +70,6 @@ export const NO_MARKS: MapMarks = {
   verde: false,
   ganan: [],
   radio: 0,
-  cabe: null,
   obras: null,
   puertas: [],
 };

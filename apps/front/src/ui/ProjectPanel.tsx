@@ -26,7 +26,6 @@ interface Props extends Omit<FieldsProps, "catalog"> {
   drawing: boolean;
   onStartDraw: () => void;
   onExample: () => void;
-  onFit: () => void;
   /** Normas del proyecto, con la misma lista que la evaluación. */
   rules?: Rule[];
   /** Herramientas para sumar semáforos y calles al proyecto; van con sus datos, una vez marcado el terreno. */
@@ -80,8 +79,7 @@ function Terrain({
   areaM2,
   onStartDraw,
   onExample,
-  onFit,
-}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample"> & { onFit?: () => void }) {
+}: Pick<Props, "closed" | "drawing" | "areaM2" | "onStartDraw" | "onExample">) {
   if (closed) {
     return (
       <div className="terrain-actions">
@@ -107,11 +105,6 @@ function Terrain({
         <button type="button" className="secondary" onClick={onExample}>
           Ver un ejemplo
         </button>
-        {onFit && (
-          <button type="button" className="secondary" onClick={onFit}>
-            ¿Dónde cabe?
-          </button>
-        )}
       </div>
     </div>
   );
@@ -243,7 +236,6 @@ function RulesPreview({ rules }: { rules: Rule[] }) {
  */
 export function ProjectPanel(props: Props) {
   const { catalog, closed } = props;
-  const byArea = Boolean(catalog?.tipos.find((t) => t.id === props.tipo)?.constructibilidad);
   // Sin terreno, el paso del proyecto queda en una fila; quien quiera puede elegirlo antes.
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const showFields = closed || fieldsOpen;
@@ -270,7 +262,6 @@ export function ProjectPanel(props: Props) {
           areaM2={props.areaM2}
           onStartDraw={props.onStartDraw}
           onExample={props.onExample}
-          onFit={byArea ? props.onFit : undefined}
         />
       </section>
       <section

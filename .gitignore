@@ -11,3 +11,5 @@ playwright-report/
 
 # Smoke test results (local only)
 docs/smoke_tests/
+# Local secrets written by `elevenlabs onboard`
+/.env.local

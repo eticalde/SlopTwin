@@ -26,9 +26,6 @@ import {
   type SearchRadius,
 } from "./imiv";
 import {
-  fitMap,
-  type FitCell,
-  type FitMap,
   loadCatalog,
   polygonArea,
   SHORT_LABEL,
@@ -59,7 +56,6 @@ import { DrawBar, type Escenario, ProjectFields, ProjectPanel, ProjectsUnavailab
 import { EvaluationFooter, EvaluationPane } from "./ui/EvaluationPane";
 import { type PageId, stackMapStep } from "./ui/pages";
 import { projectPeakPeriod, worstCostPeriod } from "./ui/verdict";
-import { FitPanel } from "./ui/FitPanel";
 import { Optimizer } from "./ui/Optimizer";
 import { ImivDossier } from "./ui/ImivDossier";
 import { ImivSection, type ImivVariant, nearbyCounts, nearbySummary } from "./ui/ImivSection";
@@ -204,19 +200,6 @@ const EXAMPLE = {
   caracteristicas: { superficie_m2: 60_000 },
 };
 
-/** Terreno cuadrado alrededor de un punto, con el área que pide la superficie construida. */
-function squareAround(lon: number, lat: number, areaM2: number): [number, number][] {
-  const half = Math.sqrt(areaM2) / 2;
-  const dlat = half / 110_540;
-  const dlon = half / (111_320 * Math.cos((lat * Math.PI) / 180));
-  return [
-    [lon - dlon, lat + dlat],
-    [lon + dlon, lat + dlat],
-    [lon + dlon, lat - dlat],
-    [lon - dlon, lat - dlat],
-  ];
-}
-
 /** Rectángulo [oeste, sur, este, norte] que contiene un círculo de `meters` alrededor de un punto. */
 function boxAround(lon: number, lat: number, meters: number): [number, number, number, number] {
   const dlat = meters / M_PER_DEG_LAT;
@@ -270,14 +253,6 @@ function studyZoneBox(data: TwinData, result: ProjectResult): [number, number, n
   }
   if (!lons.length) return null;
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
-}
-
-function nearestLevel(levels: number[], target: number) {
-  return levels.reduce((best, l) => (Math.abs(l - target) < Math.abs(best - target) ? l : best), levels[0]);
-}
-
-function cellAt(fit: FitMap, lon: number, lat: number) {
-  return fit.celdas.find((c) => Math.abs(c.lon - lon) <= fit.celda.lon / 2 && Math.abs(c.lat - lat) <= fit.celda.lat / 2) ?? null;
 }
 
 function centroid(points: [number, number][]) {
@@ -379,13 +354,7 @@ export function App() {
   const [imivRadius, setImivRadius] = useState<SearchRadius>(DEFAULT_SEARCH_RADIUS);
   const [summed, setSummed] = useState<string[]>([]);
   const areaReq = useRef(0);
-  const [fitOpen, setFitOpen] = useState(false);
   const [routesInView, setRoutesInView] = useState<string[]>([]);
-  const [fit, setFit] = useState<FitMap | null>(null);
-  const [fitLoading, setFitLoading] = useState(false);
-  const [fitError, setFitError] = useState<string | null>(null);
-  const [fitSize, setFitSize] = useState(40_000);
-  const [fitHover, setFitHover] = useState<FitCell | null>(null);
   const reducedMotion = useReducedMotion();
   // El mapa sigue la sección de la hoja que se lee hasta que se mueve a mano; con movimiento reducido solo cambia con clics.
   const [following, setFollowing] = useState(true);
@@ -432,17 +401,8 @@ export function App() {
       radio: result?.bienestar && result.tipo === "parque" && data ? result.bienestar.radio_m / data.mpu : 0,
       obras: obras.marks,
       puertas: escenario === "base" ? [] : gateMarks(acceso.marks, fronts),
-      cabe:
-        fitOpen && fit
-          ? {
-              cells: fit.celdas.map((c) => ({ ...at(c), fits: c.max_m2 >= fitSize })),
-              hu: Math.abs(lonToU(fit.celda.lon / 2) - lonToU(0)),
-              hv: Math.abs(latToV(-33.4 + fit.celda.lat / 2) - latToV(-33.4)),
-              hover: fitHover ? at(fitHover) : null,
-            }
-          : null,
     };
-  }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover, obras.marks, acceso.marks, fronts, gates, escenario]);
+  }, [isHome, polygon, drawing, result, tipo, data, obras.marks, acceso.marks, fronts, gates, escenario]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const stage: Stage | null = !isHome ? null : split ? (result ? "evaluar" : "simular") : terrainReady ? "proyecto" : "terreno";
@@ -484,7 +444,7 @@ export function App() {
   const plotView = useMemo(() => (closed && polygon.length >= 3 ? { ...centroid(polygon), zoom: PLOT_ZOOM } : null), [closed, polygon]);
   // Vista a la que vuelve el mapa: el terreno dibujado o, sin terreno, el centro de la zona.
   const home = isHome ? plotView : null;
-  const sheetLinked = terrainReady && !fitOpen && Boolean(data);
+  const sheetLinked = terrainReady && Boolean(data);
   const evaluating = split && Boolean(result);
   const { reading, scrolled, hold } = useReadingStep(sheetBody, [stage, stack.join("/"), Boolean(result)].join("|"), sheetLinked);
   const goHome = () => {
@@ -766,63 +726,6 @@ export function App() {
       setFocus({ lon: uToLon(seg.center.u[mid]), lat: vToLat(seg.center.v[mid]), zoom: STREET_ZOOM, key: `capa:${tramo}:${Date.now()}` });
     }
   };
-  const openFit = () => {
-    setSelection(null);
-    setFitOpen(true);
-    setFitError(null);
-    const show = (map: FitMap) => {
-      const target = features.superficie_m2 ?? fitSize;
-      setFitSize(nearestLevel(map.niveles, target));
-      const n = map.celdas.length || 1;
-      const lon = map.celdas.reduce((acc, c) => acc + c.lon, 0) / n;
-      const lat = map.celdas.reduce((acc, c) => acc + c.lat, 0) / n;
-      setFocus({ lon, lat, zoom: 14.6, key: `fit:${Date.now()}` });
-    };
-    if (fit?.tipo === tipo) {
-      show(fit);
-      return;
-    }
-    setFit(null);
-    setFitLoading(true);
-    fitMap(tipo)
-      .then((map) => {
-        setFit(map);
-        show(map);
-      })
-      .catch((err: Error) => setFitError(err.message))
-      .finally(() => setFitLoading(false));
-  };
-  const pickFitCell = (lon: number, lat: number) => {
-    if (!fit) return;
-    const cell = cellAt(fit, lon, lat);
-    if (!cell) return;
-    setFitHover(null);
-    obras.reset();
-    acceso.reset();
-    const type = catalog?.tipos.find((t) => t.id === tipo);
-    const area = Math.min(60_000, Math.max(3_000, fitSize / (type?.constructibilidad || 1)));
-    const terrain = squareAround(cell.lon, cell.lat, area);
-    setFitOpen(false);
-    setPolygon(terrain);
-    setClosed(true);
-    setDrawing(false);
-    setFeatures({ superficie_m2: fitSize, acceso: cell.acceso });
-    setResult(null);
-    setSweep(null);
-    setSimError(null);
-    setRequested(true);
-    setEscenario("diferencia");
-    setFocus({ lon: cell.lon, lat: cell.lat, zoom: 16.4, key: `fitcell:${Date.now()}` });
-  };
-  const closeFit = () => {
-    setFitOpen(false);
-    setFitHover(null);
-    goHome();
-  };
-  const hoverFitCell = (lon: number, lat: number) => {
-    const cell = fit ? cellAt(fit, lon, lat) : null;
-    setFitHover((prev) => (prev === cell ? prev : cell));
-  };
   const closeEvaluation = () => {
     setCapa(null);
     setWide(false);
@@ -867,8 +770,6 @@ export function App() {
         if (req !== areaReq.current) return;
         setSelection(null);
         if (drawing) cancelDraw();
-        setFitOpen(false);
-        setFitHover(null);
         setCapa(null);
         setEscenario("proyecto");
         // El mapa nuevo no repite el último movimiento de la zona anterior; al volver a Conchalí abre en el terreno.
@@ -980,7 +881,6 @@ export function App() {
       if (acceso.tool) return acceso.choose(null);
       if (obras.tool) return obras.choose(null);
       if (drawing) cancelDraw();
-      if (fitOpen) closeFit();
       if (selection) return setSelection(null);
       // Escape dentro de la hoja vuelve a la página anterior, salvo en un diálogo, que se cierra solo.
       if (evaluating && stack.length && target.closest(".sheet") && !target.closest("dialog")) backPage();
@@ -1192,17 +1092,6 @@ export function App() {
         onWide={() => setWide(!wide)}
       />
     )
-  ) : fitOpen && !drawing ? (
-    <FitPanel
-      tipoNombre={catalog?.tipos.find((t) => t.id === tipo)?.nombre ?? "proyecto"}
-      fit={fit?.tipo === tipo ? fit : null}
-      loading={fitLoading}
-      error={fitError}
-      size={fitSize}
-      onSize={setFitSize}
-      hover={fitHover}
-      onClose={closeFit}
-    />
   ) : (
     <ProjectPanel
       catalog={catalog}
@@ -1211,7 +1100,6 @@ export function App() {
       drawing={drawing}
       onStartDraw={startDraw}
       onExample={loadExample}
-      onFit={openFit}
       promotor={promotor}
       onPromotor={choosePromotor}
       tipo={tipo}
@@ -1226,19 +1114,14 @@ export function App() {
     />
   );
   const sheetFooter =
-    isHome && !split && !fitOpen && catalog ? (
+    isHome && !split && catalog ? (
       <SimulateBar closed={closed} drawing={drawing} loading={loading} error={simError} onSimulate={simulate} />
     ) : evaluating && result && !stack.length ? (
       <EvaluationFooter result={result} opcion={opcion && features.obras === opcion.obras ? opcion : null} onAdjust={() => pushPage("ajustar")} />
     ) : null;
   const showScenario = split && Boolean(result);
-  const shownLayer: MapLayerShown = fitOpen
-    ? { kind: "fit" }
-    : split && capa
-      ? { kind: "capa", capa }
-      : diff
-        ? { kind: "diff" }
-        : { kind: "speed" };
+  const shownLayer: MapLayerShown =
+    split && capa ? { kind: "capa", capa } : diff ? { kind: "diff" } : { kind: "speed" };
   const legends = [
     split && capa ? <MobilityLegend key="capa" capa={capa} /> : diff && <Legend key="diff" diffLabel="el proyecto" />,
     split && result && escenario !== "base" && layers.vehicles && <ProjectCarsLegend key="cars" />,
@@ -1339,7 +1222,7 @@ export function App() {
       </div>
       <div className="overlay overlay-top" data-covers="top">
         {phone && mapCaption}
-        {split && closed && !drawing && !fitOpen && worksPanel(false)}
+        {split && closed && !drawing && worksPanel(false)}
       </div>
       <div className="overlay overlay-right">
         {selection && !evaluating && (
@@ -1363,8 +1246,8 @@ export function App() {
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
-        onPickPoint={acceso.tool ? pickAccess : obras.tool ? obras.pick : fitOpen && fit ? pickFitCell : undefined}
-        onHoverPoint={acceso.tool || obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
+        onPickPoint={acceso.tool ? pickAccess : obras.tool ? obras.pick : undefined}
+        onHoverPoint={acceso.tool || obras.tool ? NO_HOVER : undefined}
         focus={focus}
         home={home}
         fitHome={!isHome}
