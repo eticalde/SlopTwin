@@ -50,53 +50,53 @@ informe,cruce,lon,lat,metodo,confianza
 2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,Senador Jaime Guzman/La Union,,,sin_ubicar,
 2016-12-30_EISTU_Ampliacion_Edificio_Corporativo_Sodimac,Senador Jaime Guzman/Los Acacios,,,sin_ubicar,
 2020-03-20_IVB_Plaza_Quilicura,PC 1,,,sin_ubicar,
-2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Av. Pedro Aguirre Cerda/La retreta,-70.663010,-33.399217,nodo_osm,alta
-2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,-70.663010,-33.399217,nodo_osm,alta
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Av. Pedro Aguirre Cerda/La retreta,,,sin_ubicar,
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,,,sin_ubicar,
 2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Fluorita/Héroes de la Concepción,,,sin_ubicar,
-2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Of. Francisco Puelma/Oficina Lastenia,-70.663010,-33.399217,nodo_osm,alta
-2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Oficina lastenia/Oficina Carmela,-70.663010,-33.399217,nodo_osm,alta
-2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Pedro Aguirre Cerda/Fluorita,-70.663010,-33.399217,nodo_osm,alta
-2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Av. Pedro Aguirre Cerda/La retreta,-70.666407,-33.373292,nodo_osm,alta
-2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,-70.666407,-33.373292,nodo_osm,alta
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Of. Francisco Puelma/Oficina Lastenia,,,sin_ubicar,
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Oficina lastenia/Oficina Carmela,,,sin_ubicar,
+2023-06-15_IMIV_Mayor_Colegios_Hellens_y_San_Martin_-_DESISTIDO,Pedro Aguirre Cerda/Fluorita,,,sin_ubicar,
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Av. Pedro Aguirre Cerda/La retreta,,,sin_ubicar,
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,,,sin_ubicar,
 2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Fluorita/Héroes de la Concepción,,,sin_ubicar,
-2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Of. Francisco Puelma/Oficina Lastenia,-70.666407,-33.373292,nodo_osm,alta
-2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Oficina lastenia/Oficina Carmela,-70.666407,-33.373292,nodo_osm,alta
-2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Pedro Aguirre Cerda/Fluorita,-70.666407,-33.373292,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores -Pdte. Aníbal Pinto,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Av. El Retiro,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Combate Naval,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Dos Oriente/El Ventisquero,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-El Montijo,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-La Hacienda/La Rambla,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,El Montijo -Los Tulipanes,-70.698168,-33.395164,nodo_osm,alta
-2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,El Montijo-Av. Brasil/Figueras,-70.698168,-33.395164,nodo_osm,alta
-2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Av. Pedro Aguirre Cerda/La retreta,-70.656027,-33.384411,nodo_osm,alta
-2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,-70.656027,-33.384411,nodo_osm,alta
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Of. Francisco Puelma/Oficina Lastenia,,,sin_ubicar,
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Oficina lastenia/Oficina Carmela,,,sin_ubicar,
+2024-03-06_IMIV_Intermedio_El_Carmen_Oriente,Pedro Aguirre Cerda/Fluorita,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores -Pdte. Aníbal Pinto,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Av. El Retiro,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Combate Naval,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-Dos Oriente/El Ventisquero,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-El Montijo,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,Av. Miraflores-La Hacienda/La Rambla,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,El Montijo -Los Tulipanes,,,sin_ubicar,
+2024-03-12_IMIV_Intermedio_Condominio_Tipo_A_DS_49_Miraflores,El Montijo-Av. Brasil/Figueras,,,sin_ubicar,
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Av. Pedro Aguirre Cerda/La retreta,,,sin_ubicar,
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,,,sin_ubicar,
 2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Fluorita/Héroes de la Concepción,,,sin_ubicar,
-2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Of. Francisco Puelma/Oficina Lastenia,-70.656027,-33.384411,nodo_osm,alta
-2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Oficina lastenia/Oficina Carmela,-70.656027,-33.384411,nodo_osm,alta
-2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Pedro Aguirre Cerda/Fluorita,-70.656027,-33.384411,nodo_osm,alta
-2024-04-30_IMIV_Mayor_El_Olivo,Av. Pedro Aguirre Cerda/La retreta,-70.663010,-33.399217,nodo_osm,alta
-2024-04-30_IMIV_Mayor_El_Olivo,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,-70.663010,-33.399217,nodo_osm,alta
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Of. Francisco Puelma/Oficina Lastenia,,,sin_ubicar,
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Oficina lastenia/Oficina Carmela,,,sin_ubicar,
+2024-03-18_IMIV_Mayor_Colegios_Hellens_College_y_San_Martin,Pedro Aguirre Cerda/Fluorita,,,sin_ubicar,
+2024-04-30_IMIV_Mayor_El_Olivo,Av. Pedro Aguirre Cerda/La retreta,,,sin_ubicar,
+2024-04-30_IMIV_Mayor_El_Olivo,Av. Pedro Aguirre Cerda/Quebrada La Chimba Norte,,,sin_ubicar,
 2024-04-30_IMIV_Mayor_El_Olivo,Fluorita/Héroes de la Concepción,,,sin_ubicar,
-2024-04-30_IMIV_Mayor_El_Olivo,Of. Francisco Puelma/Oficina Lastenia,-70.663010,-33.399217,nodo_osm,alta
-2024-04-30_IMIV_Mayor_El_Olivo,Oficina lastenia/Oficina Carmela,-70.663010,-33.399217,nodo_osm,alta
-2024-04-30_IMIV_Mayor_El_Olivo,Pedro Aguirre Cerda/Fluorita,-70.663010,-33.399217,nodo_osm,alta
+2024-04-30_IMIV_Mayor_El_Olivo,Of. Francisco Puelma/Oficina Lastenia,,,sin_ubicar,
+2024-04-30_IMIV_Mayor_El_Olivo,Oficina lastenia/Oficina Carmela,,,sin_ubicar,
+2024-04-30_IMIV_Mayor_El_Olivo,Pedro Aguirre Cerda/Fluorita,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,14 de la Fama/Bajos de Jimenez,,,sin_ubicar,
-2024-10-23_IMIV_Condominio_Don_Francisco,Av. Jaime Guzman/Cam. Lo Ruiz,-70.698168,-33.395164,nodo_osm,alta
+2024-10-23_IMIV_Condominio_Don_Francisco,Av. Jaime Guzman/Cam. Lo Ruiz,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Jaime Guzman/La Unión,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/14 de la Fama,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Av. Loz Zapadores,-70.689429,-33.389736,nodo_osm,alta
-2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Pto. Montt,,,sin_ubicar,
+2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Pto. Montt,-70.689250,-33.391223,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/Roma,,,sin_ubicar,
 2024-10-23_IMIV_Condominio_Don_Francisco,Av. Pdte. Eduardo Frei/la Unión,-70.687570,-33.393141,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Frente Predial,,,sin_ubicar,
-2024-10-23_IMIV_Condominio_Don_Francisco,Pto. Montt /Cam. Lo Ruiz,-70.698168,-33.395164,nodo_osm,alta
+2024-10-23_IMIV_Condominio_Don_Francisco,Pto. Montt /Cam. Lo Ruiz,-70.690303,-33.393100,nodo_osm,alta
 2024-10-23_IMIV_Condominio_Don_Francisco,Roma/Bajos de Jimenez,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Acceso Autopista,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Calle Uno,-70.689478,-33.387521,nodo_osm,alta
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Las Estrellas,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Av. Pdte. Eduardo Frei Montalva/Lautaro,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Lautaro / Fresia,,,sin_ubicar,
-2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Maulen / Galvarino,-70.698168,-33.395164,nodo_osm,alta
+2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Maulen / Galvarino,,,sin_ubicar,
 2025-03-25_IMIV_Centro_de_Bodegas_Puente_Verde,Maulen / San Martin,,,sin_ubicar,

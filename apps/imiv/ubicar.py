@@ -30,6 +30,8 @@ EXPAND = {
 }
 DROP = {"avenida", "calle", "pasaje", "de", "del", "la", "las", "los", "el", "y", "caletera", "lateral"}
 ALIAS = {"alameda": "libertador bernardo o higgins"}
+# Letras que necesita alguna palabra del nombre para identificar la calle: «Calle G» o «Pasaje 1» no las tienen.
+MIN_LETRAS_NOMBRE = 2
 
 # Acceso numérico de los IMIV: 1 norte, 2 sur, 3 poniente, 4 oriente.
 CARDINAL = {"1": "N", "2": "S", "3": "P", "4": "O"}
@@ -50,9 +52,13 @@ def tokens(name: str) -> list[str]:
     return kept
 
 
+def es_generico(palabras: list[str]) -> bool:
+    return not any(sum(not c.isdigit() for c in w) >= MIN_LETRAS_NOMBRE for w in palabras)
+
+
 def same_street(count_name: str, osm_name: str) -> float:
     a, b = tokens(count_name), tokens(osm_name)
-    if not a or not b:
+    if es_generico(a) or es_generico(b):
         return 0.0
     # Iniciales como «A. Vespucio» calzan con cualquier palabra que empiece igual.
     full = [w for w in a if len(w) > 1]

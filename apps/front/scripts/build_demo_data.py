@@ -26,6 +26,8 @@ CLASSES = {
     "link": {"vf": 40, "cap": 1500, "dem": 0.95, "lanes": 1},
 }
 ARTERIALS = {"motorway", "trunk", "primary", "secondary"}
+# Tramos medidos que necesita un tipo de calle para usar su propio factor: con menos, uno o dos conteos fijarían el de todo el tipo.
+MIN_MEASURED_SEGMENTS = 3
 
 
 def road_class(highway):
@@ -219,8 +221,13 @@ def hourly_counts(imiv, area_id):
 
 
 def calibrate(segments, measured):
-    """Tramos medidos toman el conteo; el resto escala su demanda con el factor medido/sintético de su clase."""
+    """Tramos medidos toman el conteo; el resto escala su demanda con el factor medido/sintético de su clase.
+
+    Una clase con menos de MIN_MEASURED_SEGMENTS tramos medidos usa el factor general: volumen medido sobre volumen
+    estimado de todos los tramos medidos. Devuelve el factor de cada clase y si es propio o general.
+    """
     factors = defaultdict(list)
+    measured_volume = estimated_volume = 0.0
     by_id = {seg["id"]: seg for seg in segments}
     for seg_id, hours in measured.items():
         seg = by_id.get(seg_id)
@@ -238,6 +245,8 @@ def calibrate(segments, measured):
             continue
         scale = mean_meas / mean_syn
         factors[seg["cls"]].append(scale)
+        measured_volume += mean_meas * cap
+        estimated_volume += mean_syn * cap
         demand = [x * scale for x in seg["demand"]]
         for hour, x in target.items():
             for b in range(hour * 4, hour * 4 + 4):
@@ -246,16 +255,22 @@ def calibrate(segments, measured):
         seg["measured"] = True
         seg["measured_hours"] = sorted(target)
 
-    medians = {cls: sorted(v)[len(v) // 2] for cls, v in factors.items()}
-    every = sorted(f for v in factors.values() for f in v)
-    overall = every[len(every) // 2] if every else 1.0
+    medians = {cls: sorted(v)[len(v) // 2] for cls, v in factors.items() if len(v) >= MIN_MEASURED_SEGMENTS}
+    overall = measured_volume / estimated_volume if estimated_volume else 1.0
+    class_to_factor = {cls: min(max(medians.get(cls, overall), 0.3), 3.0) for cls in {s["cls"] for s in segments}}
     for seg in segments:
         if seg.get("measured"):
             continue
-        factor = min(max(medians.get(seg["cls"], overall), 0.3), 3.0)
-        seg["demand"] = [x * factor for x in seg["demand"]]
+        seg["demand"] = [x * class_to_factor[seg["cls"]] for x in seg["demand"]]
         seg["measured"] = False
-    return medians, overall
+    return {
+        "min_segments": MIN_MEASURED_SEGMENTS,
+        "overall": round(overall, 4),
+        "classes": {
+            cls: {"measured_segments": len(factors[cls]), "factor": round(factor, 4), "own": cls in medians}
+            for cls, factor in sorted(class_to_factor.items())
+        },
+    }
 
 
 def polyline_length_m(coords):
@@ -504,9 +519,11 @@ def build_area(area_id, raw, out, seed):
 
     segments = build_segments(raw / area_id / "osm_roads.json", rng)
     measured, points = hourly_counts(raw.parent / "imiv", area_id)
+    calibration = None
     if measured:
-        medians, overall = calibrate(segments, measured)
-        print(f"{area_id}: {sum(1 for s in segments if s['measured'])} tramos medidos, factor por clase {medians}, general {overall:.2f}")
+        calibration = calibrate(segments, measured)
+        own = {cls: c["factor"] for cls, c in calibration["classes"].items() if c["own"]}
+        print(f"{area_id}: {sum(1 for s in segments if s['measured'])} tramos medidos, factor propio {own}, general {calibration['overall']:.2f}")
     finish_segments(segments)
     ratio, speed = network_profile(segments)
     stops, buses = build_transit(raw / AREA["gtfs"])
@@ -537,6 +554,7 @@ def build_area(area_id, raw, out, seed):
                 "traffic": traffic_source(segments, points),
             },
             "measured_points": points,
+            "calibration": calibration,
             "profile": {"ratio": ratio, "speed": speed},
         },
     )
