@@ -47,6 +47,8 @@ export interface ProjectType {
 
 export interface Catalog {
   tipos: ProjectType[];
+  /** Zona que sirve el modelo, como la devuelve `GET /api/tipologias`. */
+  zona?: string;
 }
 
 export interface Features {

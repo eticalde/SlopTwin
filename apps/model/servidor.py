@@ -170,7 +170,7 @@ class Modelo:
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
         self.transito_sintetico = meta.get("synthetic_traffic", True)
         tipologias = json.loads(Path(ruta_tipologias).read_text())
-        self.catalogo = {**tipologias, "criterios": self.perfil.criterios, "periodos": self.perfil.periodos}
+        self.catalogo = {**tipologias, "criterios": self.perfil.criterios, "periodos": self.perfil.periodos, "zona": zona.id}
         for tipo in self.catalogo["tipos"]:
             if "ds30" in tipo:
                 tipo["tasa_veh_h_100m2"], tipo["ds30"]["periodo_critico"] = tasa_critica(tipo["ds30"], self.perfil.tablas_tasas)
