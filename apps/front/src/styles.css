@@ -3327,3 +3327,290 @@ button {
 .dossier-versions {
   margin: -6px 0 var(--s-3);
 }
+
+/* Project panel: one card per step, no scrolling */
+.overlay-left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-height: none;
+  overflow: visible;
+}
+
+.steps.scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: var(--s-3) var(--s-4);
+}
+
+.step h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+
+.step-n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--linea-fuerte);
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grafito);
+}
+
+.step.current .step-n {
+  border-color: var(--marca);
+  background: var(--marca);
+  color: var(--papel);
+}
+
+.step.done .step-n {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--papel);
+}
+
+.step .terrain {
+  margin-bottom: 0;
+}
+
+.terrain-alt {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.step h2 + .field {
+  margin-top: 0;
+}
+
+.step .field {
+  margin-top: var(--s-2);
+}
+
+.step .segmented {
+  margin-top: 0;
+}
+
+.step .scenario-error {
+  margin-bottom: 0;
+}
+
+/* Layers: one button that opens a grouped menu */
+.layer-bar {
+  right: auto;
+  align-items: flex-start;
+}
+
+.layers-open {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 40px;
+  padding: 0 var(--s-3);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.layers-open:hover,
+.layers-open[aria-expanded="true"] {
+  background: var(--marca-suave);
+}
+
+.layers-open svg,
+.layer-row svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.layers-count {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--tinta);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--papel);
+}
+
+.layers-menu {
+  display: grid;
+  grid-template-columns: repeat(2, 264px);
+  gap: var(--s-4) var(--s-5);
+  padding: var(--s-4);
+}
+
+.layers-menu fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.layers-menu legend {
+  margin-bottom: var(--s-1);
+  padding: 0;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--grafito);
+}
+
+.layer-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-height: var(--control);
+  padding: var(--s-2);
+  border-radius: var(--radius);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.layer-row:hover {
+  background: var(--marca-suave);
+}
+
+.layer-row input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--marca);
+}
+
+.layer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.layer-row .layer-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.layer-row small {
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  color: var(--grafito);
+}
+
+.layer-sub {
+  margin-left: var(--s-6);
+}
+
+.layers-reset {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: var(--control);
+  padding: 0 var(--s-3);
+  border: 1.5px solid var(--tinta);
+  border-radius: 3px;
+  background: var(--papel);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layers-reset:hover {
+  background: var(--marca-suave);
+}
+
+/* Routes legend: lives under the layers button, never over the side panel */
+.routes-legend {
+  position: fixed;
+  z-index: 2;
+  top: calc(var(--gap) + 40px + var(--s-2));
+  left: calc(var(--panel) + 2 * var(--gap));
+  width: 300px;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+  padding: var(--s-3) var(--s-4);
+}
+
+.routes-legend h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+}
+
+.routes-legend h2 span {
+  padding: 0 var(--s-2);
+  border-radius: 10px;
+  background: var(--marca-suave);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--marca-profunda);
+}
+
+.routes-legend .routes-legend-hint {
+  margin: var(--s-2) 0 0;
+  line-height: 1.4;
+}
+
+.routes-legend .routes-chips {
+  gap: var(--s-1);
+}
+
+.routes-legend .route-chip {
+  min-width: 44px;
+  height: 28px;
+  padding: 0 var(--s-2);
+}
+
+/* The layers button no longer spans the top, so the right-hand detail starts at the top edge */
+@media (min-width: 901px) {
+  .overlay-right {
+    top: var(--gap);
+    max-height: calc(100% - 140px);
+  }
+}
+
+.layers-active {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding-left: var(--s-2);
+  border-left: 1px solid var(--linea-fuerte);
+  color: var(--marca);
+}
+
+.layers-more {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--grafito);
+}

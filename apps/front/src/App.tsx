@@ -57,17 +57,18 @@ import { Timeline } from "./ui/Timeline";
 import { readUrlState } from "./urlState";
 import { routeIndex } from "./routes";
 
+// Start with what answers "how is traffic now": everything else is one click away in the layers menu.
 const DEFAULT_LAYERS: LayerVisibility = {
   speed: true,
   vehicles: true,
   buses: true,
   routes: false,
   metro: false,
-  signals: true,
-  stops: true,
-  sources: true,
+  signals: false,
+  stops: false,
+  sources: false,
   buildings: true,
-  measured: true,
+  measured: false,
   imiv: true,
   onlyMeasured: false,
 };
@@ -206,6 +207,7 @@ export function App() {
   const [summed, setSummed] = useState<string[]>([]);
   const areaReq = useRef(0);
   const [fitOpen, setFitOpen] = useState(false);
+  const [routesInView, setRoutesInView] = useState<string[]>([]);
   const [fit, setFit] = useState<FitMap | null>(null);
   const [fitLoading, setFitLoading] = useState(false);
   const [fitError, setFitError] = useState<string | null>(null);
@@ -237,7 +239,6 @@ export function App() {
           : null,
     };
   }, [isHome, polygon, drawing, result, tipo, data, fitOpen, fit, fitSize, fitHover]);
-  const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const split = isHome && requested && closed;
   const terrainReady = isHome && closed && !drawing;
   const nearby = useMemo(
@@ -264,6 +265,7 @@ export function App() {
       junctions,
     };
   }, [studies, plotCentroid, imivRadius, openDetail, data]);
+  const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const diff = escenario === "diferencia" && Boolean(result);
   const plotView = useMemo(() => (closed && polygon.length >= 3 ? { ...centroid(polygon), zoom: PLOT_ZOOM } : null), [closed, polygon]);
   // Vista a la que vuelve el mapa: el terreno dibujado o, sin terreno, el centro de la zona.
@@ -688,6 +690,7 @@ export function App() {
         marks={marks}
         imiv={imivMarks}
         version={version}
+        onRoutesInView={setRoutesInView}
         drawing={drawing}
         onDrawPoint={addPoint}
         onDrawClose={closeDraw}
@@ -748,7 +751,7 @@ export function App() {
         )}
       </div>
       {drawing && <DrawBar points={polygon.length} onClose={closeDraw} onCancel={cancelDraw} />}
-      <LayersPanel layers={layers} onChange={changeLayers} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} />
+      <LayersPanel layers={layers} onChange={changeLayers} onReset={() => changeLayers(DEFAULT_LAYERS)} hasMeasured={data.measured.length > 0} metroLines={data.metro?.lines} hasSignals={data.signals.length > 0} hasImiv={studies.length > 0} />
       <div className="overlay overlay-right">
         {!split && imivSection && (
           <section className="results panel" aria-label="Situación base de tu IMIV">
@@ -833,6 +836,7 @@ export function App() {
           {layers.routes && data.buses.length > 0 && (
             <RoutesLegend
               buses={data.buses}
+              inView={routesInView}
               selected={selection?.kind === "route" ? selection.id : null}
               onSelect={selectRoute}
             />
