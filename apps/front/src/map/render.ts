@@ -14,7 +14,7 @@ import { routeIndex } from "../routes";
 import { drawLights } from "./lights";
 import { drawImiv, type ImivMarks } from "./imiv";
 import { drawMetro } from "./metro";
-import { drawBuses, drawCars } from "./vehicles";
+import { CAR_L, drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
 import { autosDia, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad, NEUTRO } from "../movilidad";
 
@@ -621,6 +621,68 @@ const MAX_SETBACK_SHARE = 0.25;
 const MODEL_FADE_M = 8;
 // Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
 const SEGMENT_MARGIN_PX = 40;
+// Espacio entre un bus y un auto del modelo que ocupan la misma pista del mismo tramo.
+const BUS_CLEARANCE_M = 1;
+// Buses en pantalla agrupados por tramo; se reconstruyen cada cuadro.
+let busHead = new Int32Array(0);
+let busNext = new Int32Array(0);
+let busAlong = new Float64Array(0);
+let busLaneOf = new Int32Array(0);
+let busHalf = new Float64Array(0);
+let busCount = 0;
+// Índice de cada tramo en data.segments, armado una vez por red.
+const segmentToIndex = new WeakMap<TwinData, Map<Segment, number>>();
+
+/** Índice de un tramo en data.segments; arma el mapa completo la primera vez. */
+function indexOfSegment(data: TwinData, seg: Segment): number {
+  let index = segmentToIndex.get(data);
+  if (!index) {
+    index = new Map();
+    for (let i = 0; i < data.segments.length; i++) index.set(data.segments[i], i);
+    segmentToIndex.set(data, index);
+  }
+  return index.get(seg) ?? -1;
+}
+
+/** Visita de un bus del cuadro: lo agrega al grupo de su tramo. */
+function visitBusForCollision(i: number) {
+  if (vSim.busOf(i) < 0) return;
+  if (busCount >= busAlong.length) {
+    const cap = Math.max(8, busAlong.length * 2);
+    const along = new Float64Array(cap);
+    along.set(busAlong.subarray(0, busCount));
+    busAlong = along;
+    const next = new Int32Array(cap);
+    next.set(busNext.subarray(0, busCount));
+    busNext = next;
+    const laneOf = new Int32Array(cap);
+    laneOf.set(busLaneOf.subarray(0, busCount));
+    busLaneOf = laneOf;
+    const half = new Float64Array(cap);
+    half.set(busHalf.subarray(0, busCount));
+    busHalf = half;
+  }
+  const net = vSim.net;
+  const l = vSim.link[i];
+  const b = busCount++;
+  busAlong[b] = net.s0[l] + vSim.x[i];
+  busLaneOf[b] = vSim.lane[i];
+  busHalf[b] = vSim.len[i] / 2;
+  const s = net.seg[l];
+  busNext[b] = busHead[s];
+  busHead[s] = b;
+}
+
+/** Recorre los buses en pantalla y los agrupa por tramo. */
+function collectBuses(sim: MicroSim, data: TwinData, view: View) {
+  const segCount = data.segments.length;
+  if (busHead.length < segCount) busHead = new Int32Array(segCount);
+  busHead.fill(-1, 0, segCount);
+  busCount = 0;
+  vSim = sim;
+  const m = 40 / view.k;
+  sim.forEachIn(-view.tx / view.k - m, -view.ty / view.k - m, (view.w - view.tx) / view.k + m, (view.h - view.ty) / view.k + m, visitBusForCollision);
+}
 let vData: TwinData;
 let vSeg: Segment;
 let vStreams: Map<string, ModelStream>;
@@ -676,15 +738,23 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
   const setback = Math.min(STOP_LINE_SETBACK_M, lane.length * MAX_SETBACK_SHARE);
   const scale = lane.length > 0 ? 1 - setback / lane.length : 1;
-  pointAt(lane, Math.min(x, lane.length) * scale, scratch);
+  const along = Math.min(x, lane.length) * scale;
+  // Los buses son agentes que no ven a los autos del modelo; donde hay un bus, el auto del modelo no se dibuja.
+  if (busCount > 0) {
+    const s = indexOfSegment(vData, current);
+    for (let b = busHead[s]; b >= 0; b = busNext[b]) {
+      if (busLaneOf[b] === k % current.laneLines.length && Math.abs(along - busAlong[b]) < busHalf[b] + CAR_L / 2 + BUS_CLEARANCE_M) return true;
+    }
+  }
+  pointAt(lane, along, scratch);
   // Los autos fuera de la pantalla no se dibujan, pero la visita sigue porque los que siguen pueden estar en pantalla.
   const sx = vTx + vK * scratch.u;
   const sy = vTy + vK * scratch.v;
   if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
   let alpha = 1;
   if (!stopped && current === vSeg) {
-    const along = Math.min(x, lane.length);
-    alpha = Math.min(1, along / MODEL_FADE_M, (lane.length - along) / MODEL_FADE_M);
+    const fadeAlong = Math.min(x, lane.length);
+    alpha = Math.min(1, fadeAlong / MODEL_FADE_M, (lane.length - fadeAlong) / MODEL_FADE_M);
   }
   if (alpha <= 0) return true;
   if (alpha >= 1) {
@@ -807,6 +877,8 @@ export function drawVehicles(
     tripPoses.length = 0;
     for (const list of fading) list.length = 0;
     for (const list of tripFading) list.length = 0;
+    if (layers.buses && sim.alpha > 0) collectBuses(sim, data, view);
+    else busCount = 0;
     placeModelCars(view, data, streams, t);
     drawCars(ctx, carPoses, ppm, 1);
     drawCars(ctx, tripPoses, ppm, 1, COLORS.proyecto);
