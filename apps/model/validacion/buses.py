@@ -1,6 +1,6 @@
 """M4: tiempo de bus del modelo contra el tiempo observado en las etapas bip! de varios cortes.
 
-    python3 apps/model/validacion/buses.py --celdas <carpeta> [--ajuste 2025-11] [--salida buses.json]
+    python3 apps/model/validacion/buses.py --celdas <carpeta> [--ajuste 2025-11] [--salida buses.json] [--escribir-factor]
 
 Lee `celdas_<corte>.csv` de la carpeta, una fila por par de paraderos de un trazado y período con 10 etapas o más:
 zona, trazado, recorrido, k0 y k1 (posición de los paraderos en el trazado), periodo, etapas, tiempo_s (mediana del
@@ -11,6 +11,9 @@ Une los pares en rutas de 3 a 15 km. El tiempo de bus del modelo es el tiempo de
 por un factor por zona y período, ajustado en el corte de ajuste (mediana de observado sobre modelo). Cuenta, en
 cada corte, las rutas dentro de 15 % o 1 minuto del tiempo observado. El techo es la misma cuenta usando como
 predicción el tiempo observado de los mismos pares en el corte de ajuste.
+
+Con `--escribir-factor`, escribe además el `factor_bus.json` de cada zona con el factor del corte de ajuste, medido
+sobre la velocidad de `network.json`, que es la que el modelo multiplica por el factor.
 """
 
 import argparse
@@ -35,6 +38,9 @@ TOLERANCIA_S = 60
 # La meta de M4 es esta parte del techo de los datos.
 META_PARTE_DEL_TECHO = 0.9
 KMH_A_MS = 1 / 3.6
+# Período de las celdas y período de `factor_bus.json`.
+PERIODO_A_PERIODO_FACTOR = {"07-09": "am", "11-14": "mediodia", "18-20": "pm", "21-23": "noche"}
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
 
 def leer_celdas(ruta):
@@ -104,6 +110,22 @@ def rutas(celdas):
     return [r for r in salida if sum(c["dist_m"] for c in r[3]) <= RUTA_MAX_M]
 
 
+def rutas_con_auto(celdas, tramo_a_velocidad):
+    """Rutas de un corte con su tiempo observado y su tiempo de auto del modelo.
+
+    Args:
+        celdas: celdas de un corte.
+        tramo_a_velocidad: id de tramo -> velocidad en km/h por intervalo de 15 minutos.
+
+    Returns:
+        Lista de {"zona", "periodo", "observado", "auto"}, en segundos.
+    """
+    return [
+        {"zona": z, "periodo": p, "observado": sum(c["tiempo_s"] for c in cs), "auto": sum(tiempo_auto(c, tramo_a_velocidad) for c in cs)}
+        for z, _, p, cs in rutas(celdas)
+    ]
+
+
 def dentro(prediccion, observado):
     """Si una predicción queda dentro de 15 % o de 1 minuto del tiempo observado.
 
@@ -159,24 +181,45 @@ def techo(celdas_corte, celdas_ajuste):
     return sum(resultados) / len(resultados), len(resultados)
 
 
+def escribir_factores(celdas_ajuste, tramos, corte):
+    """Escribe el `factor_bus.json` de cada zona de las celdas, ajustado sobre la velocidad de `network.json`.
+
+    Args:
+        celdas_ajuste: celdas del corte de ajuste.
+        tramos: tramos de las redes de las zonas, con `id` y `vel_red`.
+        corte: nombre del corte de ajuste, como `2025-11`.
+
+    Returns:
+        Diccionario zona -> período de `factor_bus.json` -> factor.
+    """
+    clave_a_factor = factores(rutas_con_auto(celdas_ajuste, {t.id: t.vel_red for t in tramos}))
+    ano, mes = corte.split("-")
+    zona_a_factor = {}
+    for zona_id in sorted({z for z, _ in clave_a_factor}):
+        zona = cargar_zona(zona_id)
+        factor = {PERIODO_A_PERIODO_FACTOR[p]: round(clave_a_factor[(zona_id, p)], 2) for p in PERIODO_A_BINS if (zona_id, p) in clave_a_factor}
+        fuente = (
+            f"Etapas bip! de {MESES[int(mes) - 1]} de {ano} (DTPM, ADATRAP) en {zona.nombre}: mediana, en rutas de "
+            f"{RUTA_MIN_M // 1000} a {RUTA_MAX_M // 1000} km, del tiempo de bus observado sobre el tiempo de auto de network.json, por período"
+        )
+        zona.factor_bus.write_text(json.dumps({"fuente": fuente, "factor": factor}, ensure_ascii=False, indent=1) + "\n")
+        zona_a_factor[zona_id] = factor
+    return zona_a_factor
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--celdas", type=Path, required=True, help="Carpeta con celdas_<corte>.csv")
     parser.add_argument("--ajuste", default=CORTE_AJUSTE, help="Corte donde se ajusta el factor")
     parser.add_argument("--salida", type=Path, default=Path("buses.json"))
+    parser.add_argument("--escribir-factor", action="store_true", help="Escribe factor_bus.json de cada zona con el corte de ajuste")
     args = parser.parse_args()
 
     corte_a_celdas = {r.stem.removeprefix("celdas_"): leer_celdas(r) for r in sorted(args.celdas.glob("celdas_*.csv"))}
     zonas = {c["zona"] for celdas in corte_a_celdas.values() for c in celdas}
-    tramo_a_velocidad = {t.id: t.vel_base for z in sorted(zonas) for t in Red(cargar_zona(z).red).tramos}
-    corte_a_rutas = {}
-    for corte, celdas in corte_a_celdas.items():
-        for c in celdas:
-            c["auto_s"] = tiempo_auto(c, tramo_a_velocidad)
-        corte_a_rutas[corte] = [
-            {"zona": z, "periodo": p, "observado": sum(c["tiempo_s"] for c in cs), "auto": sum(c["auto_s"] for c in cs)}
-            for z, _, p, cs in rutas(celdas)
-        ]
+    tramos = [t for z in sorted(zonas) for t in Red(cargar_zona(z).red).tramos]
+    tramo_a_velocidad = {t.id: t.vel_base for t in tramos}
+    corte_a_rutas = {corte: rutas_con_auto(celdas, tramo_a_velocidad) for corte, celdas in corte_a_celdas.items()}
     clave_a_factor = factores(corte_a_rutas[args.ajuste])
     resultado = {"ajuste": args.ajuste, "factores": {f"{z}|{p}": round(f, 2) for (z, p), f in sorted(clave_a_factor.items())}, "cortes": {}}
     for corte, rs in corte_a_rutas.items():
@@ -191,6 +234,9 @@ def main():
     for corte, f in resultado["cortes"].items():
         extra = f"  techo {f['techo_pct']} % ({f['rutas_techo']} rutas), meta {f['meta_pct']} %" if "techo_pct" in f else "  (ajuste)"
         print(f"{corte}: {f['dentro_pct']} % de {f['rutas']} rutas dentro de 15 % o 1 min{extra}")
+    if args.escribir_factor:
+        for zona_id, factor in escribir_factores(corte_a_celdas[args.ajuste], tramos, args.ajuste).items():
+            print(f"factor_bus.json de {zona_id}: {factor}")
 
 
 if __name__ == "__main__":
