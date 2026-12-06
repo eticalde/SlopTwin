@@ -1481,3 +1481,38 @@ button {
   font-size: 10.5px;
   color: var(--grafito);
 }
+
+.swatch-measured {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  background: var(--tinta);
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1.5px var(--papel);
+}
+
+.swatch-measured-line {
+  background: linear-gradient(90deg, var(--tinta) 0 60%, color-mix(in srgb, var(--tinta) 30%, transparent) 60%);
+}
+
+.measured-hours {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
+.measured-hours li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.measured-hours li.now {
+  background: var(--azul-suave);
+  font-weight: 600;
+}

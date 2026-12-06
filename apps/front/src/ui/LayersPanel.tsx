@@ -8,7 +8,11 @@ interface Props {
   zoomHint: boolean;
   transitSource?: string;
   trafficSource?: string;
+  hasMeasured?: boolean;
 }
+
+// Capas que solo existen donde hay conteos.
+const MEASURED_ONLY = new Set<keyof LayerVisibility>(["measured", "onlyMeasured"]);
 
 const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode; note?: string }[] = [
   {
@@ -45,15 +49,34 @@ const ROWS: { key: keyof LayerVisibility; label: string; swatch: React.ReactNode
     label: "Edificios",
     swatch: <span className="swatch swatch-building" />,
   },
+  {
+    key: "measured",
+    label: "Cruces con conteo",
+    swatch: <span className="swatch swatch-measured" />,
+  },
+  {
+    key: "onlyMeasured",
+    label: "Solo datos medidos",
+    swatch: <span className="swatch swatch-line swatch-measured-line" />,
+    note: "Oculta las calles estimadas",
+  },
 ];
 
-export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS DTPM de noviembre 2026", trafficSource }: Props) {
+export function LayersPanel({
+  layers,
+  onChange,
+  zoomHint,
+  transitSource = "GTFS DTPM de noviembre 2026",
+  trafficSource,
+  hasMeasured = false,
+}: Props) {
   const [initiallyOpen] = useState(() => window.matchMedia("(min-width: 601px)").matches);
+  const rows = ROWS.filter((row) => hasMeasured || !MEASURED_ONLY.has(row.key));
   return (
     <details className="layers panel" open={initiallyOpen}>
       <summary>Capas</summary>
       <ul>
-        {ROWS.map((row) => (
+        {rows.map((row) => (
           <li key={row.key}>
             <label>
               <input
@@ -63,7 +86,7 @@ export function LayersPanel({ layers, onChange, zoomHint, transitSource = "GTFS 
               />
               {row.swatch}
               <span className="layer-label">{row.label}</span>
-              {row.note && zoomHint && <span className="layer-note">{row.note}</span>}
+              {row.note && (zoomHint || MEASURED_ONLY.has(row.key)) && <span className="layer-note">{row.note}</span>}
             </label>
           </li>
         ))}

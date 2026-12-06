@@ -20,6 +20,8 @@ export interface LayerVisibility {
   buses: boolean;
   stops: boolean;
   buildings: boolean;
+  measured: boolean;
+  onlyMeasured: boolean;
 }
 
 export const FONT = '"Inter", system-ui, sans-serif';
@@ -260,13 +262,17 @@ export function drawStreets(
   bin: number,
   selectedId: string | null,
   mode: StreetMode = "speed",
+  onlyMeasured = false,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
   const ppm = pxPerMeter(view);
   const high = z >= 15;
+  // Donde hay conteos, las calles estimadas se dibujan más tenues que las medidas.
+  const hasMeasured = !data.meta.synthetic_traffic;
   const list = data.segments.filter((seg) => {
     const rank = CLASS_RANK[seg.cls] ?? 1;
+    if (onlyMeasured && hasMeasured && !seg.measured) return false;
     if (rank === 1 && z < 14) return false;
     return visible(view, seg.center.bbox);
   });
@@ -280,7 +286,8 @@ export function drawStreets(
     const line = high ? seg.band : seg.center;
     const width = high ? Math.max(2, seg.bandWidth * ppm * 0.92) : SPEED_LOW_ZOOM_PX[rank];
     const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-    ctx.globalAlpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+    const alpha = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+    ctx.globalAlpha = hasMeasured && !seg.measured && mode === "speed" ? alpha * 0.5 : alpha;
     ctx.strokeStyle = streetColor(seg, bin, mode);
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -457,6 +464,35 @@ function drawTerrain(ctx: CanvasRenderingContext2D, view: View, marks: MapMarks)
   });
 }
 
+/** Cruces con conteo IMIV: un rombo de tinta, como un punto de control en un plano. */
+function drawMeasured(ctx: CanvasRenderingContext2D, view: View, data: TwinData, selectedId: string | null, boxes: Box[]) {
+  for (const p of data.measured) {
+    const x = view.tx + view.k * p.u;
+    const y = view.ty + view.k * p.v;
+    if (x < -20 || y < -20 || x > view.w + 20 || y > view.h + 20) continue;
+    const r = p.id === selectedId ? 8 : 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fillStyle = COLORS.tinta;
+    ctx.strokeStyle = COLORS.papel;
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+    if (p.id === selectedId) {
+      ctx.strokeStyle = COLORS.tinta;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 13, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    boxes.push({ x, y, r: r + 4 });
+  }
+}
+
 function drawStamp(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, ink: string = COLORS.naranja) {
   const text = label.toUpperCase();
   ctx.save();
@@ -519,6 +555,7 @@ export function drawLabels(
   layers: LayerVisibility,
   selectedStopId: string | null,
   marks?: MapMarks,
+  selectedMeasuredId: string | null = null,
 ) {
   ctx.clearRect(0, 0, view.w, view.h);
   const z = zoomOf(view);
@@ -527,6 +564,7 @@ export function drawLabels(
   drawGridLabels(ctx, view);
   drawBoundary(ctx, view, data);
   if (marks) drawMarks(ctx, view, marks);
+  if (layers.measured) drawMeasured(ctx, view, data, selectedMeasuredId, boxes);
 
   if (layers.stops && z >= 15) {
     for (const stop of data.stops) {

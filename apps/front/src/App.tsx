@@ -34,6 +34,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
   buses: true,
   stops: true,
   buildings: true,
+  measured: true,
+  onlyMeasured: false,
 };
 
 const HOME_AREA = "conchali";
@@ -301,6 +303,7 @@ export function App() {
           onChange={setLayers}
           zoomHint
           transitSource={data.meta.sources.transit}
+          hasMeasured={data.measured.length > 0}
           trafficSource={data.meta.synthetic_traffic ? undefined : data.meta.sources.traffic}
         />
       </div>

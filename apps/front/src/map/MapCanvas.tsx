@@ -16,7 +16,11 @@ import {
   zoomOf,
 } from "./render";
 
-export type Selection = { kind: "segment"; id: string } | { kind: "stop"; id: string } | null;
+export type Selection =
+  | { kind: "segment"; id: string }
+  | { kind: "stop"; id: string }
+  | { kind: "measured"; id: string }
+  | null;
 
 interface Props {
   data: TwinData;
@@ -41,8 +45,20 @@ const MAX_ZOOM = 21;
 type CanvasName = "base" | "streets" | "vehicles" | "labels";
 const CANVASES: CanvasName[] = ["base", "streets", "vehicles", "labels"];
 
-function pick(data: TwinData, view: View, x: number, y: number): Selection {
+function pick(data: TwinData, view: View, x: number, y: number, layers: LayerVisibility): Selection {
   const z = zoomOf(view);
+  if (layers.measured) {
+    let bestPoint: string | null = null;
+    let bestD = 10;
+    for (const p of data.measured) {
+      const d = Math.hypot(view.tx + view.k * p.u - x, view.ty + view.k * p.v - y);
+      if (d < bestD) {
+        bestD = d;
+        bestPoint = p.id;
+      }
+    }
+    if (bestPoint) return { kind: "measured", id: bestPoint };
+  }
   if (z >= 15) {
     let bestStop: string | null = null;
     let bestD = 12;
@@ -131,12 +147,12 @@ export function MapCanvas({
       const bin = Math.floor(t / binS);
       if (dirty.current.has("base")) drawBase(ctx.base, view, data, lv);
       if (dirty.current.has("streets")) {
-        if (lv.speed) drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null, streetMode);
+        if (lv.speed) drawStreets(ctx.streets, view, data, bin, sel?.kind === "segment" ? sel.id : null, streetMode, lv.onlyMeasured);
         else ctx.streets.clearRect(0, 0, view.w, view.h);
       }
       if (dirty.current.has("vehicles")) drawVehicles(ctx.vehicles, view, data, t, lv);
       if (dirty.current.has("labels")) {
-        drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks);
+        drawLabels(ctx.labels, view, data, lv, sel?.kind === "stop" ? sel.id : null, mapMarks, sel?.kind === "measured" ? sel.id : null);
         const last = mapMarks?.terreno.at(-1);
         const hover = hoverRef.current;
         if (isDrawing && last && hover) {
@@ -292,7 +308,7 @@ export function MapCanvas({
             else onDrawPoint?.(uToLon((x - view.tx) / view.k), vToLat((y - view.ty) / view.k));
             return;
           }
-          onSelect(pick(data, view, x, y));
+          onSelect(pick(data, view, x, y, layers));
         }}
         onMouseMove={(event) => {
           const [x, y] = pointer(event);
@@ -303,7 +319,7 @@ export function MapCanvas({
             return;
           }
           hoverRef.current = null;
-          event.currentTarget.style.cursor = pick(data, viewRef.current, x, y) ? "pointer" : "grab";
+          event.currentTarget.style.cursor = pick(data, viewRef.current, x, y, layers) ? "pointer" : "grab";
         }}
       >
         {CANVASES.map((name) => (

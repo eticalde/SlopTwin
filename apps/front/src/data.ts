@@ -16,6 +16,7 @@ export interface Meta {
   generated_at: string;
   synthetic_traffic: boolean;
   sources: Record<string, string>;
+  measured_points?: RawMeasuredPoint[];
   profile: { ratio: number[]; speed: number[] };
 }
 
@@ -31,6 +32,24 @@ interface RawSegment {
   coords: number[];
   speed: number[];
   flow: number[];
+  measured?: boolean;
+  measured_hours?: number[];
+}
+
+interface RawMeasuredPoint {
+  cruce: string;
+  estudio: string;
+  fecha: string;
+  lon: number;
+  lat: number;
+  /** Autos por hora que entran al cruce en día laboral, de 0 a 23 h; null donde no se midió. */
+  flow: (number | null)[];
+}
+
+export interface MeasuredPoint extends RawMeasuredPoint {
+  id: string;
+  u: number;
+  v: number;
 }
 
 interface RawBusRoute {
@@ -97,6 +116,7 @@ export interface TwinData {
   segments: Segment[];
   buses: BusRoute[];
   stops: Stop[];
+  measured: MeasuredPoint[];
   base: Base;
 }
 
@@ -192,6 +212,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
     segments,
     buses: busRoutes,
     stops: stops.stops.map((s) => ({ ...s, u: lonToU(s.lon), v: latToV(s.lat) })),
+    measured: (meta.measured_points ?? []).map((p, i) => ({ ...p, id: `m${i}`, u: lonToU(p.lon), v: latToV(p.lat) })),
     base: {
       boundary: toLines(meta.boundary ?? []),
       buildings: toLines(base.buildings),

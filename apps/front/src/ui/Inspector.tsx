@@ -23,6 +23,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
 
   const segment = selection?.kind === "segment" ? data.segments.find((s) => s.id === selection.id) : undefined;
   const stop = selection?.kind === "stop" ? data.stops.find((s) => s.id === selection.id) : undefined;
+  const point = selection?.kind === "measured" ? data.measured.find((p) => p.id === selection.id) : undefined;
 
   const stopRoutes = useMemo(() => {
     if (!stop) return [];
@@ -41,6 +42,47 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
     }
     return [...seen.values()].sort((a, b) => a.route.localeCompare(b.route, "es", { numeric: true }));
   }, [stop, data]);
+
+  if (point) {
+    const hour = Math.floor(t / 3600) % 24;
+    const now = point.flow[hour];
+    const hours = point.flow.flatMap((f, h) => (f === null ? [] : [h]));
+    const [y, m, d] = point.fecha.split("-");
+    return (
+      <aside className="inspector panel" aria-live="polite">
+        <header>
+          <h2>{point.cruce}</h2>
+          <button type="button" className="close" onClick={onClose} aria-label="Cerrar detalle">
+            ×
+          </button>
+        </header>
+        <p className="inspector-sub">
+          Conteo del {point.estudio}, medido el {d}-{m}-{y}
+        </p>
+        <dl className="stats">
+          <div>
+            <dt>Autos que entran al cruce a las {formatClock(t)}</dt>
+            <dd>{now === null ? <small>Sin medición a esta hora</small> : <>{number.format(now)} <small>veh/h</small></>}</dd>
+          </div>
+          <div>
+            <dt>Horas medidas</dt>
+            <dd>
+              <small>{hours.map((h) => `${h}:00`).join(", ")}</small>
+            </dd>
+          </div>
+        </dl>
+        <ul className="measured-hours">
+          {hours.map((h) => (
+            <li key={h} className={h === hour ? "now" : undefined}>
+              <span>{h}:00</span>
+              <span>{number.format(point.flow[h]!)} veh/h</span>
+            </li>
+          ))}
+        </ul>
+        <p className="inspector-note">Día laboral, suma de todos los accesos. Los tramos que llegan a este cruce usan estos autos en el mapa.</p>
+      </aside>
+    );
+  }
 
   if (!segment && !stop) {
     if (compact) return null;
