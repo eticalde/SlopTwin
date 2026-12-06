@@ -187,7 +187,8 @@ const MIN_AREA_ZOOM = 13;
 /** Cámara que deja toda la zona en pantalla, para que se vea su contorno. */
 function wholeArea([w, s, e, n]: [number, number, number, number], id: string) {
   const fit = Math.min(window.innerWidth / (lonToU(e) - lonToU(w)), window.innerHeight / (latToV(s) - latToV(n))) * AREA_MARGIN;
-  return { lon: (w + e) / 2, lat: (s + n) / 2, zoom: Math.max(zoomFromScale(fit), MIN_AREA_ZOOM), key: `area:${id}:${Date.now()}` };
+  const box: [number, number, number, number] = [w, s, e, n];
+  return { lon: (w + e) / 2, lat: (s + n) / 2, zoom: Math.max(zoomFromScale(fit), MIN_AREA_ZOOM), key: `area:${id}:${Date.now()}`, box };
 }
 
 export function App() {
@@ -299,6 +300,7 @@ export function App() {
   const home = isHome ? plotView : null;
   const goHome = () => {
     if (home) setFocus({ ...home, key: `home:${Date.now()}` });
+    else if (data && !isHome) setFocus(wholeArea(data.meta.bbox, areaId));
     else if (data) setFocus({ lon: data.meta.center[0], lat: data.meta.center[1], zoom: PLOT_ZOOM, key: `home:${Date.now()}` });
   };
 
@@ -742,6 +744,7 @@ export function App() {
         onHoverPoint={obras.tool ? NO_HOVER : fitOpen && fit ? hoverFitCell : undefined}
         focus={focus}
         home={home}
+        fitHome={!isHome}
         insetRight={split ? paneW : 0}
         initialView={startView}
       />

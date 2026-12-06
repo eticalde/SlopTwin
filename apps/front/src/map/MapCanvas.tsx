@@ -50,6 +50,40 @@ export interface MapFocus {
   lat: number;
   zoom: number;
   key: string;
+  /** Si viene, la cámara encuadra este rectángulo [oeste, sur, este, norte] en el espacio que dejan libre los paneles. */
+  box?: [number, number, number, number];
+}
+
+// Aire alrededor del encuadre, y espacio arriba para el rótulo del marco de la zona.
+const FIT_GAP_PX = 32;
+const FIT_LABEL_PX = 40;
+
+/** Parte del mapa que no tapan los paneles, la barra de capas, la línea de tiempo ni los controles. */
+function freeRect(container: HTMLElement, insetRight: number) {
+  const box = container.getBoundingClientRect();
+  const rectOf = (selector: string) => {
+    const rects = Array.from(document.querySelectorAll(selector), (el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    return rects;
+  };
+  const left = Math.max(0, ...rectOf(".overlay-left > *").map((r) => r.right - box.left));
+  const top = Math.max(0, ...rectOf(".layer-bar").map((r) => r.bottom - box.top));
+  const bottom = Math.min(box.height, ...rectOf(".overlay-bottom > *").map((r) => r.top - box.top));
+  const right = Math.min(box.width - insetRight, ...rectOf(".map-controls").map((r) => r.left - box.left));
+  const free = { x0: left + FIT_GAP_PX, y0: top + FIT_LABEL_PX, x1: right - FIT_GAP_PX, y1: bottom - FIT_GAP_PX };
+  return free;
+}
+
+/** Cámara que encuadra `box` en la parte libre del mapa; null si no queda espacio. */
+function fitBox(container: HTMLElement, insetRight: number, [w, s, e, n]: [number, number, number, number]) {
+  const free = freeRect(container, insetRight);
+  const fw = free.x1 - free.x0;
+  const fh = free.y1 - free.y0;
+  if (fw < 80 || fh < 80) return null;
+  const k = Math.min(fw / (lonToU(e) - lonToU(w)), fh / (latToV(s) - latToV(n)));
+  const cu = (lonToU(w) + lonToU(e)) / 2;
+  const cv = (latToV(s) + latToV(n)) / 2;
+  const transform = zoomIdentity.translate((free.x0 + free.x1) / 2 - k * cu, (free.y0 + free.y1) / 2 - k * cv).scale(k);
+  return transform;
 }
 
 interface Props {
@@ -64,6 +98,8 @@ interface Props {
   focus?: MapFocus | null;
   /** Vista a la que lleva «Volver al inicio»; sin ella, el centro de la zona. */
   home?: { lon: number; lat: number; zoom: number } | null;
+  /** «Centrar» encuadra la zona entera en vez de ir al centro de cerca. */
+  fitHome?: boolean;
   drawing?: boolean;
   onDrawPoint?: (lon: number, lat: number) => void;
   onDrawClose?: () => void;
@@ -184,6 +220,7 @@ export function MapCanvas({
   onRoutesInView,
   focus = null,
   home = null,
+  fitHome = false,
   drawing = false,
   onDrawPoint,
   onDrawClose,
@@ -660,18 +697,13 @@ export function MapCanvas({
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !zoomRef.current || !focus) return;
-    const k = scaleFromZoom(focus.zoom);
     const view = viewRef.current;
+    const k = scaleFromZoom(focus.zoom);
+    const centered = zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k);
+    const target = (focus.box && fitBox(container, insetRight, focus.box)) || centered;
     stopMotionRef.current();
     zoomUntil.current = 0;
-    select(container)
-      .transition()
-      .duration(dur(700))
-      .ease(easeCubicInOut)
-      .call(
-        zoomRef.current.transform,
-        zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(focus.lon), view.h / 2 - k * latToV(focus.lat)).scale(k),
-      );
+    select(container).transition().duration(dur(700)).ease(easeCubicInOut).call(zoomRef.current.transform, target);
     // Solo se mueve cuando cambia el destino, no en cada render.
   }, [focusKey]);
 
@@ -700,16 +732,11 @@ export function MapCanvas({
     const { lon, lat, zoom } = home ?? { lon: centerLon, lat: centerLat, zoom: INITIAL_ZOOM };
     const k = scaleFromZoom(zoom);
     const view = viewRef.current;
+    const centered = zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(lon), view.h / 2 - k * latToV(lat)).scale(k);
+    const target = (fitHome && !home && fitBox(container, insetRight, data.meta.bbox)) || centered;
     stopMotionRef.current();
     zoomUntil.current = 0;
-    select(container)
-      .transition()
-      .duration(dur(600))
-      .ease(easeCubicInOut)
-      .call(
-        zoomRef.current.transform,
-        zoomIdentity.translate((view.w - insetRight) / 2 - k * lonToU(lon), view.h / 2 - k * latToV(lat)).scale(k),
-      );
+    select(container).transition().duration(dur(600)).ease(easeCubicInOut).call(zoomRef.current.transform, target);
   };
 
   const pointer = (event: React.MouseEvent<HTMLDivElement>) => {

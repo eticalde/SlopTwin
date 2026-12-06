@@ -274,7 +274,7 @@ function panelRects(canvas: HTMLCanvasElement, dx: number, dy: number) {
   // El contenedor no se transforma durante los gestos, el canvas sí.
   const box = (canvas.parentElement ?? canvas).getBoundingClientRect();
   const origin = { left: box.left - dx, top: box.top - dy };
-  const nodes = document.querySelectorAll(".overlay > *, .layer-bar ul");
+  const nodes = document.querySelectorAll(".overlay > *, .layer-bar, .map-controls");
   const rects = Array.from(nodes, (node) => {
     const r = node.getBoundingClientRect();
     return { left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top };
