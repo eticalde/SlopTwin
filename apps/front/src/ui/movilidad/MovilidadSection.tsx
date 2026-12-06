@@ -67,8 +67,7 @@ export function MovilidadSection({ result, onCapa }: Props) {
   const tope = Math.round(duracion.tope * 100);
 
   return (
-    <section className="evaluation-section movilidad">
-      <h3>Movilidad</h3>
+    <section className="movilidad">
       <p className="scenario-hint">
         Qué cambia para los que ya circulan. Elige una tarjeta para ver su detalle y su capa en el mapa; otro clic vuelve a la velocidad.
       </p>

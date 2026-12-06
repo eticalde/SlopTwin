@@ -28,7 +28,7 @@ export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: n
                 {acceso}
                 {acceso === sweep.acceso_actual && " (actual)"}
               </strong>
-              <span className="mono">{decimal.format(point.reparto_pct.local)} % local</span>
+              <span className="mono">{decimal.format(point.reparto_pct.local)} % local en el día</span>
             </div>
             <div className="bar-track tall bordered" aria-hidden="true">
               {GROUPS.map((g) => (
@@ -45,7 +45,10 @@ export function AccessSplit({ sweep, superficie }: { sweep: Sweep; superficie: n
           </span>
         ))}
       </p>
-      <p className="movilidad-foot">Autos-km del proyecto en el día por tipo de calle, con la superficie más cercana a la actual.</p>
+      <p className="movilidad-foot">
+        Autos-km del proyecto por tipo de calle en toda la red y en todo el día, con la superficie más cercana a la actual. La tabla de
+        arriba mide solo la hora punta dentro del área de influencia, por eso su parte por calles locales es distinta.
+      </p>
     </div>
   );
 }

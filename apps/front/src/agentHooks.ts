@@ -18,6 +18,8 @@ export interface EvaluationSnapshot {
   loading: boolean;
   error: string | null;
   escenario: string;
+  /** Pestaña abierta de la evaluación. */
+  tab: string;
   tipo: string | null;
   carTripsPeak: number | null;
   imivCategory: string | null;

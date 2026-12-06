@@ -2871,3 +2871,53 @@ button {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+
+/* Pestañas de la evaluación: quedan arriba al bajar por el panel */
+
+.evaluation-tabs {
+  position: sticky;
+  z-index: 2;
+  /* Pega contra el borde del panel, no contra su relleno superior. */
+  top: -22px;
+  display: flex;
+  gap: 4px;
+  margin-top: 0;
+  padding-top: 22px;
+  border-bottom: 1.5px solid var(--tinta);
+  background: var(--papel);
+}
+
+.evaluation-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid transparent;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  margin-bottom: -1.5px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+  font-weight: 700;
+  color: var(--grafito);
+  cursor: pointer;
+}
+
+.evaluation-tabs button:hover {
+  color: var(--tinta);
+}
+
+.evaluation-tabs button[aria-selected="true"] {
+  border-color: var(--tinta);
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.evaluation-panel > .movilidad > .scenario-hint {
+  margin: 16px 0 0;
+}
+
+.evaluation-section.first {
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
+}

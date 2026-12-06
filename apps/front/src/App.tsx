@@ -27,6 +27,7 @@ import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
 import { DrawBar, type Escenario, ProjectFields, ProjectPanel } from "./ui/ProjectPanel";
 import { EvaluationPane } from "./ui/EvaluationPane";
+import type { EvaluationTab } from "./ui/EvaluationTabs";
 import { FitPanel } from "./ui/FitPanel";
 import { integer } from "./ui/ResultsPanel";
 import { Legend } from "./ui/Legend";
@@ -130,6 +131,7 @@ export function App() {
   const urlSimulates = Boolean(URL_STATE.plot && URL_STATE.simulate);
   const [escenario, setEscenario] = useState<Escenario>(urlSimulates ? "diferencia" : "proyecto");
   const [capa, setCapa] = useState<CapaMovilidad | null>(null);
+  const [tab, setTab] = useState<EvaluationTab>(URL_STATE.tab ?? "imiv");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
@@ -292,6 +294,11 @@ export function App() {
     setEscenario("diferencia");
     setFocus({ ...centroid(EXAMPLE.poligono), zoom: 16.4, key: `example:${Date.now()}` });
   };
+  const chooseTab = (next: EvaluationTab) => {
+    setTab(next);
+    // Las capas de movilidad solo se ven con su pestaña abierta.
+    if (next !== "movilidad") setCapa(null);
+  };
   const chooseCapa = (next: CapaMovilidad | null) => {
     setCapa(next);
     // Las capas de movilidad muestran el resultado con proyecto.
@@ -349,6 +356,7 @@ export function App() {
   };
   const closeEvaluation = () => {
     setCapa(null);
+    setTab("imiv");
     setRequested(false);
     setResult(null);
     setSweep(null);
@@ -434,6 +442,7 @@ export function App() {
             loading,
             error: simError,
             escenario,
+            tab,
             tipo: result?.tipo ?? null,
             carTripsPeak: result?.metricas.viajes_auto_punta ?? null,
             imivCategory: result?.metricas.categoria_imiv ?? null,
@@ -577,6 +586,8 @@ export function App() {
           escenario={escenario}
           onEscenario={setEscenario}
           onCapa={chooseCapa}
+          tab={tab}
+          onTab={chooseTab}
           fields={
             <ProjectFields
               catalog={catalog}

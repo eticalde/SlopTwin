@@ -35,6 +35,7 @@ Los autos y buses aparecen desde z15 aproximadamente; con menos zoom se ve solo 
 | `plot` | `-70.696,-33.3665;-70.6944,-33.3665;-70.6944,-33.3675` | Terreno ya cerrado, esquinas `lon,lat` (solo Conchalí) |
 | `tipo`, `promotor` | `tipo=parque&promotor=publico` | Proyecto del terreno |
 | `simulate` | `simulate` | Simula el terreno al abrir |
+| `tab` | `movilidad` | Pestaña de la evaluación que se abre: `imiv`, `movilidad` o `ajustar` |
 
 **Leer el mapa sin mirar píxeles.** En `npm run dev`, `window.__inercia` expone:
 
