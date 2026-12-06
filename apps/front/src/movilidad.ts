@@ -65,6 +65,8 @@ export interface TramoDuracion {
 export interface Duracion {
   tope: number;
   tramos: TramoDuracion[];
+  /** Horas sobre el tope sin y con proyecto, para cada tramo que suma horas. */
+  tramo_a_horas: Record<string, [number, number]>;
 }
 
 export interface Movilidad {
@@ -75,7 +77,7 @@ export interface Movilidad {
 }
 
 /** Capas del mapa que dibujan un indicador de movilidad en vez de la velocidad. */
-export type CapaMovilidad = "desvio" | "colas" | "buses";
+export type CapaMovilidad = "desvio" | "colas" | "buses" | "duracion";
 
 export interface Clase {
   hasta: number;
@@ -102,6 +104,12 @@ export const CLASES_BUS: Clase[] = [
   { hasta: Infinity, color: COLORS.lento, label: "Más de 2" },
 ];
 
+export const CLASES_DURACION: Clase[] = [
+  { hasta: 1, color: "#E8B48C", label: "Hasta 1 hora más" },
+  { hasta: 2, color: COLORS.medio, label: "1 a 2 horas más" },
+  { hasta: Infinity, color: COLORS.lento, label: "Más de 2 horas más" },
+];
+
 export function colorDeClase(clases: Clase[], valor: number): string {
   return (clases.find((c) => valor <= c.hasta) ?? clases[clases.length - 1]).color;
 }
@@ -112,10 +120,15 @@ export function autosDia(serieVehH: ArrayLike<number>, binS: number): number {
   return (suma * binS) / 3600;
 }
 
-/** Deja en cada tramo su cola por bin y en cada recorrido su demora por bus, para dibujarlas. */
+/** Deja en cada tramo su cola por bin y sus horas extra casi lleno, y en cada recorrido su demora por bus, para dibujarlas. */
 export function applyMobility(data: TwinData, movilidad: Movilidad | null): void {
   const tramoAColas = new Map(movilidad?.colas.tramos.map((t) => [t.id, t.serie_m]));
+  const tramoAHoras = movilidad?.duracion.tramo_a_horas ?? {};
   const recorridoADemora = new Map(movilidad?.demora.recorridos.map((r) => [r.id, r.min_por_bus]));
-  for (const seg of data.segments) seg.queueM = tramoAColas.get(seg.id) ?? null;
+  for (const seg of data.segments) {
+    seg.queueM = tramoAColas.get(seg.id) ?? null;
+    const horas = tramoAHoras[seg.id];
+    seg.extraHours = horas ? horas[1] - horas[0] : null;
+  }
   for (const route of data.buses) route.delayMin = recorridoADemora.get(route.id) ?? null;
 }

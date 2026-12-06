@@ -10,7 +10,7 @@ import { drawLights } from "./lights";
 import { drawMetro } from "./metro";
 import { drawBuses, drawCars } from "./vehicles";
 import { CLASS_RANK, COLORS, diffColorQ, ratioColorQ } from "../scale";
-import { autosDia, CLASES_BUS, CLASES_COLA, CLASES_DESVIO, colorDeClase, type CapaMovilidad } from "../movilidad";
+import { autosDia, CLASES_BUS, CLASES_COLA, CLASES_DESVIO, CLASES_DURACION, colorDeClase, type CapaMovilidad } from "../movilidad";
 
 export interface View {
   tx: number;
@@ -314,6 +314,8 @@ export type StreetMode = "speed" | "diff" | CapaMovilidad;
 const NEUTRAL_STREET = "#CFC8B8";
 const LOCAL_RANK = 1;
 const QUEUE_MIN_PX = 4;
+// Tramos hacia atrás que se recorren como máximo al dibujar una cola larga.
+const QUEUE_MAX_HOPS = 30;
 const BUS_DELAY_MIN_MIN = 0.01;
 
 /** Autos al día que el proyecto suma a una calle local; cero en las demás. */
@@ -323,20 +325,23 @@ function localAddedPerDay(seg: Segment, binS: number): number {
 }
 
 function streetColor(seg: Segment, tb: number, mode: StreetMode, binS: number): string {
-  if (mode === "diff") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
+  // Con la capa de buses, las calles muestran cuánto cambia la velocidad: es el tiempo que pierden los autos.
+  if (mode === "diff" || mode === "buses") return diffColorQ(lerpBins(seg.speed, tb) - lerpBins(seg.baseSpeed, tb));
+  if (mode === "duracion") return seg.extraHours ? colorDeClase(CLASES_DURACION, seg.extraHours) : NEUTRAL_STREET;
   if (mode === "desvio") {
     const added = localAddedPerDay(seg, binS);
     return added >= 1 ? colorDeClase(CLASES_DESVIO, added) : NEUTRAL_STREET;
   }
-  if (mode === "colas" || mode === "buses") return NEUTRAL_STREET;
+  if (mode === "colas") return NEUTRAL_STREET;
   return ratioColorQ(lerpBins(seg.speed, tb) / seg.vf);
 }
 
 function streetAlpha(seg: Segment, bin: number, mode: StreetMode, high: boolean, rank: number, hasMeasured: boolean, binS: number) {
   if (mode === "desvio") return localAddedPerDay(seg, binS) >= 1 ? 0.95 : 0.3;
-  if (mode === "colas" || mode === "buses") return 0.3;
-  const unchanged = mode === "diff" && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
-  const base = unchanged ? 0.25 : mode === "diff" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
+  if (mode === "duracion") return seg.extraHours ? 0.95 : 0.3;
+  if (mode === "colas") return 0.3;
+  const unchanged = (mode === "diff" || mode === "buses") && Math.abs(seg.speed[bin] - seg.baseSpeed[bin]) < 0.5;
+  const base = unchanged ? 0.25 : mode === "diff" || mode === "buses" ? 0.9 : high ? 0.55 : rank === 1 ? 0.7 : 0.9;
   return hasMeasured && !seg.measured && mode === "speed" ? base * 0.5 : base;
 }
 
@@ -352,8 +357,27 @@ function traceTail(ctx: CanvasRenderingContext2D, view: View, line: Line, meters
   for (; i < u.length; i++) ctx.lineTo(view.tx + view.k * u[i], view.ty + view.k * v[i]);
 }
 
-/** Cola de cada tramo a escala, desde el final del tramo hacia atrás; un punto marca la que pasa al cruce anterior. */
-function drawQueues(ctx: CanvasRenderingContext2D, view: View, segments: Segment[], tb: number, ppm: number) {
+const pointKey = (u: number, v: number) => `${u},${v}`;
+const segmentsEndingAt = new WeakMap<TwinData, Map<string, Segment[]>>();
+
+/** Tramo de la misma calle que llega al inicio de `seg`; ahí sigue una cola que no cabe en `seg`. */
+function upstreamOf(data: TwinData, seg: Segment): Segment | null {
+  let index = segmentsEndingAt.get(data);
+  if (!index) {
+    index = new Map();
+    for (const s of data.segments) {
+      const last = s.center.u.length - 1;
+      const key = pointKey(s.center.u[last], s.center.v[last]);
+      index.set(key, [...(index.get(key) ?? []), s]);
+    }
+    segmentsEndingAt.set(data, index);
+  }
+  const candidates = index.get(pointKey(seg.center.u[0], seg.center.v[0])) ?? [];
+  return candidates.find((s) => s !== seg && s.osm_id !== seg.osm_id && s.name && s.name === seg.name) ?? null;
+}
+
+/** Cola de cada tramo a escala, desde su final hacia atrás y por los tramos anteriores de la misma calle; un punto marca el cruce que bloquea. */
+function drawQueues(ctx: CanvasRenderingContext2D, view: View, data: TwinData, segments: Segment[], tb: number, ppm: number) {
   ctx.lineCap = "butt";
   for (const seg of segments) {
     if (!seg.queueM) continue;
@@ -363,7 +387,13 @@ function drawQueues(ctx: CanvasRenderingContext2D, view: View, segments: Segment
     ctx.strokeStyle = colorDeClase(CLASES_COLA, ratio);
     ctx.lineWidth = Math.max(QUEUE_MIN_PX, seg.bandWidth * ppm * 0.8);
     ctx.beginPath();
-    traceTail(ctx, view, seg.center, meters);
+    let remaining = meters;
+    let current: Segment | null = seg;
+    for (let hop = 0; current && remaining > 0 && hop < QUEUE_MAX_HOPS; hop++) {
+      traceTail(ctx, view, current.center, Math.min(remaining, current.center.length));
+      remaining -= current.center.length;
+      current = remaining > 0 ? upstreamOf(data, current) : null;
+    }
     ctx.stroke();
     if (ratio > 1) {
       ctx.fillStyle = COLORS.lento;
@@ -374,20 +404,23 @@ function drawQueues(ctx: CanvasRenderingContext2D, view: View, segments: Segment
   }
 }
 
-/** Recorridos de bus con el color de los minutos que pierde cada bus en el bin. */
+/** Recorridos de bus que pierden tiempo en el día: con color si pierden en este bin, punteados si no. */
 function drawBusDelay(ctx: CanvasRenderingContext2D, view: View, data: TwinData, tb: number) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = zoomOf(view) >= 16 ? 4 : 3;
+  const width = zoomOf(view) >= 16 ? 4 : 3;
   for (const route of data.buses) {
     if (!route.delayMin || !visible(view, route.line.bbox)) continue;
     const minutes = lerpBins(route.delayMin, tb);
-    if (minutes < BUS_DELAY_MIN_MIN) continue;
-    ctx.strokeStyle = colorDeClase(CLASES_BUS, minutes);
+    const now = minutes >= BUS_DELAY_MIN_MIN;
+    ctx.strokeStyle = now ? colorDeClase(CLASES_BUS, minutes) : COLORS.grafito;
+    ctx.lineWidth = now ? width : 1.5;
+    ctx.setLineDash(now ? [] : [4, 4]);
     ctx.beginPath();
     tracePath(ctx, view, route.line);
     ctx.stroke();
   }
+  ctx.setLineDash([]);
 }
 
 export function drawStreets(
@@ -441,7 +474,7 @@ export function drawStreets(
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  if (mode === "colas") drawQueues(ctx, view, list, tb, ppm);
+  if (mode === "colas") drawQueues(ctx, view, data, list, tb, ppm);
   if (mode === "buses") drawBusDelay(ctx, view, data, tb);
 
   if (selected) {

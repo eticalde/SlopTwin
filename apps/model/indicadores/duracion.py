@@ -27,17 +27,20 @@ def calcular(contexto):
     Returns:
         `tope`: el grado de saturación del IMIV.
         `tramos`: hasta MAX_TRAMOS tramos con las horas sobre el tope sin y con proyecto y la saturación por bin de ambos.
+        `tramo_a_horas`: para cada tramo que suma horas, las horas sobre el tope sin y con proyecto, para el mapa.
     """
     red, base, esc = contexto.red, contexto.base, contexto.esc
     tope = contexto.criterios["saturacion_max"]
     horas = contexto.horas_por_bin
     tramos = []
+    tramo_a_horas = {}
     for i in sorted(esc.cambiados):
         sin = horas_sobre(base.x[i], tope, horas)
         con = horas_sobre(esc.x[i], tope, horas)
         if con <= sin:
             continue
         tramo = red.tramos[i]
+        tramo_a_horas[tramo.id] = [sin, con]
         tramos.append(
             {
                 "id": tramo.id,
@@ -49,4 +52,5 @@ def calcular(contexto):
             }
         )
     tramos.sort(key=lambda t: (-(t["horas_con"] - t["horas_base"]), -t["horas_con"], t["id"]))
-    return {"tope": tope, "tramos": tramos[:MAX_TRAMOS]}
+    resultado = {"tope": tope, "tramos": tramos[:MAX_TRAMOS], "tramo_a_horas": tramo_a_horas}
+    return resultado

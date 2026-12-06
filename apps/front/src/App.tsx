@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { publishApp } from "./agentHooks";
 import { loadAreas, loadTwin, type AreaInfo, type TwinData } from "./data";
-import { latToV, lonToU } from "./geo";
+import { latToV, lonToU, uToLon, vToLat } from "./geo";
 import {
   fitMap,
   type FitCell,
@@ -52,6 +52,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
 const HOME_AREA = "conchali";
 // Zoom con el que se abre un terreno, el mismo de la evaluación.
 const PLOT_ZOOM = 16.4;
+// Zoom al que una tarjeta de movilidad lleva el mapa hasta la calle que nombra.
+const STREET_ZOOM = 16;
 const URL_STATE = readUrlState();
 
 const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
@@ -299,10 +301,15 @@ export function App() {
     // Las capas de movilidad solo se ven con su pestaña abierta.
     if (next !== "movilidad") setCapa(null);
   };
-  const chooseCapa = (next: CapaMovilidad | null) => {
+  const chooseCapa = (next: CapaMovilidad | null, tramo?: string) => {
     setCapa(next);
     // Las capas de movilidad muestran el resultado con proyecto.
     if (next && escenario === "base") setEscenario("proyecto");
+    const seg = tramo ? data?.segments.find((s) => s.id === tramo) : undefined;
+    if (seg) {
+      const mid = Math.floor(seg.center.u.length / 2);
+      setFocus({ lon: uToLon(seg.center.u[mid]), lat: vToLat(seg.center.v[mid]), zoom: STREET_ZOOM, key: `capa:${tramo}:${Date.now()}` });
+    }
   };
   const openFit = () => {
     setSelection(null);

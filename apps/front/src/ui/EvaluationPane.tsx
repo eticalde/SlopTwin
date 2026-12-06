@@ -184,7 +184,7 @@ interface Props {
   error: string | null;
   escenario: Escenario;
   onEscenario: (escenario: Escenario) => void;
-  onCapa: (capa: CapaMovilidad | null) => void;
+  onCapa: (capa: CapaMovilidad | null, tramo?: string) => void;
   tab: EvaluationTab;
   onTab: (tab: EvaluationTab) => void;
   fields: ReactNode;

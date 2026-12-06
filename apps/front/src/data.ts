@@ -88,6 +88,8 @@ export interface Segment extends Omit<RawSegment, "coords"> {
   added: number[] | null;
   /** Metros de cola por bin con el proyecto; null si el tramo no tiene cola. */
   queueM: number[] | null;
+  /** Horas más al día sobre el tope de saturación con el proyecto; null si no suma horas. */
+  extraHours: number | null;
   center: Line;
   band: Line;
   bandWidth: number;
@@ -257,6 +259,7 @@ export async function loadTwin(areaPath = ""): Promise<TwinData> {
       baseStream: stream,
       added: null,
       queueM: null,
+      extraHours: null,
       center,
       band,
       bandWidth,
