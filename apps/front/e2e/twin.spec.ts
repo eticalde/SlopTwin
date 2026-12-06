@@ -70,5 +70,7 @@ test("un semáforo nuevo entra al proyecto y vuelve a pedir el informe", async (
   expect(sent[0]).toBeNull();
   expect(sent[1]).toMatchObject({ semaforos: [{ lon: expect.closeTo(junction[0], 4), lat: expect.closeTo(junction[1], 4) }], calles: [] });
   await waitForTwin(page, (s) => s.drawn.lights > 0);
+  // El modelo grabado es anterior a las obras: el panel avisa que no las leyó.
+  await expect(page.locator(".works-note")).toHaveText(/no reconoce las obras/);
   expect(errors).toEqual([]);
 });

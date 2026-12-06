@@ -216,6 +216,8 @@ export function App() {
   const [requested, setRequested] = useState(urlSimulates);
   const [result, setResult] = useState<ProjectResult | null>(null);
   const [loading, setLoading] = useState(false);
+  // El modelo respondió sin leer las obras del pedido: es una versión anterior a ellas.
+  const [worksIgnored, setWorksIgnored] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [sweeping, setSweeping] = useState(false);
@@ -345,6 +347,7 @@ export function App() {
         )
           .then((r) => {
             setResult(r);
+            setWorksIgnored(Boolean(drawn) && !r.obras_dibujadas);
             setLoading(false);
           })
           .catch((err: Error) => {
@@ -727,6 +730,7 @@ export function App() {
       embedded={embedded}
       effects={effects}
       evaluated={Boolean(result)}
+      ignored={worksIgnored}
       works={obras.works}
       tool={obras.tool}
       draftPoints={obras.draft.length}

@@ -14,6 +14,8 @@ interface Props {
   effects?: Record<string, string>;
   /** Si el proyecto ya se simuló: desde ahí el informe se recalcula con cada obra. */
   evaluated?: boolean;
+  /** Si el modelo que respondió no leyó las obras, por ser una versión anterior a ellas. */
+  ignored?: boolean;
 }
 
 function steps(tool: WorkTool, draftPoints: number): string {
@@ -23,7 +25,7 @@ function steps(tool: WorkTool, draftPoints: number): string {
 }
 
 /** Semáforos y calles que el proyecto suma a la red, con las herramientas para marcarlos en el mapa. */
-export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false, effects = {}, evaluated = false }: Props) {
+export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, embedded = false, effects = {}, evaluated = false, ignored = false }: Props) {
   const items = [...works.signals, ...works.streets];
   const Frame = embedded ? "div" : "section";
   return (
@@ -61,9 +63,11 @@ export function WorksPanel({ works, tool, draftPoints, hint, onTool, onRemove, e
       )}
       {items.length > 0 && !tool && (
         <p className="works-note">
-          {evaluated
-            ? "El informe y los colores de las calles se recalculan con estas obras."
-            : "Los autos del mapa ya circulan con estas obras. Al simular, el informe también las considera."}
+          {!evaluated
+            ? "Los autos del mapa ya circulan con estas obras. Al simular, el informe también las considera."
+            : ignored
+              ? "El modelo que está corriendo no reconoce las obras. Reinícialo para que el informe y los colores las consideren."
+              : "El informe y los colores de las calles se recalculan con estas obras."}
         </p>
       )}
     </Frame>

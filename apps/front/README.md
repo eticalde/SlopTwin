@@ -82,7 +82,7 @@ Al simular un proyecto, sus viajes en auto también son agentes. El modelo entre
 
 Un proyecto puede sumar semáforos y calles a la red, en el paso «Proyecto» y con el terreno ya marcado. Un semáforo queda en el cruce más cercano al clic o, si no hay un cruce a menos de 45 m, sobre la calle, como semáforo peatonal. Una calle nueva es de doble sentido, con una pista por lado y 30 km/h: parte y termina sobre una calle existente, y se corta en la primera que cruza. Con cada cambio se rearma la red y la simulación parte de nuevo.
 
-Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras.
+Las obras van al modelo junto con el proyecto, en `obras_dibujadas`. Con el proyecto ya simulado, cada obra que se agrega o se quita vuelve a pedir el cálculo: cambian el informe y los colores de las calles, y la lista de obras dice qué hizo cada una. En el escenario «Sin proyecto» el mapa muestra la red de hoy, sin las obras. Si el modelo que responde es anterior a las obras y no devuelve `obras_dibujadas`, como las respuestas grabadas, la lista avisa que hay que reiniciarlo.
 
 Límites:
 
