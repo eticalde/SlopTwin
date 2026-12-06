@@ -617,10 +617,6 @@ function visitVehicle(i: number) {
 
 // Cuadras hacia atrás por donde sigue una cola que no cabe en su tramo.
 const MODEL_SPILL_HOPS = 3;
-// Cuánto antes de la línea de detención queda el centro del primer auto: medio puesto de cola, para que no entre al cruce.
-const STOP_LINE_SETBACK_M = QUEUE_SPACING_M / 2;
-// En tramos cortos el retroceso no pasa de esta parte del largo, para que los autos en cola no se monten.
-const MAX_SETBACK_SHARE = 0.25;
 // Metros al inicio y al final de su tramo en que un auto en movimiento aparece y se desvanece.
 const MODEL_FADE_M = 8;
 // Margen en píxeles alrededor de la pantalla para contar un tramo o un auto como visible.
@@ -740,9 +736,7 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
     x += spillShiftM[hop];
   }
   const lane = current.laneLines[k % current.laneLines.length] ?? current.center;
-  const setback = Math.min(STOP_LINE_SETBACK_M, lane.length * MAX_SETBACK_SHARE);
-  const scale = lane.length > 0 ? 1 - setback / lane.length : 1;
-  const along = Math.min(x, lane.length) * scale;
+  const along = Math.min(x, lane.length);
   // Los buses son agentes que no ven a los autos del modelo; donde hay un bus, el auto del modelo no se dibuja.
   if (busCount > 0) {
     const s = indexOfSegment(vData, current);
@@ -757,8 +751,7 @@ function visitModelCar(k: number, x: number, stopped: boolean, project: boolean)
   if (sx < -SEGMENT_MARGIN_PX || sx > vW + SEGMENT_MARGIN_PX || sy < -SEGMENT_MARGIN_PX || sy > vH + SEGMENT_MARGIN_PX) return true;
   let alpha = 1;
   if (!stopped && current === vSeg) {
-    const fadeAlong = Math.min(x, lane.length);
-    alpha = Math.min(1, fadeAlong / MODEL_FADE_M, (lane.length - fadeAlong) / MODEL_FADE_M);
+    alpha = Math.min(1, along / MODEL_FADE_M, (lane.length - along) / MODEL_FADE_M);
   }
   if (alpha <= 0) return true;
   if (alpha >= 1) {
