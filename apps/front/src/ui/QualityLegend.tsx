@@ -2,11 +2,18 @@ import type { Quality } from "../data";
 
 const decimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
-/** Qué tan bien estima el modelo el tránsito donde no hay conteo, medido contra los conteos. */
+/** Qué tan bien estima el modelo el tránsito donde no hay conteo, medido contra los conteos.
+ *
+ * Args:
+ *   quality: la calidad del tránsito base.
+ *
+ * Returns:
+ *   La figura de la leyenda.
+ */
 export function QualityLegend({ quality }: { quality: Quality }) {
   const years = quality.years.length > 1 ? `${quality.years[0]}–${quality.years[quality.years.length - 1]}` : quality.years[0];
   return (
-    <figure className="quality panel" aria-label="Calidad del tránsito base">
+    <figure className="quality" aria-label="Calidad del tránsito base">
       <figcaption>Tránsito base frente a conteos de {years}</figcaption>
       <dl>
         <div>
