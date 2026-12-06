@@ -56,12 +56,12 @@
   --marca-suave: #e8e7fb;
   --marca-clara: #a5a0f5;
   /* Status (traffic light) */
-  --ok: #1e7a4e;
+  --ok: #196b44;
   --ok-suave: #dcebdf;
   --alerta: #96600a;
   --alerta-fondo: #e5a50a;
   --alerta-suave: #fbefc9;
-  --mal: #c8321f;
+  --mal: #b42d1b;
   --mal-suave: #fbe0da;
   /* Map speed scale */
   --lento: #c8321f;

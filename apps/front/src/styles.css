@@ -624,6 +624,7 @@ button {
 }
 
 .scenario-metrics thead button {
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -1241,7 +1242,7 @@ button {
 
 .sweep .tick,
 .sweep .limit-label {
-  font-size: 10px;
+  font-size: var(--t-xs);
   font-variant-numeric: tabular-nums;
   fill: var(--grafito);
 }
@@ -3147,7 +3148,7 @@ button {
   padding: 1px 6px;
   background: var(--marca);
   color: var(--papel);
-  font-size: 10.5px;
+  font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   pointer-events: none;
@@ -3364,6 +3365,7 @@ button {
 }
 
 .imiv-name {
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -3549,6 +3551,7 @@ button {
   font-size: var(--t-xs);
   font-weight: 600;
   line-height: 1.5;
+  min-height: 24px;
   white-space: nowrap;
   cursor: help;
 }
