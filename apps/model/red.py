@@ -4,6 +4,8 @@ import json
 import math
 from pathlib import Path
 
+from entradas import ajustar_red
+
 BINS = 96
 BIN_S = 900
 MIN_SPEED = 4.0
@@ -314,6 +316,8 @@ class Tramo:
         self.nueva = raw.get("nueva", False)
         self.plan = plan or {"ctrl": "free"}
         self.demanda_base = [float(f) * factor_demanda for f in raw["flow"]]
+        # Las entradas opcionales (paradas de bus) pueden bajar la capacidad del tramo.
+        self.factor_capacidad = 1.0
         self.calcular_base()
 
     def calcular_base(self):
@@ -333,7 +337,7 @@ class Tramo:
         return capacidad_pista(self.cls, self.plan)
 
     def capacidad(self, pistas=None):
-        return self.cap_pista * (pistas or self.pistas)
+        return self.cap_pista * (pistas or self.pistas) * self.factor_capacidad
 
     def distancia_a(self, p, radio_m):
         """Distancia del tramo al punto p, o infinito si queda a más de `radio_m`."""
@@ -347,13 +351,15 @@ class Tramo:
 
 
 class Red:
-    def __init__(self, ruta_network, factor_demanda=1.0):
+    def __init__(self, ruta_network, factor_demanda=1.0, entradas=(), horizonte=ANO_BASE):
         """Lee la red, sus planes de semáforo y la demanda de hoy, y calcula la física y el derrame de la red base.
 
         Args:
             ruta_network: `network.json` de la zona; los planes se leen de ARCHIVO_PLANES en la misma carpeta. Sin ese
                 archivo, ningún tramo tiene semáforo.
             factor_demanda: multiplica la demanda de todos los tramos (crecimiento hasta el año de horizonte).
+            entradas: entradas opcionales leídas con `entradas.cargar_entradas`; ajustan capacidad y demanda de hoy.
+            horizonte: año de evaluación, para las entradas que crecen por tramo.
         """
         data = json.loads(Path(ruta_network).read_text())
         ruta_planes = Path(ruta_network).with_name(ARCHIVO_PLANES)
@@ -363,6 +369,9 @@ class Red:
         self.factor_demanda = factor_demanda
         self.tramos = [Tramo(raw, id_a_plan.get(raw["id"]), factor_demanda) for raw in data["segments"]]
         self.por_id = {t.id: i for i, t in enumerate(self.tramos)}
+        self.horizonte, self.ano_base = horizonte, ANO_BASE
+        for i in ajustar_red(self, entradas):
+            self.tramos[i].calcular_base()
         self._construir_grafo()
         self._construir_alimentadores()
         almacen = [t.largo * t.pistas / ESPACIO_COLA_M for t in self.tramos]

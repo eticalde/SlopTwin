@@ -493,7 +493,7 @@ class Escenario:
 
     def capacidad(self, i):
         tramo = self.red.tramos[i]
-        return capacidad_pista(tramo.cls, self.planes[i]) * self.pistas[i] * (1 + self.cap_pct[i] / 100)
+        return capacidad_pista(tramo.cls, self.planes[i]) * self.pistas[i] * (1 + self.cap_pct[i] / 100) * tramo.factor_capacidad
 
     def demanda_de(self, i, b):
         """Autos por hora que quieren pasar por el tramo i en el bin b: los de hoy, los desviados y los del proyecto.
