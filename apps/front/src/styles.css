@@ -6091,6 +6091,12 @@ button {
     padding: 0 var(--s-4) var(--s-4);
   }
 
+  /* La cabecera de la página llega al borde de la hoja, que acá tiene menos margen */
+  .page-head {
+    margin: 0 calc(-1 * var(--s-4));
+    padding-inline: var(--s-4);
+  }
+
   .sheet-header {
     padding: 0 var(--s-4);
   }
