@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { ProjectResult } from "../project";
+import { baseSituationFigures, type ProjectResult } from "../project";
 import { clock } from "../sim/clock";
 import { Gauge } from "./KpiCard";
 import { integer, PERIOD_LABEL, signed } from "./ResultsPanel";
 import { StatusTag } from "./status";
-import { NEAR_LIMIT_SHARE, nearLimit, periodLabel, worstCostPeriod } from "./verdict";
+import { NEAR_LIMIT_SHARE, nearLimit, periodLabel, trafficReason, worstCostPeriod } from "./verdict";
 
 const SECONDS_PER_HOUR = 3600;
 // La escala de la barra de demora deja aire sobre el máximo, para que el límite no quede al borde.
@@ -52,7 +52,13 @@ export function TransitoPage({ result, onTramite }: Props) {
     const n = m.periodos[satWorst].arcos_sobre_85.length;
     reasons.push(`${n === 1 ? "una cuadra queda" : `${n} cuadras quedan`} al límite de su capacidad`);
   }
-  const verdict = reasons.length ? `No cumple: ${reasons.join(" y ")}` : "Cumple los dos criterios DS 30";
+  const base = baseSituationFigures(result.situacion_base, criterios);
+  const baseFails = base !== null && !base.complies;
+  const verdict = reasons.length
+    ? `No cumple: ${reasons.join(" y ")}`
+    : baseFails
+      ? `No cumple: ${trafficReason(result)}`
+      : "Cumple los dos criterios DS 30";
 
   const choose = (name: string) => {
     setPeriod(name);
@@ -111,6 +117,19 @@ export function TransitoPage({ result, onTramite }: Props) {
           </p>
           {satNear && nearLimitLine}
         </div>
+        {base && (
+          <div className="crit-row">
+            <div className="crit-head">
+              <h3>Sobre la situación base</h3>
+              <StatusTag verdict={base.complies ? "cumple" : "falla"} />
+            </div>
+            <p className="crit-note">
+              Con los proyectos aprobados sumados, tu proyecto sube la demora total {signed.format(base.costPct)} % (máx. {costMax} %) y deja{" "}
+              {base.atLimit} {base.atLimit === 1 ? "cuadra" : "cuadras"} al límite, en su peor período. Las cifras de arriba, el mapa y la página
+              Barrio muestran tu proyecto sobre el tránsito de hoy.
+            </p>
+          </div>
+        )}
       </section>
       <details className="disclosure period-compare">
         <summary>Comparar períodos</summary>

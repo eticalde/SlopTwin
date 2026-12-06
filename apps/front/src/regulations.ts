@@ -1,6 +1,6 @@
 import type { LandUse, TwinData } from "./data";
 import { latToV, lonToU } from "./geo";
-import type { ProjectResult } from "./project";
+import { baseSituationFigures, type ProjectResult } from "./project";
 import type { Criteria, Metrics } from "./scenarios";
 
 /** Orden de la lista: primero lo que no cumple. */
@@ -24,6 +24,8 @@ export interface RuleProject {
   caracteristicas: Pick<ProjectResult["caracteristicas"], "superficie_m2" | "estacionamientos">;
   metricas: Metrics | null;
   criterios: Criteria | null;
+  /** Comparación con la situación base, cuando hay proyectos aprobados sumados. */
+  situacion_base?: ProjectResult["situacion_base"];
 }
 
 const STOP_RADIUS_M = 640;
@@ -88,6 +90,12 @@ function traffic(result: RuleProject): Rule {
     streets.size > 0 && `${streets.size} ${streets.size === 1 ? "calle pasa" : "calles pasan"} el 85\u00a0% de su capacidad (${[...streets].slice(0, 3).join(", ")}${streets.size > 3 ? "…" : ""})`,
     cost > limit && `la demora total en la zona sube ${percent.format(cost)}\u00a0% (máximo ${limit}\u00a0%)`,
   ].filter(Boolean);
+  const base = baseSituationFigures(result.situacion_base, result.criterios);
+  if (!problems.length && base) {
+    problems.push(
+      `con los proyectos aprobados sumados, la demora total sube ${percent.format(base.costPct)}\u00a0% (máximo ${limit}\u00a0%) y ${base.atLimit} ${base.atLimit === 1 ? "cuadra queda" : "cuadras quedan"} al límite`,
+    );
+  }
   return { id: "transito", nombre: "Impacto vial", norma, estado: "falla", detalle: `Informe ${m.categoria_imiv.toLowerCase()}: ${problems.join("; ")}.` };
 }
 

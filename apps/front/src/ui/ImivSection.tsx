@@ -169,6 +169,9 @@ function Comparison({ result, base, studies }: { result: ProjectResult; base: Si
         </tbody>
       </table>
       <p className="sweep-note">
+        El veredicto de tránsito considera tu proyecto sobre la situación base. El mapa y la página Barrio lo muestran sobre el tránsito de hoy.
+      </p>
+      <p className="sweep-note">
         Suma {base.proyectos.map((p) => `${p.nombre} (${integer.format(p.veh_h_punta)} autos/h, acceso por ${p.acceso})`).join("; ")}.
       </p>
       {assisted.length > 0 && (
@@ -425,7 +428,7 @@ export function ImivSection(props: Props) {
           Sumar proyectos a la simulación ›
         </button>
       )}
-      {canToggle && summed.length > 0 && (
+      {canToggle && summed.length > 0 && (error || (loading && !current) || (result && base)) && (
         <div className="panel-section imiv-block" aria-busy={loading}>
           <h3 className="panel-subhead">Con la situación base</h3>
           {error && <p className="scenario-error">{error}</p>}
