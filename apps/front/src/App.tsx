@@ -91,7 +91,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
   buses: true,
   routes: false,
   metro: false,
-  signals: false,
+  signals: true,
   stops: false,
   sources: true,
   buildings: true,
