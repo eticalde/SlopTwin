@@ -1,8 +1,8 @@
 import { CLASES_BUS, CLASES_COLA, CLASES_DESVIO, type CapaMovilidad, type Clase } from "../../movilidad";
 
 const CAPTION: Record<CapaMovilidad, string> = {
-  desvio: "Autos al día que el proyecto suma a cada calle local",
-  colas: "Cola por sobredemanda, a escala desde el final de cada tramo",
+  desvio: "Autos al día que el proyecto suma a cada calle de barrio",
+  colas: "Autos detenidos en cola, a escala desde el final de cada calle",
   buses: "Minutos que pierde cada bus en su recorrido",
 };
 

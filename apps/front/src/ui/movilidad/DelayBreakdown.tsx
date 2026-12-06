@@ -51,7 +51,7 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
   const routes = demora.recorridos.slice(0, MAX_ROUTES);
   return (
     <div className="movilidad-block">
-      <h4>Quién paga la demora</h4>
+      <h4>Quién pierde el tiempo</h4>
       <div className="bar-track tall" aria-hidden="true">
         <span style={{ width: `${shareBus * 100}%`, background: COLORS.azulProfundo }} />
         <span style={{ width: `${(1 - shareBus) * 100}%`, background: COLORS.fluido }} />
@@ -62,7 +62,7 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
             <span className="chip" style={{ background: COLORS.azulProfundo }} /> Pasajeros de buses
           </dt>
           <dd>
-            {decimal.format(ph.buses)} personas·h · {clp(ph.buses)}
+            {decimal.format(ph.buses)} horas · {clp(ph.buses)}
           </dd>
         </div>
         <div>
@@ -70,7 +70,7 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
             <span className="chip" style={{ background: COLORS.fluido }} /> Personas en auto
           </dt>
           <dd>
-            {decimal.format(ph.autos)} personas·h · {clp(ph.autos)}
+            {decimal.format(ph.autos)} horas · {clp(ph.autos)}
           </dd>
         </div>
       </dl>
@@ -79,8 +79,8 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
           <thead>
             <tr>
               <th scope="col">Recorrido</th>
-              <th scope="col">Peor min por bus</th>
-              <th scope="col">Bus·h al día</th>
+              <th scope="col">Minutos extra por bus, en el peor momento</th>
+              <th scope="col">Horas de bus al día</th>
             </tr>
           </thead>
           <tbody>
@@ -113,7 +113,7 @@ export function DelayBreakdown({ demora, ocupacion, onOcupacion }: Props) {
       </fieldset>
       <p className="movilidad-foot">
         Demora del tránsito que ya circula, en el día: su flujo de hoy a las velocidades con proyecto. Los buses van a la velocidad de
-        los autos en cada tramo. {integer.format(demora.valor_tiempo_clp_h)} CLP por persona·h ({demora.fuente_valor_tiempo}). La
+        los autos en cada tramo. {integer.format(demora.valor_tiempo_clp_h)} CLP por hora de cada persona ({demora.fuente_valor_tiempo}). La
         ocupación no tiene fuente oficial urbana: ajústala.
       </p>
     </div>

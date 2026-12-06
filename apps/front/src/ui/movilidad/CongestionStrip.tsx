@@ -32,7 +32,7 @@ export function CongestionStrip({ duracion }: { duracion: Duracion }) {
   const bins = duracion.tramos[0].x_base.length;
   return (
     <div className="movilidad-block">
-      <h4>Cuánto dura la congestión</h4>
+      <h4>Cuántas horas al día va casi llena cada calle</h4>
       <div className="strip-grid">
         {duracion.tramos.map((t) => (
           <div key={t.id} className="strip-row">

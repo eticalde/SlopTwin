@@ -2921,3 +2921,38 @@ button {
   padding-top: 0;
   border-top: 0;
 }
+
+/* Tarjetas de movilidad: dos por fila y una señal de que se pueden abrir */
+
+.movilidad-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .movilidad-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.movilidad-grid .kpi {
+  padding-bottom: 30px;
+}
+
+.kpi-select-cue {
+  position: absolute;
+  right: 12px;
+  bottom: 9px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--azul);
+  pointer-events: none;
+}
+
+.kpi-select-cue::after {
+  content: " ›";
+}
+
+.kpi-select:hover .kpi-select-cue {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -22,6 +22,7 @@ export interface Cola {
   nombre: string;
   cuadra_m: number;
   cola_max_m: number;
+  autos_max: number;
   cola_max_base_m: number;
   bin_max: number;
   desde_bin: number;

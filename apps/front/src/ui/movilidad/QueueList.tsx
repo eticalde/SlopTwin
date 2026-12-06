@@ -25,7 +25,7 @@ export function QueueList({ colas, metrosPorAuto, binS }: Props) {
   const pct = (m: number) => `${Math.min(100, (100 * m) / scale)}%`;
   return (
     <div className="movilidad-block">
-      <h4>Colas por sobredemanda</h4>
+      <h4>Colas que crea el proyecto</h4>
       <ul className="movilidad-list">
         {rows.map((c) => (
           <li key={c.id}>

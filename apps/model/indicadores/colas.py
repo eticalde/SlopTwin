@@ -66,7 +66,7 @@ def calcular(contexto):
 
     Returns:
         `tramos`: cada tramo con cola, de la más larga a la más corta, con su cola por bin en metros,
-        la de la situación base, el largo de su última cuadra y si la cola pasa al cruce anterior.
+        los autos detenidos en el peor momento, la de la situación base, el largo de su última cuadra y si la cola pasa al cruce anterior.
         `metros_por_auto` y `fuente_metros_por_auto`: el largo que ocupa cada auto detenido.
     """
     red, base, esc = contexto.red, contexto.base, contexto.esc
@@ -77,7 +77,8 @@ def calcular(contexto):
         tramo = red.tramos[i]
         capacidad_esc = esc.capacidad(i)
         capacidad_base = base.capacidad(i)
-        con = _metros(serie_cola_autos([x * capacidad_esc for x in esc.x[i]], capacidad_esc, horas), esc.pistas[i])
+        autos = serie_cola_autos([x * capacidad_esc for x in esc.x[i]], capacidad_esc, horas)
+        con = _metros(autos, esc.pistas[i])
         if max(con) < COLA_MIN_M:
             continue
         sin = _metros(serie_cola_autos([x * capacidad_base for x in base.x[i]], capacidad_base, horas), tramo.pistas)
@@ -89,6 +90,7 @@ def calcular(contexto):
                 "nombre": tramo.nombre or "Calle sin nombre",
                 "cuadra_m": round(cuadras[i]),
                 "cola_max_m": con[pico],
+                "autos_max": round(autos[pico]),
                 "cola_max_base_m": max(sin),
                 "bin_max": pico,
                 "desde_bin": desde,

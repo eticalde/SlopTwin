@@ -9,7 +9,7 @@ export function LocalStreets({ desvio }: { desvio: DesvioLocal }) {
   const pct = (n: number) => `${(100 * n) / scale}%`;
   return (
     <div className="movilidad-block">
-      <h4>Calles locales que más cambian</h4>
+      <h4>Calles de barrio que más cambian</h4>
       <ul className="movilidad-list">
         {desvio.calles.map((c) => (
           <li key={c.tramo}>
@@ -27,8 +27,8 @@ export function LocalStreets({ desvio }: { desvio: DesvioLocal }) {
         ))}
       </ul>
       <p className="movilidad-foot">
-        Autos al día: hoy más los que suma el proyecto, en el tramo más cargado de cada calle. {desvio.calles_total} calles locales
-        reciben autos del proyecto; suman {integer.format(desvio.autos_km_dia_locales)} autos-km al día.
+        Autos al día: hoy más los que suma el proyecto, en el tramo más cargado de cada calle. Calles de barrio son las vías locales,
+        no avenidas. {desvio.calles_total} reciben autos del proyecto; suman {integer.format(desvio.autos_km_dia_locales)} autos-km al día.
       </p>
     </div>
   );

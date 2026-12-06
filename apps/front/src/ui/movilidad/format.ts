@@ -3,6 +3,9 @@ import { decimal, integer } from "../ResultsPanel";
 
 export { decimal, integer };
 
+/** Hasta un decimal, sin «,0» en los enteros: «2 horas», «2,5 horas». */
+export const short = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+
 export function binClock(bin: number, binS: number): string {
   return formatClock(bin * binS);
 }

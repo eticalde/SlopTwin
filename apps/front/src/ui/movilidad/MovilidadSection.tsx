@@ -4,7 +4,7 @@ import type { ProjectResult } from "../../project";
 import { KpiCard } from "../KpiCard";
 import { CongestionStrip } from "./CongestionStrip";
 import { DelayBreakdown, type Ocupacion, personasHora } from "./DelayBreakdown";
-import { binClock, decimal, formatClp, integer } from "./format";
+import { binClock, decimal, formatClp, integer, short } from "./format";
 import { LocalStreets } from "./LocalStreets";
 import { QueueList } from "./QueueList";
 
@@ -34,11 +34,9 @@ function SelectableCard({ label, selected, onSelect, children }: SelectableProps
     <div className={selected ? "kpi-select selected" : "kpi-select"}>
       {children}
       <button type="button" aria-pressed={selected} aria-label={`Ver ${label} en el mapa y en detalle`} onClick={onSelect} />
-      {selected && (
-        <span className="kpi-select-tag" aria-hidden="true">
-          En el mapa y abajo
-        </span>
-      )}
+      <span className={selected ? "kpi-select-tag" : "kpi-select-cue"} aria-hidden="true">
+        {selected ? "En el mapa y abajo" : "Ver detalle"}
+      </span>
     </div>
   );
 }
@@ -65,58 +63,74 @@ export function MovilidadSection({ result, onCapa }: Props) {
   const ph = personasHora(demora, ocupacion);
   const costo = formatClp(ph.total * demora.valor_tiempo_clp_h);
   const tope = Math.round(duracion.tope * 100);
+  const subePct = calle && calle.autos_dia_hoy > 0 ? (100 * calle.autos_dia_agregados) / calle.autos_dia_hoy : null;
+  const otrasCalles = desvio.calles_total - 1;
+  const colaHoy = cola && cola.cola_max_base_m >= colas.metros_por_auto ? `hoy ${integer.format(cola.cola_max_base_m)} m` : "hoy no hay cola";
 
   return (
     <section className="movilidad">
       <p className="scenario-hint">
-        Qué cambia para los que ya circulan. Elige una tarjeta para ver su detalle y su capa en el mapa; otro clic vuelve a la velocidad.
+        Cómo cambia el día de quienes ya circulan cerca del proyecto. Cada tarjeta compara con hoy; elige una para ver el detalle y su
+        capa en el mapa.
       </p>
 
-      <div className="kpi-grid">
-        <SelectableCard label="calles locales" selected={vista === "desvio"} onSelect={() => choose("desvio")}>
-          <KpiCard title="Calles locales con autos del proyecto" status="info" value={desvio.calles_total} unit="calles">
+      <div className="kpi-grid movilidad-grid">
+        <SelectableCard label="calles de barrio" selected={vista === "desvio"} onSelect={() => choose("desvio")}>
+          <KpiCard
+            title="Autos nuevos en calles de barrio"
+            status="info"
+            value={!calle ? 0 : subePct !== null ? `+${integer.format(subePct)}` : `+${integer.format(calle.autos_dia_agregados)}`}
+            unit={!calle ? "autos" : subePct !== null ? "% en la calle más afectada" : "autos al día"}
+          >
             {calle ? (
               <>
-                La más cargada es <strong>{calle.nombre}</strong>: {integer.format(calle.autos_dia_hoy)} autos al día hoy, más{" "}
-                {integer.format(calle.autos_dia_agregados)} del proyecto.
+                <strong>{calle.nombre}</strong> pasa de {integer.format(calle.autos_dia_hoy)} a{" "}
+                {integer.format(calle.autos_dia_hoy + calle.autos_dia_agregados)} autos al día.
+                {otrasCalles > 0 && ` Otras ${integer.format(otrasCalles)} calles de barrio reciben menos autos del proyecto.`}
               </>
             ) : (
-              "Ningún auto del proyecto pasa por calles locales."
+              "Los autos del proyecto no pasan por calles de barrio."
             )}
           </KpiCard>
         </SelectableCard>
         <SelectableCard label="colas" selected={vista === "colas"} onSelect={() => choose("colas")}>
-          <KpiCard title="Cola más larga" status="info" value={cola ? integer.format(cola.cola_max_m) : 0} unit="m">
+          <KpiCard title="La cola más larga" status="info" value={cola ? integer.format(cola.autos_max) : 0} unit="autos esperando">
             {cola ? (
               <>
-                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}.{" "}
-                {cola.pasa_al_cruce ? "Pasa al cruce anterior." : `Cabe en su cuadra de ${integer.format(cola.cuadra_m)} m.`}
+                En <strong>{cola.nombre}</strong> a las {binClock(cola.bin_max, binS)}: una fila de {integer.format(cola.cola_max_m)} m por pista,{" "}
+                {colaHoy}. {cola.pasa_al_cruce ? "Llega hasta el cruce anterior y lo bloquea." : `Cabe en su cuadra de ${integer.format(cola.cuadra_m)} m.`}
               </>
             ) : (
-              "Ningún tramo recibe más autos de los que puede pasar."
+              "Ninguna calle recibe más autos de los que puede pasar."
             )}
           </KpiCard>
         </SelectableCard>
-        <SelectableCard label="demora" selected={vista === "demora"} onSelect={() => choose("demora")}>
-          <KpiCard title="Demora de los que ya circulan" status="info" value={costo.value} unit={`${costo.unit} al día`}>
-            {decimal.format(ph.total)} personas·h al día
-            {ph.total > 0 && <>, {integer.format((100 * ph.buses) / ph.total)} % en buses</>}.
+        <SelectableCard label="tiempo perdido" selected={vista === "demora"} onSelect={() => choose("demora")}>
+          <KpiCard title="Tiempo que pierden quienes ya circulan" status="info" value={decimal.format(ph.total)} unit="horas al día">
+            {ph.total > 0 ? (
+              <>
+                Suma del tiempo extra de todos los viajes en auto y bus. {integer.format((100 * ph.buses) / ph.total)} % lo pierden pasajeros de
+                buses. Equivale a {costo.value} {costo.unit} al día.
+              </>
+            ) : (
+              "Nadie que ya circula pierde tiempo con el proyecto."
+            )}
           </KpiCard>
         </SelectableCard>
-        <SelectableCard label="duración de la congestión" selected={vista === "duracion"} onSelect={() => choose("duracion")}>
+        <SelectableCard label="hora punta" selected={vista === "duracion"} onSelect={() => choose("duracion")}>
           <KpiCard
-            title={`Horas sobre ${tope} %`}
+            title="Hora punta más larga"
             status="info"
-            value={congestion ? `+${decimal.format(congestion.horas_con - congestion.horas_base)}` : 0}
-            unit="h al día"
+            value={congestion ? `+${short.format(congestion.horas_con - congestion.horas_base)}` : "Igual"}
+            unit={congestion ? "horas al día" : "que hoy"}
           >
             {congestion ? (
               <>
-                <strong>{congestion.nombre}</strong> pasa de {decimal.format(congestion.horas_base)} a {decimal.format(congestion.horas_con)} h
-                sobre {tope} % de saturación.
+                <strong>{congestion.nombre}</strong> pasa de {short.format(congestion.horas_base)} a {short.format(congestion.horas_con)} horas
+                al día casi llena: sobre el {tope} % de su capacidad, el límite del IMIV.
               </>
             ) : (
-              `Ningún tramo pasa más horas sobre ${tope} %.`
+              "Ninguna calle pasa más tiempo casi llena."
             )}
           </KpiCard>
         </SelectableCard>
