@@ -202,6 +202,9 @@ def metricas(red, spec, base, esc, area):
         "periodos": periodos,
         "cumple": cumple,
         "veredicto": "no cumple" if not cumple else "en el límite" if limite else "cumple",
+        # DS 30 art. 3.6.11 b: si el costo social cumple y solo falla la saturación de arcos, y no es factible bajarla
+        # con obras, bastan medidas de gestión (controladores, cámaras, integración a la UOCT). No cambia `veredicto`.
+        "admite_medidas_gestion": not cumple and all(p["costo_social_delta_pct"] <= criterios["costo_social_max_pct"] for p in periodos.values()),
         "un_tramo_domina": any(p["un_tramo_domina"] for p in periodos.values()),
         "costo_comparable_imp": punta >= PROYECTO_CHICO_VEH_H,
     }
