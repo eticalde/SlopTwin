@@ -374,14 +374,14 @@ export function MapCanvas({
         // Con autos en pantalla, los trenes usan la hora de la simulación de autos, que a velocidades
         // altas va atrasada respecto del reloj; así no corren más rápido que los autos.
         let trainT = t;
-        // Con los autos del modelo y sin buses, el motor de agentes no dibuja nada y no avanza.
+        // Con los autos del modelo, el motor de agentes solo avanza si lleva buses o autos del proyecto por dentro de su terreno.
         const engineCars = lv.vehicles && !drawsModelCars(data, lv);
-        if ((engineCars || lv.buses) && vehiclesVisible(view)) {
+        if (vehiclesVisible(view) && (engineCars || lv.buses || (lv.vehicles && simOf(data).hasPlot))) {
           const now = clock.get();
           const sim = simOf(data);
-          sim.show(engineCars, lv.buses);
+          sim.show(engineCars, lv.buses, lv.vehicles);
           simBusy = sim.advance(now.t, now.rate, now.playing);
-          if (sim.ready) trainT = sim.t;
+          if (sim.ready && (engineCars || lv.buses)) trainT = sim.t;
         }
         drawVehicles(ctx.vehicles, view, data, t, lv);
         drawnCounts.trains = 0;
