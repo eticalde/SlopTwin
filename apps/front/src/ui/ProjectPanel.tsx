@@ -18,9 +18,17 @@ interface Props {
   result: ProjectResult | null;
   loading: boolean;
   error: string | null;
-  diff: boolean;
-  onDiff: (diff: boolean) => void;
+  escenario: Escenario;
+  onEscenario: (escenario: Escenario) => void;
 }
+
+export type Escenario = "base" | "proyecto" | "diferencia";
+
+const ESCENARIOS: { id: Escenario; label: string }[] = [
+  { id: "base", label: "Sin proyecto" },
+  { id: "proyecto", label: "Con proyecto" },
+  { id: "diferencia", label: "Diferencia" },
+];
 
 function NumberField({
   label,
@@ -96,33 +104,33 @@ export function Requirements({ result }: { result: ProjectResult }) {
     <>
       <details className="results-section" open>
         <summary>Qué te van a exigir</summary>
-      <ul className="requirements">
-        {result.permisos.map((p) => (
-          <li key={p.nombre}>
-            <div className="requirement-head">
-              <strong>{p.resultado ?? p.nombre}</strong>
-              {p.estado === "por_verificar" && <span className="verdict pending">Por verificar</span>}
+        <dl className="summary-list">
+          {result.permisos.map((p) => (
+            <div key={p.nombre}>
+              <dt>
+                {p.resultado ?? p.nombre}
+                {p.estado === "por_verificar" && <span className="verdict pending">Por verificar</span>}
+              </dt>
+              <dd>
+                {p.organismo}. {p.cuando}
+              </dd>
+              <dd className="norma">{p.norma}</dd>
             </div>
-            <span>
-              {p.organismo}. {p.cuando}
-            </span>
-            <small>{p.norma}</small>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </dl>
       </details>
       {notSimulated.length > 0 && (
         <details className="results-section">
           <summary>Exigidos que el gemelo no simula ({notSimulated.length})</summary>
-          <ul className="requirements">
+          <dl className="summary-list">
             {notSimulated.map((k) => (
-              <li key={k.id}>
-                <strong>{k.nombre}</strong>
-                <span>{k.umbral}</span>
-                <small>{k.norma}</small>
-              </li>
+              <div key={k.id}>
+                <dt>{k.nombre}</dt>
+                <dd>{k.umbral}</dd>
+                <dd className="norma">{k.norma}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </details>
       )}
     </>
@@ -130,7 +138,7 @@ export function Requirements({ result }: { result: ProjectResult }) {
 }
 
 export function ProjectPanel(props: Props) {
-  const { catalog, closed, tipo, onTipo, features, onFeatures, onSimulate, result, loading, error, diff, onDiff } = props;
+  const { catalog, closed, tipo, onTipo, features, onFeatures, onSimulate, result, loading, error, escenario, onEscenario } = props;
   if (!catalog) {
     return (
       <section className="scenarios panel" aria-labelledby="project-title">
@@ -205,10 +213,19 @@ export function ProjectPanel(props: Props) {
         </p>
       )}
       {result && (
-        <label className="diff-toggle">
-          <input type="checkbox" checked={diff} onChange={(e) => onDiff(e.target.checked)} />
-          Ver la diferencia con la situación sin proyecto
-        </label>
+        <div className="segmented" role="radiogroup" aria-label="Qué mostrar en el mapa">
+          {ESCENARIOS.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              role="radio"
+              aria-checked={escenario === e.id}
+              onClick={() => onEscenario(e.id)}
+            >
+              {e.label}
+            </button>
+          ))}
+        </div>
       )}
     </section>
   );

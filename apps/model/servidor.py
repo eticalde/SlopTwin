@@ -163,6 +163,7 @@ class Modelo:
             "periodos": spec["periodos"],
             "criterios": spec["criterios"],
             "metricas": resumen,
+            "base_viajes": {"tasa_veh_h_100m2": tipo["tasa_veh_h_100m2"], "factor_auto": round(datos["factor_auto"], 3)},
             "accesos": [{"lon": self.red.nodos[n][0], "lat": self.red.nodos[n][1]} for n in esc.accesos],
             "area_influencia": [self.red.tramos[i].id for i in area],
             "permisos": permisos,

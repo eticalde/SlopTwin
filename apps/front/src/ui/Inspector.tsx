@@ -3,7 +3,7 @@ import type { TwinData } from "../data";
 import { bearingLabel } from "../geo";
 import type { Selection } from "../map/MapCanvas";
 import { formatClock, useClock } from "../sim/clock";
-import { CLASS_LABEL, number } from "../scale";
+import { CLASS_LABEL, number, ratioColor } from "../scale";
 import { DayRibbon } from "./DayRibbon";
 
 interface Props {
@@ -74,6 +74,7 @@ export function Inspector({ data, selection, onClose, compact = false, compareLa
           <div>
             <dt>Velocidad a las {formatClock(t)}</dt>
             <dd>
+              <span className="chip" style={{ background: ratioColor(speedNow / segment.vf) }} aria-hidden="true" />
               {speedNow.toFixed(0)} <small>km/h</small>
             </dd>
             {changed && Math.round(baseNow) !== Math.round(speedNow) && (

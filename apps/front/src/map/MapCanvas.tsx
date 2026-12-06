@@ -317,6 +317,7 @@ export function MapCanvas({
           />
         ))}
       </div>
+      <ScaleBar metersPerPx={data.mpu / scaleFromZoom(zoomLevel)} />
       <div className="map-controls">
         <button type="button" onClick={() => zoomBy(2)} aria-label="Acercar">
           +
@@ -331,6 +332,26 @@ export function MapCanvas({
           Volver al inicio
         </button>
       </div>
+    </div>
+  );
+}
+
+const SCALE_STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+
+function ScaleBar({ metersPerPx }: { metersPerPx: number }) {
+  const meters = SCALE_STEPS.find((m) => m / metersPerPx >= 70) ?? 5000;
+  const width = meters / metersPerPx;
+  const label = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
+  return (
+    <div className="scale-bar" aria-label={`Escala: la barra mide ${label}`}>
+      <span className="scale-bar-ticks" style={{ width }}>
+        <i />
+        <i />
+      </span>
+      <span className="scale-bar-label">0</span>
+      <span className="scale-bar-label" style={{ left: width }}>
+        {label}
+      </span>
     </div>
   );
 }

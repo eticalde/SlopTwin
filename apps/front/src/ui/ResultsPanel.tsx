@@ -44,7 +44,7 @@ export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: P
             const p = m.periodos[name];
             const over = p.costo_social_delta_pct > criterios.costo_social_max_pct;
             return (
-              <td key={name} className={over ? "bad" : undefined}>
+              <td key={name} className={over ? "bad" : "ok"}>
                 {signed.format(p.costo_social_delta_pct)} %
               </td>
             );
@@ -55,7 +55,7 @@ export function MetricsTable({ periodos, criterios, metricas: m }: { periodos: P
           {periods.map(([name]) => {
             const n = m.periodos[name].arcos_sobre_85.length;
             return (
-              <td key={name} className={n ? "bad" : undefined}>
+              <td key={name} className={n ? "bad" : "ok"}>
                 {n}
               </td>
             );
@@ -153,10 +153,11 @@ interface Props {
   metricas: Metrics;
   supuestos: string[];
   loading?: boolean;
+  basis?: ReactNode;
   children?: ReactNode;
 }
 
-export function ResultsPanel({ heading, periodos, criterios, metricas, supuestos, loading = false, children }: Props) {
+export function ResultsPanel({ heading, periodos, criterios, metricas, supuestos, loading = false, basis, children }: Props) {
   const imiv = metricas.viajes_auto_punta >= 20 ? `IMIV ${metricas.categoria_imiv}` : "No requiere IMIV";
   return (
     <section className="results panel" aria-labelledby="results-title" aria-busy={loading}>
@@ -164,9 +165,10 @@ export function ResultsPanel({ heading, periodos, criterios, metricas, supuestos
         <div>
           <h2 id="results-title">{heading}</h2>
           <p>
-            {integer.format(metricas.viajes_auto_punta)} autos por hora en su hora punta: {imiv}
+            <strong>{integer.format(metricas.viajes_auto_punta)} autos/h</strong> en su hora punta: {imiv}
             {loading && <span className="updating"> (actualizando…)</span>}
           </p>
+          {basis && <p className="basis">{basis}</p>}
         </div>
         <span className={metricas.cumple ? "verdict big ok" : "verdict big fail"}>{metricas.cumple ? "Cumple" : "No cumple"}</span>
       </header>

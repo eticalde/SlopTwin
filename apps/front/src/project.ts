@@ -58,6 +58,7 @@ export interface ProjectResult {
   periodos: Record<string, [number, number]>;
   criterios: Criteria;
   metricas: Metrics;
+  base_viajes?: { tasa_veh_h_100m2: number; factor_auto: number };
   accesos: { lon: number; lat: number }[];
   permisos: Permiso[];
   kpis: Kpi[];

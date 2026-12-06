@@ -19,7 +19,7 @@ import { clock } from "./sim/clock";
 import { AreaPicker } from "./ui/AreaPicker";
 import { Inspector } from "./ui/Inspector";
 import { LayersPanel } from "./ui/LayersPanel";
-import { ProjectPanel, Requirements } from "./ui/ProjectPanel";
+import { type Escenario, ProjectPanel, Requirements } from "./ui/ProjectPanel";
 import { integer, ResultsPanel } from "./ui/ResultsPanel";
 import { SweepChart } from "./ui/SweepChart";
 import { TitleBlock } from "./ui/TitleBlock";
@@ -36,6 +36,8 @@ const DEFAULT_LAYERS: LayerVisibility = {
 
 const HOME_AREA = "conchali";
 
+const decimal2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
+
 export function App() {
   const [data, setData] = useState<TwinData | null>(null);
   const [areas, setAreas] = useState<AreaInfo[]>([]);
@@ -43,7 +45,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState(DEFAULT_LAYERS);
   const [selection, setSelection] = useState<Selection>(null);
-  const [diff, setDiff] = useState(false);
+  const [escenario, setEscenario] = useState<Escenario>("proyecto");
   const [version, setVersion] = useState(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [polygon, setPolygon] = useState<[number, number][]>([]);
@@ -73,12 +75,13 @@ export function App() {
   }, [isHome, polygon, drawing, result]);
   const areaM2 = useMemo(() => polygonArea(polygon), [polygon]);
   const hasResults = isHome && Boolean(result);
+  const diff = escenario === "diferencia" && Boolean(result);
 
   useEffect(() => {
     if (!data || !isHome) return;
-    applyOverlay(data, result?.overlay ?? null);
+    applyOverlay(data, escenario === "base" ? null : (result?.overlay ?? null));
     setVersion((v) => v + 1);
-  }, [data, isHome, result]);
+  }, [data, isHome, result, escenario]);
 
   useEffect(() => {
     if (!requested || !closed || polygon.length < 3) return;
@@ -131,7 +134,7 @@ export function App() {
     setSimError(null);
     setClosed(false);
     setDrawing(true);
-    setDiff(false);
+    setEscenario("proyecto");
   };
   const addPoint = (lon: number, lat: number) =>
     setPolygon((pts) => {
@@ -155,14 +158,14 @@ export function App() {
   };
   const simulate = () => {
     setRequested(true);
-    setDiff(true);
+    setEscenario("diferencia");
   };
   const switchArea = (id: string) => {
     const area = areas.find((a) => a.id === id);
     if (!area) return;
     setSelection(null);
     setDrawing(false);
-    setDiff(false);
+    setEscenario("proyecto");
     setAreaId(id);
     loadTwin(area.path)
       .then(setData)
@@ -267,8 +270,8 @@ export function App() {
             result={result}
             loading={loading}
             error={simError}
-            diff={diff}
-            onDiff={setDiff}
+            escenario={escenario}
+            onEscenario={setEscenario}
           />
         )}
         <LayersPanel layers={layers} onChange={setLayers} zoomHint transitSource={data.meta.sources.transit} />
@@ -282,6 +285,15 @@ export function App() {
             metricas={result.metricas}
             supuestos={result.supuestos}
             loading={loading}
+            basis={
+              result.base_viajes && (
+                <>
+                  Supuesto: {decimal2.format(result.base_viajes.tasa_veh_h_100m2)} autos/h por cada 100 m² ×{" "}
+                  {integer.format(result.caracteristicas.superficie_m2)} m² × {Math.round(result.base_viajes.factor_auto * 100)} %
+                  por estacionamientos. Tasa por calibrar con el MTT.
+                </>
+              )
+            }
           >
             <details className="results-section" open>
               <summary>Cuánto proyecto cabe</summary>
@@ -316,6 +328,7 @@ export function App() {
           area={data.meta.area}
           project={result ? `${result.nombre}, ${integer.format(result.caracteristicas.superficie_m2)} m²` : null}
           synthetic={data.meta.synthetic_traffic}
+          transit={data.meta.sources.transit}
         />
       </div>
     </main>
