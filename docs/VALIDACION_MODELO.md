@@ -116,7 +116,6 @@ Con #47 empeoran P3, P4 en el punto del catálogo, P5, P6 y el perfil de congest
 - **Solo los autos del proyecto eligen ruta.** El tránsito de hoy no se desvía por la congestión nueva; eso pide una matriz origen-destino real.
 - **Tramos contados a capacidad.** Algunos conteos igualan o superan la capacidad modelada del tramo (por ejemplo, Fermín Vivaceta y Eduardo Frei Montalva cerca de Don Francisco). Un proyecto que los cruza suma cola a todo su tránsito y su costo crece mucho.
 - **Ubicación de los informes.** El catálogo ubica varios informes a 0,3–1,8 km de su dirección real, y el resultado cambia con el punto, como muestra P4. Desde c84e251 los estudios usan el punto que imprime el informe cuando lo trae.
-- **Factor de bus de El Cortijo.** El método de los otros dos factores no reproduce el de El Cortijo en `factor_bus.json`; queda por revisar.
 - **Planes de semáforo** de la simulación del mapa, con ciclo fijo y desfases inventados, no los de la UOCT ([decisión 12](DECISIONES_MODELO.md#12-planes-de-la-uoct-postergados)).
 - **Solo día laboral.** No hay perfil de fin de semana.
 
@@ -138,7 +137,7 @@ Los scripts que produjeron los resultados de arriba no están en el repositorio:
 3. Empareja cada código de servicio con un trazado GTFS por la geometría de sus paraderos y calcula el tiempo de cada par de paraderos por período. Deja las celdas con 10 etapas o más.
 4. Calza cada par sobre los tramos de `network.json` (cada 10 m, a 15 m o menos y en el mismo sentido) y únelos en rutas de 3 a 15 km.
 5. Tiempo de auto del modelo: la serie de velocidad de la situación sin proyecto de `apps/model/red.py`, promediada en los intervalos de cada período. Ajusta el factor por zona y período en noviembre 2025 (mediana de observado sobre modelo) y cuenta las rutas dentro de 15 % o 1 minuto en los otros cortes.
-6. Techo: el mismo conteo usando los tiempos observados de noviembre 2025 como predicción. `factor_bus.json` sale del paso 5, con el corte más reciente.
+6. Techo: el mismo conteo usando los tiempos observados de noviembre 2025 como predicción. `buses.py --escribir-factor` escribe el `factor_bus.json` de cada zona con el factor del corte de ajuste, medido sobre la velocidad de `network.json`, que es la que el modelo multiplica por el factor.
 
 **M6 y P2–P4, IMIV.** Simula cada informe con `servidor.Modelo` de la zona (o `POST /api/proyecto`): un terreno chico en el punto del informe, el tipo de uso que declara, los autos en su hora punta que declara (o su superficie, y en vivienda la superficie residencial) y su año de corte como `horizonte`. Compara el veredicto y el costo por período con `impacto_<zona>.csv`. Plaza Premium V3 va en 2027 y V2 en 2031.
 
